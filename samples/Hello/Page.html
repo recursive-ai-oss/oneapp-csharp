@@ -1,0 +1,47 @@
+<!doctype html>
+<html>
+<head>
+<style>
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: #fafafa; color: #09090b;
+    font-family: sans-serif; font-size: 14px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .card {
+    width: 360px; padding: 24px; box-sizing: border-box;
+    background: #ffffff; border: 1px solid #e4e4e7; border-radius: 12px;
+    box-shadow: 0 1px 3px rgba(0,0,0,.1), 0 1px 2px rgba(0,0,0,.06);
+  }
+  h1 { margin: 0 0 4px; font-size: 24px; font-weight: 700; letter-spacing: -0.02em; }
+  p.sub { margin: 0 0 20px; color: #71717a; }
+  #counter { margin: 16px 0; font-size: 16px; font-weight: 600; }
+  button {
+    height: 36px; padding: 0 16px; border: 0; border-radius: 6px;
+    background: #18181b; color: #fafafa; font-size: 14px; font-weight: 500;
+    transition: background-color 150ms;
+  }
+  button:hover { background: #3f3f46; }
+  button:active { background: #27272a; }
+  label { display: block; margin-bottom: 6px; font-weight: 500; }
+  input {
+    box-sizing: border-box; width: 100%; height: 36px; padding: 0 12px;
+    border: 1px solid #e4e4e7; border-radius: 6px; background: #ffffff;
+    font-size: 14px; color: #09090b;
+  }
+  input:focus { outline: none; border-color: #a1a1aa; box-shadow: 0 0 0 3px rgba(161,161,170,.35); }
+  #echo { margin-top: 12px; color: #71717a; min-height: 18px; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <h1>Hello, OneApp</h1>
+    <p class="sub">An HTML page drawn on the GPU.</p>
+    <button id="count">Count</button>
+    <div id="counter">Clicked 0 times</div>
+    <label for="name">Your name</label>
+    <input id="name" type="text" placeholder="Type here">
+    <div id="echo">&nbsp;</div>
+  </div>
+</body>
+</html>

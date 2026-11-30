@@ -60,6 +60,8 @@ internal sealed class PageScreen
     private int _height;
     private float _scale;
     private PaintOptions _paint;
+    private int _generation = -1;
+    private bool _changed = true;
 
     private PageScreen(string? html, StyledTree? tree, PageOptions options)
     {
@@ -122,6 +124,40 @@ internal sealed class PageScreen
 
     internal PageDraw? Draw { get; private set; }
 
+    /// <summary>True when something that shows changed since the last call, then false until the next change.</summary>
+    internal bool TakeChanged()
+    {
+        var changed = _changed;
+        _changed = false;
+        return changed;
+    }
+
+    /// <summary>The viewport size in device pixels the page was last created for.</summary>
+    internal (int Width, int Height, float Scale) Size => (_width, _height, _scale);
+
+    /// <summary>
+    /// The host time (milliseconds, the clock given to <see cref="Prepare"/> and <see cref="Advance"/>) at which the page next needs a frame without
+    /// any input: a frame time ahead while a transition or animation runs, the next caret blink while a text field has focus, else infinity.
+    /// </summary>
+    internal double NextWake(double now)
+    {
+        if (Interactive is not { } p)
+        {
+            return double.PositiveInfinity;
+        }
+
+        return p.IsAnimating ? now + 16 : p.NextCaretBlinkTime(now);
+    }
+
+    /// <summary>Picks up changes made to the page outside input handling (a timer callback that edits the DOM).</summary>
+    internal void Sync()
+    {
+        if (Interactive is not null)
+        {
+            Apply(InputOutcome.None);
+        }
+    }
+
     internal double Now => _now;
 
     /// <summary>Makes sure the page exists at this size, creating it again when the size or scale changed.</summary>
@@ -168,6 +204,8 @@ internal sealed class PageScreen
         }
 
         Creations++;
+        _changed = true;
+        _generation = Interactive?.Generation ?? -1;
         Draw = new PageDraw(_html is not null ? _list.Current : Live!.Display.Current, _options.Images);
         if (_options.Setup is { } setup)
         {
@@ -223,6 +261,19 @@ internal sealed class PageScreen
     private void Apply(InputOutcome outcome)
     {
         var page = Interactive!;
+        // A listener that edits the page (SetTextContent and the like) lays it out again inside the dispatch; the generation shows it
+        // even when the input's own outcome does not.
+        if (page.Generation != _generation)
+        {
+            _generation = page.Generation;
+            outcome |= InputOutcome.Relaid;
+        }
+
+        if (outcome != InputOutcome.None)
+        {
+            _changed = true;
+        }
+
         if ((outcome & (InputOutcome.Relaid | InputOutcome.EditChanged)) != 0)
         {
             page.Repaint(_painter, _list, _paint);
@@ -258,7 +309,7 @@ internal sealed class PageScreen
             }
 
             // A text field's text is what was typed into it, not its (empty) content.
-            return n.LocalName is "input" or "textarea" ? p.GetValue(n) : n.TextContent ?? "";
+            return n.LocalName is "input" or "textarea" ? p.GetValue(n) : p.GetTextContent(n);
         }
 
         return null;
@@ -401,5 +452,28 @@ internal sealed class PageScreen
 
         Apply(p.InsertText(text, _now));
         return true;
+    }
+
+    /// <summary>Starts or updates an input-method preedit in the focused text field. True when one had focus.</summary>
+    internal bool Compose(string preedit, int cursorStart, int cursorEnd)
+    {
+        if (Interactive is not { } p || p.FocusedElement.IsNull)
+        {
+            return false;
+        }
+
+        Apply(string.IsNullOrEmpty(preedit) ? p.CompositionEnd("", _now) : p.CompositionUpdate(preedit, cursorStart, -1, -1, _now));
+        return true;
+    }
+
+    /// <summary>The caret of the focused text field in device pixels (x, y, width, height), or null when no text field has focus.</summary>
+    internal (int X, int Y, int W, int H)? TextCaretArea()
+    {
+        if (Interactive is not { } p || p.FocusedElement.IsNull || !p.TryGetCaretRect(out var r))
+        {
+            return null;
+        }
+
+        return ((int)(r.X * _scale), (int)(r.Y * _scale), Math.Max(1, (int)(r.Width * _scale)), Math.Max(1, (int)(r.Height * _scale)));
     }
 }
