@@ -8,21 +8,8 @@ namespace OneApp.Cli;
 /// <summary>Where a running app listens, as its discovery file says.</summary>
 internal sealed record AppEndpoint(int Pid, string Address, string? Token, string? InfoFile)
 {
-    /// <summary>The private folder the listener writes sockets and discovery files to (the same name the app side uses).</summary>
-    public static string PrivateDirectory()
-    {
-        var dir = Path.Combine(Path.GetTempPath(), "oneapp-harness-" + Environment.UserName);
-        if (OperatingSystem.IsWindows())
-        {
-            Directory.CreateDirectory(dir);
-        }
-        else
-        {
-            Directory.CreateDirectory(dir, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-        }
-
-        return dir;
-    }
+    /// <summary>The private folder the listener writes sockets and discovery files to (chosen by the same code as the app side).</summary>
+    public static string PrivateDirectory() => OneApp.Harness.HarnessDirectory.Resolve();
 
     public static AppEndpoint ReadInfo(string file)
     {
@@ -39,7 +26,7 @@ internal sealed record AppEndpoint(int Pid, string Address, string? Token, strin
     public static List<AppEndpoint> Running()
     {
         var found = new List<AppEndpoint>();
-        foreach (var file in Directory.GetFiles(PrivateDirectory(), "*.json"))
+        foreach (var file in OneApp.Harness.HarnessDirectory.Existing().Where(Directory.Exists).SelectMany(d => Directory.GetFiles(d, "*.json")))
         {
             try
             {

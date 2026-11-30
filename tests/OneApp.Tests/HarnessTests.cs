@@ -11,7 +11,7 @@ namespace OneApp.Tests;
 /// <summary>Drives the Hello sample over MCP on a real socket, with the app loop on the test thread as in a running app.</summary>
 public sealed class HarnessTests : IDisposable
 {
-    private readonly string _dir = Path.Combine(Path.GetTempPath(), "oneapp-harness-test-" + Guid.NewGuid().ToString("N"));
+    private readonly string _dir = Path.Combine(OneApp.Harness.HarnessDirectory.Resolve(), "t" + Guid.NewGuid().ToString("N")[..8]);
     private readonly HelloApp _hello = new();
 
     public HarnessTests() => Directory.CreateDirectory(_dir);
@@ -343,7 +343,7 @@ public sealed class HarnessTests : IDisposable
         var address = host.HarnessAddress!;
         Assert.StartsWith("tcp:127.0.0.1:", address);
         // The token is in the discovery file next to the listener; a client without it is dropped before MCP starts.
-        var info = Directory.GetFiles(Path.Combine(Path.GetTempPath(), "oneapp-harness-" + Environment.UserName), Environment.ProcessId + ".json").Single();
+        var info = Directory.GetFiles(OneApp.Harness.HarnessDirectory.Resolve(), Environment.ProcessId + ".json").Single();
         var token = JsonDocument.Parse(File.ReadAllText(info)).RootElement.GetProperty("token").GetString();
         Assert.Equal(48, token!.Length);
 

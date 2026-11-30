@@ -82,26 +82,8 @@ internal sealed class HarnessListener : IDisposable
     /// <summary>The token a TCP client sends as its first line; null for a Unix socket.</summary>
     public string? Token => _token is null ? null : Encoding.UTF8.GetString(_token);
 
-    /// <summary>The private folder for sockets and discovery files: <c>oneapp-harness-USER</c> under the temp path, mode 0700.</summary>
-    public static string PrivateDirectory()
-    {
-        var dir = Path.Combine(Path.GetTempPath(), "oneapp-harness-" + Environment.UserName);
-        if (OperatingSystem.IsWindows())
-        {
-            Directory.CreateDirectory(dir);
-            return dir;
-        }
-
-        // Anyone can create a folder with this name in a shared temp folder first, so a folder that is not ours alone is refused.
-        Directory.CreateDirectory(dir, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-        var mode = File.GetUnixFileMode(dir);
-        if ((mode & ~(UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute)) != 0)
-        {
-            throw new IOException($"'{dir}' is readable by others; remove it so the harness can make a private one.");
-        }
-
-        return dir;
-    }
+    /// <summary>The private folder for sockets and discovery files: <c>oneapp-harness-USER</c>, mode 0700, in a place where a socket path fits (see <c>docs/harness.md</c>).</summary>
+    public static string PrivateDirectory() => HarnessDirectory.Resolve();
 
     /// <summary>Starts listening. <paramref name="spec"/> is <c>unix:PATH</c>, <c>unix:auto</c> or <c>tcp:PORT</c> (loopback, port 0 picks one).</summary>
     public void Start(string spec, string? infoPath)
@@ -132,6 +114,7 @@ internal sealed class HarnessListener : IDisposable
         }
 
         _socketPath = Path.GetFullPath(path);
+        HarnessDirectory.CheckSocketPath(_socketPath);
         if (File.Exists(_socketPath))
         {
             File.Delete(_socketPath);
