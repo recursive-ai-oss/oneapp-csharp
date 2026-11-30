@@ -10,27 +10,9 @@ using OneRender.Tree;
 //   Hello --self-check         headless: click, type, check the text, exit non-zero on a wrong answer (no GPU or display needed)
 //   Hello --run-for <seconds>  run as a window for a while, then print how many loop turns and presented frames there were
 //   Hello --drive <dir>        drive the window with synthetic input and save captures of the window, the GPU path and the rasterizer to <dir>
-var count = 0;
-
-void Wire(InteractivePage page)
-{
-    var counter = page.FindElement("counter");
-    page.SetTextContent(counter, $"Clicked {count} times");
-    page.Events.AddEventListener(EventTarget.Of(page.FindElement("count")), "click", _ =>
-    {
-        count++;
-        page.SetTextContent(counter, $"Clicked {count} times");
-    });
-    page.Events.AddEventListener(EventTarget.Of(page.FindElement("name")), "input", _ =>
-        page.SetTextContent(page.FindElement("echo"), "Hello, " + page.GetValue(page.FindElement("name")) + "!"));
-}
-
-string html;
-using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("Page.html")!)
-using (var reader = new StreamReader(stream))
-{
-    html = reader.ReadToEnd();
-}
+var hello = new HelloApp();
+var html = HelloApp.LoadHtml();
+void Wire(InteractivePage page) => hello.Wire(page);
 
 var options = new AppOptions(html) { Title = "Hello", Width = 800, Height = 560, Setup = Wire };
 

@@ -51,4 +51,12 @@ public sealed class AppOptions
     /// be resized in place. Register DOM listeners and set control values here so they survive.
     /// </summary>
     public Action<InteractivePage>? Setup { get; init; }
+
+    /// <summary>
+    /// Where a development build listens for tools and agents driving the app over MCP (see <c>docs/harness.md</c>): <c>unix:PATH</c>,
+    /// <c>unix:auto</c> (a socket in a private per-user folder), or <c>tcp:PORT</c> (loopback only, with a token; port 0 picks one).
+    /// Null reads the <c>ONEAPP_HARNESS</c> environment variable, and with neither set nothing listens. Release builds ignore the setting and
+    /// never listen.
+    /// </summary>
+    public string? Harness { get; init; }
 }

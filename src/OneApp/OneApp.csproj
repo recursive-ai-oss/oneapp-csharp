@@ -16,6 +16,8 @@
 
   <ItemGroup>
     <PackageReference Include="RecursiveAI.OneHtml" />
+    <PackageReference Include="RecursiveAI.OneHtml.Accessibility" />
+    <PackageReference Include="RecursiveAI.OneModelContext" />
     <PackageReference Include="RecursiveAI.OneRender" />
     <PackageReference Include="RecursiveAI.OneRender.Image" />
     <PackageReference Include="RecursiveAI.OneFont" />
@@ -24,6 +26,15 @@
     <PackageReference Include="RecursiveAI.OneGpu.Backends" />
     <!-- Compiles Drawing/Pages/Shaders/*.hlsl during the build and generates the C# bindings. -->
     <PackageReference Include="RecursiveAI.OneShader.Build" PrivateAssets="all" />
+  </ItemGroup>
+
+  <!-- The harness (a local MCP listener that tests and tools drive the app through) is part of development builds only: a Release
+       build does not compile it, so a shipped app has no listener to turn on. -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Debug'">
+    <DefineConstants>$(DefineConstants);ONEAPP_HARNESS</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(Configuration)' != 'Debug'">
+    <Compile Remove="Harness/**" />
   </ItemGroup>
 
   <ItemGroup>

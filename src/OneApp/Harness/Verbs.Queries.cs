@@ -1,0 +1,284 @@
+using System.Text.Json;
+using RecursiveAI.OneHtml.Accessibility;
+using RecursiveAI.OneHtml.Css;
+using RecursiveAI.OneHtml;
+
+namespace OneApp.Harness;
+
+internal sealed partial class Verbs
+{
+    private Verb Query => new("query",
+        "Finds elements by CSS selector. Returns the match count and, for the first 'limit' matches, tag, id, classes, text (a text control's value), attributes, bounds (CSS px), visible, hittable, focused, hovered, active, disabled, value and checked.",
+        Schema(Props(SelectorProp, Prop("limit", "integer", "Most matches to describe (default 20, at most 200).", ",\"minimum\":0,\"maximum\":200")), "\"selector\""),
+        false,
+        a =>
+        {
+            var selector = a.RequiredString("selector");
+            var limit = a.Int("limit", 0, 200) ?? 20;
+            var all = FindAll(selector);
+            using var o = new JsonOut();
+            var w = o.Writer;
+            w.WriteStartObject();
+            w.WriteNumber("count", all.Count);
+            w.WriteStartArray("matches");
+            for (var i = 0; i < all.Count && i < limit; i++)
+            {
+                WriteElement(w, all[i], full: true);
+            }
+
+            w.WriteEndArray();
+            w.WriteEndObject();
+            return new VerbResult(o.Finish());
+        });
+
+    private Verb PageText => new("page_text",
+        "The text of the page (or of the first element matching 'selector') as a person reads it: text controls give their value, whitespace is collapsed.",
+        Schema(SelectorProp),
+        false,
+        a =>
+        {
+            var selector = a.String("selector");
+            var root = selector is null ? Page.Page.Document.Root.QuerySelector("body") : Find(selector, 0, out _);
+            using var o = new JsonOut();
+            o.Writer.WriteStartObject();
+            o.Writer.WriteString("text", root.IsNull ? string.Empty : TextOf(root));
+            o.Writer.WriteEndObject();
+            return new VerbResult(o.Finish());
+        });
+
+    private Verb Windows => new("windows",
+        "The app's windows: id, title, size in window pixels, scale, focus and state.",
+        Schema(string.Empty),
+        false,
+        a =>
+        {
+            using var o = new JsonOut();
+            var w = o.Writer;
+            w.WriteStartObject();
+            w.WriteString("backend", _host.Platform.Backend.ToString());
+            w.WriteStartArray("windows");
+            foreach (var win in _host.Platform.Windows)
+            {
+                WriteWindow(w, win);
+            }
+
+            w.WriteEndArray();
+            w.WriteEndObject();
+            return new VerbResult(o.Finish());
+        });
+
+    private static void WriteWindow(Utf8JsonWriter w, OnePlatform.Window win)
+    {
+        w.WriteStartObject();
+        w.WriteNumber("id", win.Id);
+        w.WriteString("title", win.Title);
+        w.WriteNumber("width", win.Width);
+        w.WriteNumber("height", win.Height);
+        w.WriteNumber("scale", win.Scale);
+        w.WriteBoolean("focused", win.IsFocused);
+        w.WriteBoolean("minimized", win.IsMinimized);
+        w.WriteBoolean("maximized", win.IsMaximized);
+        w.WriteBoolean("fullscreen", win.IsFullscreen);
+        w.WriteBoolean("closed", win.IsClosed);
+        w.WriteEndObject();
+    }
+
+    private Verb Status => new("status",
+        "How the app is doing: process id, backend, whether a GPU is used, frames presented, how often the page was laid out again, whether an animation runs, the viewport and the focused element. Two calls with no input between them show whether the app draws while idle.",
+        Schema(string.Empty),
+        false,
+        a =>
+        {
+            var page = Page;
+            using var o = new JsonOut();
+            var w = o.Writer;
+            w.WriteStartObject();
+            w.WriteNumber("pid", Environment.ProcessId);
+            w.WriteString("backend", _host.Platform.Backend.ToString());
+            w.WriteBoolean("gpu", _host.GpuUnavailable is null);
+            if (_host.GpuUnavailable is not null)
+            {
+                w.WriteString("gpuUnavailable", _host.GpuUnavailable);
+            }
+
+            w.WriteNumber("presentedFrames", _host.PresentedFrames);
+            w.WriteNumber("pageCreations", _host.PageCreations);
+            w.WriteBoolean("animating", page.IsAnimating);
+            w.WriteStartObject("viewport");
+            w.WriteNumber("width", ViewportWidth);
+            w.WriteNumber("height", ViewportHeight);
+            w.WriteNumber("scale", Scale);
+            w.WriteEndObject();
+            w.WritePropertyName("focused");
+            if (page.FocusedElement.IsNull)
+            {
+                w.WriteNullValue();
+            }
+            else
+            {
+                WriteElement(w, page.FocusedElement, full: false);
+            }
+
+            w.WriteEndObject();
+            return new VerbResult(o.Finish());
+        });
+
+    private Verb Accessibility => new("a11y",
+        "The accessibility tree of the page (OneHtml's, from WAI-ARIA, HTML-AAM and AccName): roles, names, descriptions and states, nested. Ignored nodes are left out unless 'includeIgnored'. 'focused' marks the element that has focus; 'tabbable' the ones Tab reaches.",
+        Schema(Props(
+            "\"selector\":{\"type\":\"string\",\"description\":\"Start at the first element matching this selector (default the document).\"}",
+            Prop("includeIgnored", "boolean", "Also list nodes the tree marks as ignored."),
+            Prop("maxDepth", "integer", "Deepest level to list (default 64).", ",\"minimum\":1,\"maximum\":256"))),
+        false,
+        a =>
+        {
+            var selector = a.String("selector");
+            var includeIgnored = a.Bool("includeIgnored") ?? false;
+            var maxDepth = a.Int("maxDepth", 1, 256) ?? 64;
+            var page = Page;
+            var doc = page.Page.Document;
+            var tree = AccessibilityTree.Build(doc, DocumentStyles.Create(doc));
+            var start = tree.Root;
+            if (selector is not null)
+            {
+                start = tree.Find(Find(selector, 0, out _)) ?? throw new HarnessException("no_match", $"'{selector}' has no node in the accessibility tree.");
+            }
+
+            using var o = new JsonOut();
+            WriteAx(o.Writer, start, page.FocusedElement, includeIgnored, 0, maxDepth);
+            return new VerbResult(o.Finish());
+        });
+
+    // An ignored node is not shown itself, but what is under it still is, in its place.
+    private static void WriteAx(Utf8JsonWriter w, AxNode node, Node focused, bool includeIgnored, int depth, int maxDepth)
+    {
+        if (node.IsIgnored && !includeIgnored)
+        {
+            foreach (var child in node.Children)
+            {
+                WriteAx(w, child, focused, includeIgnored, depth, maxDepth);
+            }
+
+            return;
+        }
+
+        w.WriteStartObject();
+        w.WriteString("role", node.Kind == AxNodeKind.Text ? "text" : node.Role);
+        w.WriteString("name", node.Name.Value);
+        if (!node.Description.IsEmpty)
+        {
+            w.WriteString("description", node.Description.Value);
+        }
+
+        if (node.Kind == AxNodeKind.Element)
+        {
+            w.WriteString("element", Describe(node.DomNode));
+            if (node.IsIgnored)
+            {
+                w.WriteBoolean("ignored", true);
+            }
+
+            if (node.DomNode == focused)
+            {
+                w.WriteBoolean("focused", true);
+            }
+
+            if (node.Focus.IsTabbable)
+            {
+                w.WriteBoolean("tabbable", true);
+            }
+            else if (node.Focus.IsFocusable)
+            {
+                w.WriteBoolean("focusable", true);
+            }
+
+            WriteAxStates(w, node.States);
+        }
+
+        if (depth + 1 < maxDepth && node.Children.Count > 0)
+        {
+            w.WriteStartArray("children");
+            foreach (var child in node.Children)
+            {
+                WriteAx(w, child, focused, includeIgnored, depth + 1, maxDepth);
+            }
+
+            w.WriteEndArray();
+        }
+
+        w.WriteEndObject();
+    }
+
+    private static void WriteAxStates(Utf8JsonWriter w, AxStates s)
+    {
+        if (s.Disabled)
+        {
+            w.WriteBoolean("disabled", true);
+        }
+
+        if (s.Required)
+        {
+            w.WriteBoolean("required", true);
+        }
+
+        if (s.ReadOnly)
+        {
+            w.WriteBoolean("readOnly", true);
+        }
+
+        if (s.Busy)
+        {
+            w.WriteBoolean("busy", true);
+        }
+
+        if (s.Modal)
+        {
+            w.WriteBoolean("modal", true);
+        }
+
+        if (s.Expanded is { } e)
+        {
+            w.WriteBoolean("expanded", e);
+        }
+
+        if (s.Selected is { } sel)
+        {
+            w.WriteBoolean("selected", sel);
+        }
+
+        if (s.Checked is { } c)
+        {
+            w.WriteString("checked", c.ToString().ToLowerInvariant());
+        }
+
+        if (s.Pressed is { } p)
+        {
+            w.WriteString("pressed", p.ToString().ToLowerInvariant());
+        }
+
+        if (s.Level is { } level)
+        {
+            w.WriteNumber("level", level);
+        }
+
+        if (s.Invalid is { } invalid)
+        {
+            w.WriteString("invalid", invalid);
+        }
+
+        if (s.Value is { } value)
+        {
+            w.WriteString("value", value);
+        }
+
+        if (s.ValueText is { } text)
+        {
+            w.WriteString("valueText", text);
+        }
+
+        if (s.ValueNow is { } now)
+        {
+            w.WriteNumber("valueNow", now);
+        }
+    }
+}

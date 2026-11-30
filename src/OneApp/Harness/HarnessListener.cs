@@ -1,0 +1,415 @@
+using System.Collections.Concurrent;
+using System.Globalization;
+using System.Net;
+using System.Net.Sockets;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using RecursiveAI.OneModelContext;
+using RecursiveAI.OneModelContext.JsonRpc;
+using RecursiveAI.OneModelContext.Protocol;
+
+namespace OneApp.Harness;
+
+/// <summary>One verb: its MCP tool definition and what it does. <see cref="Run"/> is called on the UI thread.</summary>
+internal sealed record Verb(string Name, string Description, string InputSchema, bool ChangesState, Func<HarnessArgs, VerbResult> Run)
+{
+    private HashSet<string>? _allowed;
+
+    public HashSet<string> AllowedArguments
+    {
+        get
+        {
+            if (_allowed is null)
+            {
+                using var doc = JsonDocument.Parse(InputSchema);
+                _allowed = [];
+                foreach (var p in doc.RootElement.GetProperty("properties").EnumerateObject())
+                {
+                    _allowed.Add(p.Name);
+                }
+            }
+
+            return _allowed;
+        }
+    }
+}
+
+/// <summary>
+/// The listener of a development build: a local socket that speaks MCP (newline-delimited JSON-RPC, the protocol's stdio framing) with one
+/// tool per verb. Connections are read on background threads; every verb runs on the thread that calls <see cref="Pump"/>, the app's UI
+/// thread, so the page never sees a second thread.
+/// </summary>
+internal sealed class HarnessListener : IDisposable
+{
+    /// <summary>The longest request line accepted, in bytes.</summary>
+    public const int MaxLineBytes = 1024 * 1024;
+
+    private const int TokenLineMaxBytes = 256;
+    private const int HandshakeSeconds = 5;
+
+    private readonly Dictionary<string, Verb> _verbs;
+    private readonly ContextServer _server;
+    private readonly ConcurrentQueue<Pending> _queue = new();
+    private readonly List<Socket> _clients = [];
+    private readonly CancellationTokenSource _stop = new();
+    private readonly byte[]? _token;
+    private Socket? _listener;
+    private Thread? _acceptor;
+    private string? _socketPath;
+    private string? _infoPath;
+
+    public HarnessListener(IReadOnlyList<Verb> verbs, string instructions, string? token)
+    {
+        _token = token is null ? null : Encoding.UTF8.GetBytes(token);
+        _verbs = verbs.ToDictionary(v => v.Name, StringComparer.Ordinal);
+        var options = new ContextServerOptions { ReaderOptions = new JsonRpcReaderOptions { MaxMessageBytes = MaxLineBytes } };
+        _server = new ContextServer("oneapp", "0.1.0", options) { Instructions = instructions };
+        foreach (var verb in verbs)
+        {
+            var schema = JsonDocument.Parse(verb.InputSchema).RootElement.Clone();
+            var definition = new ToolDefinition(verb.Name, verb.Description, schema) { Annotations = new ToolAnnotations { ReadOnlyHint = !verb.ChangesState } };
+            var name = verb.Name;
+            _server.Tools.Add(definition, (arguments, _) => CallAsync(name, arguments));
+        }
+    }
+
+    /// <summary>What a client dials: <c>unix:PATH</c> or <c>tcp:127.0.0.1:PORT</c>.</summary>
+    public string? Address { get; private set; }
+
+    /// <summary>The token a TCP client sends as its first line; null for a Unix socket.</summary>
+    public string? Token => _token is null ? null : Encoding.UTF8.GetString(_token);
+
+    /// <summary>The private folder for sockets and discovery files: <c>oneapp-harness-USER</c> under the temp path, mode 0700.</summary>
+    public static string PrivateDirectory()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "oneapp-harness-" + Environment.UserName);
+        if (OperatingSystem.IsWindows())
+        {
+            Directory.CreateDirectory(dir);
+            return dir;
+        }
+
+        // Anyone can create a folder with this name in a shared temp folder first, so a folder that is not ours alone is refused.
+        Directory.CreateDirectory(dir, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        var mode = File.GetUnixFileMode(dir);
+        if ((mode & ~(UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute)) != 0)
+        {
+            throw new IOException($"'{dir}' is readable by others; remove it so the harness can make a private one.");
+        }
+
+        return dir;
+    }
+
+    /// <summary>Starts listening. <paramref name="spec"/> is <c>unix:PATH</c>, <c>unix:auto</c> or <c>tcp:PORT</c> (loopback, port 0 picks one).</summary>
+    public void Start(string spec, string? infoPath)
+    {
+        if (spec.StartsWith("tcp:", StringComparison.Ordinal))
+        {
+            StartTcp(spec);
+        }
+        else if (spec.StartsWith("unix:", StringComparison.Ordinal))
+        {
+            StartUnix(spec[5..]);
+        }
+        else
+        {
+            throw new IOException($"'{spec}' is not unix:PATH, unix:auto or tcp:PORT.");
+        }
+
+        _acceptor = new Thread(AcceptLoop) { IsBackground = true, Name = "oneapp-harness-accept" };
+        _acceptor.Start();
+        WriteInfo(infoPath);
+    }
+
+    private void StartUnix(string path)
+    {
+        if (path == "auto" || path.Length == 0)
+        {
+            path = Path.Combine(PrivateDirectory(), Environment.ProcessId.ToString(CultureInfo.InvariantCulture) + ".sock");
+        }
+
+        _socketPath = Path.GetFullPath(path);
+        if (File.Exists(_socketPath))
+        {
+            File.Delete(_socketPath);
+        }
+
+        try
+        {
+            _listener = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
+            _listener.Bind(new UnixDomainSocketEndPoint(_socketPath));
+            if (!OperatingSystem.IsWindows())
+            {
+                File.SetUnixFileMode(_socketPath, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+            }
+
+            _listener.Listen(8);
+        }
+        catch (SocketException ex)
+        {
+            throw new IOException($"Cannot listen on {_socketPath}: {ex.Message}", ex);
+        }
+
+        Address = "unix:" + _socketPath;
+    }
+
+    private void StartTcp(string spec)
+    {
+        if (!int.TryParse(spec.AsSpan(4), NumberStyles.None, CultureInfo.InvariantCulture, out var port) || port > 65535)
+        {
+            throw new IOException($"'{spec}' is not tcp:PORT (0 to 65535).");
+        }
+
+        if (_token is null)
+        {
+            throw new InvalidOperationException("A TCP listener needs a token.");
+        }
+
+        try
+        {
+            // Loopback only: nothing off this machine can reach the listener, and the token keeps other local users out.
+            _listener = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
+            _listener.Bind(new IPEndPoint(IPAddress.Loopback, port));
+            _listener.Listen(8);
+        }
+        catch (SocketException ex)
+        {
+            throw new IOException($"Cannot listen on {spec}: {ex.Message}", ex);
+        }
+
+        Address = "tcp:127.0.0.1:" + ((IPEndPoint)_listener.LocalEndPoint!).Port.ToString(CultureInfo.InvariantCulture);
+    }
+
+    // Tells a launcher or tool where to dial: the address, the token, the process id. The file is readable by this user only.
+    private void WriteInfo(string? infoPath)
+    {
+        infoPath ??= Path.Combine(PrivateDirectory(), Environment.ProcessId.ToString(CultureInfo.InvariantCulture) + ".json");
+        using var o = new JsonOut();
+        var w = o.Writer;
+        w.WriteStartObject();
+        w.WriteNumber("pid", Environment.ProcessId);
+        w.WriteString("address", Address);
+        if (Token is not null)
+        {
+            w.WriteString("token", Token);
+        }
+
+        w.WriteEndObject();
+        var text = o.Finish();
+        var temp = infoPath + ".tmp";
+        File.WriteAllText(temp, text);
+        if (!OperatingSystem.IsWindows())
+        {
+            File.SetUnixFileMode(temp, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+        }
+
+        File.Move(temp, infoPath, overwrite: true);
+        _infoPath = infoPath;
+    }
+
+    private void AcceptLoop()
+    {
+        while (!_stop.IsCancellationRequested)
+        {
+            Socket client;
+            try
+            {
+                // Closing a listening socket does not wake a blocked Accept everywhere, so wait in short slices and look at _stop.
+                if (!_listener!.Poll(100_000, SelectMode.SelectRead))
+                {
+                    continue;
+                }
+
+                client = _listener.Accept();
+            }
+            catch (Exception ex) when (ex is SocketException or ObjectDisposedException)
+            {
+                return;
+            }
+
+            lock (_clients)
+            {
+                _clients.Add(client);
+            }
+
+            _ = Task.Run(() => ServeAsync(client));
+        }
+    }
+
+    private async Task ServeAsync(Socket client)
+    {
+        try
+        {
+            await using var stream = new NetworkStream(client, ownsSocket: false);
+            if (_token is not null && !await CheckTokenAsync(stream).ConfigureAwait(false))
+            {
+                return;
+            }
+
+            await _server.RunAsync(ContextTransport.Stream(stream, MaxLineBytes), _stop.Token).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is IOException or SocketException or ObjectDisposedException or OperationCanceledException)
+        {
+            // The client went away, or the listener is stopping.
+        }
+        finally
+        {
+            lock (_clients)
+            {
+                _clients.Remove(client);
+            }
+
+            client.Dispose();
+        }
+    }
+
+    // The first line of a TCP connection is the token. Bytes are read one at a time up to a small bound and compared in constant time.
+    private async Task<bool> CheckTokenAsync(Stream stream)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
+        timeout.CancelAfter(TimeSpan.FromSeconds(HandshakeSeconds));
+        var line = new byte[TokenLineMaxBytes];
+        var count = 0;
+        var one = new byte[1];
+        try
+        {
+            while (count < line.Length)
+            {
+                if (await stream.ReadAsync(one, timeout.Token).ConfigureAwait(false) == 0)
+                {
+                    return false;
+                }
+
+                if (one[0] == (byte)'\n')
+                {
+                    break;
+                }
+
+                line[count++] = one[0];
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            return false;
+        }
+
+        if (count > 0 && line[count - 1] == (byte)'\r')
+        {
+            count--;
+        }
+
+        return count == _token!.Length && CryptographicOperations.FixedTimeEquals(line.AsSpan(0, count), _token);
+    }
+
+    private ValueTask<CallToolResult> CallAsync(string name, JsonElement arguments)
+    {
+        var request = new Pending(_verbs[name], arguments.ValueKind == JsonValueKind.Object ? arguments.Clone() : default);
+        _queue.Enqueue(request);
+        return new ValueTask<CallToolResult>(request.Done.Task);
+    }
+
+    /// <summary>Runs the verbs that have arrived, on the calling thread. Returns how many ran.</summary>
+    public int Pump()
+    {
+        var count = 0;
+        while (_queue.TryDequeue(out var request))
+        {
+            request.Done.SetResult(Execute(request));
+            count++;
+        }
+
+        return count;
+    }
+
+    private static CallToolResult Execute(Pending request)
+    {
+        try
+        {
+            var args = new HarnessArgs(request.Verb.Name, request.Arguments, request.Verb.AllowedArguments);
+            var result = request.Verb.Run(args);
+            List<ContentBlock> content = [TextContent.Of(result.Json)];
+            if (result.Png is { Length: > 0 } png)
+            {
+                // The server drops an image over its inline limit and says so in a text block.
+                content.Add(new ImageContent { Data = Convert.ToBase64String(png), MimeType = "image/png" });
+            }
+
+            return new CallToolResult { Content = content };
+        }
+        catch (HarnessException ex)
+        {
+            return Failure(ex.Code, ex.Message);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            // A bug in a verb or in the app's own code it ran: the caller needs to read what broke, and the app goes on.
+            return Failure("internal_error", ex.GetType().Name + ": " + ex.Message);
+        }
+    }
+
+    private static CallToolResult Failure(string code, string message)
+    {
+        using var o = new JsonOut();
+        o.Writer.WriteStartObject();
+        o.Writer.WriteStartObject("error");
+        o.Writer.WriteString("code", code);
+        o.Writer.WriteString("message", message);
+        o.Writer.WriteEndObject();
+        o.Writer.WriteEndObject();
+        return new CallToolResult { IsError = true, Content = [TextContent.Of(o.Finish())] };
+    }
+
+    public void Dispose()
+    {
+        _stop.Cancel();
+        try
+        {
+            _listener?.Dispose();
+        }
+        catch (SocketException)
+        {
+            // Closing a listener that is already gone is fine.
+        }
+
+        lock (_clients)
+        {
+            foreach (var c in _clients)
+            {
+                c.Dispose();
+            }
+        }
+
+        while (_queue.TryDequeue(out var request))
+        {
+            request.Done.TrySetException(new ObjectDisposedException(nameof(HarnessListener)));
+        }
+
+        TryDelete(_socketPath);
+        TryDelete(_infoPath);
+    }
+
+    private static void TryDelete(string? path)
+    {
+        try
+        {
+            if (path is not null)
+            {
+                File.Delete(path);
+            }
+        }
+        catch (IOException)
+        {
+            // A leftover file only misleads discovery; the next run replaces it.
+        }
+    }
+
+    private sealed class Pending(Verb verb, JsonElement arguments)
+    {
+        public Verb Verb { get; } = verb;
+
+        public JsonElement Arguments { get; } = arguments;
+
+        public TaskCompletionSource<CallToolResult> Done { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    }
+}

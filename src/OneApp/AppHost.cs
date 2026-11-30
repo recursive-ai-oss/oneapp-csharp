@@ -17,7 +17,7 @@ namespace OneApp;
 /// All members must be called on the thread that created the host (the UI thread), except where stated. The page cannot be resized in place yet,
 /// so a size or scale change makes the page again and runs <see cref="AppOptions.Setup"/> again.
 /// </remarks>
-public sealed class AppHost : IDisposable
+public sealed partial class AppHost : IDisposable
 {
     // Window presents that hit a compositor which is not drawing the window are retried this often (milliseconds).
     private const int ThrottledRetryMilliseconds = 8;
@@ -41,7 +41,9 @@ public sealed class AppHost : IDisposable
 
     private AppHost(AppOptions options)
     {
-        _app = PlatformApp.Create(new PlatformOptions { Backend = options.Backend, DisplayName = options.DisplayName, EnableGamepadDevices = false });
+        var backend = options.Backend;
+        OverrideBackend(ref backend);
+        _app = PlatformApp.Create(new PlatformOptions { Backend = backend, DisplayName = options.DisplayName, EnableGamepadDevices = false });
         _ownsApp = true;
         try
         {
@@ -60,6 +62,7 @@ public sealed class AppHost : IDisposable
 
             _drawer = new PageDrawer(_device, options.Fonts);
             _screen = _drawer.CreateScreen(options.Html, options.Setup);
+            AttachHarness(options);
         }
         catch
         {
@@ -141,7 +144,9 @@ public sealed class AppHost : IDisposable
 
         EnsurePage();
         var wait = _drawPending ? (_throttled ? ThrottledRetryMilliseconds : 0) : Math.Min(maxWaitMilliseconds, WaitUntilPageNeedsAFrame());
+        LimitHarnessWait(ref wait);
         _app.PumpEvents(Math.Max(0, wait));
+        PumpHarness();
 
         var now = Now;
         EnsurePage();
@@ -197,6 +202,7 @@ public sealed class AppHost : IDisposable
     /// <summary>Closes the window and releases the GPU.</summary>
     public void Dispose()
     {
+        DetachHarness();
         _swapchain?.Dispose();
         _swapchain = null;
         _device?.WaitIdle();
@@ -208,6 +214,17 @@ public sealed class AppHost : IDisposable
             _app.Dispose();
         }
     }
+
+    // Hooks for the development harness (Harness/AppHost.Harness.cs). A Release build has no implementation, so the calls are removed.
+    static partial void OverrideBackend(ref PlatformBackendKind backend);
+
+    partial void AttachHarness(AppOptions options);
+
+    partial void LimitHarnessWait(ref int waitMilliseconds);
+
+    partial void PumpHarness();
+
+    partial void DetachHarness();
 
     private double Now => _clock.Elapsed.TotalMilliseconds;
 

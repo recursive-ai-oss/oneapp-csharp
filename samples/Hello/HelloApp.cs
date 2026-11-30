@@ -1,0 +1,31 @@
+using System.Reflection;
+using OneRender.Interaction;
+using OneRender.Tree;
+
+/// <summary>The Hello page's behaviour: the counter button and the echo line. Kept apart from Program so tests can run the same page.</summary>
+internal sealed class HelloApp
+{
+    private int _count;
+
+    /// <summary>The page's HTML, embedded in the assembly that compiled this file.</summary>
+    public static string LoadHtml()
+    {
+        using var stream = typeof(HelloApp).Assembly.GetManifestResourceStream("Page.html")!;
+        using var reader = new StreamReader(stream);
+        return reader.ReadToEnd();
+    }
+
+    /// <summary>Runs every time the page is made (the page is made again when the window is resized), so the count survives.</summary>
+    public void Wire(InteractivePage page)
+    {
+        var counter = page.FindElement("counter");
+        page.SetTextContent(counter, $"Clicked {_count} times");
+        page.Events.AddEventListener(EventTarget.Of(page.FindElement("count")), "click", _ =>
+        {
+            _count++;
+            page.SetTextContent(counter, $"Clicked {_count} times");
+        });
+        page.Events.AddEventListener(EventTarget.Of(page.FindElement("name")), "input", _ =>
+            page.SetTextContent(page.FindElement("echo"), "Hello, " + page.GetValue(page.FindElement("name")) + "!"));
+    }
+}

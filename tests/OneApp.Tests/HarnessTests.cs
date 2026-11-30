@@ -1,0 +1,267 @@
+#if ONEAPP_HARNESS
+using System.Net.Sockets;
+using System.Text.Json;
+using OneApp;
+using OnePlatform;
+using RecursiveAI.OneModelContext;
+using RecursiveAI.OneModelContext.Protocol;
+
+namespace OneApp.Tests;
+
+/// <summary>Drives the Hello sample over MCP on a real socket, with the app loop on the test thread as in a running app.</summary>
+public sealed class HarnessTests : IDisposable
+{
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), "oneapp-harness-test-" + Guid.NewGuid().ToString("N"));
+    private readonly HelloApp _hello = new();
+
+    public HarnessTests() => Directory.CreateDirectory(_dir);
+
+    public void Dispose() => Directory.Delete(_dir, recursive: true);
+
+    private AppHost Start(string? harness = null, string? html = null) =>
+        AppHost.Create(new AppOptions(html ?? HelloApp.LoadHtml())
+        {
+            Title = "Hello",
+            Width = 800,
+            Height = 560,
+            Backend = PlatformBackendKind.Headless,
+            UseGpu = false,
+            Setup = html is null ? _hello.Wire : null,
+            Harness = harness ?? "unix:" + Path.Combine(_dir, "app.sock"),
+        });
+
+    private static async Task<ContextClient> ConnectAsync(string address, string? token)
+    {
+        Socket socket;
+        if (address.StartsWith("unix:", StringComparison.Ordinal))
+        {
+            socket = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
+            await socket.ConnectAsync(new UnixDomainSocketEndPoint(address[5..]));
+        }
+        else
+        {
+            socket = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
+            var parts = address.Split(':');
+            await socket.ConnectAsync(System.Net.IPAddress.Parse(parts[1]), int.Parse(parts[2]));
+        }
+
+        var stream = new NetworkStream(socket, ownsSocket: true);
+        if (token is not null)
+        {
+            await stream.WriteAsync(System.Text.Encoding.UTF8.GetBytes(token + "\n"));
+        }
+
+        return await ContextClient.ConnectAsync(ContextTransport.Stream(stream));
+    }
+
+    // The app's loop runs here, on the test thread, while the client talks from another task.
+    private static T Drive<T>(AppHost host, string? token, Func<Session, Task<T>> script)
+    {
+        var task = Task.Run(async () =>
+        {
+            await using var client = await ConnectAsync(host.HarnessAddress!, token);
+            return await script(new Session(client));
+        });
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        while (!task.IsCompleted)
+        {
+            host.Step(5);
+            Assert.True(clock.Elapsed < TimeSpan.FromSeconds(60), "the script did not finish");
+        }
+
+        return task.GetAwaiter().GetResult();
+    }
+
+    private static T Finished<T>(Task<T> task) => task.GetAwaiter().GetResult();
+
+    private sealed class Session(ContextClient client)
+    {
+        public ContextClient Client { get; } = client;
+
+        public async Task<(bool IsError, JsonElement Json, bool HasImage)> Call(string verb, string args = "{}")
+        {
+            var result = await Client.CallToolAsync(verb, JsonDocument.Parse(args).RootElement);
+            var text = ((TextContent)result.Content[0]).Text;
+            return (result.IsError == true, JsonDocument.Parse(text).RootElement.Clone(), result.Content.Any(c => c is ImageContent));
+        }
+    }
+
+    [Fact]
+    public void HelloIsDrivenOverMcp()
+    {
+        using var host = Start();
+        var shots = Path.Combine(_dir, "hello.png");
+        Drive(host, null, async s =>
+        {
+            var tools = await s.Client.ListToolsAsync();
+            Assert.Contains(tools, t => t.Name == "click");
+            Assert.Contains(tools, t => t.Name == "a11y");
+
+            for (var i = 0; i < 3; i++)
+            {
+                var click = await s.Call("click", """{"selector":"#count"}""");
+                Assert.False(click.IsError);
+            }
+
+            Assert.Equal("Clicked 3 times", (await s.Call("page_text", """{"selector":"#counter"}""")).Json.GetProperty("text").GetString());
+
+            var type = await s.Call("type", """{"selector":"#name","text":"Ada"}""");
+            Assert.False(type.IsError, type.Json.ToString());
+            Assert.Equal("name", type.Json.GetProperty("focused").GetProperty("id").GetString());
+
+            var q = (await s.Call("query", """{"selector":"#name"}""")).Json;
+            Assert.Equal(1, q.GetProperty("count").GetInt32());
+            var m = q.GetProperty("matches")[0];
+            Assert.Equal("Ada", m.GetProperty("value").GetString());
+            Assert.True(m.GetProperty("focused").GetBoolean());
+            Assert.True(m.GetProperty("visible").GetBoolean());
+            Assert.Equal("Hello, Ada!", (await s.Call("page_text", """{"selector":"#echo"}""")).Json.GetProperty("text").GetString());
+
+            var waited = await s.Call("wait", """{"selector":"#echo","text":"Hello, Ada!","timeoutMs":2000}""");
+            Assert.False(waited.IsError);
+
+            var cap = await s.Call("capture", $$"""{"source":"raster","path":"{{shots.Replace("\\", "\\\\")}}"}""");
+            Assert.False(cap.IsError, cap.Json.ToString());
+            Assert.False(cap.HasImage);
+            Assert.Equal(800, cap.Json.GetProperty("width").GetInt32());
+            return 0;
+        });
+        Assert.True(new FileInfo(shots).Length > 1000);
+    }
+
+    [Fact]
+    public void PressTabMovesFocusAndShiftTabBack()
+    {
+        using var host = Start(html: "<input id=a><input id=b><button id=c>Go</button>");
+        Drive(host, null, async s =>
+        {
+            Assert.Equal("a", (await s.Call("press", """{"keys":"Tab"}""")).Json.GetProperty("focused").GetProperty("id").GetString());
+            Assert.Equal("b", (await s.Call("press", """{"keys":"Tab"}""")).Json.GetProperty("focused").GetProperty("id").GetString());
+            Assert.Equal("a", (await s.Call("press", """{"keys":"Shift+Tab"}""")).Json.GetProperty("focused").GetProperty("id").GetString());
+            return 0;
+        });
+    }
+
+    [Fact]
+    public void ErrorsNameTheCodeAndWhatWasExpected()
+    {
+        using var host = Start(html: "<button id=b style='position:absolute;left:10px;top:10px;width:80px;height:30px'>B</button><div style='position:absolute;left:0;top:0;width:200px;height:100px'></div><p id=gone style='display:none'>x</p>");
+        Drive(host, null, async s =>
+        {
+            var none = await s.Call("click", """{"selector":"#nope"}""");
+            Assert.True(none.IsError);
+            Assert.Equal("no_match", none.Json.GetProperty("error").GetProperty("code").GetString());
+
+            var cover = await s.Call("click", """{"selector":"#b"}""");
+            Assert.Equal("obscured", cover.Json.GetProperty("error").GetProperty("code").GetString());
+
+            var hidden = await s.Call("click", """{"selector":"#gone"}""");
+            Assert.Equal("not_visible", hidden.Json.GetProperty("error").GetProperty("code").GetString());
+
+            var bad = await s.Call("click", """{"selector":"#b","colour":1}""");
+            Assert.Equal("invalid_argument", bad.Json.GetProperty("error").GetProperty("code").GetString());
+            Assert.Contains("colour", bad.Json.GetProperty("error").GetProperty("message").GetString());
+
+            var badSel = await s.Call("query", """{"selector":"##"}""");
+            Assert.Equal("invalid_argument", badSel.Json.GetProperty("error").GetProperty("code").GetString());
+
+            var badKey = await s.Call("press", """{"keys":"Ctrl+Banana"}""");
+            Assert.Equal("invalid_argument", badKey.Json.GetProperty("error").GetProperty("code").GetString());
+
+            var nofocus = await s.Call("type", """{"text":"x"}""");
+            Assert.Equal("no_focus", nofocus.Json.GetProperty("error").GetProperty("code").GetString());
+
+            var timeout = await s.Call("wait", """{"selector":"#late","timeoutMs":100}""");
+            Assert.Equal("timeout", timeout.Json.GetProperty("error").GetProperty("code").GetString());
+            return 0;
+        });
+    }
+
+    [Fact]
+    public void WindowsResizeAndAccessibilityTree()
+    {
+        using var host = Start();
+        Drive(host, null, async s =>
+        {
+            var w = (await s.Call("windows")).Json.GetProperty("windows")[0];
+            Assert.Equal(800, w.GetProperty("width").GetInt32());
+            Assert.Equal("Hello", w.GetProperty("title").GetString());
+
+            var r = await s.Call("resize", """{"width":640,"height":480}""");
+            Assert.Equal(640, r.Json.GetProperty("width").GetInt32());
+            Assert.Equal(640, (await s.Call("status")).Json.GetProperty("viewport").GetProperty("width").GetInt32());
+
+            var tree = (await s.Call("a11y")).Json.ToString();
+            Assert.Contains("\"role\":\"button\"", tree);
+            Assert.Contains("\"name\":\"Count\"", tree);
+            Assert.Contains("\"role\":\"textbox\"", tree);
+            Assert.Contains("\"name\":\"Your name\"", tree);
+            return 0;
+        });
+    }
+
+    [Fact]
+    public void HoverShowsTheHoverStateAndWheelAndCaptureWork()
+    {
+        using var host = Start();
+        Drive(host, null, async s =>
+        {
+            await s.Call("hover", """{"selector":"#count"}""");
+            Assert.True((await s.Call("query", """{"selector":"#count"}""")).Json.GetProperty("matches")[0].GetProperty("hovered").GetBoolean());
+            var cap = await s.Call("capture", """{"source":"raster","selector":"#count"}""");
+            Assert.True(cap.HasImage);
+            Assert.InRange(cap.Json.GetProperty("width").GetInt32(), 30, 200);
+            var wheel = await s.Call("wheel", """{"selector":"#count","dy":2}""");
+            Assert.False(wheel.IsError);
+            var window = await s.Call("capture", """{"source":"window"}""");
+            Assert.True(window.IsError);
+            Assert.Equal("unavailable", window.Json.GetProperty("error").GetProperty("code").GetString());
+            return 0;
+        });
+    }
+
+    [Fact]
+    public void QuitEndsTheApp()
+    {
+        using var host = Start();
+        var closed = Drive(host, null, async s => (await s.Call("quit")).Json.GetProperty("quitting").GetBoolean());
+        Assert.True(closed);
+        host.Step(0);
+        Assert.True(host.IsClosed);
+    }
+
+    [Fact]
+    public void TcpNeedsTheToken()
+    {
+        using var host = Start("tcp:0");
+        var address = host.HarnessAddress!;
+        Assert.StartsWith("tcp:127.0.0.1:", address);
+        // The token is in the discovery file next to the listener; a client without it is dropped before MCP starts.
+        var info = Directory.GetFiles(Path.Combine(Path.GetTempPath(), "oneapp-harness-" + Environment.UserName), Environment.ProcessId + ".json").Single();
+        var token = JsonDocument.Parse(File.ReadAllText(info)).RootElement.GetProperty("token").GetString();
+        Assert.Equal(48, token!.Length);
+
+        var rejected = Task.Run(async () =>
+        {
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(8));
+            try
+            {
+                await using var client = await ConnectAsync(address, "wrong-token");
+                return false;
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                return true;
+            }
+        });
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        while (!rejected.IsCompleted && clock.Elapsed < TimeSpan.FromSeconds(30))
+        {
+            host.Step(5);
+        }
+
+        Assert.True(Finished(rejected), "a wrong token must not reach MCP");
+        Assert.True(Drive(host, token, async s => (await s.Call("status")).Json.GetProperty("pid").GetInt32() > 0));
+    }
+}
+#endif
