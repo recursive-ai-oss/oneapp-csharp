@@ -1,4 +1,4 @@
-using OneApp.Cocoa;
+using OnePlatform.Shell;
 
 namespace OneApp.Harness;
 
@@ -6,7 +6,7 @@ namespace OneApp.Harness;
 // the desktop has them (macOS today) and answer `unavailable` elsewhere.
 internal sealed partial class Verbs
 {
-    private MacShell NativeShell() =>
+    private MacDesktop NativeShell() =>
         OperatingSystem.IsMacOS() && _host.Shell.MacOrNull is { } mac
             ? mac
             : throw new HarnessException("unavailable", "This desktop has no native menu bar, file dialog or hotkey service driven by this verb.");
@@ -34,7 +34,7 @@ internal sealed partial class Verbs
             {
                 o.Writer.WritePropertyName("menus");
                 o.Writer.WriteRawValue(mac.DescribeMenuBar());
-                if (mac.DescribeTray() is { } tray)
+                if (mac.DescribeStatusItem() is { } tray)
                 {
                     o.Writer.WritePropertyName("tray");
                     o.Writer.WriteRawValue(tray);
@@ -52,10 +52,10 @@ internal sealed partial class Verbs
         {
             var mac = NativeShell();
             var action = a.Choice("action", "status", "cancel", "accept") ?? "status";
-            var open = mac.DialogOpen;
+            var open = mac.IsPanelOpen;
             if (action != "status")
             {
-                if (!mac.EndDialog(action == "accept"))
+                if (!mac.EndPanel(action == "accept"))
                 {
                     throw new HarnessException("no_match", "No file dialog is open.");
                 }
@@ -68,7 +68,7 @@ internal sealed partial class Verbs
             using var o = new JsonOut();
             o.Writer.WriteStartObject();
             o.Writer.WriteBoolean("open", open);
-            o.Writer.WriteBoolean("openNow", mac.DialogOpen);
+            o.Writer.WriteBoolean("openNow", mac.IsPanelOpen);
             o.Writer.WriteEndObject();
             return new VerbResult(o.Finish());
         });

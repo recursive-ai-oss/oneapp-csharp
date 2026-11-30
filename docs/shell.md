@@ -48,7 +48,7 @@ The session bus connection is made on first use. Its signals and replies reach t
 
 ## macOS
 
-The same `AppHost` runs on Apple silicon macOS: pages draw through OneGpu's Metal backend into Cocoa windows, and `OpenWindow`, overlays and `ShowMenu` use OnePlatform's Cocoa windows (see its desktop-windows notes). The desktop services map to AppKit and friends, written against Apple's documentation, and run on the main thread, which is the UI thread.
+The same `AppHost` runs on Apple silicon macOS: pages draw through OneGpu's Metal backend into Cocoa windows, and `OpenWindow`, overlays and `ShowMenu` use OnePlatform's Cocoa windows (see its desktop-windows notes). The desktop services map to AppKit and friends and run on the main thread, which is the UI thread. They are OnePlatform's `MacDesktop` (see its `macos-shell.md`); `AppShell` maps its own types onto it. `ShellUnavailableException` is OnePlatform's (`OnePlatform.Shell`).
 
 | You call | macOS API | Notes |
 |---|---|---|

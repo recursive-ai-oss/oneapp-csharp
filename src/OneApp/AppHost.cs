@@ -2,7 +2,6 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using OneApp.Rendering;
 using OnePlatform;
-using OneApp.Internal;
 using OnePlatform.DBus;
 using OnePlatform.Shell;
 using RecursiveAI.OneGpu;
@@ -191,8 +190,9 @@ public sealed partial class AppHost : IDisposable
     {
         var pending = new ConcurrentQueue<IReadOnlyList<string>>();
         AppHost? host = null;
-        var local = LocalSingleInstance.Acquire(options.AppId, arguments, a =>
+        var local = LocalSingleInstance.Acquire(options.AppId, arguments, request =>
         {
+            var a = request.Arguments;
             if (host is { } h)
             {
                 h.Post(() => h.HandleSecondLaunch(a, null));

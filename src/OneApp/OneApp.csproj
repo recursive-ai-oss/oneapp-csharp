@@ -4,8 +4,6 @@
     <Description>Runs HTML and CSS pages as desktop apps: a OneRender page drawn on the GPU in a window, redrawn only when something changes, with input from the window and headless captures.</Description>
     <PackageTags>desktop;app;html;css;gpu;vulkan;wayland;nativeaot;trimmable</PackageTags>
     <RootNamespace>OneApp</RootNamespace>
-    <!-- The macOS desktop services call the Objective-C runtime and Carbon through function pointers. -->
-    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <ImplicitUsings>enable</ImplicitUsings>
     <!-- Every backend gets its shader form: SPIR-V (Vulkan), MSL (Metal), WGSL (browser). -->
     <OneShaderTargets>SpirV;Msl;Wgsl</OneShaderTargets>

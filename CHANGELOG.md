@@ -5,6 +5,7 @@ All notable changes to this project are documented in this file. The format foll
 ## [Unreleased]
 
 ### Changed
+- The macOS desktop services moved to OnePlatform (`OnePlatform.Shell.MacDesktop`); `AppShell` drives them the way it drives the Linux ones, and OneApp itself has no native interop left. `ShellUnavailableException` is now OnePlatform's type (`OnePlatform.Shell`, a `PlatformException`): code that named `OneApp.ShellUnavailableException` needs `using OnePlatform.Shell;`. An app that imports both namespaces must qualify `MenuBarMenu`, which both define. Behaviour is unchanged.
 - `AppShell.ShowTrayAsync` returns `IDisposable` (the `TrayIcon` on Linux, also in `Tray`); `Shell.TrayHandle` holds it on every desktop.
 - `OneApp.Browser` speaks OneUI change-set protocol 2: inline SVG elements (`CreateElementNS`) and focus from code (`Focus`, applied after the commit; the events it raises are delivered after the commit has applied). Protocol 1 commits still apply; versions above 2 are refused.
 - The app loop blocks in the operating system and is woken by `PlatformApp.Wake` from `AppHost.Post`, bus replies and harness requests; the 50 ms poll and the harness listener's 100 ms accept poll are gone.

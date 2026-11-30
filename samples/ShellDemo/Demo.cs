@@ -3,6 +3,7 @@ using OneApp;
 using OnePlatform;
 using OnePlatform.DBus;
 using OnePlatform.Shell;
+using MenuBarMenu = OneApp.MenuBarMenu;
 using OneRender.Interaction;
 using OneRender.Tree;
 

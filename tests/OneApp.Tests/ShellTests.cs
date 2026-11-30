@@ -166,6 +166,7 @@ public sealed class ShellTests(ITestOutputHelper output)
     [Fact]
     public void ShellServicesReportAMissingBusAsATypedError()
     {
+        Assert.SkipWhen(OperatingSystem.IsMacOS(), "macOS uses no session bus; its service errors are ShellUnavailableException");
         // With no session bus the services say so instead of doing nothing. The address points nowhere so a developer's real session is never reached.
         var saved = Environment.GetEnvironmentVariable("DBUS_SESSION_BUS_ADDRESS");
         Environment.SetEnvironmentVariable("DBUS_SESSION_BUS_ADDRESS", "unix:path=/nonexistent/oneapp-test-bus");

@@ -1,4 +1,3 @@
-using OneApp.Cocoa;
 using OnePlatform.DBus;
 using OnePlatform.Shell;
 
@@ -113,7 +112,7 @@ public sealed class AppShell : IDisposable
     private readonly AppHost _host;
     private readonly Dictionary<string, Action> _notificationActions = new(StringComparer.Ordinal);
     private readonly Dictionary<string, Action> _hotkeys = new(StringComparer.Ordinal);
-    private MacShell? _mac;
+    private MacDesktop? _mac;
     private NotificationService? _notifications;
     private GlobalShortcutsSession? _shortcuts;
     private int _nextNotification;
@@ -132,7 +131,32 @@ public sealed class AppShell : IDisposable
 
     private static bool OnMac => OperatingSystem.IsMacOS();
 
-    private MacShell Mac => _mac ??= new MacShell(_host);
+    private MacDesktop Mac => _mac ??= CreateMac();
+
+    // AppKit's callbacks reach the app through Post, so notification answers and hotkey presses run on the UI thread like every callback here.
+    private MacDesktop CreateMac()
+    {
+        var mac = new MacDesktop(_host.Post);
+        mac.ActionInvoked += RunNotificationAction;
+        mac.Activated += RunHotkey;
+        return mac;
+    }
+
+    private void RunNotificationAction(string id, string action)
+    {
+        if (_notificationActions.TryGetValue(id + "\n" + action, out var click))
+        {
+            click();
+        }
+    }
+
+    private void RunHotkey(string id, ulong timestamp)
+    {
+        if (_hotkeys.TryGetValue(id, out var pressed))
+        {
+            pressed();
+        }
+    }
 
     /// <summary>Shows a notification.</summary>
     /// <param name="notification">What to show.</param>
@@ -145,13 +169,6 @@ public sealed class AppShell : IDisposable
         ArgumentNullException.ThrowIfNull(notification);
         return OnUi<int>(async () =>
         {
-            if (OnMac)
-            {
-                await Mac.NotifyAsync(notification, notification.Id ?? "n" + (++_nextNotification).ToString(System.Globalization.CultureInfo.InvariantCulture)).ConfigureAwait(false);
-                return 0;
-            }
-
-            var service = await EnsureNotificationsAsync().ConfigureAwait(false);
             var id = notification.Id ?? "n" + (++_nextNotification).ToString(System.Globalization.CultureInfo.InvariantCulture);
             var buttons = new List<NotificationButton>();
             foreach (var key in _notificationActions.Keys.Where(k => k.StartsWith(id + "\n", StringComparison.Ordinal)).ToArray())
@@ -171,7 +188,7 @@ public sealed class AppShell : IDisposable
                 _notificationActions[id + "\n" + action] = notification.Buttons[i].Click;
             }
 
-            await service.ShowAsync(new DesktopNotification
+            var shown = new DesktopNotification
             {
                 Id = id,
                 Title = notification.Title,
@@ -179,7 +196,16 @@ public sealed class AppShell : IDisposable
                 IconName = notification.Icon,
                 DefaultAction = notification.Clicked is null ? null : "default",
                 Buttons = buttons,
-            }).ConfigureAwait(false);
+            };
+            if (OnMac)
+            {
+                await Mac.ShowAsync(shown).ConfigureAwait(false);
+            }
+            else
+            {
+                await (await EnsureNotificationsAsync().ConfigureAwait(false)).ShowAsync(shown).ConfigureAwait(false);
+            }
+
             return 0;
         });
     }
@@ -195,7 +221,7 @@ public sealed class AppShell : IDisposable
         {
             if (OnMac)
             {
-                Mac.CloseNotification(id);
+                await Mac.CloseAsync(id).ConfigureAwait(false);
                 return 0;
             }
 
@@ -210,21 +236,21 @@ public sealed class AppShell : IDisposable
     /// <returns>The chosen paths, or an empty list when the user cancelled.</returns>
     /// <exception cref="DBusServiceUnavailableException">The FileChooser portal is not on the session bus.</exception>
     public Task<IReadOnlyList<string>> OpenFilesAsync(FileDialogOptions? options = null) =>
-        OnUi<IReadOnlyList<string>>(async () => OnMac ? await Mac.OpenAsync(options, folder: false).ConfigureAwait(false) : Paths(await new FileChooserPortal(_host.Bus).OpenFileAsync(Chooser(options)).ConfigureAwait(false)));
+        OnUi<IReadOnlyList<string>>(async () => OnMac ? Paths(await Mac.OpenFileAsync(Chooser(options)).ConfigureAwait(false)) : Paths(await new FileChooserPortal(_host.Bus).OpenFileAsync(Chooser(options)).ConfigureAwait(false)));
 
     /// <summary>Asks the user to pick a folder.</summary>
     /// <param name="options">The dialog's starting point; null for the defaults.</param>
     /// <returns>The chosen path, or null when the user cancelled.</returns>
     /// <exception cref="DBusServiceUnavailableException">The FileChooser portal is not on the session bus.</exception>
     public Task<string?> OpenFolderAsync(FileDialogOptions? options = null) =>
-        OnUi<string?>(async () => OnMac ? FirstOrNull(await Mac.OpenAsync(options, folder: true).ConfigureAwait(false)) : Paths(await new FileChooserPortal(_host.Bus).OpenFolderAsync(Chooser(options)).ConfigureAwait(false)).FirstOrDefault());
+        OnUi<string?>(async () => (OnMac ? Paths(await Mac.OpenFolderAsync(Chooser(options)).ConfigureAwait(false)) : Paths(await new FileChooserPortal(_host.Bus).OpenFolderAsync(Chooser(options)).ConfigureAwait(false))).FirstOrDefault());
 
     /// <summary>Asks the user where to save a file.</summary>
     /// <param name="options">The dialog's starting point; null for the defaults.</param>
     /// <returns>The chosen path, or null when the user cancelled.</returns>
     /// <exception cref="DBusServiceUnavailableException">The FileChooser portal is not on the session bus.</exception>
     public Task<string?> SaveFileAsync(FileDialogOptions? options = null) =>
-        OnUi<string?>(async () => OnMac ? FirstOrNull(await Mac.SaveAsync(options).ConfigureAwait(false)) : Paths(await new FileChooserPortal(_host.Bus).SaveFileAsync(Chooser(options)).ConfigureAwait(false)).FirstOrDefault());
+        OnUi<string?>(async () => (OnMac ? Paths(await Mac.SaveFileAsync(Chooser(options)).ConfigureAwait(false)) : Paths(await new FileChooserPortal(_host.Bus).SaveFileAsync(Chooser(options)).ConfigureAwait(false))).FirstOrDefault());
 
     /// <summary>Puts an icon with a menu in the system tray. Picking an item runs its callback on the UI thread.</summary>
     /// <param name="title">The tooltip title.</param>
@@ -243,7 +269,7 @@ public sealed class AppShell : IDisposable
             Tray = null;
             if (OnMac)
             {
-                return TrayHandle = Mac.ShowTray(title, iconName, [.. menu.Select(Native)]);
+                return TrayHandle = Mac.ShowStatusItem(title, iconName, menu);
             }
 
             var icon = await TrayIcon.CreateAsync(_host.Bus, _host.Options.AppId, title, iconName).ConfigureAwait(false);
@@ -265,35 +291,23 @@ public sealed class AppShell : IDisposable
         ArgumentNullException.ThrowIfNull(hotkeys);
         return OnUi<IReadOnlyList<GlobalShortcut>>(async () =>
         {
-            if (OnMac)
-            {
-                var bound = new List<GlobalShortcut>();
-                foreach (var h in hotkeys)
-                {
-                    bound.Add(Mac.Bind(h));
-                }
-
-                return bound;
-            }
-
-            if (_shortcuts is null)
-            {
-                var session = await GlobalShortcutsSession.CreateAsync(_host.Bus).ConfigureAwait(false);
-                session.Activated += (id, _) =>
-                {
-                    if (_hotkeys.TryGetValue(id, out var pressed))
-                    {
-                        pressed();
-                    }
-                };
-                _shortcuts = session;
-            }
-
             var request = new List<GlobalShortcut>();
             foreach (var h in hotkeys)
             {
                 _hotkeys[h.Id] = h.Pressed;
                 request.Add(new GlobalShortcut { Id = h.Id, Description = h.Description, PreferredTrigger = h.PreferredTrigger });
+            }
+
+            if (OnMac)
+            {
+                return await Mac.BindAsync(request).ConfigureAwait(false);
+            }
+
+            if (_shortcuts is null)
+            {
+                var session = await GlobalShortcutsSession.CreateAsync(_host.Bus).ConfigureAwait(false);
+                session.Activated += RunHotkey;
+                _shortcuts = session;
             }
 
             return await _shortcuts.BindAsync(request).ConfigureAwait(false);
@@ -331,16 +345,13 @@ public sealed class AppShell : IDisposable
             throw new ShellUnavailableException("Menu bar", "this desktop has no application menu bar; use AppHost.ShowMenu for menus inside the window");
         }
 
-        Mac.SetMenuBar([.. menus.Select(m => (m.Title, (IReadOnlyList<NativeMenuItem>)[.. m.Menu.Items.Select(Native)]))]);
+        Mac.SetMenuBar([.. menus.Select(m => new OnePlatform.Shell.MenuBarMenu(m.Title, [.. m.Menu.Items.Select(Native)]))]);
     }
 
-    internal MacShell? MacOrNull => OnMac ? Mac : null;
+    internal MacDesktop? MacOrNull => OnMac ? Mac : null;
 
-    private static NativeMenuItem Native(MenuItem i) =>
-        new(i.Label, i.Enabled, i.Checked, i.Shortcut, i.Click, i.IsSeparator, []);
-
-    private static NativeMenuItem Native(TrayMenuItem i) =>
-        new(i.Label, i.Enabled, i.Checked, null, i.Click, i.IsSeparator, [.. i.Children.Select(Native)]);
+    private static TrayMenuItem Native(MenuItem i) =>
+        new() { Label = i.Label, Enabled = i.Enabled, Checked = i.Checked, Shortcut = i.Shortcut, Click = i.Click, IsSeparator = i.IsSeparator };
 
     /// <summary>Removes the tray icon, closes the shortcut session and the notification service.</summary>
     public void Dispose()
@@ -374,8 +385,6 @@ public sealed class AppShell : IDisposable
         };
         return _notifications = service;
     }
-
-    private static string? FirstOrNull(IReadOnlyList<string> paths) => paths.Count > 0 ? paths[0] : null;
 
     private static List<string> Paths(FileChooserResult r) => r.Cancelled ? [] : [.. r.Paths];
 
