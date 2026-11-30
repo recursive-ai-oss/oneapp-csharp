@@ -139,7 +139,7 @@ public sealed partial class AppHost : IDisposable
             {
                 if (host is { } h)
                 {
-                    h.Activated?.Invoke(r);
+                    h.HandleActivation(r);
                 }
             });
         }
@@ -203,11 +203,21 @@ public sealed partial class AppHost : IDisposable
     public int PageCreations => _first!.PageCreations;
 
     /// <summary>
-    /// Raised on the UI thread when a second launch of a single-instance app handed over to this one (see <see cref="CreateOrActivate"/>).
-    /// A window system does not let a program raise its own window unasked, so the handler decides what to show: it can restore a minimized
-    /// window, open one, or post a notification.
+    /// Raised on the UI thread when a second launch of a single-instance app handed over to this one (see <see cref="CreateOrActivate"/>),
+    /// after the host has tried to bring the main window to the front (see <see cref="AppOptions.ActivateOnSecondLaunch"/>). The handler
+    /// decides what else to do with the launch's arguments: open a file, show another window, post a notification.
     /// </summary>
     public event Action<ActivationRequest>? Activated;
+
+    /// <summary>
+    /// Raised on the UI thread, just before <see cref="Activated"/>, when the window system could not bring the main window forward for a
+    /// second launch (for example a Wayland compositor without <c>xdg_activation_v1</c>, whose <see cref="ActivationUnavailableException.Requirement"/>
+    /// names it). <see cref="Activated"/> is still raised.
+    /// </summary>
+    public event Action<PlatformException>? ActivationFailed;
+
+    /// <summary>The reason the last second launch could not raise the main window, or null when it could (or none has happened).</summary>
+    public PlatformException? LastActivationFailure { get; private set; }
 
     /// <summary>The desktop services: notifications, file dialogs, tray, global hotkeys, screenshots. Created on first use.</summary>
     public AppShell Shell => _shell ??= new AppShell(this);
@@ -490,6 +500,31 @@ public sealed partial class AppHost : IDisposable
         catch (DBusException)
         {
         }
+    }
+
+    // A second launch of a single-instance app means the user wants the app: bring its main window forward, un-minimized and focused, using
+    // the token the launcher gave that launch (without one, window systems may refuse and only flag the window).
+    private void HandleActivation(ActivationRequest request)
+    {
+        LastActivationFailure = null;
+        if (_options.ActivateOnSecondLaunch && !_disposed)
+        {
+            var window = DefaultWindow;
+            if (!window.IsClosed)
+            {
+                try
+                {
+                    window.Window.Activate(request.ActivationToken);
+                }
+                catch (PlatformException ex)
+                {
+                    LastActivationFailure = ex;
+                    ActivationFailed?.Invoke(ex);
+                }
+            }
+        }
+
+        Activated?.Invoke(request);
     }
 
     private AppWindow Register(Window window, string html, Action<OneRender.Interaction.InteractivePage>? setup, bool isMain, AppWindow? parent)

@@ -83,6 +83,13 @@ public sealed class AppOptions
     /// <see cref="AppHost.CreateOrActivate"/>: a second launch hands its arguments to the first and gets no host.
     /// </summary>
     public bool SingleInstance { get; init; }
+
+    /// <summary>
+    /// When a second launch hands over to a single-instance app, bring its main window to the front, un-minimized and focused, with the
+    /// activation token the launcher gave that launch, before <see cref="AppHost.Activated"/> is raised. Set false to leave the window alone
+    /// and decide in the handler. Default true.
+    /// </summary>
+    public bool ActivateOnSecondLaunch { get; init; } = true;
 }
 
 /// <summary>When an <see cref="AppHost"/> ends.</summary>

@@ -91,11 +91,7 @@ internal sealed class Demo
         host.Activated += _ =>
         {
             _launches++;
-            Set("launches", $"Second launches: {_launches}");
-            if (host.MainWindow.Window.IsMinimized)
-            {
-                host.MainWindow.Window.Restore();
-            }
+            Set("launches", $"Second launches: {_launches}" + (host.LastActivationFailure is { } why ? " (could not raise the window: " + why.Message + ")" : ""));
         };
         _ = Tray();
         _ = Hotkey();

@@ -267,4 +267,43 @@ public sealed class ShellTests(ITestOutputHelper output)
         output.WriteLine($"D-Bus call to reply handled on the UI thread, 20 runs: median {latencies[10]:F3} ms, max {latencies[^1]:F3} ms");
         Assert.True(latencies[^1] < 250, $"slowest reply took {latencies[^1]} ms");
     }
+
+    // A second launch reaches the running copy over the bus, on its UI thread, with or without the host raising the window first. The headless
+    // window accepts the raise silently, so the raise itself is checked against a real compositor, not here.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ASecondLaunchReachesTheRunningCopy(bool raise)
+    {
+        using var bus = new PrivateBus();
+        Assert.SkipUnless(bus.Address is not null, "dbus-daemon is not installed");
+        var saved = Environment.GetEnvironmentVariable("DBUS_SESSION_BUS_ADDRESS");
+        Environment.SetEnvironmentVariable("DBUS_SESSION_BUS_ADDRESS", bus.Address);
+        try
+        {
+            var options = new AppOptions(Page) { Backend = PlatformBackendKind.Headless, UseGpu = false, AppId = "org.example.Second", SingleInstance = true, ActivateOnSecondLaunch = raise };
+            using var first = AppHost.CreateOrActivate(options, []);
+            Assert.NotNull(first);
+            var order = new List<string>();
+            first.ActivationFailed += ex => order.Add("failed:" + ex.GetType().Name);
+            first.Activated += r => order.Add("activated:" + string.Join(',', r.Arguments));
+            first.Step(0);
+
+            // The second launch is another process in real life; its call waits for the first copy's loop, so it runs beside it here.
+            var second = Task.Run(() => AppHost.CreateOrActivate(options, ["--again"]), TestContext.Current.CancellationToken);
+            for (var i = 0; i < 100 && !(second.IsCompleted && order.Contains("activated:--again")); i++)
+            {
+                first.Step(100);
+            }
+
+            Assert.Null(await second);
+
+            Assert.Equal(["activated:--again"], order);
+            Assert.Null(first.LastActivationFailure);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("DBUS_SESSION_BUS_ADDRESS", saved);
+        }
+    }
 }

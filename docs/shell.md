@@ -46,7 +46,7 @@ The session bus connection is made on first use. Its signals and replies reach t
 
 ## One copy per session
 
-Set `AppOptions.SingleInstance` and start with `AppHost.CreateOrActivate(options, args)`. The first launch owns the bus name `AppId`; a later launch hands its arguments over and gets `null`, so `Main` returns. The first copy raises `host.Activated` on its UI thread. A Wayland client cannot raise or unminimize its own window, so the handler decides what to show (restore, open a window, notify).
+Set `AppOptions.SingleInstance` and start with `AppHost.CreateOrActivate(options, args)`. The first launch owns the bus name `AppId`; a later launch hands its arguments over and gets `null`, so `Main` returns. The first copy then brings its main window to the front, un-minimized and focused, with `Window.Activate` and the activation token the launcher gave the second launch (`XDG_ACTIVATION_TOKEN`, or `DESKTOP_STARTUP_ID` on X11), and raises `host.Activated` on its UI thread. If the window system cannot do it (a Wayland compositor without `xdg_activation_v1`), `host.ActivationFailed` and `host.LastActivationFailure` carry the typed exception (`ActivationUnavailableException.Requirement` names what is missing) and `Activated` still follows. A compositor may also refuse a launch it cannot tie to a user action and only flag the window in the task switcher. `AppOptions.ActivateOnSecondLaunch = false` leaves the window alone so the handler decides. On Windows the launching process must also call `WindowActivation.AllowForeground` for the first instance's process; the host does not yet do that (the hand-over carries no process id).
 
 ## Installing for the current user: `oneapp install`
 

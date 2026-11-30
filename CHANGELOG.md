@@ -8,6 +8,7 @@ All notable changes to this project are documented in this file. The format foll
 - The app loop blocks in the operating system and is woken by `PlatformApp.Wake` from `AppHost.Post`, bus replies and harness requests; the 50 ms poll and the harness listener's 100 ms accept poll are gone.
 
 ### Added
+- A second launch of a single-instance app brings the running instance's main window to the front (`Window.Activate` with the forwarded activation token) before `AppHost.Activated`; `AppHost.ActivationFailed` and `LastActivationFailure` report why it could not; `AppOptions.ActivateOnSecondLaunch` opts out.
 - Harness verbs that act on a page take an optional `window` (an id, `main` or `focused`), so dialogs and menu popups can be queried, driven and captured; the CLI takes `--window`. `windows` reports each window's `role` and `parent`.
 - Desktop shell: `AppHost.OpenWindow` (dialogs, overlays, several windows), `AppWindow`, `ShowMenu` with `Menu`/`MenuItem`, `AppHost.Shell` (notifications, file dialogs, tray, global hotkeys, screenshots), `AppHost.CreateOrActivate` for one copy per session, `ExitPolicy`. See `docs/shell.md`.
 - `oneapp install` and `oneapp uninstall`: desktop entry, icon and published app for the current user.
