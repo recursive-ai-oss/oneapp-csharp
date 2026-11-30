@@ -202,6 +202,7 @@ public sealed class AppShell : IDisposable
     /// <exception cref="ArgumentNullException"><paramref name="notification"/> is null.</exception>
     /// <exception cref="DBusServiceUnavailableException">Neither the notification portal nor a notification server is on the session bus.</exception>
     /// <exception cref="DBusException">The session bus is missing or the service refused.</exception>
+    /// <exception cref="OnePlatform.Shell.NotificationsDisabledException">On Windows, notifications are turned off for this packaged app; <c>Setting</c> says which switch.</exception>
     public Task NotifyAsync(AppNotification notification)
     {
         ArgumentNullException.ThrowIfNull(notification);
