@@ -6,13 +6,14 @@ using TodoSample;
 
 // OneUI components in a native window.
 //
-//   Native [todo|tabs|gallery] [--dark] [--seed N] [--headless]
+//   Native [todo|tabs|gallery|edges] [--dark] [--seed N] [--headless]
 //   Native <view> --export DIR     headless: draw once, write DIR/native.png (OneRender's rasterizer) and DIR/page.html (the document as the
 //                                  components built it), for a look at the same page in a browser
 //
 // todo     the browser sample's todo list, compiled again for this window (--seed N starts it with N rows)
 // tabs     the roving-focus tab strip with an inline SVG icon
 // gallery  every kit component (the kit's Tabs take arrow keys)
+// edges    overlay triggers pinned against the window's edges, to see layers flip and shift
 // --headless runs without a display or GPU; the app can then only be driven through its harness (ONEAPP_HARNESS)
 string which = args.FirstOrDefault(a => !a.StartsWith("--", StringComparison.Ordinal) && !int.TryParse(a, out _) && a != ArgValue("--export")) ?? "todo";
 bool dark = args.Contains("--dark");
@@ -22,9 +23,10 @@ bool headless = args.Contains("--headless") || export is not null;
 Component root = which switch
 {
     "gallery" => new KitGallery { Dark = dark },
+    "edges" => new EdgeDemo { Dark = dark },
     "tabs" => new RovingTabs(),
     "todo" => Todo(),
-    _ => throw new ArgumentException($"Unknown view '{which}'; use todo, tabs or gallery."),
+    _ => throw new ArgumentException($"Unknown view '{which}'; use todo, tabs, gallery or edges."),
 };
 
 TodoApp Todo()
@@ -43,7 +45,7 @@ using var host = AppHost.Create(new AppOptions(root)
     Title = $"OneApp components: {which}",
     AppId = "dev.oneapp.native",
     Width = which == "gallery" ? 1100 : 520,
-    Height = which == "gallery" ? 800 : 480,
+    Height = which == "gallery" ? 800 : which == "edges" ? 420 : 480,
     Backend = headless ? PlatformBackendKind.Headless : PlatformBackendKind.Auto,
     UseGpu = !headless,
 });

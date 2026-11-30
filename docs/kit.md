@@ -130,10 +130,10 @@ page that owns them: bind a trigger's `AriaExpanded` to a model's `Open` by bump
 
 **Behaviour** follows the WAI-ARIA Authoring Practices.
 
-- *Dialog and alert dialog* (modal dialog, alert dialog): focus moves into the dialog when it opens, to `InitialFocus` or to an anchor at the dialog's start so the first Tab reaches its first control. Tab and
-  Shift+Tab wrap between two sentinel stops around the controls (the close button is the last control). Escape closes; a click on the backdrop closes a dialog but not an alert dialog. Closing returns
+- *Dialog and alert dialog* (modal dialog, alert dialog): focus moves into the dialog when it opens, to `InitialFocus` or else to the first control Tab reaches (the close button comes last), falling back to the dialog itself. Tab and
+  Shift+Tab wrap from the last control to the first and back, using the document's tab order, so disabled, hidden and inert controls are skipped. Escape closes; a click on the backdrop closes a dialog but not an alert dialog. Closing returns
   focus to the control in the trigger that had it. `role="dialog"` or `"alertdialog"`, `aria-modal="true"`, `aria-labelledby`/`aria-describedby` from the parts.
-- *Popover*: click toggles; opening focuses the panel; Escape closes and returns focus; a click outside closes. Set `AriaHasPopup`, `AriaExpanded` and `AriaControls` on the trigger `Button`.
+- *Popover*: click toggles; opening focuses the first control in the panel (or the panel); Escape closes and returns focus; a click outside closes. Set `AriaHasPopup`, `AriaExpanded` and `AriaControls` on the trigger `Button`.
 - *Dropdown menu* (menu button): click or Enter or Space opens (Enter and Space on the first item, a click on the menu itself); Down Arrow opens on the first item, Up Arrow on the last. Inside, Up and Down wrap,
   Home and End jump, a letter jumps to the next item whose `TextValue` starts with it (typing again within a second extends the prefix), Enter or Space runs the item, Escape and Tab close. Items are
   `tabindex="-1"` and take focus as the keys and the pointer move; closing returns focus to the trigger. Checkbox and radio items have `aria-checked`; a disabled item has `aria-disabled` and is skipped.
@@ -143,11 +143,14 @@ page that owns them: bind a trigger's `AriaExpanded` to a model's `Open` by bump
 - *Tooltip*: hover (after `DelayMs`) and focus show it; the pointer leaving, focus leaving and Escape hide it. `role="tooltip"`; set the described element's `AriaDescribedBy` to the tooltip's `Id`.
 - *Toasts*: the toaster is `role="region"` with `aria-live="polite"`; each message is `role="status"`.
 
-**Timers.** A component has no timer of its own, so the tooltip delay and the toast duration use `KitTimers.Scheduler`, which the app host sets (`KitTimers.UseSystemTimers(post)` builds one from a
-function that runs an action on the UI thread). Without a scheduler a tooltip shows at once and a toast stays until it is dismissed.
+**Timers.** The tooltip delay and the toast duration run on the host's clock (`UiContext.Scheduler`): the native host posts timer expiry to its loop, which sleeps until then, and the browser bridge uses `setTimeout`. A
+`Toaster` tells its `ToastModel` the clock of the context it mounts in. `KitTimers.Scheduler` remains as a fallback for a host that sets none (`KitTimers.UseSystemTimers(post)` builds one); the context's clock wins when both exist.
+With neither, a tooltip shows at once and a toast stays until it is dismissed.
 
-**Placement.** The layer sits where its `Side` and `Align` say, by CSS. `Placement.Resolve` computes the flip and shift for a host that can measure the anchor, the layer and the viewport (a flip to the opposite side
-when the preferred side lacks room and the other has more, then a shift along the edge, with padding); the components do not call it yet because a component cannot measure elements.
+**Placement.** The layer sits where its `Side` and `Align` say, by CSS. Once it is on screen the popover, dropdown menu and tooltip measure it and its anchor (`GetBoundingClientRect`) and the viewport and run `Placement.Resolve`:
+a flip to the opposite side when the preferred side lacks room and the other has more, then a shift along the edge. A moved layer gets `data-side`, the class `placed` and `left`/`top` offsets from the anchor (a tooltip's arrow follows the
+side it ended on). `SelectBox` slides its item-aligned list up or down to stay inside the window, and flips a list that opens below the trigger above it when that has more room (with a 5 px margin). Placement runs when the layer
+opens, not again if the window is resized while it is open, and only on a host that answers layout queries (the reference document answers from boxes a test sets).
 
 ## Data
 
@@ -193,10 +196,10 @@ The table container (`overflow-x: auto`) scrolls a table that is wider than its 
 - The tabs' arrow keys move the selection but do not yet move focus to the new tab.
 - An invalid input keeps its normal text colour; the docs example colours it through the surrounding field.
 - Overlays are drawn inside the page, so an ancestor with `overflow: hidden` clips them; shadcn/ui draws them in a portal at the end of the document.
-- A layer does not flip or shift on its own near the window's edge (`Placement.Resolve` is ready for a host that can measure); shadcn/ui's first dropdown example opens upward only because the docs page leaves no room below, and the gallery asks for `Side="Top"` to match.
-- A dialog opens with focus on an invisible anchor at its start rather than on its first control (the docs example shows a focus ring on the first input); the first Tab reaches that control. Pass `InitialFocus` for an element in your own template.
+- A layer is placed when it opens and not again when the window is resized while it is open. A tooltip's arrow stays centred on the bubble when the bubble is shifted along the edge; shadcn/ui moves it to keep pointing at the trigger.
+- Tab is trapped in a dialog only on a host that answers layout and focus queries (the native host and the browser bridge do).
 - The page behind a modal is covered by the backdrop, which takes its clicks, and Tab is trapped inside; it is not marked `inert`, so assistive technology can still reach it by browsing.
-- Dropdown menus have no submenus. Tooltip and menu positions have no collision avoidance or animation; nothing animates.
+- Dropdown menus have no submenus. Nothing animates.
 - A toast is a plain card: no swipe to dismiss, no stacking animation, no pause on hover.
 - `SelectBox` is the shadcn/ui `Select` (`Select` is a Visual Basic keyword). Its list is built with the page and hidden, so the trigger can show the chosen text. A list taller than 24 rem scrolls but is not scrolled to the chosen option, and opens below the trigger.
 - A `Tooltip`, `Popover` and `DropdownMenu` cannot set `aria-expanded`, `aria-controls` or `aria-describedby` on the trigger you pass, because the kit does not own that element: set them on the trigger `Button` (`AriaHasPopup`, `AriaExpanded`, `AriaControls`, `AriaDescribedBy`).

@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk.WebAssembly">
+
+  <PropertyGroup>
+    <RootNamespace>KitBrowser</RootNamespace>
+    <AssemblyName>Kit.Browser</AssemblyName>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <WasmFingerprintAssets>false</WasmFingerprintAssets>
+    <PublishTrimmed>true</PublishTrimmed>
+    <TrimmerSingleWarn>false</TrimmerSingleWarn>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <OneUIMarkupGlob>false</OneUIMarkupGlob>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/OneApp.Browser/OneApp.Browser.csproj" />
+    <ProjectReference Include="../../src/OneApp.Kit/OneApp.Kit.csproj" />
+    <!-- TODO(release): reference the RecursiveAI.OneUI package instead of its sibling checkout. -->
+    <ProjectReference Include="../../../oneui-csharp/src/OneUI/OneUI.csproj" />
+    <!-- TODO(release): comes with the RecursiveAI.OneUI package. -->
+    <ProjectReference Include="../../../oneui-csharp/src/OneUI.Generators/OneUI.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+  <Import Project="../../../oneui-csharp/src/OneUI/build/RecursiveAI.OneUI.targets" />
+  <Import Project="../../src/OneApp.Browser/build/RecursiveAI.OneApp.Browser.targets" />
+
+  <ItemGroup>
+    <!-- The edge demo is the native sample's component too. -->
+    <Compile Include="../KitGallery/EdgeDemo.cs" LinkBase="Shared" />
+    <AdditionalFiles Include="../KitGallery/EdgeDemo.html;../KitGallery/EdgeDemo.css" LinkBase="Shared" />
+  </ItemGroup>
+
+</Project>

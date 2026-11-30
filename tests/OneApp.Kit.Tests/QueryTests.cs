@@ -60,16 +60,19 @@ public class QueryTests
         p.Dom.Click(".popover .trigger button");
         DomNode layer = p.Q(".popover .layer");
         Assert.Equal("bottom", layer.GetAttribute("data-side"));
-        Assert.Equal("-100px", layer.Style["left"]);   // 600 - 700
+        Assert.Equal("-105px", layer.Style["left"]);   // 595 (800 - 5 padding - 200 wide) - 700
     }
 
     [Fact]
-    public void ALayerStaysPutWhenTheOtherSideHasLessRoom()
+    public void ALayerKeepsItsSideAndIsCappedWhenNeitherSideHasRoom()
     {
         var p = Open(vh: 250);
-        Boxes(p, 100, 100, 100, 134);   // overflows below (254 > 250) with 120 px of room, and only 100 px above
+        Boxes(p, 100, 100, 100, 134);   // overflows below (254 > 250) with 111 px of room after the padding, and only 100 px above
         p.Dom.Click(".popover .trigger button");
-        Assert.DoesNotContain("placed", p.Q(".popover .layer").Classes);
+        // Neither side fits, so it stays on the requested side and is capped to the room there (a menu scrolls inside it).
+        DomNode layer = p.Q(".popover .layer");
+        Assert.Equal("bottom", layer.GetAttribute("data-side"));
+        Assert.Equal("111px", layer.Style["--kit-available-height"]);
     }
 
     [Fact]

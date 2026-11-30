@@ -2,4 +2,4 @@
   class:side-bottom="{!Placed && Side == OverlaySide.Bottom}" class:side-top="{!Placed && Side == OverlaySide.Top}" class:side-right="{!Placed && Side == OverlaySide.Right}" class:side-left="{!Placed && Side == OverlaySide.Left}"
   class:align-start="{!Placed && Align == OverlayAlign.Start}" class:align-center="{!Placed && Align == OverlayAlign.Center}" class:align-end="{!Placed && Align == OverlayAlign.End}"
   style:margin-top="{Gap(OverlaySide.Bottom)}" style:margin-bottom="{Gap(OverlaySide.Top)}" style:margin-left="{Gap(OverlaySide.Right)}" style:margin-right="{Gap(OverlaySide.Left)}"
-  style:left="{PlacedLeft}" style:top="{PlacedTop}"><slot /></div>
+  style:left="{PlacedLeft}" style:top="{PlacedTop}" style:--kit-available-height="{AvailableHeight}"><slot /></div>

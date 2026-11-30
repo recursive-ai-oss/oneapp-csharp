@@ -1,0 +1,14 @@
+/* Each overlay's trigger sits against a window edge, so the layer has to flip or shift to stay on screen. */
+.stage { position: fixed; inset: 0; }
+.spot { position: fixed; }
+.popover-spot { right: 12px; bottom: 12px; }
+.menu-spot { right: 12px; top: 200px; }
+.tooltip-spot { left: 12px; top: 6px; }
+.dialog-spot { left: 160px; top: 100px; }
+.select-spot { left: 12px; bottom: 12px; }
+.fields { display: grid; gap: 20px; }
+.field { display: grid; gap: 8px; }
+.dims { display: grid; gap: 8px; }
+.dims-title { margin: 0; font-size: 14px; font-weight: 500; line-height: 1; }
+.dims-text { margin: 0 0 8px; color: var(--muted-foreground); font-size: 14px; line-height: 20px; }
+.dims-row { display: grid; grid-template-columns: 1fr 2fr; gap: 16px; align-items: center; }

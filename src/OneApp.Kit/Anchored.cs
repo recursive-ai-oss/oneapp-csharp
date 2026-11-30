@@ -34,6 +34,9 @@ internal partial class Anchored
     [Param]
     public partial Action<OverlaySide>? OnPlaced { get; set; }
 
+    // The least distance kept from the window's edge; the same 5 px ui.shadcn.com's current components keep.
+    private const double CollisionPadding = 5;
+
     private ElementRef Layer { get; } = new();
 
     [State]
@@ -41,6 +44,9 @@ internal partial class Anchored
 
     [State]
     private partial OverlaySide PlacedSide { get; set; }
+
+    [State]
+    private partial string? AvailableHeight { get; set; }
 
     [State]
     private partial string? PlacedLeft { get; set; }
@@ -66,16 +72,38 @@ internal partial class Anchored
         }
 
         DomSize view = Context.GetViewportSize();
+        var anchorRect = new OverlayRect(anchor.X, anchor.Y, anchor.Width, anchor.Height);
         PlacedOverlay at = Placement.Resolve(
-            new OverlayRect(anchor.X, anchor.Y, anchor.Width, anchor.Height),
+            anchorRect,
             layer.Width,
             layer.Height,
             new OverlayRect(0, 0, view.Width, view.Height),
             Side,
             Align,
-            Offset);
+            Offset,
+            CollisionPadding);
         OnPlaced?.Invoke(at.Side);
-        if (at.Side == Side && Math.Abs(at.X - layer.X) < 0.5 && Math.Abs(at.Y - layer.Y) < 0.5)
+
+        // A layer taller than the room on its side is capped (a menu reads --kit-available-height) and placed with the height it will have.
+        double room = at.Side switch
+        {
+            OverlaySide.Bottom => view.Height - anchor.Bottom - Offset - CollisionPadding,
+            OverlaySide.Top => anchor.Y - Offset - CollisionPadding,
+            _ => view.Height - (2 * CollisionPadding),
+        };
+        if (layer.Height > room && room > 0)
+        {
+            AvailableHeight = Px(room);
+            double y = at.Side switch
+            {
+                OverlaySide.Bottom => anchor.Bottom + Offset,
+                OverlaySide.Top => anchor.Y - Offset - room,
+                _ => 0,
+            };
+            at = new PlacedOverlay(at.Side, at.X, y);
+        }
+
+        if (AvailableHeight is null && at.Side == Side && Math.Abs(at.X - layer.X) < 0.5 && Math.Abs(at.Y - layer.Y) < 0.5)
         {
             return;
         }

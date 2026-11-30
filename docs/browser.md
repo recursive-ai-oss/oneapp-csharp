@@ -97,6 +97,12 @@ are read from the target for `input` and `change`). .NET builds the payload clas
 stopped propagation and bit 1 if it cancelled the default action; the bridge applies both to the real event. An exception thrown by a
 handler is reported as an uncaught error.
 
+**Queries and timers.** Components ask the page questions synchronously (`UiContext.GetBoundingClientRect` and the rest of OneUI's `IDocumentQueries`); a commit is always applied first. The bridge module provides
+`queryRect(host, node)` (`getBoundingClientRect` as `[x, y, width, height]`, empty when the element is detached or `display: none`), `queryViewport` (`documentElement.clientWidth/Height`), `queryScroll`
+(`scrollLeft`, `scrollTop`, `scrollWidth`, `scrollHeight`, `clientWidth`, `clientHeight`), `queryTabbable(host, root)` (ids of the elements inside `root` that Tab reaches: `tabIndex >= 0`, not `:disabled`, not a hidden input,
+not inside an `inert` subtree, `checkVisibility()`; positive `tabindex` first in ascending order, then tree order), `queryActive` (the focused element's id in the element's tree, 0 for none), `queryContains` and `queryInert`.
+Timers use `startTimer(id, ms)`/`stopTimer(id)` over `setTimeout`, and the bridge calls the .NET export `Fire(id)` when one expires, which runs the callback as one batch. All of it is on the page's one thread.
+
 ## The host interface
 
 An app talks to the page that hosts it through `IHostFetch`, not `HttpClient`, so the host decides how a request is authenticated.

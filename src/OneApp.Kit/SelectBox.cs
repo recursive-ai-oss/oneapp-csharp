@@ -117,7 +117,7 @@ public partial class SelectBox
         }
 
         DomSize view = Context.GetViewportSize();
-        const double Margin = 8;
+        const double Margin = 5;
         double top;
         if (Aligned)
         {

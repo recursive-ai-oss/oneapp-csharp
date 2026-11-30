@@ -16,7 +16,8 @@ namespace OneApp.Components;
 /// <para>
 /// Events: one capturing listener per event type on the page's window sees every event, finds the nodes on its path that have a
 /// component listener and delivers the event to each in turn, so <c>StopPropagation</c> and <c>PreventDefault</c> in a handler act on
-/// the page's event as they do in a browser. An event that the page raises while a commit is being applied (focus moving because
+/// the page's event as they do in a browser. The changes those handlers make are committed once the page has finished its input
+/// (<see cref="Settle"/>), not while it is still dispatching, because laying the page out then can fire hover events on the event in flight. An event that the page raises while a commit is being applied (focus moving because
 /// an element was removed) waits and is delivered when the commit is done, because the component model is not re-entered.
 /// </para>
 /// <para>
@@ -42,6 +43,7 @@ internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries
     private InteractivePage? _page;
     private int _applying;
     private bool _settling;
+    private bool _holding;
 
     /// <summary>Creates a host with an empty document and mounts <paramref name="root"/> into its body.</summary>
     /// <param name="root">The top-level component.</param>
@@ -73,7 +75,7 @@ internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries
     public event Action? Changed;
 
     /// <summary>True when events or focus changes are waiting for <see cref="Settle"/>.</summary>
-    public bool HasWork => _held.Count > 0 || _focus.Count > 0 || _staleRoots.Count > 0;
+    public bool HasWork => _held.Count > 0 || _focus.Count > 0 || _staleRoots.Count > 0 || _holding;
 
     /// <summary>Connects a (new) page: registers the event listeners the components asked for so far.</summary>
     public void Attach(PageScreen screen, InteractivePage page)
@@ -178,13 +180,21 @@ internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries
                         }
                     }
                 }
+                else if (_holding)
+                {
+                    // The page has finished the event it was dispatching: now the handlers' changes can be committed and shown.
+                    _holding = false;
+                    Context.EndBatch();
+                }
+                else if (_staleRoots.Count > 0)
+                {
+                    FreeRemoved();
+                }
                 else
                 {
                     break;
                 }
             }
-
-            FreeRemoved();
         }
         finally
         {
@@ -490,6 +500,14 @@ internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries
         {
             _held.Enqueue(([.. path], ui));
             return;
+        }
+
+        // The handlers run now, so StopPropagation and PreventDefault reach the page's event, but their changes are committed when the page has
+        // finished dispatching (Settle): showing them means laying the page out, which can fire pointer events on the event being dispatched.
+        if (!_holding)
+        {
+            _holding = true;
+            Context.BeginBatch();
         }
 
         Deliver([.. path], ui);
