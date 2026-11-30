@@ -952,6 +952,52 @@ internal sealed class ArtAtlas
         }
     }
 
+    /// <summary>
+    /// Decodes a registered resource for the CPU rasterizer: straight-alpha RGBA, a raster image at its own size and an SVG rendered at its natural
+    /// size times <paramref name="scale"/>. Nothing is cached here; <see cref="PageImages"/> keeps the result.
+    /// </summary>
+    /// <param name="id">The resource id.</param>
+    /// <param name="scale">Pixels per natural pixel for an SVG; a raster image ignores it.</param>
+    /// <param name="width">The pixel width.</param>
+    /// <param name="height">The pixel height.</param>
+    /// <param name="pixels">RGBA bytes, not premultiplied.</param>
+    /// <returns>False when the id is unknown or the file does not decode within the limits.</returns>
+    public bool TryDecode(string id, float scale, out int width, out int height, out byte[] pixels)
+    {
+        width = height = 0;
+        pixels = [];
+        if (!_sources.TryGetValue(id, out var s))
+        {
+            return false;
+        }
+
+        try
+        {
+            var image = Image.Load(s.Data, LoadOptionsFor(s.Svg));
+            if (s.Svg)
+            {
+                var w = Math.Clamp((int)MathF.Ceiling(s.Width * scale), 1, _limits.MaxRasterDimension);
+                var h = Math.Clamp((int)MathF.Ceiling(s.Height * scale), 1, _limits.MaxRasterDimension);
+                if ((long)w * h > _limits.MaxRasterPixels)
+                {
+                    w = s.Width;
+                    h = s.Height;
+                }
+
+                image = image.Resize(w, h, Fit.Stretch);
+            }
+
+            width = image.Width;
+            height = image.Height;
+            pixels = MemoryMarshal.AsBytes(image.ToArray<Rgba32>().AsSpan()).ToArray();
+            return true;
+        }
+        catch (Exception e) when (e is not OutOfMemoryException)
+        {
+            return false;
+        }
+    }
+
     private LoadOptions LoadOptionsFor(bool svg) => new()
     {
         Configuration = svg ? SvgConfig : ImageConfiguration.Default,

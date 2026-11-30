@@ -344,7 +344,7 @@ internal sealed partial class PageWalker
 
     private void DrawImage(in DisplayItem it)
     {
-        var entry = _images?.Resolve(it.Image);
+        var entry = _images?.Entry(it.Image);
         if (entry is null)
         {
             _renderer.MissingImages++;

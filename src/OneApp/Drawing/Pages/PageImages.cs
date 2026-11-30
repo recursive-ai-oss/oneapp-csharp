@@ -1,3 +1,4 @@
+using OneRender.Image;
 using OneRender.Painting;
 
 namespace OneApp.Rendering;
@@ -10,7 +11,7 @@ internal sealed record PageImageEntry(string ArtId, bool IsSvg, int Width, int H
 /// the bytes under that address and the images live in the app's <see cref="ArtAtlas"/> next to the UI's art. OneRender never sees pixels, only the
 /// handle and size this class hands back.
 /// </summary>
-internal sealed class PageImages : IImageSource
+internal sealed class PageImages : IImageSource, IImageResolver
 {
     /// <summary>The most images one set holds.</summary>
     public const int MaxImages = 4096;
@@ -19,6 +20,8 @@ internal sealed class PageImages : IImageSource
     private readonly Dictionary<string, int> _handles = new(StringComparer.Ordinal);
     private readonly List<PageImageEntry> _entries = [];
     private readonly List<string> _addresses = [];
+    private readonly Dictionary<int, RgbaImage?> _decoded = [];
+    private float _rasterScale = 1f;
     private readonly HashSet<string> _failed = new(StringComparer.Ordinal);
 
     /// <summary>Creates an empty set over the app's art atlas.</summary>
@@ -75,6 +78,7 @@ internal sealed class PageImages : IImageSource
         }
 
         _entries[handle - 1] = Register("page-img:" + handle, data);
+        _decoded.Remove(handle);
         return new ImageHandle(handle);
     }
 
@@ -129,7 +133,41 @@ internal sealed class PageImages : IImageSource
         return false;
     }
 
-    internal PageImageEntry? Resolve(ImageHandle handle) =>
+    /// <summary>
+    /// What the CPU rasterizer draws SVG images at, in pixels per natural pixel. Set before rasterizing; a change drops the decoded SVGs.
+    /// </summary>
+    internal float RasterScale
+    {
+        get => _rasterScale;
+        set
+        {
+            if (value != _rasterScale)
+            {
+                _rasterScale = value;
+                _decoded.Clear();
+            }
+        }
+    }
+
+    /// <inheritdoc />
+    public RgbaImage? Resolve(ImageHandle handle)
+    {
+        if (_decoded.TryGetValue(handle.Value, out var cached))
+        {
+            return cached;
+        }
+
+        RgbaImage? image = null;
+        if (Entry(handle) is { } entry && _art.TryDecode(entry.ArtId, _rasterScale, out var w, out var h, out var px))
+        {
+            image = new RgbaImage(w, h, px);
+        }
+
+        _decoded[handle.Value] = image;
+        return image;
+    }
+
+    internal PageImageEntry? Entry(ImageHandle handle) =>
         (uint)(handle.Value - 1) < (uint)_entries.Count ? _entries[handle.Value - 1] : null;
 
     internal string? AddressOf(ImageHandle handle) =>

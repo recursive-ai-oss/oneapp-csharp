@@ -121,7 +121,13 @@ internal sealed class PageDrawer : IDisposable
     public static CapturedFrame Rasterize(PageScreen screen, int width, int height, float scale)
     {
         var list = screen.Draw?.List ?? throw new InvalidOperationException("The page has not been laid out yet.");
-        var image = DisplayListRasterizer.Render(list, width, height, new RasterOptions { DevicePixelRatio = scale, Background = PaintColor.White }, CancellationToken.None);
+        var images = screen.Draw?.Images;
+        if (images is not null)
+        {
+            images.RasterScale = scale;
+        }
+
+        var image = DisplayListRasterizer.Render(list, width, height, new RasterOptions { DevicePixelRatio = scale, Background = PaintColor.White, Images = images }, CancellationToken.None);
         return new CapturedFrame(width, height, image.Pixels, "rasterizer");
     }
 
