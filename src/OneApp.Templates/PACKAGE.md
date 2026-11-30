@@ -15,7 +15,7 @@ The app has one markup component built from the kit (`MainPage.html`, `MainPage.
 | Option | Meaning |
 |---|---|
 | `--appId dev.example.myapp` | The application id (desktop entry, bundle identifier). |
-| `--oneappVersion 0.1.0` | The OneApp package version to reference. |
+| `--oneappVersion <version>` | The OneApp package version to reference. Defaults to the version of this template package. |
 
 `dotnet oneapp run . --detach` starts a Debug build with the development listener on, `dotnet oneapp click '#count'` and `dotnet oneapp capture --out out.png` drive it, and `dotnet oneapp install .` publishes it with NativeAOT and adds it to the launcher.
 

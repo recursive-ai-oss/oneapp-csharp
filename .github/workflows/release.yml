@@ -21,6 +21,8 @@ defaults:
 env:
   DOTNET_CLI_TELEMETRY_OPTOUT: '1'
   DOTNET_NOLOGO: '1'
+  # RecursiveAI.OnePlatform and RecursiveAI.OneUI are restored from nuget.org, never from sibling checkouts (see Directory.Build.props).
+  OneAppSiblingSources: 'false'
   # Deterministic paths in the published binaries and symbols come from Directory.Build.props (CI=true on GitHub), for src/ only.
 
 jobs:
@@ -102,9 +104,10 @@ jobs:
         run: dotnet test --solution OneApp.slnx -c Release --no-build --results-directory "$ONEAPP_ARTIFACTS/TestResults"
 
       - name: Pack
-        # The one shipped package, from the binaries the tests ran on. Symbols come out as a .snupkg file.
+        # The five shipped packages (OneApp, Kit, Browser, Cli, Templates), from the binaries the tests ran on. Symbols come out as .snupkg files.
+        # A stable version that depends on a prerelease engine package fails here (NU5104) until the engine pins are stable.
         run: |
-          dotnet pack src/OneApp -c Release --no-build -o "$RUNNER_TEMP/packages"
+          dotnet pack OneApp.slnx -c Release --no-build -o "$RUNNER_TEMP/packages"
           ls -l "$RUNNER_TEMP/packages"
 
       - name: Attest build provenance

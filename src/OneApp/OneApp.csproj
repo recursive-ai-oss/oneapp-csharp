@@ -9,16 +9,14 @@
     <OneShaderTargets>SpirV;Msl;Wgsl</OneShaderTargets>
     <!-- The generated shader bindings are an implementation detail of the page drawer, not part of the package's API. -->
     <OneShaderAccessibility>internal</OneShaderAccessibility>
-    <!-- Packing a stable version while OneHtml and OneRender are prerelease would warn (NU5104); that is intended until their stable releases. -->
-    <NoWarn>$(NoWarn);NU5104</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- TODO(release): reference the RecursiveAI.OnePlatform package instead of its sibling checkout. -->
-    <ProjectReference Include="../../../oneplatform-csharp/src/OnePlatform/OnePlatform.csproj" />
-    <!-- TODO(release): reference the RecursiveAI.OneUI package instead of its sibling checkout. -->
+    <ProjectReference Condition="'$(OneAppSiblingSources)' == 'true'" Include="../../../oneplatform-csharp/src/OnePlatform/OnePlatform.csproj" />
+    <PackageReference Include="RecursiveAI.OnePlatform" Condition="'$(OneAppSiblingSources)' != 'true'" />
     <!-- Not private: OneUI's markup build and generator must reach apps that reference only this package. -->
-    <ProjectReference Include="../../../oneui-csharp/src/OneUI/OneUI.csproj" PrivateAssets="none" />
+    <ProjectReference Condition="'$(OneAppSiblingSources)' == 'true'" Include="../../../oneui-csharp/src/OneUI/OneUI.csproj" PrivateAssets="none" />
+    <PackageReference Include="RecursiveAI.OneUI" PrivateAssets="none" Condition="'$(OneAppSiblingSources)' != 'true'" />
   </ItemGroup>
 
   <ItemGroup>

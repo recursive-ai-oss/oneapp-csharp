@@ -26,7 +26,7 @@ The markup compiler and the build step that makes each `.html` file and its `.cs
 |---|---|---|
 | `-n`, `--name` | `MyApp` | Project, namespace and window title. |
 | `--appId` | `dev.example.myapp` | Application id: the desktop entry name on Linux, the bundle identifier on macOS. Use your own reverse-DNS name. |
-| `--oneappVersion` | the template's own version | The version of the three OneApp packages to reference. |
+| `--oneappVersion` | the version of the template package (set when it is packed) | The version of the three OneApp packages to reference. |
 
 ## Driving it
 

@@ -6,12 +6,12 @@
 
   <ItemGroup>
     <ProjectReference Include="../../src/OneApp.Kit/OneApp.Kit.csproj" />
-    <ProjectReference Include="../../../oneui-csharp/src/OneUI/OneUI.csproj" />
-    <!-- TODO(release): comes with the RecursiveAI.OneUI package. -->
-    <ProjectReference Include="../../../oneui-csharp/src/OneUI.Generators/OneUI.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <ProjectReference Condition="'$(OneAppSiblingSources)' == 'true'" Include="../../../oneui-csharp/src/OneUI/OneUI.csproj" />
+    <PackageReference Include="RecursiveAI.OneUI" Condition="'$(OneAppSiblingSources)' != 'true'" />
+    <ProjectReference Condition="'$(OneAppSiblingSources)' == 'true'" Include="../../../oneui-csharp/src/OneUI.Generators/OneUI.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
   </ItemGroup>
 
-  <Import Project="../../../oneui-csharp/src/OneUI/build/RecursiveAI.OneUI.targets" />
+  <Import Condition="'$(OneAppSiblingSources)' == 'true'" Project="../../../oneui-csharp/src/OneUI/build/RecursiveAI.OneUI.targets" />
 
   <ItemGroup>
     <!-- The gallery page is the fixture for the structural tests. -->

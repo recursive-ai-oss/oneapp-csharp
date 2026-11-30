@@ -1,11 +1,18 @@
 name: ci
 
-# Runs on demand only while the repositories it checks out beside this one are private.
+# Runs on demand until the libraries this one depends on (RecursiveAI.OnePlatform and RecursiveAI.OneUI) are on nuget.org; then add
+# push and pull_request as onefont-csharp does. The build uses the packages of those libraries, never sibling checkouts (see Directory.Build.props
+# for building against sibling checkouts on a development machine).
 on:
   workflow_dispatch:
 
 permissions:
   contents: read
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+  DOTNET_NOLOGO: '1'
+  OneAppSiblingSources: 'false'
 
 jobs:
   build:
@@ -15,26 +22,17 @@ jobs:
         include:
           - { os: ubuntu-latest, rid: linux-x64 }
     runs-on: ${{ matrix.os }}
-    defaults:
-      run:
-        working-directory: oneapp-csharp
     steps:
-      - uses: actions/checkout@v4
+      # Actions are pinned by commit.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          path: oneapp-csharp
-      # Until RecursiveAI.OnePlatform is on nuget.org the project references its sibling checkout (see src/OneApp/OneApp.csproj).
-      # While that repository is private, SIBLING_READ_TOKEN must be a token that can read it.
-      - uses: actions/checkout@v4
-        with:
-          repository: recursive-ai-oss/oneplatform-csharp
-          path: oneplatform-csharp
-          token: ${{ secrets.SIBLING_READ_TOKEN || github.token }}
+          persist-credentials: false
       # Build output goes outside the checkout, as it does locally; the runner context is only available inside steps.
       - name: Artifacts directory
         run: echo "ONEAPP_ARTIFACTS=$RUNNER_TEMP/artifacts" >> "$GITHUB_ENV"
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
         with:
-          global-json-file: oneapp-csharp/global.json
+          global-json-file: global.json
       - name: Build
         run: dotnet build -c Release
       - name: Test
@@ -52,28 +50,22 @@ jobs:
         run: '"$RUNNER_TEMP/hello/Hello" --self-check'
 
   pack:
-    # Builds the package as an artifact only; nothing is pushed anywhere.
+    # Builds the packages as an artifact only; nothing is pushed anywhere.
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: oneapp-csharp
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          path: oneapp-csharp
-      - uses: actions/checkout@v4
-        with:
-          repository: recursive-ai-oss/oneplatform-csharp
-          path: oneplatform-csharp
-          token: ${{ secrets.SIBLING_READ_TOKEN || github.token }}
+          persist-credentials: false
       - name: Artifacts directory
         run: echo "ONEAPP_ARTIFACTS=$RUNNER_TEMP/artifacts" >> "$GITHUB_ENV"
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
         with:
-          global-json-file: oneapp-csharp/global.json
+          global-json-file: global.json
       - name: Pack
-        run: dotnet pack OneApp.slnx -c Release -o ${{ runner.temp }}/packages
-      - uses: actions/upload-artifact@v4
+        # NU5104 (a stable version depending on a prerelease engine package) stays a visible warning here; the release workflow fails on it.
+        # Remove WarningsNotAsErrors when the OneHtml and OneRender pins are stable.
+        run: dotnet pack OneApp.slnx -c Release -p:WarningsNotAsErrors=NU5104 -o ${{ runner.temp }}/packages
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: packages
           path: ${{ runner.temp }}/packages/*

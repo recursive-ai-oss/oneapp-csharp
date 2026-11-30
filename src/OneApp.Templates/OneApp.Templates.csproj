@@ -24,7 +24,19 @@
 
   <ItemGroup>
     <!-- The template's files are packed as they are, hidden files included. -->
-    <Content Include="content/**/*" Exclude="content/**/bin/**;content/**/obj/**" PackagePath="content/" />
+    <Content Include="content/**/*" Exclude="content/**/bin/**;content/**/obj/**;content/MyApp/.template.config/template.json" PackagePath="content/" />
   </ItemGroup>
+
+  <!-- The template's default package version is the version being packed, whatever it is built with (-p:Version=...). -->
+  <Target Name="StampTemplateVersion" BeforeTargets="_GetPackageFiles">
+    <PropertyGroup>
+      <_StampedTemplate>$(IntermediateOutputPath)template/template.json</_StampedTemplate>
+      <_StampedText>$([System.Text.RegularExpressions.Regex]::Replace($([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)/content/MyApp/.template.config/template.json')), '(&quot;oneappVersion&quot;.*?&quot;defaultValue&quot;:\s*&quot;)[^&quot;]*', '${1}$(Version)', System.Text.RegularExpressions.RegexOptions.Singleline))</_StampedText>
+    </PropertyGroup>
+    <WriteLinesToFile File="$(_StampedTemplate)" Lines="$([MSBuild]::Escape('$(_StampedText)'))" Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <ItemGroup>
+      <Content Include="$(_StampedTemplate)" PackagePath="content/MyApp/.template.config/" />
+    </ItemGroup>
+  </Target>
 
 </Project>

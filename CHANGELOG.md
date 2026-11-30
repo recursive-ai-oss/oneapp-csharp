@@ -4,6 +4,12 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+### Changed (release preparation)
+- One switch for the sibling libraries: `OneAppSiblingSources` (default in `Directory.Build.props`) is `true` for project references to the sibling checkouts and `false` for package references to `RecursiveAI.OnePlatform` and `RecursiveAI.OneUI`, whose versions (`OnePlatformVersion`, `OneUIVersion`) sit with the engine pins in `Directory.Packages.props`. Both modes build with no warnings and pass the tests. In package mode OneUI's markup build also reaches projects that reference only OneApp, so `samples/Hello` (a plain HTML page) sets `OneUIMarkupGlob=false`.
+- `ci.yml` builds, tests and packs in package mode with actions pinned by commit; `release.yml` packs the solution's five packages (OneApp, Kit, Browser, Cli, Templates) in package mode.
+- The `NU5104` suppression is gone: packing a stable version against prerelease engine pins warns (as an error in the release workflow) until OneHtml and OneRender are stable.
+- The template package's default `--oneappVersion` is stamped from the version being packed.
+
 ### Changed (API, before 1.0)
 - Every `AppShell` async method takes a trailing `CancellationToken cancellationToken = default`: `NotifyAsync(notification, ct)`, `CloseNotificationAsync(id, ct)`, `OpenFilesAsync`/`OpenFolderAsync`/`SaveFileAsync(options, ct)`, `ShowTrayAsync(title, icon, menu, ct)`, `BindHotkeysAsync(hotkeys, ct)`, `TakeScreenshotAsync(interactive, ct)`. Cancelling completes the task as canceled and closes the portal request where the platform has one (Linux file dialogs, screenshot, shortcuts); OS dialogs on macOS and Windows stay until the user closes them and their answer is dropped. A tray item created after cancellation is removed again.
 - `AppShell.ShowTrayAsync` returns the new `TrayHandle` (was `Task<IDisposable>`), with `SetMenu`, `SetIcon`, `Dispose`, `IsDisposed` and, on Linux, `Icon` (the `TrayIcon`). `AppShell.Tray` is now the `TrayHandle?`; `AppShell.TrayHandle` is removed.

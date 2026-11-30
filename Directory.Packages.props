@@ -2,6 +2,15 @@
   <PropertyGroup>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
   </PropertyGroup>
+  <PropertyGroup>
+    <!-- The sibling libraries as packages (OneAppSiblingSources=false). Override on the command line to build against a local feed. -->
+    <OnePlatformVersion Condition="'$(OnePlatformVersion)' == ''">1.0.0</OnePlatformVersion>
+    <OneUIVersion Condition="'$(OneUIVersion)' == ''">1.0.0</OneUIVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageVersion Include="RecursiveAI.OnePlatform" Version="$(OnePlatformVersion)" />
+    <PackageVersion Include="RecursiveAI.OneUI" Version="$(OneUIVersion)" />
+  </ItemGroup>
   <ItemGroup>
     <!-- The engine, from nuget.org. -->
     <PackageVersion Include="RecursiveAI.OneHtml" Version="1.7.0-preview.3" />

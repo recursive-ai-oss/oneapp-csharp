@@ -7,6 +7,14 @@
     <Version>0.1.0</Version>
   </PropertyGroup>
 
+  <PropertyGroup Label="Sibling sources">
+    <!-- true: RecursiveAI.OnePlatform and RecursiveAI.OneUI come from the sibling checkouts (../oneplatform-csharp, ../oneui-csharp) as project
+         references, for developing the three together. false: they are package references, versions in Directory.Packages.props. Release builds and
+         CI use false: the default below is the one line to change for a release. Override from the command line (-p:OneAppSiblingSources=false) or the
+         environment. -->
+    <OneAppSiblingSources Condition="'$(OneAppSiblingSources)' == ''">true</OneAppSiblingSources>
+  </PropertyGroup>
+
   <PropertyGroup Label="Output">
     <!-- Build output stays out of the source folders. Set ONEAPP_ARTIFACTS to choose where; the default is artifacts/ at the
          repository root, which .gitignore covers. -->

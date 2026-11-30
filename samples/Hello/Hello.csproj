@@ -8,6 +8,8 @@
     <IsAotCompatible>true</IsAotCompatible>
     <TrimmerSingleWarn>false</TrimmerSingleWarn>
     <IsPackable>false</IsPackable>
+    <!-- Page.html is a plain HTML page embedded as a resource, not a markup component. -->
+    <OneUIMarkupGlob>false</OneUIMarkupGlob>
   </PropertyGroup>
 
   <ItemGroup>
