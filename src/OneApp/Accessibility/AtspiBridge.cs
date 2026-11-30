@@ -110,7 +110,7 @@ internal sealed class AtspiBridge : IDisposable
 
         if (!OperatingSystem.IsLinux())
         {
-            Set(AccessibilityState.Unavailable, AccessibilityReason.UnsupportedPlatform, "The accessibility bridge exists on Linux only so far.");
+            Set(AccessibilityState.Unavailable, AccessibilityReason.UnsupportedPlatform, "The accessibility bridge exists on Linux and macOS only so far.");
             return;
         }
 
@@ -604,100 +604,11 @@ internal sealed class AtspiBridge : IDisposable
         return n;
     }
 
-    /// <summary>Moves keyboard focus to an element, the way a script's <c>focus()</c> does.</summary>
-    public bool GrabFocus(AtspiNode n)
-    {
-        if (n.Window is not { IsClosed: false } w || n.Dom.IsNull || w.Page is null)
-        {
-            return false;
-        }
+    public bool GrabFocus(AtspiNode n) => PageActions.GrabFocus(n, MarkDirty);
 
-        var ok = w.Screen.FocusNode(n.Dom);
-        w.Invalidate();
-        MarkDirty();
-        return ok;
-    }
+    public bool DoAction(AtspiNode n) => PageActions.Press(n, MarkDirty);
 
-    /// <summary>
-    /// Presses an element like a person: moves the pointer onto its centre, presses and releases the primary button, so hover, active and focus
-    /// states, the page's own listeners and its default actions all run. An element that is off screen or covered cannot be pressed that way and
-    /// gets the DOM's <c>click()</c> instead, which is what a browser gives assistive technology for the same case.
-    /// </summary>
-    public bool DoAction(AtspiNode n)
-    {
-        if (n.Window is not { IsClosed: false } w || n.Dom.IsNull || w.Page is not { } page)
-        {
-            return false;
-        }
+    public bool ReplaceText(AtspiNode n, string text, int caret) => PageActions.ReplaceText(n, text, caret, MarkDirty);
 
-        var scale = w.Screen.Size.Scale;
-        var r = page.Layout.GetBoundingClientRect(n.Dom);
-        var cx = r.X + r.Width / 2;
-        var cy = r.Y + r.Height / 2;
-        var vw = w.Screen.Viewport;
-        var hit = r.Width > 0 && r.Height > 0 && cx >= 0 && cy >= 0 && cx < vw.Width && cy < vw.Height ? page.ElementFromPoint(cx, cy) : default;
-        if (!hit.IsNull && (hit == n.Dom || n.Dom.Contains(hit)))
-        {
-            var (px, py) = ((float)(cx * scale), (float)(cy * scale));
-            w.Screen.Pointer(OneRender.Interaction.PointerAction.Move, px, py, 0);
-            w.Screen.Pointer(OneRender.Interaction.PointerAction.Down, px, py, 0);
-            w.Screen.Pointer(OneRender.Interaction.PointerAction.Up, px, py, 0);
-        }
-        else
-        {
-            w.Screen.ClickNode(n.Dom);
-        }
-
-        w.Invalidate();
-        MarkDirty();
-        return true;
-    }
-
-    /// <summary>Sets the text of a field the way typing does: focus it, select everything, and type the new text (or press Backspace for none).</summary>
-    public bool ReplaceText(AtspiNode n, string text, int caret)
-    {
-        if (n.Window is not { IsClosed: false } w || n.Dom.IsNull || w.Page is not { } page || !n.IsTextControl)
-        {
-            return false;
-        }
-
-        var screen = w.Screen;
-        if (page.FocusedElement != n.Dom && !screen.FocusNode(n.Dom))
-        {
-            return false;
-        }
-
-        screen.SelectAll();
-        if (text.Length == 0)
-        {
-            screen.Key("Backspace", "Backspace", true, OneRender.Interaction.KeyModifiers.None);
-            screen.Key("Backspace", "Backspace", false, OneRender.Interaction.KeyModifiers.None);
-        }
-        else
-        {
-            screen.Text(text);
-        }
-
-        if (caret >= 0)
-        {
-            screen.SetSelection(n.Dom, caret, caret);
-        }
-
-        w.Invalidate();
-        MarkDirty();
-        return true;
-    }
-
-    public bool SetSelection(AtspiNode n, int start, int end)
-    {
-        if (n.Window is not { IsClosed: false } w || n.Dom.IsNull || !n.IsTextControl || start < 0 || end < 0 || start > n.Text.Length || end > n.Text.Length)
-        {
-            return false;
-        }
-
-        var ok = w.Screen.SetSelection(n.Dom, start, end);
-        w.Invalidate();
-        MarkDirty();
-        return ok;
-    }
+    public bool SetSelection(AtspiNode n, int start, int end) => PageActions.SetSelection(n, start, end, MarkDirty);
 }

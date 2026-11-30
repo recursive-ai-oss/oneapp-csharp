@@ -1,0 +1,268 @@
+using OnePlatform.Accessibility;
+
+namespace OneApp.Accessibility;
+
+/// <summary>
+/// Offers an app's windows to the platform's own accessibility service (macOS: NSAccessibility) through <see cref="WindowAccessibility"/>. Each window
+/// gets a provider that answers from one picture of the app's pages, the same picture the AT-SPI bridge uses. The picture is built when a client first
+/// asks and again only after something changed and a client has asked since; while no client is connected nothing is built and nothing is compared.
+/// Every call is on the host's UI thread.
+/// </summary>
+internal sealed class PlatformAccessibility : IDisposable
+{
+    private readonly AppHost _host;
+    private readonly AccessibilityMode _mode;
+    private readonly string _appName;
+    private readonly bool _requireSupport;
+    private readonly Dictionary<string, int> _ids = [];
+    private readonly Dictionary<int, WindowProvider> _providers = [];
+    private int _nextId = 1;
+    private AtspiSnapshot? _snap;
+    private bool _dirty = true;
+    private bool _disposed;
+
+    public PlatformAccessibility(AppHost host, AccessibilityMode mode, string appName, bool requireSupport = true)
+    {
+        _host = host;
+        _mode = mode;
+        _appName = appName;
+        _requireSupport = requireSupport;
+        Status = mode == AccessibilityMode.Off
+            ? new AccessibilityStatus(AccessibilityState.Off, AccessibilityReason.Disabled, "AppOptions.Accessibility is Off.")
+            : mode == AccessibilityMode.On
+                ? new AccessibilityStatus(AccessibilityState.Active, AccessibilityReason.None, "")
+                : new AccessibilityStatus(AccessibilityState.Waiting, AccessibilityReason.NotRequested, "No assistive technology has connected yet; the windows are built for it when one does.");
+    }
+
+    public AccessibilityStatus Status { get; private set; }
+
+    public event Action<AccessibilityStatus>? StatusChanged;
+
+    /// <summary>How many times the pages were looked at again (for tests: an idle app, or one nobody is watching, must not).</summary>
+    public int Looks { get; private set; }
+
+    /// <summary>The provider of a window, or null when it has none (accessibility off, or the platform has no bridge).</summary>
+    public IAccessibilityProvider? ProviderOf(AppWindow window) => _providers.GetValueOrDefault(window.Window.Id);
+
+    /// <summary>Gives a window its provider. Does nothing when accessibility is off or the platform cannot show one.</summary>
+    public void Attach(AppWindow window)
+    {
+        if (_mode == AccessibilityMode.Off || _disposed || _providers.ContainsKey(window.Window.Id))
+        {
+            return;
+        }
+
+        var access = window.Window.Accessibility;
+        if (_requireSupport && !access.IsSupported)
+        {
+            if (_providers.Count == 0 && Status.State != AccessibilityState.Unavailable)
+            {
+                Set(new AccessibilityStatus(AccessibilityState.Unavailable, AccessibilityReason.UnsupportedPlatform, "This window system has no accessibility bridge."));
+            }
+
+            return;
+        }
+
+        var provider = new WindowProvider(this, window);
+        _providers[window.Window.Id] = provider;
+        access.Activated += OnActivated;
+        access.Provider = provider;
+        _dirty = true;
+    }
+
+    public void MarkDirty() => _dirty = true;
+
+    /// <summary>Compares the pages with the last picture and tells the platform what changed, when a client is connected and anything changed.</summary>
+    public void Flush()
+    {
+        if (!_dirty || _disposed)
+        {
+            return;
+        }
+
+        if (!AnyActive())
+        {
+            // Nobody is looking: drop the picture so the next client gets a fresh one, and compare nothing.
+            _snap = null;
+            _dirty = false;
+            return;
+        }
+
+        var prev = _snap;
+        var next = Rebuild();
+        if (prev is null)
+        {
+            return;
+        }
+
+        var touched = new HashSet<WindowProvider>();
+        foreach (var change in AccessibilityDiff.Compare(prev, next))
+        {
+            if (change.Window is null || !_providers.TryGetValue(change.Window.Window.Id, out var p))
+            {
+                continue;
+            }
+
+            var access = change.Window.Window.Accessibility;
+            switch (change.Kind)
+            {
+                case AccessibilityNotificationKind.FocusChanged: access.NotifyFocusChanged(change.Id); break;
+                case AccessibilityNotificationKind.StructureChanged: access.NotifyStructureChanged(change.Id); break;
+                case AccessibilityNotificationKind.NameChanged: access.NotifyNameChanged(change.Id); break;
+                case AccessibilityNotificationKind.ValueChanged: access.NotifyValueChanged(change.Id); break;
+                case AccessibilityNotificationKind.StatesChanged: access.NotifyStatesChanged(change.Id); break;
+                case AccessibilityNotificationKind.SelectionChanged: access.NotifySelectionChanged(change.Id); break;
+            }
+
+            touched.Add(p);
+        }
+
+        foreach (var p in touched)
+        {
+            p.Window.Window.Accessibility.Flush();
+        }
+    }
+
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        foreach (var p in _providers.Values)
+        {
+            if (!p.Window.IsClosed)
+            {
+                p.Window.Window.Accessibility.Activated -= OnActivated;
+                p.Window.Window.Accessibility.Provider = null;
+            }
+        }
+
+        _providers.Clear();
+        _snap = null;
+    }
+
+    internal AtspiSnapshot Snapshot => _snap is null || _dirty ? Rebuild() : _snap;
+
+    // Numbers are handed out once per key and never reused, so an id a client holds never starts to mean another node.
+    internal int IdOf(string key)
+    {
+        if (key == "app")
+        {
+            return 0;
+        }
+
+        if (!_ids.TryGetValue(key, out var id))
+        {
+            _ids[key] = id = checked(_nextId++);
+        }
+
+        return id;
+    }
+
+    private AtspiSnapshot Rebuild()
+    {
+        _dirty = false;
+        Looks++;
+        foreach (var w in _host.Windows)
+        {
+            if (!w.IsClosed)
+            {
+                w.EnsurePage();
+            }
+        }
+
+        return _snap = AtspiSnapshot.Build(_host, _appName, IdOf);
+    }
+
+    private bool AnyActive()
+    {
+        foreach (var p in _providers.Values)
+        {
+            if (!p.Window.IsClosed && p.Window.Window.Accessibility.IsActive)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private void OnActivated()
+    {
+        if (Status.State == AccessibilityState.Waiting)
+        {
+            Set(new AccessibilityStatus(AccessibilityState.Active, AccessibilityReason.None, ""));
+        }
+    }
+
+    private void Set(AccessibilityStatus status)
+    {
+        Status = status;
+        StatusChanged?.Invoke(status);
+    }
+
+    /// <summary>One window's view of the shared picture.</summary>
+    private sealed class WindowProvider(PlatformAccessibility owner, AppWindow window) : IAccessibilityProvider
+    {
+        public AppWindow Window { get; } = window;
+
+        public int RootId => owner.IdOf("w" + Window.Window.Id + "/doc");
+
+        public AccessibleNode? GetNode(int id) =>
+            !Window.IsClosed && owner.Snapshot.ById.TryGetValue(id, out var n) && n.Window == Window && !n.IsFrame && !n.IsApplication ? AccessibilityMap.ToNode(n) : null;
+
+        public int FocusedId => owner.Snapshot.Focused is { } f && f.Window == Window ? f.Id : 0;
+
+        public int HitTest(float x, float y) =>
+            owner.Snapshot.ById.TryGetValue(RootId, out var root) ? Deepest(root, x, y)?.Id ?? 0 : 0;
+
+        public bool Perform(int id, AccessibleAction action, in AccessibleActionArgs args)
+        {
+            if (Window.IsClosed || !owner.Snapshot.ById.TryGetValue(id, out var n) || n.Window != Window || n.IsFrame)
+            {
+                return false;
+            }
+
+            var changed = owner.MarkDirty;
+            switch (action)
+            {
+                case AccessibleAction.Press when (n.Interfaces & AtspiInterfaces.Action) != 0:
+                    return PageActions.Press(n, changed);
+                case AccessibleAction.Focus:
+                    return PageActions.GrabFocus(n, changed);
+                case AccessibleAction.Increment or AccessibleAction.Decrement when (n.Interfaces & AtspiInterfaces.Value) != 0:
+                    return PageActions.Step(n, action == AccessibleAction.Increment, changed);
+                case AccessibleAction.SetValue when args.Text is { } text && (n.Interfaces & AtspiInterfaces.EditableText) != 0:
+                    return PageActions.ReplaceText(n, text, text.Length, changed);
+                case AccessibleAction.SetSelection:
+                    return PageActions.SetSelection(n, args.Start, args.End, changed);
+                case AccessibleAction.Expand when n.Has(Atspi.Collapsed):
+                case AccessibleAction.Collapse when n.Has(Atspi.Expanded):
+                    return PageActions.Press(n, changed);
+                default:
+                    return false;
+            }
+        }
+
+        private static AtspiNode? Deepest(AtspiNode n, float x, float y)
+        {
+            if (x < n.Box.X || y < n.Box.Y || x >= n.Box.X + n.Box.W || y >= n.Box.Y + n.Box.H)
+            {
+                return null;
+            }
+
+            for (var i = n.Children.Count - 1; i >= 0; i--)
+            {
+                if (Deepest(n.Children[i], x, y) is { } hit)
+                {
+                    return hit;
+                }
+            }
+
+            return n;
+        }
+    }
+}

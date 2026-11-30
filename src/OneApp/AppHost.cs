@@ -32,6 +32,7 @@ public sealed partial class AppHost : IDisposable
     private readonly Dictionary<int, AppWindow> _byId = [];
     private readonly SingleInstance? _single;
     private Accessibility.AtspiBridge? _a11y;
+    private Accessibility.PlatformAccessibility? _ax;
     private Action? _releaseLocal;
     private GpuDevice? _device;
     private DBusConnection? _bus;
@@ -67,8 +68,21 @@ public sealed partial class AppHost : IDisposable
             _drawer = new PageDrawer(_device, options.Fonts);
             _first = OpenWindow(FirstWindow(options));
             AttachHarness(options);
-            _a11y = Accessibility.AtspiBridge.Start(this, options.Accessibility, options.DisplayName ?? options.Title, options.SessionBusAddress);
-            _a11y.StatusChanged += s => AccessibilityStatusChanged?.Invoke(s);
+            if (OperatingSystem.IsMacOS())
+            {
+                // The system's own accessibility service pulls from each window's provider; nothing is built until a client asks.
+                _ax = new Accessibility.PlatformAccessibility(this, options.Accessibility, options.DisplayName ?? options.Title);
+                _ax.StatusChanged += s => AccessibilityStatusChanged?.Invoke(s);
+                foreach (var w in _windows)
+                {
+                    _ax.Attach(w);
+                }
+            }
+            else
+            {
+                _a11y = Accessibility.AtspiBridge.Start(this, options.Accessibility, options.DisplayName ?? options.Title, options.SessionBusAddress);
+                _a11y.StatusChanged += s => AccessibilityStatusChanged?.Invoke(s);
+            }
         }
         catch
         {
@@ -278,7 +292,7 @@ public sealed partial class AppHost : IDisposable
     /// <see cref="AccessibilityMode.Auto"/> it moves from <see cref="AccessibilityState.Waiting"/> to <see cref="AccessibilityState.Active"/> when the
     /// desktop asks for assistive technology.
     /// </summary>
-    public AccessibilityStatus AccessibilityStatus => _a11y?.Status ?? new AccessibilityStatus(AccessibilityState.Off, AccessibilityReason.Disabled, "");
+    public AccessibilityStatus AccessibilityStatus => _ax?.Status ?? _a11y?.Status ?? new AccessibilityStatus(AccessibilityState.Off, AccessibilityReason.Disabled, "");
 
     /// <summary>Raised on the UI thread when <see cref="AccessibilityStatus"/> changes. It is also raised once while the host is created, before this event can be subscribed to; read the property for that first value.</summary>
     public event Action<AccessibilityStatus>? AccessibilityStatusChanged;
@@ -456,6 +470,7 @@ public sealed partial class AppHost : IDisposable
         }
 
         _a11y?.Flush();
+        _ax?.Flush();
         return !IsClosed;
     }
 
@@ -485,6 +500,7 @@ public sealed partial class AppHost : IDisposable
         DetachHarness();
         _menu = null;
         _a11y?.Dispose();
+        _ax?.Dispose();
         _shell?.Dispose();
         _single?.Dispose();
         _releaseLocal?.Invoke();
@@ -515,9 +531,13 @@ public sealed partial class AppHost : IDisposable
 
     // Something a page shows or a window's focus changed: the accessibility bridge, when it is running, looks again at the next turn.
     // How many times the bridge has looked at the pages again (for tests: an idle app must not).
-    internal int AccessibilityLooks => _a11y?.Looks ?? 0;
+    internal int AccessibilityLooks => (_a11y?.Looks ?? 0) + (_ax?.Looks ?? 0);
 
-    internal void NoteAccessibilityChange() => _a11y?.MarkDirty();
+    internal void NoteAccessibilityChange()
+    {
+        _a11y?.MarkDirty();
+        _ax?.MarkDirty();
+    }
 
     // The window a harness verb acts on when it names none: the first main window that is still open.
     internal AppWindow DefaultWindow => _windows.Find(w => w.IsMain && !w.IsClosed) ?? _windows.Find(w => !w.IsClosed) ?? _first!;
@@ -630,6 +650,7 @@ public sealed partial class AppHost : IDisposable
         var aw = new AppWindow(this, window, screen, isMain, parent);
         _windows.Add(aw);
         _byId[window.Id] = aw;
+        _ax?.Attach(aw);
         NoteAccessibilityChange();
         return aw;
     }

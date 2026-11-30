@@ -1,0 +1,182 @@
+using OnePlatform.Accessibility;
+
+namespace OneApp.Accessibility;
+
+/// <summary>Turns one node of the picture of a page into the platform-neutral <see cref="AccessibleNode"/> a window's provider hands out.</summary>
+internal static class AccessibilityMap
+{
+    public static AccessibleNode ToNode(AtspiNode n)
+    {
+        var role = RoleOf(n);
+        var hasRange = (n.Interfaces & AtspiInterfaces.Value) != 0;
+        return new AccessibleNode
+        {
+            Id = n.Id,
+            ParentId = n.Parent is { IsFrame: false, IsApplication: false } p ? p.Id : 0,
+            Role = role,
+            Name = n.Name.Length > 0 ? n.Name : null,
+            Description = n.Description.Length > 0 ? n.Description : null,
+            NumberValue = hasRange ? n.ValueNow : double.NaN,
+            Minimum = n.ValueMin,
+            Maximum = n.ValueMax,
+            States = StatesOf(n),
+            Actions = ActionsOf(n),
+            Bounds = new AccessibleRect(n.Box.X, n.Box.Y, n.Box.W, n.Box.H),
+            Children = n.Children.Select(c => c.Id).ToArray(),
+            Level = n.Level,
+            Text = n.IsTextControl ? AtspiBridge.TextOf(n) : null,
+            SelectionStart = n.IsTextControl ? n.SelectionStart : 0,
+            SelectionEnd = n.IsTextControl ? n.SelectionEnd : 0,
+        };
+    }
+
+    public static AccessibleStates StatesOf(AtspiNode n)
+    {
+        var s = AccessibleStates.None;
+        Set(ref s, n, Atspi.Focusable, AccessibleStates.Focusable);
+        Set(ref s, n, Atspi.Focused, AccessibleStates.Focused);
+        Set(ref s, n, Atspi.Selected, AccessibleStates.Selected);
+        Set(ref s, n, Atspi.Selectable, AccessibleStates.Selectable);
+        Set(ref s, n, Atspi.Checked, AccessibleStates.Checked);
+        Set(ref s, n, Atspi.Indeterminate, AccessibleStates.Mixed);
+        Set(ref s, n, Atspi.Expandable, AccessibleStates.Expandable);
+        Set(ref s, n, Atspi.Expanded, AccessibleStates.Expanded);
+        Set(ref s, n, Atspi.ReadOnly, AccessibleStates.ReadOnly);
+        Set(ref s, n, Atspi.Required, AccessibleStates.Required);
+        Set(ref s, n, Atspi.InvalidEntry, AccessibleStates.Invalid);
+        Set(ref s, n, Atspi.Busy, AccessibleStates.Busy);
+        Set(ref s, n, Atspi.MultiLine, AccessibleStates.Multiline);
+        Set(ref s, n, Atspi.Modal, AccessibleStates.Modal);
+        if (!n.Has(Atspi.Enabled))
+        {
+            s |= AccessibleStates.Disabled;
+        }
+
+        if (n.Role == Atspi.PasswordText)
+        {
+            s |= AccessibleStates.Password;
+        }
+
+        // A pressed toggle button is a check in the platform's terms.
+        if (n.Has(Atspi.Pressed))
+        {
+            s |= AccessibleStates.Checked;
+        }
+
+        if (n.Role == Atspi.Static)
+        {
+            s &= ~AccessibleStates.Multiline;
+        }
+
+        return s;
+    }
+
+    public static AccessibleActions ActionsOf(AtspiNode n)
+    {
+        var a = AccessibleActions.None;
+        if ((n.Interfaces & AtspiInterfaces.Action) != 0)
+        {
+            a |= AccessibleActions.Press;
+        }
+
+        if (n.Has(Atspi.Focusable) && n.Has(Atspi.Enabled))
+        {
+            a |= AccessibleActions.Focus;
+        }
+
+        if ((n.Interfaces & AtspiInterfaces.Value) != 0 && n.AriaRole is "slider" or "spinbutton")
+        {
+            a |= AccessibleActions.Increment | AccessibleActions.Decrement;
+        }
+
+        if ((n.Interfaces & AtspiInterfaces.EditableText) != 0)
+        {
+            a |= AccessibleActions.SetValue;
+        }
+
+        if (n.IsTextControl)
+        {
+            a |= AccessibleActions.SetSelection;
+        }
+
+        if (n.Has(Atspi.Expandable) && (n.Interfaces & AtspiInterfaces.Action) != 0)
+        {
+            a |= n.Has(Atspi.Expanded) ? AccessibleActions.Collapse : AccessibleActions.Expand;
+        }
+
+        return a;
+    }
+
+    // WAI-ARIA roles to the platform-neutral roles, following the same Core-AAM tables as the AT-SPI mapping.
+    public static AccessibleRole RoleOf(AtspiNode n)
+    {
+        var multiline = n.Has(Atspi.MultiLine);
+        return n.AriaRole switch
+        {
+            "button" => n.Role == Atspi.ToggleButton ? AccessibleRole.ToggleButton : n.Has(Atspi.HasPopup) ? AccessibleRole.MenuButton : AccessibleRole.Button,
+            "link" => AccessibleRole.Link,
+            "heading" => AccessibleRole.Heading,
+            "textbox" => multiline ? AccessibleRole.TextArea : AccessibleRole.TextField,
+            "searchbox" => AccessibleRole.SearchField,
+            "checkbox" => AccessibleRole.CheckBox,
+            "switch" => AccessibleRole.Switch,
+            "radio" => AccessibleRole.RadioButton,
+            "radiogroup" => AccessibleRole.RadioGroup,
+            "combobox" => AccessibleRole.ComboBox,
+            "listbox" => AccessibleRole.ListBox,
+            "option" => AccessibleRole.Option,
+            "list" => AccessibleRole.List,
+            "listitem" => AccessibleRole.ListItem,
+            "img" or "image" or "graphics-symbol" => AccessibleRole.Image,
+            "paragraph" => AccessibleRole.Paragraph,
+            "StaticText" => AccessibleRole.StaticText,
+            "document" => AccessibleRole.Document,
+            "article" => AccessibleRole.Article,
+            "main" => AccessibleRole.Main,
+            "banner" => AccessibleRole.Banner,
+            "navigation" => AccessibleRole.Navigation,
+            "complementary" => AccessibleRole.Complementary,
+            "contentinfo" => AccessibleRole.ContentInfo,
+            "region" => AccessibleRole.Region,
+            "search" => AccessibleRole.Search,
+            "form" => AccessibleRole.Form,
+            "separator" => AccessibleRole.Separator,
+            "slider" => AccessibleRole.Slider,
+            "spinbutton" => AccessibleRole.SpinButton,
+            "progressbar" => AccessibleRole.ProgressBar,
+            "meter" => AccessibleRole.Meter,
+            "scrollbar" => AccessibleRole.ScrollBar,
+            "tab" => AccessibleRole.Tab,
+            "tablist" => AccessibleRole.TabList,
+            "tabpanel" => AccessibleRole.TabPanel,
+            "table" or "grid" or "treegrid" => AccessibleRole.Table,
+            "row" => AccessibleRole.Row,
+            "cell" or "gridcell" => AccessibleRole.Cell,
+            "columnheader" => AccessibleRole.ColumnHeader,
+            "rowheader" => AccessibleRole.RowHeader,
+            "menu" => AccessibleRole.Menu,
+            "menubar" => AccessibleRole.MenuBar,
+            "menuitem" => AccessibleRole.MenuItem,
+            "menuitemcheckbox" => AccessibleRole.MenuItemCheckBox,
+            "menuitemradio" => AccessibleRole.MenuItemRadio,
+            "toolbar" => AccessibleRole.Toolbar,
+            "tooltip" => AccessibleRole.Tooltip,
+            "tree" => AccessibleRole.Tree,
+            "treeitem" => AccessibleRole.TreeItem,
+            "dialog" => AccessibleRole.Dialog,
+            "alertdialog" => AccessibleRole.AlertDialog,
+            "alert" => AccessibleRole.Alert,
+            "status" => AccessibleRole.Status,
+            "group" or "figure" => AccessibleRole.Group,
+            _ => AccessibleRole.Generic,
+        };
+    }
+
+    private static void Set(ref AccessibleStates s, AtspiNode n, int atspiState, AccessibleStates flag)
+    {
+        if (n.Has(atspiState))
+        {
+            s |= flag;
+        }
+    }
+}

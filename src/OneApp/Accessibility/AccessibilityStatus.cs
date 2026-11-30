@@ -22,10 +22,10 @@ public enum AccessibilityState : byte
     /// <summary>The bridge is switched off by <see cref="AppOptions.Accessibility"/>.</summary>
     Off,
 
-    /// <summary>An accessibility bus exists but the desktop has not asked for assistive technology yet; the bridge starts when it does.</summary>
+    /// <summary>Nothing has asked for assistive technology yet (on Linux: the desktop has not; on macOS: no client has connected); the bridge starts when one does.</summary>
     Waiting,
 
-    /// <summary>The app is registered on the accessibility bus and its windows are visible to assistive technology.</summary>
+    /// <summary>Assistive technology can see the app's windows (on Linux the app is registered on the accessibility bus).</summary>
     Active,
 
     /// <summary>The bridge cannot run; <see cref="AccessibilityStatus.Reason"/> says why. The app itself is unaffected.</summary>
@@ -41,7 +41,7 @@ public enum AccessibilityReason : byte
     /// <summary>The app asked for <see cref="AccessibilityMode.Off"/>.</summary>
     Disabled,
 
-    /// <summary>The platform has no accessibility bridge (it exists on Linux only so far).</summary>
+    /// <summary>The platform has no accessibility bridge (it exists on Linux and macOS so far).</summary>
     UnsupportedPlatform,
 
     /// <summary>There is no session bus (<c>DBUS_SESSION_BUS_ADDRESS</c> is unset or unreachable).</summary>

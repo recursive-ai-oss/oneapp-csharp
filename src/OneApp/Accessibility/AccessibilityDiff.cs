@@ -1,0 +1,59 @@
+using OnePlatform.Accessibility;
+
+namespace OneApp.Accessibility;
+
+/// <summary>One thing a client should hear about: what kind, which node, and which window's tree it is in.</summary>
+internal readonly record struct AccessibilityChange(AccessibilityNotificationKind Kind, int Id, AppWindow? Window);
+
+/// <summary>Compares two pictures of an app and lists what changed between them, in the terms <see cref="WindowAccessibility"/> reports.</summary>
+internal static class AccessibilityDiff
+{
+    // States a client hears about as value or state changes. Focus has its own notification and a window's active state is not a node's.
+    private const ulong Ignored = (1UL << Atspi.Focused) | (1UL << Atspi.Active);
+
+    public static List<AccessibilityChange> Compare(AtspiSnapshot prev, AtspiSnapshot next)
+    {
+        var list = new List<AccessibilityChange>();
+        foreach (var n in next.ById.Values)
+        {
+            if (n.IsApplication || n.IsFrame || !prev.ById.TryGetValue(n.Id, out var old))
+            {
+                continue;
+            }
+
+            if (!n.Children.Select(c => c.Id).SequenceEqual(old.Children.Select(c => c.Id)))
+            {
+                list.Add(new(AccessibilityNotificationKind.StructureChanged, n.Id, n.Window));
+            }
+
+            if (n.Name != old.Name)
+            {
+                list.Add(new(AccessibilityNotificationKind.NameChanged, n.Id, n.Window));
+            }
+
+            var textChanged = n.IsTextControl && AtspiBridge.TextOf(n) != AtspiBridge.TextOf(old);
+            var rangeChanged = (n.Interfaces & AtspiInterfaces.Value) != 0 && n.ValueNow != old.ValueNow;
+            if (textChanged || rangeChanged)
+            {
+                list.Add(new(AccessibilityNotificationKind.ValueChanged, n.Id, n.Window));
+            }
+
+            if ((n.States & ~Ignored) != (old.States & ~Ignored))
+            {
+                list.Add(new(AccessibilityNotificationKind.StatesChanged, n.Id, n.Window));
+            }
+
+            if (n.IsTextControl && (n.SelectionStart != old.SelectionStart || n.SelectionEnd != old.SelectionEnd))
+            {
+                list.Add(new(AccessibilityNotificationKind.SelectionChanged, n.Id, n.Window));
+            }
+        }
+
+        if (next.Focused is { } f && f.Id != prev.Focused?.Id)
+        {
+            list.Add(new(AccessibilityNotificationKind.FocusChanged, f.Id, f.Window));
+        }
+
+        return list;
+    }
+}

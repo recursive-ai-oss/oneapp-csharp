@@ -1,6 +1,6 @@
-# Accessibility on Linux (AT-SPI)
+# Accessibility (Linux AT-SPI, macOS NSAccessibility)
 
-A running app offers its windows to screen readers (Orca) and other assistive technology on the desktop's accessibility bus. What it offers is the accessibility tree OneHtml computes for each page (roles, names, descriptions and states from WAI-ARIA, HTML-AAM and the accessible-name algorithm), exported as AT-SPI2 objects. Windows and Cocoa get their own bridges later; today the bridge exists on Linux only.
+A running app offers its windows to screen readers (Orca) and other assistive technology on the desktop's accessibility bus. What it offers is the accessibility tree OneHtml computes for each page (roles, names, descriptions and states from WAI-ARIA, HTML-AAM and the accessible-name algorithm), exported as AT-SPI2 objects. On macOS the same tree is given to the system's NSAccessibility (see the end of this page). Windows gets its bridge later.
 
 ## Switching it
 
@@ -55,3 +55,29 @@ Start a private session bus with `at-spi-bus-launcher` and `at-spi2-registryd`, 
 - Live regions (`aria-live`) are not announced as `Announcement` events.
 - Text attributes (fonts, colours) are not reported.
 - Child lists of windows with a very large number of elements are rebuilt in full for each change; OneHtml's incremental tree update will replace that when the page exposes its change feed.
+
+## macOS (NSAccessibility)
+
+On macOS each window hands OnePlatform's `WindowAccessibility` a provider (`IAccessibilityProvider`) made from the same picture of the pages the AT-SPI bridge uses, so roles, names, descriptions, states, text, ranges and bounds agree on both desktops (`AccessibilityMap` turns the ARIA role into an `AccessibleRole` and the states into `AccessibleStates`; OnePlatform maps those to AX roles, subroles and attributes, see its `docs/accessibility.md`). Bounds are in window pixels, as pointer positions are.
+
+| `AppOptions.Accessibility` | Effect |
+|---|---|
+| `Auto` (default) | The providers are attached, but nothing is built until a client (VoiceOver, Accessibility Inspector, any `AXUIElement` client) asks. `AppHost.AccessibilityStatus` is `Waiting` / `NotRequested` until then and `Active` after the first request. |
+| `On` | The same, reported `Active` from the start. |
+| `Off` | No provider is attached; the status is `Off`. |
+
+On macOS, when a window has no platform bridge (the headless backend), `AccessibilityStatus` is `Unavailable` / `UnsupportedPlatform`.
+
+**Cost.** While no client is connected the app builds and compares nothing: a change only marks the picture stale. Once a client is connected, each turn of the loop in which the page changed builds the picture again (one accessibility-tree build, like the AT-SPI bridge), compares it with the last one and posts what differs, then `WindowAccessibility.Flush()` tells the system once. When the client goes away the next turn drops the picture and stops comparing. An idle app does nothing in either state.
+
+**Ids.** A node's id comes from the same key the AT-SPI bridge uses (the element's `id`, or its tag and position among its siblings, under the window), handed out once and never reused, so a client's reference to a button stays good while the button exists, across re-renders.
+
+**What changes become.** A different list of children is a structure change of the parent; a changed name a name change; changed text of a field or a changed range a value change; any other state bit (checked, expanded, selected, disabled, …) a states change; a field's selection a selection change; and a different focused element a focus change.
+
+**Doing things** goes through the page's own input exactly as AT-SPI does (`PageActions`, shared by both): press is the pointer path with the DOM `click()` as the fallback for an element that is covered or off screen, focus is the DOM's `focus()`, set value focuses the field, selects all and types, set selection moves the field's selection (a range outside the text is refused), and increment and decrement press ArrowUp and ArrowDown on the focused slider or spin button, so the page's own keys decide what a step means.
+
+**Limits.** The same as on Linux (no relations, table or selection interfaces, live regions or text attributes). Password fields are reported masked. VoiceOver itself has not been run: it speaks aloud on the owner's desktop; the Accessibility API client in `tools/AxProbe` stands in for it.
+
+## Trying it on macOS
+
+`tools/AxProbe` is a small `AXUIElement` client: `AxProbe <pid> tree watch press:Add set:... wait:1 notes`. The program that runs it needs the Accessibility permission. It touches only the pid it is given. The in-process tests (`tests/OneApp.Tests/PlatformAccessibilityTests.cs`) drive the provider directly and run everywhere.

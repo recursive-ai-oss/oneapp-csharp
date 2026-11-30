@@ -105,7 +105,7 @@ public sealed class AppOptions
     public bool ActivateOnSecondLaunch { get; init; } = true;
 
     /// <summary>
-    /// Whether the app's windows are offered to assistive technology such as screen readers (on Linux, through the AT-SPI accessibility bus).
+    /// Whether the app's windows are offered to assistive technology such as screen readers (on Linux through the AT-SPI accessibility bus, on macOS through NSAccessibility, which only builds anything once a client asks).
     /// The default, <see cref="AccessibilityMode.Auto"/>, does it when the desktop asks for assistive technology and costs nothing otherwise.
     /// </summary>
     public AccessibilityMode Accessibility { get; init; } = AccessibilityMode.Auto;
