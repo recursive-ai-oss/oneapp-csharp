@@ -73,14 +73,9 @@ The same `AppHost` runs on Apple silicon macOS: pages draw through OneGpu's Meta
 
 `host.LaunchedAgain` (the second launch's arguments) is raised on every desktop; `host.Activated` carries the same launch with the D-Bus activation details on Linux only.
 
-### App bundles and disk images: `oneapp install` on macOS
+### App bundles and disk images
 
-```
-oneapp install <project|dir> [--prefix ~/Applications] [--configuration Release] [--rid osx-arm64] [--no-aot] [--dmg] [--dmg-out FILE]
-oneapp uninstall <app id|project|dir> [--prefix DIR]
-```
-
-`install` publishes the app (NativeAOT when the project sets `PublishAot`) and builds `<prefix>/<OneAppName>.app`: `Contents/Info.plist` (bundle identifier `OneAppId`, `OneAppName`, `OneAppVersion` default `1.0`, high-resolution capable), `Contents/Resources/AppIcon.icns` (the `OneAppIcon` PNG scaled to every icon-set size with `sips` and `iconutil`; use a 1024-pixel square source) and the published program in `Contents/MacOS`. The default prefix is `~/Applications`, never `/Applications`. The bundle is sealed with an ad-hoc signature (`codesign --sign -`, no identity), which Apple silicon requires and which ties the bundle identifier to the program, so notification permission is kept per app. `--dmg` also builds `<prefix>/<name>.dmg` (or `--dmg-out`) with `hdiutil`: the bundle and a link to `/Applications`, compressed. Signing with a developer identity and notarization are done on the result by whoever owns the account; the image is not signed. A Debug install keeps the development harness (Release builds contain no listener); a LaunchServices launch passes it with `open --env ONEAPP_HARNESS=unix:PATH --env ONEAPP_HARNESS_INFO=FILE <bundle>`.
+`oneapp install` builds the `.app` bundle and, with `--dmg`, the disk image; see [packaging.md](packaging.md#macos-app-bundle-and-disk-image). A launch through LaunchServices passes the development harness with `open --env ONEAPP_HARNESS=unix:auto --env ONEAPP_HARNESS_INFO=FILE <bundle>` (Debug builds only).
 
 ## One copy per session
 

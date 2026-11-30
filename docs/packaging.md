@@ -6,9 +6,29 @@
 |---|---|---|
 | Linux | `oneapp package <project> --format deb` | `<package>_<version>_<arch>.deb` |
 | Linux | `oneapp package <project> --format appimage` | `<Name>-<version>-<arch>.AppImage` |
-| macOS | `oneapp install <project> --dmg` | an `.app` bundle and a `.dmg` (see [shell.md](shell.md)) |
+| macOS | `oneapp install <project> --dmg` | an `.app` bundle and a `.dmg` (see [macOS](#macos-app-bundle-and-disk-image)) |
 
-Windows packaging is not done yet. Nothing here signs anything; signing, notarization and package repositories belong to whoever owns the accounts.
+Windows packaging is not done yet. The Linux packages are not signed, and no format is notarized or published for you; signing identities, notarization and package repositories belong to whoever owns the accounts.
+
+## macOS: app bundle and disk image
+
+```
+oneapp install <project|dir> [--prefix ~/Applications] [--configuration Release] [--rid osx-arm64] [--no-aot]
+                             [--dmg] [--dmg-out FILE] [--identity NAME] [--entitlements FILE]
+oneapp uninstall <app id|project|dir> [--prefix DIR]
+```
+
+`install` publishes the app (NativeAOT when the project sets `PublishAot`; `--no-aot` publishes a self-contained managed build) and builds `<prefix>/<OneAppName>.app`: `Contents/Info.plist` (bundle identifier `OneAppId`, `OneAppName`, `OneAppVersion` default `1.0`, high-resolution capable), `Contents/Resources/AppIcon.icns` (the `OneAppIcon` PNG scaled to every icon-set size with `sips` and `iconutil`; use a 1024-pixel square source) and the published program in `Contents/MacOS`. The default prefix is `~/Applications`, never `/Applications`. The command prints one JSON object: `appId`, `bundle`, `exec`, `dmg`, `signed`.
+
+**Sealing.** The bundle is signed ad hoc (`codesign --sign -`, no certificate), which Apple silicon requires and which ties the bundle identifier to the program, so notification permission is kept per app. `codesign` wants every file in `Contents/MacOS` signed before it seals the bundle, not only Mach-O files: a NativeAOT app has one file there, a managed `--no-aot` app has hundreds of assemblies. `install` signs those files, then the bundle, then runs `codesign --verify --deep --strict` and fails with `sign_failed` and codesign's message if the bundle does not pass. Both kinds of bundle verify and launch through LaunchServices.
+
+**Signing with your own identity.** `--identity "Developer ID Application: Name (TEAMID)"` (or the environment variable `ONEAPP_SIGN_IDENTITY`) signs with that certificate from your keychain instead: with the hardened runtime and a secure timestamp, which notarization requires, and the disk image is signed too. A managed `--no-aot` bundle also gets the entitlements the .NET runtime needs under the hardened runtime (`allow-jit`, `allow-unsigned-executable-memory`, `disable-library-validation`); `--entitlements FILE` replaces them. Notarization is not done by `oneapp`: submit the finished image yourself (`xcrun notarytool submit <dmg> --keychain-profile … --wait`, then `xcrun stapler staple <dmg>`), with your Apple account. An ad-hoc-signed app that was downloaded from the internet is held back by Gatekeeper until the user allows it in System Settings; a notarized one is not.
+
+**The disk image.** `--dmg` (or `--dmg-out FILE`, default `<prefix>/<name>.dmg`) builds a compressed read-only image, volume name `<OneAppName>`, that holds the bundle and a link to `/Applications`. Opening it shows the app and the Applications link; dragging the app to either Applications folder (or `cp -R` / `ditto`) installs it, and the copy verifies and launches the same as the original. Eject the image afterwards (`hdiutil detach "/Volumes/<name>"`).
+
+**Uninstalling.** Drag the app from `~/Applications` to the Trash, or run `oneapp uninstall <app id>` (it removes every `.app` in `--prefix` whose bundle identifier matches, and exits 1 when it removed none). The app's own data is not touched; it is where the app put it: normally `~/Library/Application Support/<OneAppId>`, `~/Library/Preferences/<OneAppId>.plist` and `~/Library/Caches/<OneAppId>`, which can be deleted by hand.
+
+A Debug install keeps the development harness (Release builds contain no listener); a LaunchServices launch passes it with `open --env ONEAPP_HARNESS=unix:auto --env ONEAPP_HARNESS_INFO=FILE <bundle>`. See [harness.md](harness.md).
 
 ## `oneapp package`
 
