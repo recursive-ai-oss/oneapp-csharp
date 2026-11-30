@@ -275,6 +275,6 @@ public sealed partial class AccessibilityBridgeTests
         // Position and size are two separate results, as the interface definition has them.
         var size = Call(image, Im, "GetImageSize").Body;
         Assert.Equal((40, 20), (size[0].GetInt32(), size[1].GetInt32()));
-        Assert.Equal(2, Call(frame, "org.a11y.atspi.Component", "GetPosition", DBusValue.FromUInt32(1)).Body.Length);
+        Assert.Equal(2, Call(frame, "org.a11y.atspi.Component", "GetPosition", DBusValue.FromUInt32(1)).Body.Count);
     }
 }
