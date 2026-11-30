@@ -9,7 +9,9 @@ namespace OneApp.Cli;
 /// <c>Info.plist</c>, <c>Resources/AppIcon.icns</c> and the published program in <c>MacOS</c>. The bundle goes in <c>--prefix</c> (default
 /// <c>~/Applications</c>), never in the system's folder. With <c>--dmg</c> a disk image holding the bundle and a link to Applications is built
 /// with the system's <c>hdiutil</c>. The bundle is sealed with an ad-hoc signature (no identity), which Apple silicon requires and which ties the
-/// bundle identifier to the program; signing with a developer identity and notarizing are done on the finished bundle by whoever owns the account.
+/// bundle identifier to the program, and the result is checked with <c>codesign --verify --deep --strict</c>. <c>--identity NAME</c> (or
+/// <c>ONEAPP_SIGN_IDENTITY</c>) signs with a certificate instead, with the hardened runtime and a timestamp; notarizing the result is done by
+/// whoever owns the account (<c>docs/packaging.md</c>).
 /// </summary>
 /// <remarks>
 /// The app says what to write through the same MSBuild properties as on Linux: <c>OneAppId</c> (the bundle identifier), <c>OneAppName</c>,
@@ -92,22 +94,31 @@ internal static class MacInstaller
 
             Directory.Move(building, bundle);
 
-            // Ad hoc, with no identity: it binds Info.plist to the program so the system knows the app by its bundle identifier (notifications
-            // and permissions are kept per identifier). Signing with a developer identity replaces it.
-            var signed = await Installer.RunAsync("/usr/bin/codesign", ["--force", "--sign", "-", bundle]).ConfigureAwait(false);
-            if (signed != 0)
+            // Ad hoc unless --identity (or ONEAPP_SIGN_IDENTITY) names a certificate: ad hoc binds Info.plist to the program so the system knows
+            // the app by its bundle identifier (notifications and permissions are kept per identifier), and Apple silicon refuses unsigned code.
+            // A Developer ID identity replaces it and adds the hardened runtime; a managed build then also needs the runtime's entitlements.
+            var identity = args.Option("identity") ?? (Environment.GetEnvironmentVariable("ONEAPP_SIGN_IDENTITY") is { Length: > 0 } fromEnv ? fromEnv : MacSigning.AdHoc);
+            var entitlements = args.Option("entitlements");
+            if (entitlements is null && identity != MacSigning.AdHoc && args.Flag("no-aot"))
             {
-                throw new CliException("sign_failed", $"codesign could not seal the bundle (exit code {signed}).", 1);
+                entitlements = Path.Combine(work, "managed.entitlements");
+                File.WriteAllText(entitlements, MacSigning.ManagedEntitlements, new UTF8Encoding(false));
             }
+
+            await MacSigning.SealAsync(bundle, Path.Combine(bundle, "Contents", "MacOS", exeName), identity, entitlements).ConfigureAwait(false);
 
             string? dmg = null;
             if (args.Flag("dmg") || args.Option("dmg-out") is not null)
             {
                 dmg = Path.GetFullPath(args.Option("dmg-out") ?? Path.Combine(prefix, name + ".dmg"));
                 await MakeDmg(bundle, name, dmg, work).ConfigureAwait(false);
+                if (identity != MacSigning.AdHoc)
+                {
+                    await MacSigning.SignImageAsync(dmg, identity).ConfigureAwait(false);
+                }
             }
 
-            Console.Out.WriteLine(Installer.Json(("appId", appId), ("bundle", bundle), ("exec", Path.Combine(bundle, "Contents", "MacOS", exeName)), ("dmg", dmg)));
+            Console.Out.WriteLine(Installer.Json(("appId", appId), ("bundle", bundle), ("exec", Path.Combine(bundle, "Contents", "MacOS", exeName)), ("dmg", dmg), ("signed", identity == MacSigning.AdHoc ? "ad-hoc" : identity)));
             return 0;
         }
         finally
@@ -232,7 +243,8 @@ internal static class MacInstaller
     {
         var folder = Path.Combine(work, "dmg");
         Directory.CreateDirectory(folder);
-        var copy = await Installer.RunAsync("/bin/cp", ["-R", bundle, folder]).ConfigureAwait(false);
+        // ditto keeps extended attributes (where a signature on a plain file lives) and symbolic links, which cp -R does not promise to.
+        var copy = await Installer.RunAsync("/usr/bin/ditto", [bundle, Path.Combine(folder, Path.GetFileName(bundle))]).ConfigureAwait(false);
         if (copy != 0)
         {
             throw new CliException("dmg_failed", $"Copying the bundle failed with exit code {copy}.", 1);

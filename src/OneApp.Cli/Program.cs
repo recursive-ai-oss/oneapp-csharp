@@ -14,7 +14,7 @@ internal static class Program
           oneapp run <project|dir> [--headless] [--detach] [--tcp] [--timeout SECONDS] [-- app args]
           oneapp install <project|dir> [--configuration Release|Debug] [--rid RID] [--no-aot]
                                            publish the app and install it for the current user (Linux: desktop entry, icon, files;
-                                           macOS: an app bundle in --prefix, default ~/Applications, and with --dmg [--dmg-out FILE] a disk image)
+                                           macOS: an app bundle in --prefix, default ~/Applications, and with --dmg [--dmg-out FILE] a disk image; --identity NAME signs with a certificate instead of ad hoc, --entitlements FILE)
           oneapp package <project|dir> --format appimage|deb [--rid linux-x64|linux-arm64] [--output DIR] [--configuration C] [--no-aot]
                                            publish the app and write a file to hand out: a .deb or an .AppImage (Linux)
           oneapp uninstall <app id|project|dir> [--prefix DIR]
