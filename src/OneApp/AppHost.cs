@@ -40,7 +40,6 @@ public sealed partial class AppHost : IDisposable
     private AppShell? _shell;
     private MenuPopup? _menu;
     private AppWindow? _first;
-    private bool _registered;
     private bool _quit;
     private bool _disposed;
     private HostSynchronizationContext? _context;
@@ -50,6 +49,11 @@ public sealed partial class AppHost : IDisposable
         _options = options;
         Icon = AppIcon.Load(options);
         _bus = bus;
+        if (bus is not null)
+        {
+            DeclarePortalApp(bus, options);
+        }
+
         _single = single;
         var backend = options.Backend;
         OverrideBackend(ref backend);
@@ -618,11 +622,10 @@ public sealed partial class AppHost : IDisposable
     {
         get
         {
-            _bus ??= _options.SessionBusAddress is { } address ? DBusConnection.Connect(address, Post) : DBusConnection.ConnectSession(Post);
-            if (!_registered)
+            if (_bus is null)
             {
-                _registered = true;
-                RegisterWithPortal(_bus, _options.AppId);
+                _bus = _options.SessionBusAddress is { } address ? DBusConnection.Connect(address, Post) : DBusConnection.ConnectSession(Post);
+                DeclarePortalApp(_bus, _options);
             }
 
             return _bus;
@@ -661,17 +664,44 @@ public sealed partial class AppHost : IDisposable
     }
 
     // A program that no sandbox or service manager names is anonymous to the desktop portals, which then refuse requests that need an app
-    // id (global shortcuts, notifications). The portals' Registry interface lets such a program say who it is, once per connection.
-    // Desktops without it answer with an error, which just means the portal knows the app another way.
-    internal static void RegisterWithPortal(DBusConnection bus, string appId)
+    // id (global shortcuts, notifications). The platform layer declares the id through the portals' Registry interface before the first portal
+    // call; the portal accepts it only when a matching .desktop file exists, so an AppImage run directly (the APPIMAGE variable names it)
+    // lets the platform layer write a hidden entry. The default id is not a valid one and is never declared.
+    private static void DeclarePortalApp(DBusConnection bus, AppOptions options)
     {
-        try
+        if (!IsPortalAppId(options.AppId))
         {
-            bus.Call("org.freedesktop.portal.Desktop", "/org/freedesktop/portal/desktop", "org.freedesktop.host.portal.Registry", "Register", DBusValue.FromString(appId), DBusValue.FromEmptyOptions());
+            return;
         }
-        catch (DBusException)
+
+        bus.PortalAppId = options.AppId;
+        bus.PortalAppName = options.Title;
+        bus.PortalCreateDesktopEntry = !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("APPIMAGE"));
+    }
+
+    // Reverse DNS as the desktop entry specification names it: at least two dot-separated elements of letters, digits, '-' and '_', none starting with a digit.
+    internal static bool IsPortalAppId(string id)
+    {
+        if (id.Length is 0 or > 255)
         {
+            return false;
         }
+
+        var parts = id.Split('.');
+        if (parts.Length < 2)
+        {
+            return false;
+        }
+
+        foreach (var part in parts)
+        {
+            if (part.Length == 0 || char.IsAsciiDigit(part[0]) || !part.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_'))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     // A second launch of a single-instance app means the user wants the app: bring its main window forward, un-minimized and focused, using

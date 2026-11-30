@@ -40,4 +40,14 @@ public sealed class AppIconTests
 
     [Fact]
     public void ANameThatIsNotInTheThemeIsNotInstalled() => Assert.False(AppIcon.IsInstalled("org.example.NoSuchIconAnywhere"));
+
+    [Theory]
+    [InlineData("org.example.Notes", true)]
+    [InlineData("dev.example.my-app_2", true)]
+    [InlineData("oneapp", false)]
+    [InlineData("", false)]
+    [InlineData("org..x", false)]
+    [InlineData("org.1x", false)]
+    [InlineData("org.ex ample", false)]
+    public void OnlyAReverseDnsIdIsDeclaredToThePortal(string id, bool valid) => Assert.Equal(valid, AppHost.IsPortalAppId(id));
 }

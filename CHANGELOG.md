@@ -4,6 +4,9 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+### Fixed
+- Global shortcuts, notifications and the other desktop portals work for an app started directly. OneApp declares `AppOptions.AppId` and `Title` to the portal (not the default id `oneapp`, which is not a reverse-DNS id), and for an AppImage run without installation the platform layer writes a hidden desktop entry for the id if none exists, never overwriting one. Before, the portal answered "An app id is required".
+
 ### Added
 - The app's own icon. `AppOptions.Icon` (bytes) and `AppOptions.IconFile` (path) name a PNG, JPEG, WebP or SVG; without them the picture named by the project's `OneAppIcon` property, which the build now embeds, is used. OneApp gives it to every window on Wayland (`xdg-toplevel-icon`) and X11 (`_NET_WM_ICON`) and publishes it as the pixels of the tray item, so the title bar, taskbar and tray show it from an AppImage with nothing installed in an icon theme. `ShowTrayAsync` passes the themed icon name only when the icon theme has it. `ShellDemo` and the `dotnet new` template need no code for it.
 
