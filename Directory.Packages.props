@@ -4,8 +4,8 @@
   </PropertyGroup>
   <ItemGroup>
     <!-- The engine, from nuget.org. -->
-    <PackageVersion Include="RecursiveAI.OneHtml" Version="1.7.0-preview.2" />
-    <PackageVersion Include="RecursiveAI.OneHtml.Accessibility" Version="1.7.0-preview.2" />
+    <PackageVersion Include="RecursiveAI.OneHtml" Version="1.7.0-preview.3" />
+    <PackageVersion Include="RecursiveAI.OneHtml.Accessibility" Version="1.7.0-preview.3" />
     <PackageVersion Include="RecursiveAI.OneRender" Version="1.5.0-preview.4" />
     <PackageVersion Include="RecursiveAI.OneRender.Fonts" Version="1.5.0-preview.4" />
     <PackageVersion Include="RecursiveAI.OneRender.Image" Version="1.5.0-preview.4" />
