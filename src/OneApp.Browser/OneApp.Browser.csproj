@@ -12,7 +12,8 @@
 
   <ItemGroup>
     <!-- TODO(release): reference the RecursiveAI.OneUI package instead of its sibling checkout. -->
-    <ProjectReference Include="../../../oneui-csharp/src/OneUI/OneUI.csproj" />
+    <!-- Not private: OneUI's markup build and generator must reach apps that reference only this package. -->
+    <ProjectReference Include="../../../oneui-csharp/src/OneUI/OneUI.csproj" PrivateAssets="none" />
   </ItemGroup>
 
   <ItemGroup>

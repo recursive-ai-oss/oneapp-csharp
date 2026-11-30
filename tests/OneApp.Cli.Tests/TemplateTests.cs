@@ -25,7 +25,7 @@ public sealed class TemplateTests
         Assert.Equal(version, symbol.GetProperty("defaultValue").GetString());
         // Every place the project and the tool manifest name the version carries the placeholder the symbol replaces.
         var placeholder = symbol.GetProperty("replaces").GetString()!;
-        Assert.Equal(3, File.ReadAllText(Content("MyApp.csproj")).Split(placeholder).Length - 1);
+        Assert.Equal(2, File.ReadAllText(Content("MyApp.csproj")).Split(placeholder).Length - 1);
         Assert.Contains(placeholder, File.ReadAllText(Content(".config/dotnet-tools.json")));
     }
 
@@ -37,6 +37,8 @@ public sealed class TemplateTests
 
         Assert.Contains("RecursiveAI.OneApp", packages);
         Assert.Contains("RecursiveAI.OneApp.Kit", packages);
+        // The markup build comes with OneUI transitively; the app does not name it.
+        Assert.DoesNotContain("RecursiveAI.OneUI", packages);
         Assert.All(packages, p => Assert.StartsWith("RecursiveAI.", p, StringComparison.Ordinal));
         Assert.Empty(project.Descendants("ProjectReference"));
     }

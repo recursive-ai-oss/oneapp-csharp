@@ -18,9 +18,6 @@
   <ItemGroup>
     <PackageReference Include="RecursiveAI.OneApp" Version="0.0.0-oneapp" />
     <PackageReference Include="RecursiveAI.OneApp.Kit" Version="0.0.0-oneapp" />
-    <!-- The markup compiler comes with the OneUI package. The two packages above bring it in, but its build targets (every .html and its
-         .css neighbour is a component template) apply only to a direct reference. -->
-    <PackageReference Include="RecursiveAI.OneUI" Version="0.0.0-oneapp" />
   </ItemGroup>
 
 </Project>

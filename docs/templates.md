@@ -12,13 +12,13 @@ dotnet run                 # the window
 
 | File | |
 |---|---|
-| `MyApp.csproj` | NativeAOT on, warnings as errors, the app's identity (`OneAppId`, `OneAppName`, `OneAppVersion`, `OneAppIcon`, see [packaging](packaging.md)). References `RecursiveAI.OneApp`, `RecursiveAI.OneApp.Kit` and `RecursiveAI.OneUI` and nothing else. |
+| `MyApp.csproj` | NativeAOT on, warnings as errors, the app's identity (`OneAppId`, `OneAppName`, `OneAppVersion`, `OneAppIcon`, see [packaging](packaging.md)). References `RecursiveAI.OneApp` and `RecursiveAI.OneApp.Kit` and nothing else. |
 | `Program.cs` | Creates the app host with the root component and runs it. `--headless` runs without a window or GPU, for driving through the harness. |
 | `MainPage.html`, `.css`, `.cs` | One component built from the kit: a card with a text field and a counter button. Every binding is checked when the project builds. |
 | `icon.png` | The launcher icon; replace it. |
 | `.config/dotnet-tools.json` | The `oneapp` tool, so a clone builds and drives the app with `dotnet oneapp ...`. |
 
-`RecursiveAI.OneUI` is referenced directly because its build targets, which make each `.html` file and its `.css` neighbour a component template, apply only to a direct reference.
+The markup compiler and the build step that makes each `.html` file and its `.css` neighbour a component template come with `RecursiveAI.OneUI`, which the two packages bring in.
 
 ## Options
 

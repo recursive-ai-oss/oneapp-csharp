@@ -4,8 +4,11 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+### Changed
+- `RecursiveAI.OneApp`, `.Kit` and `.Browser` depend on `RecursiveAI.OneUI` with its build assets included, so the markup build and generator reach an app that references only them.
+
 ### Added
-- `RecursiveAI.OneApp.Templates`: `dotnet new oneapp` makes an app with a kit-based markup component, the app host, an app id and icon, and the `oneapp` tool as a local tool.
+- `RecursiveAI.OneApp.Templates`: `dotnet new oneapp` makes an app with a kit-based markup component, the app host, an app id and icon, and the `oneapp` tool as a local tool. The app references only `RecursiveAI.OneApp` and `RecursiveAI.OneApp.Kit`; the markup build reaches it through them.
 
 ### Changed (API)
 - `HostFetchException` is sealed.
