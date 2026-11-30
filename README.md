@@ -1,40 +1,81 @@
-# RecursiveAI.OneApp
+# OneApp
 
-Runs HTML and CSS pages as desktop apps, drawn natively on the GPU. A page is laid out and painted by [OneRender](https://github.com/recursive-ai-oss/onerender-csharp), drawn through [OneGpu](https://github.com/recursive-ai-oss/onegpu-csharp) in a window from RecursiveAI.OnePlatform, and redrawn only when something changed. BCL-only apart from the Recursive AI packages, NativeAOT- and trim-compatible.
+A framework for desktop apps in .NET whose UI is HTML and CSS, drawn natively with no web view. It is four packages built from this repository:
 
-```csharp
-using var host = AppHost.Create(new AppOptions("<h1>Hello</h1><button id=b>Count</button>")
-{
-    Title = "Hello",
-    Setup = page => page.Events.AddEventListener(EventTarget.Of(page.FindElement("b")), "click", _ => Console.WriteLine("clicked")),
-});
-host.Run();
+| Package | What it is |
+|---|---|
+| `RecursiveAI.OneApp` | The app host: windows, the loop, input, the desktop shell, the harness, accessibility bridges |
+| `RecursiveAI.OneApp.Kit` | A component kit with a shadcn/ui-style look, as OneUI markup components |
+| `RecursiveAI.OneApp.Browser` | Runs the same components in the browser as custom elements on `browser-wasm` |
+| `RecursiveAI.OneApp.Cli` | The `oneapp` tool: run, drive, install and package apps |
+
+## A minimal app
+
+A component is a template, an optional stylesheet and a partial class with the same name; the markup compiler in [RecursiveAI.OneUI](https://www.nuget.org/packages/RecursiveAI.OneUI) checks every binding, event and CSS property when the project builds.
+
+`Counter.html`
+
+```html
+<main>
+  <h1>Counter</h1>
+  <button id="add" on:click="Increment">Clicked {Count} times</button>
+</main>
 ```
 
-- **App loop.** `AppHost.Step` sleeps in the operating system until input arrives or the page asks for a frame (a running CSS transition, the text caret's next blink). It presents a frame only when the page changed. An untouched window uses no CPU.
-- **Input.** Pointer, wheel, key, text and IME events from the window go to the page, so hover, click, focus and typing into `<input>` work. Anything a listener edits (for example `SetTextContent`) is drawn.
-- **Captures.** `PageCapture.Rasterize` paints a page with OneRender's rasterizer and `PageCapture.RenderOnGpu` draws it the way the window does, offscreen; `AppHost` captures the live page both ways and the window's presented frame. `CapturedFrame.Compare` measures the difference.
-- **Resize.** A OneRender page cannot be resized in place yet, so a size or scale change makes the page again and runs `AppOptions.Setup` again.
+`Counter.cs`
 
-The display list drawer handles rectangles, borders and radii, gradients, shadows, images and SVG, glyph runs, paths, clips and masks, transforms, opacity groups, filters and backdrop effects. It was written for onegame's page screens and is shared with it.
+```csharp
+using OneUI.Components;
 
-- **Components.** An app window can show a OneUI component tree (markup + C#) instead of an HTML page: `new AppOptions(new TodoApp())`. Commits from the component model edit a OneHtml mutable document that OneRender follows, so only what changed is laid out and drawn. See [docs/components.md](docs/components.md); `samples/Native`.
-- **Harness.** A Debug build listens for MCP on a local socket when `ONEAPP_HARNESS` is set; tools and agents click, type, press keys, query, read the accessibility tree and capture, through the window's real event queue. Release builds contain no listener. The `oneapp` command line tool launches and drives apps. See [docs/harness.md](docs/harness.md).
+public partial class Counter
+{
+    [State]
+    public partial int Count { get; set; }
 
-- **Accessibility.** On Linux an app's windows appear to Orca and other assistive technology on the AT-SPI bus, from OneHtml's accessibility tree, and their actions go through the page's own input. Off by default until the desktop asks for it. See [docs/accessibility.md](docs/accessibility.md).
+    private void Increment() => Count++;
+}
+```
 
-- **Desktop shell.** Several windows (dialogs, keep-on-top overlays), popup menus, notifications, file dialogs, a tray icon, global hotkeys, screenshots and single-instance startup, over OnePlatform's portal and tray services; `oneapp install` puts an app in the user's launcher (a desktop entry on Linux; an app bundle and optional disk image on macOS). See [docs/shell.md](docs/shell.md); `samples/ShellDemo` uses all of it. `oneapp package` writes a `.deb` or an `.AppImage` to hand out ([docs/packaging.md](docs/packaging.md)).
+`Program.cs`
 
-`samples/Hello` is a card with a heading, a counter button, a text field and an echo line.
+```csharp
+using OneApp;
 
-## In the browser
+using var host = AppHost.Create(new AppOptions(new Counter()) { Title = "Counter", AppId = "org.example.Counter" });
+host.Run();
 
-`RecursiveAI.OneApp.Browser` runs OneUI components on `browser-wasm`: each top-level component becomes a custom element (shadow DOM by default), and a small JavaScript module applies the component model's change sets to the real DOM. `samples/Todo.Browser` publishes to a static folder; `docs/browser.md` has the API, the bridge protocol and how to host it.
+```
 
-## Component kit
+`AppHost` opens the window, mounts the component and runs the loop until the window closes. The loop sleeps in the operating system until input, a timer the page asked for, or a posted action arrives, and it draws a frame only when the page changed, so an idle window uses no CPU. Pages written as plain HTML work the same way: `new AppOptions("<h1>Hello</h1>")`.
 
-`RecursiveAI.OneApp.Kit` is the default component kit: buttons, inputs, checkboxes, switches, cards, badges, separators, avatars, tabs, dialogs, alert dialogs, popovers, dropdown menus, tooltips, toasts and selects as OneUI markup components, themed with shadcn/ui's published design tokens (light and dark) and matched to its rendered components. It depends only on OneUI, so the same components run natively and in the browser. `docs/kit.md` lists the tokens and every component's parameters; `samples/KitGallery` shows each variant and state, and writes the page as HTML.
+## Platforms
 
-The project references OnePlatform through its sibling checkout (`../oneplatform-csharp`) until that package is published, and `RecursiveAI.OneApp.Browser` and `RecursiveAI.OneApp.Kit` reference OneUI through `../oneui-csharp` likewise.
+| Platform | Window and drawing | Desktop services | Accessibility | Packaging |
+|---|---|---|---|---|
+| Linux | Wayland (server-side decorations, layer-shell overlays) and X11; Vulkan | tray, notifications, file dialogs, global hotkeys, screenshots and single instance through the desktop portals and the session bus | AT-SPI | `.deb`, AppImage, desktop entry |
+| macOS (Apple silicon) | Cocoa; Metal | menu bar, status item, notifications, file dialogs, single instance | NSAccessibility | `.app` bundle, `.dmg` |
+| Windows | Not supported by this version | | | |
+| Browser | Components only, in `RecursiveAI.OneApp.Browser`: custom elements on `browser-wasm`, drawn by the browser | | the browser's | static folder |
+
+Native apps are NativeAOT- and trim-compatible. `AppHost` with HTML pages is native only.
+
+## Everything else
+
+- **Harness.** Debug builds listen for MCP on a local socket, so tests and automation tools can click, type, query the DOM and accessibility tree and capture pixels; Release builds contain no listener. [docs/harness.md](docs/harness.md)
+- **Accessibility.** AT-SPI on Linux and NSAccessibility on macOS, from OneHtml's accessibility tree. [docs/accessibility.md](docs/accessibility.md)
+- **Desktop shell.** Windows, dialogs, overlays, menus, tray, notifications, file dialogs, hotkeys, screenshots, single instance. [docs/shell.md](docs/shell.md)
+- **Components in a native window.** [docs/components.md](docs/components.md)
+- **Kit.** Tokens, components and parameters; the look follows shadcn/ui's published design and is not affiliated with it. [docs/kit.md](docs/kit.md)
+- **Browser.** [docs/browser.md](docs/browser.md)
+- **Packaging.** `.deb`, AppImage, `.app` and `.dmg`. [docs/packaging.md](docs/packaging.md)
+
+## Building from source
+
+```
+dotnet build OneApp.slnx
+dotnet test --project tests/OneApp.Tests
+```
+
+Until RecursiveAI.OnePlatform and RecursiveAI.OneUI are on nuget.org the projects reference them as sibling checkouts (`../oneplatform-csharp`, `../oneui-csharp`). `samples/` has a hello window (`Hello`), the kit gallery, a native component sample, a desktop-shell demo and two browser samples. Set `ONEAPP_ARTIFACTS` to choose where build output goes.
 
 Licensed under MIT OR Apache-2.0.

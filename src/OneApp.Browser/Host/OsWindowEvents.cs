@@ -3,7 +3,7 @@ using System.Runtime.Versioning;
 namespace OneApp.Browser;
 
 /// <summary>
-/// Events a component can send to a shell that shows it in a window (Alera OS is one). They are bubbling, composed <c>CustomEvent</c>s
+/// Events a component can send to a shell that shows it in a window (a desktop-style web shell, for example). They are bubbling, composed <c>CustomEvent</c>s
 /// on the custom element, so a page that is not such a shell ignores them. Call on the UI thread.
 /// </summary>
 [SupportedOSPlatform("browser")]

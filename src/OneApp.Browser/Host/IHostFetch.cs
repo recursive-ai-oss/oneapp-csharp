@@ -43,7 +43,7 @@ public sealed record HostResponse(int Status, string StatusText, string Body)
 }
 
 /// <summary>A request that could not be made, or a response that was not what the caller needed.</summary>
-public class HostFetchException : Exception
+public sealed class HostFetchException : Exception
 {
     /// <summary>Creates the exception for a failure before any response arrived.</summary>
     /// <param name="message">What went wrong.</param>

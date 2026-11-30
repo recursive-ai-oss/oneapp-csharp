@@ -10,8 +10,7 @@ using EventKind = OnePlatform.PlatformEventKind;
 namespace OneApp;
 
 /// <summary>
-/// An app: its windows, each showing one HTML page, and the services around them (menus, tray, notifications, dialogs). It is an app loop,
-/// not a game loop: <see cref="Step"/> sleeps in the operating system until an event arrives or a page asks for a frame (a CSS transition is
+/// An app: its windows, each showing one HTML page, and the services around them (menus, tray, notifications, dialogs). It is a retained app loop: <see cref="Step"/> sleeps in the operating system until an event arrives or a page asks for a frame (a CSS transition is
 /// running, the text caret is about to blink), feeds each window's input to its page, and draws and presents a frame only for a window whose page
 /// changed. An app nobody touches uses no CPU.
 /// </summary>

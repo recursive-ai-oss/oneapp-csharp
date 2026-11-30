@@ -8,7 +8,7 @@
 | Linux | `oneapp package <project> --format appimage` | `<Name>-<version>-<arch>.AppImage` |
 | macOS | `oneapp install <project> --dmg` | an `.app` bundle and a `.dmg` (see [macOS](#macos-app-bundle-and-disk-image)) |
 
-Windows packaging is not done yet. The Linux packages are not signed, and no format is notarized or published for you; signing identities, notarization and package repositories belong to whoever owns the accounts.
+The formats above cover Linux and macOS. The Linux packages are not signed, and no format is notarized or published for you; signing identities, notarization and package repositories belong to whoever owns the accounts.
 
 ## macOS: app bundle and disk image
 

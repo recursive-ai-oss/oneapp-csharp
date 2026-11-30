@@ -28,7 +28,7 @@ internal static class Program
           oneapp capture [--selector S] [--source auto|window|gpu|raster] [--out FILE]
           oneapp wait <selector> [--until present|absent|visible|hidden|focused|enabled|disabled] [--text T] [--contains T] [--timeout MS]
           oneapp wait --text T | --contains T | --ms N
-          oneapp mcp                       a stdio MCP bridge to the running app, for agent tools
+          oneapp mcp                       a stdio MCP bridge to the running app, for tools that speak MCP
 
         Every command except run, apps and mcp --help takes --app <info file | unix:PATH | tcp:127.0.0.1:PORT>;
         without it the app named by ONEAPP_HARNESS_INFO, or the only running app, is used.

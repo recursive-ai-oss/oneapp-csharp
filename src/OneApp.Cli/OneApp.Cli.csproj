@@ -1,8 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <Description>The oneapp command line tool: launches a OneApp app with its development listener on, and queries, clicks, types, presses keys, captures and waits against it. Prints JSON.</Description>
-    <PackageTags>desktop;app;cli;mcp;testing;automation</PackageTags>
+    <Description>The oneapp command line tool: runs a OneApp app with its development listener on, drives it (query, click, type, press, capture, wait), and installs or packages it as a desktop entry, .deb, AppImage, or macOS app bundle and disk image. Prints JSON.</Description>
+    <PackageTags>desktop;app;cli;mcp;testing;automation;appimage;deb;dmg;packaging</PackageTags>
     <OutputType>Exe</OutputType>
     <RootNamespace>OneApp.Cli</RootNamespace>
     <AssemblyName>oneapp</AssemblyName>

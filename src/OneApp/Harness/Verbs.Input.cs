@@ -139,7 +139,7 @@ internal sealed partial class Verbs
             var dy = a.Number("dy") ?? 0;
             var (x, y, el) = Target(a, needVisible: false);
             MoveTo(x, y);
-            // The platform's wheel deltas point the way a game's do (positive is up and left); the verb's follow the DOM (positive scrolls down and right).
+            // The platform's wheel deltas point the way a host's do (positive is up and left); the verb's follow the DOM (positive scrolls down and right).
             _host.Platform.Injector.Wheel(W.Window.Id, (float)-dx, (float)-dy);
             Settle();
             return PointResult(x, y, el);

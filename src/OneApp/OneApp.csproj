@@ -1,12 +1,14 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <Description>Runs HTML and CSS pages as desktop apps: a OneRender page drawn on the GPU in a window, redrawn only when something changes, with input from the window and headless captures.</Description>
-    <PackageTags>desktop;app;html;css;gpu;vulkan;wayland;nativeaot;trimmable</PackageTags>
+    <Description>Desktop app framework for .NET with an HTML and CSS UI: markup components or HTML pages laid out and painted by OneRender, drawn on the GPU in a native window, redrawn only when something changes. Multiple windows, menus, tray, notifications, dialogs, accessibility bridges and a local harness for driving apps in tests.</Description>
+    <PackageTags>desktop;app;gui;html;css;components;gpu;vulkan;metal;wayland;macos;linux;nativeaot;trimmable</PackageTags>
     <RootNamespace>OneApp</RootNamespace>
     <ImplicitUsings>enable</ImplicitUsings>
     <!-- Every backend gets its shader form: SPIR-V (Vulkan), MSL (Metal), WGSL (browser). -->
     <OneShaderTargets>SpirV;Msl;Wgsl</OneShaderTargets>
+    <!-- The generated shader bindings are an implementation detail of the page drawer, not part of the package's API. -->
+    <OneShaderAccessibility>internal</OneShaderAccessibility>
     <!-- Packing a stable version while OneHtml and OneRender are prerelease would warn (NU5104); that is intended until their stable releases. -->
     <NoWarn>$(NoWarn);NU5104</NoWarn>
   </PropertyGroup>

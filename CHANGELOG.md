@@ -4,6 +4,12 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+### Changed (API)
+- `HostFetchException` is sealed.
+- The generated shader bindings (`OneApp.Shaders.*`, about forty types) are internal; they were public by default.
+- Documentation and comments are written for app authors; the harness is described as serving automation tools.
+- Each package has its own PACKAGE.md (`src/<package>/PACKAGE.md`), and the repository README describes the four packages. The examples in them are checked by tests.
+
 ### Added
 - AT-SPI: relations (labelled-by, described-by, controller-for, details, error message, flows-to, with their reverses), the `Selection`, `Table`, `TableCell`, `Hypertext`, `Hyperlink` and `Image` interfaces, text attribute runs, `SelectionChanged`, and live regions (object attributes plus `Announcement` events, so a toast is spoken). `Native access` is a sample page for checking it with a screen reader. See `docs/accessibility.md`.
 - `Input.AriaDescribedBy`.

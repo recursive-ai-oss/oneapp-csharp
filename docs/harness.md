@@ -1,6 +1,6 @@
 # The harness: driving a running app
 
-Every **Debug** build of an app built on the `RecursiveAI.OneApp` package can listen on a local socket for [MCP](https://modelcontextprotocol.io) and be driven the way a person uses it: click, type, press keys, wait, look at the accessibility tree, capture pixels. Tests, tools and agents use this instead of a window system they do not own. A **Release** build carries no listener: the harness ships in the package, and the app's build decides whether it is in the app (see the next section), so a shipped app has nothing to turn on.
+Every **Debug** build of an app built on the `RecursiveAI.OneApp` package can listen on a local socket for [MCP](https://modelcontextprotocol.io) and be driven the way a person uses it: click, type, press keys, wait, look at the accessibility tree, capture pixels. Tests and automation tools use this instead of a window system they do not own. A **Release** build carries no listener: the harness ships in the package, and the app's build decides whether it is in the app (see the next section), so a shipped app has nothing to turn on.
 
 Input goes through `OnePlatform`'s input injector into the window's own event queue, so hover, focus, transitions and listeners run as for a device. Nothing calls a listener directly.
 
@@ -103,10 +103,10 @@ oneapp type <text> [--into <selector>] [--clear]
 oneapp press <keys>
 oneapp capture [--selector S] [--source auto|window|gpu|raster] [--out FILE]
 oneapp wait <selector> [--until U] [--text T] [--contains T] [--timeout MS]     oneapp wait --ms N
-oneapp mcp                                    stdio MCP bridge for agent tools
+oneapp mcp                                    stdio MCP bridge for tools that speak MCP
 ```
 
-`run` starts `dotnet run -c Debug` with the listener on and prints `{"pid","launcherPid","address","info"}` once it listens, then relays the app's output to stderr until it exits (`--detach` prints and returns; the app's output goes to the `log` file named in the result; stop it with `quit`). Other commands take `--app <info file | unix:PATH | tcp:127.0.0.1:PORT>`; without it they use `ONEAPP_HARNESS_INFO`, then the only running app. Output is the verb's JSON. Exit codes: 0 done, 1 the app reported an error (or the launched app failed), 2 bad usage, 3 no app or no connection. `capture` writes `./capture.png` unless `--out` is given. Agent tools that speak MCP over stdio run `oneapp mcp`.
+`run` starts `dotnet run -c Debug` with the listener on and prints `{"pid","launcherPid","address","info"}` once it listens, then relays the app's output to stderr until it exits (`--detach` prints and returns; the app's output goes to the `log` file named in the result; stop it with `quit`). Other commands take `--app <info file | unix:PATH | tcp:127.0.0.1:PORT>`; without it they use `ONEAPP_HARNESS_INFO`, then the only running app. Output is the verb's JSON. Exit codes: 0 done, 1 the app reported an error (or the launched app failed), 2 bad usage, 3 no app or no connection. `capture` writes `./capture.png` unless `--out` is given. Tools that speak MCP over stdio run `oneapp mcp`.
 
 Run apps under a headless backend (`--headless`) or a session of your own; the tool does nothing to keep an app off the desktop it is started from.
 
