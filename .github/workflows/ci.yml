@@ -1,8 +1,8 @@
 name: ci
 
+# Runs on demand only while the repositories it checks out beside this one are private.
 on:
-  push:
-  pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
