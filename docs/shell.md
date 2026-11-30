@@ -49,7 +49,7 @@ Each call returns a task that completes on the UI thread. A service the session 
 | `NotifyAsync(AppNotification)` | `org.freedesktop.portal.Notification`, else `org.freedesktop.Notifications` | buttons and the default click are callbacks |
 | `OpenFilesAsync`, `OpenFolderAsync`, `SaveFileAsync` | `org.freedesktop.portal.FileChooser` | paths, or empty / null when cancelled |
 | `ShowTrayAsync(title, icon, items)` | `org.kde.StatusNotifierItem` with a dbusmenu | needs a StatusNotifierWatcher (Plasma's tray has one) |
-| `BindHotkeysAsync(Hotkey[])` | `org.freedesktop.portal.GlobalShortcuts` | the desktop may ask the user to confirm the keys |
+| `BindHotkeysAsync(Hotkey[])` | `org.freedesktop.portal.GlobalShortcuts` | the desktop may ask the user to confirm the keys. `Hotkey.Released` runs when the keys are let go (the portal's `Deactivated`), for hold-to-talk; macOS has presses only |
 | `TakeScreenshotAsync()` | `org.freedesktop.portal.Screenshot` | local path of the image |
 
 `ShowTrayAsync` returns the tray item as an `IDisposable` (also `Shell.TrayHandle`); on Linux it is the `TrayIcon`, also in `Shell.Tray`. A service the system will not give the app as it is (a permission, an unsigned bundle) throws `ShellUnavailableException` through the task, with `Service` and `Requirement` saying what to do. On macOS see the section below.

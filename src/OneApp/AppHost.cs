@@ -560,7 +560,7 @@ public sealed partial class AppHost : IDisposable
     {
         get
         {
-            _bus ??= DBusConnection.ConnectSession(Post);
+            _bus ??= _options.SessionBusAddress is { } address ? DBusConnection.Connect(address, Post) : DBusConnection.ConnectSession(Post);
             if (!_registered)
             {
                 _registered = true;

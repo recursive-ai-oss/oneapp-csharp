@@ -5,11 +5,13 @@ All notable changes to this project are documented in this file. The format foll
 ## [Unreleased]
 
 ### Added
+- `Hotkey.Released`: a callback for the keys being let go (the GlobalShortcuts portal's `Deactivated`), for hold-to-talk keys. macOS reports presses only, so it never runs there.
 - `AppWindow.KeepAbove` and `CanKeepAbove`, `AppOptions.KeepAbove`, `AppWindowOptions.KeepAbove`, `AppWindow.KeepAboveFailed`/`KeepAboveFailure`: a keep-on-top toggle over the platform layer's `Window.SetKeepAbove`. Setting it before a Wayland window is shown is held until its first frame. The harness gets a `keep_above` verb (read, set, per `window`) and `windows` lists `keepAbove`; ShellDemo has a "Keep on top" toggle that dims itself with the reason where the window system cannot. See `docs/shell.md`.
 - The native host and `OneApp.Browser` answer OneUI's layout and focus queries (`UiContext.GetBoundingClientRect`, `GetViewportSize`, `GetScrollMetrics`, `GetTabbableNodes`, `FocusFirstTabbable`, `GetActiveElement`, `Contains`, `IsInert`; native from onerender's CSSOM View queries and tab order, browser from the DOM through new bridge functions) and set `UiContext.Scheduler` (native: timers whose expiry is posted to the loop, which sleeps until then; browser: `setTimeout`).
 - Kit overlays use them: the popover, dropdown menu and tooltip flip and shift near the window's edge with `Placement.Resolve` (`data-side`, and the tooltip's arrow follows the side), `SelectBox` stays inside the window, Dialog, AlertDialog and Popover focus their first control on open, a dialog traps Tab with the document's tab order, and the tooltip delay and toast duration run on the host's clock. `KitTimers` stays as a fallback for hosts without a scheduler.
 
 ### Fixed
+- The native host moves focus to a component's element by node identity (`Focus(MutableNode)`, `FocusedMutableNode`) instead of looking the element up in a snapshot.
 - Inline SVG (the kit's dialog close glyph, select chevron, radio dot and the like) draws in the GPU window. The page renderer handed the decoder SVG markup without the `xmlns` HTML doesn't need, and the decoder refused it ("root element is not an SVG"); the namespace is added before registering. A test compares the GPU frame with the rasterizer's.
 - `Checkbox`, `Switch` and `DropdownMenuCheckboxItem` are controlled when `OnCheckedChange` is set: they ask for the opposite value and show only `Checked`, so a parent that refuses the change leaves them as they were. Without a handler they keep their own state as before.
 
@@ -17,11 +19,11 @@ All notable changes to this project are documented in this file. The format foll
 - `Native overlays [--show NAME]` opens the kit's overlay page, optionally with one overlay already open.
 
 ### Changed
+- The engine pins are OneHtml 1.7.0-preview.2 and OneRender, OneRender.Fonts and OneRender.Image 1.5.0-preview.2. They fix a layout query from inside a click handler (an overlay opened by a click and measured at once), keep a field's placeholder colour after focus, blur and hover, and centre flex buttons' labels like a block's.
 
 - The harness now ships in the `RecursiveAI.OneApp` package and the consuming app's build switches it: the `OneAppHarness` MSBuild property (default true in Debug, false otherwise) sets the feature switch `OneApp.Harness.Enabled`. An app built from the package listens in Debug, and a Release (trimmed or NativeAOT) app contains no harness code and cannot be made to listen. `RecursiveAI.OneModelContext` is now a dependency of the package. See `docs/harness.md`.
 - A dialog no longer has focus sentinels or a focus anchor; its first control takes focus when it opens.
 - The macOS desktop services moved to OnePlatform (`OnePlatform.Shell.MacDesktop`); `AppShell` drives them the way it drives the Linux ones, and OneApp itself has no native interop left. `ShellUnavailableException` is now OnePlatform's type (`OnePlatform.Shell`, a `PlatformException`): code that named `OneApp.ShellUnavailableException` needs `using OnePlatform.Shell;`. An app that imports both namespaces must qualify `MenuBarMenu`, which both define. Behaviour is unchanged.
-- The engine pins are OneHtml 1.7.0-preview.1 and OneRender 1.5.0-preview.1 (OneRender.Image stays 1.4.0 until the matching Fonts and Image previews are on nuget.org).
 - A window resize or scale change lays the page out in place (`InteractivePage.SetViewport`): typed values, focus, listeners and scroll positions stay, and `AppOptions.Setup` runs once.
 - `AppShell.ShowTrayAsync` returns `IDisposable` (the `TrayIcon` on Linux, also in `Tray`); `Shell.TrayHandle` holds it on every desktop.
 - `OneApp.Browser` speaks OneUI change-set protocol 2: inline SVG elements (`CreateElementNS`) and focus from code (`Focus`, applied after the commit; the events it raises are delivered after the commit has applied). Protocol 1 commits still apply; versions above 2 are refused.

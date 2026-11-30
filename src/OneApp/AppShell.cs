@@ -92,6 +92,12 @@ public sealed class Hotkey
     public Action Pressed { get; }
 
     /// <summary>
+    /// Runs on the UI thread when the keys are let go, for a key held down (push to talk). The GlobalShortcuts portal reports it as
+    /// <c>Deactivated</c>. macOS reports presses only, so there it never runs. Null for none.
+    /// </summary>
+    public Action? Released { get; init; }
+
+    /// <summary>
     /// The keys the app would like, in the portal's shortcut syntax (<c>CTRL+ALT+m</c>). The user can choose others on Linux. macOS has no
     /// chooser, so there it is required, and <c>CTRL</c> is the Control key, <c>ALT</c> Option and <c>META</c>/<c>CMD</c> Command.
     /// </summary>
@@ -112,6 +118,7 @@ public sealed class AppShell : IDisposable
     private readonly AppHost _host;
     private readonly Dictionary<string, Action> _notificationActions = new(StringComparer.Ordinal);
     private readonly Dictionary<string, Action> _hotkeys = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, Action> _releases = new(StringComparer.Ordinal);
     private MacDesktop? _mac;
     private NotificationService? _notifications;
     private GlobalShortcutsSession? _shortcuts;
@@ -155,6 +162,14 @@ public sealed class AppShell : IDisposable
         if (_hotkeys.TryGetValue(id, out var pressed))
         {
             pressed();
+        }
+    }
+
+    private void RunRelease(string id, ulong timestamp)
+    {
+        if (_releases.TryGetValue(id, out var released))
+        {
+            released();
         }
     }
 
@@ -295,6 +310,15 @@ public sealed class AppShell : IDisposable
             foreach (var h in hotkeys)
             {
                 _hotkeys[h.Id] = h.Pressed;
+                if (h.Released is { } released)
+                {
+                    _releases[h.Id] = released;
+                }
+                else
+                {
+                    _releases.Remove(h.Id);
+                }
+
                 request.Add(new GlobalShortcut { Id = h.Id, Description = h.Description, PreferredTrigger = h.PreferredTrigger });
             }
 
@@ -307,6 +331,7 @@ public sealed class AppShell : IDisposable
             {
                 var session = await GlobalShortcutsSession.CreateAsync(_host.Bus).ConfigureAwait(false);
                 session.Activated += RunHotkey;
+                session.Deactivated += RunRelease;
                 _shortcuts = session;
             }
 
