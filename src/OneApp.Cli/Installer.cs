@@ -298,10 +298,10 @@ internal static class Installer
         throw new CliException("usage", $"'{target}' is not a project file or a folder.", 2);
     }
 
-    internal static async Task<Dictionary<string, string>> ReadProperties(string project)
+    internal static async Task<Dictionary<string, string>> ReadProperties(string project, params string[] more)
     {
         var start = new ProcessStartInfo("dotnet") { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true };
-        foreach (var a in new[] { "msbuild", project, "-nologo", "-getProperty:" + string.Join(',', Properties) })
+        foreach (var a in new[] { "msbuild", project, "-nologo", "-getProperty:" + string.Join(',', Properties.Concat(more)) })
         {
             start.ArgumentList.Add(a);
         }

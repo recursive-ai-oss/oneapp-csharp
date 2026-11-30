@@ -17,6 +17,7 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/OneApp.Tests/OneApp.Tests.csproj" />
+    <Project Path="tests/OneApp.Cli.Tests/OneApp.Cli.Tests.csproj" />
     <Project Path="tests/OneApp.Browser.Tests/OneApp.Browser.Tests.csproj" />
     <Project Path="tests/OneApp.Kit.Tests/OneApp.Kit.Tests.csproj" />
   </Folder>

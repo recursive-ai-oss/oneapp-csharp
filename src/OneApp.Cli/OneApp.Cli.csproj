@@ -14,6 +14,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="OneApp.Cli.Tests" />
     <PackageReference Include="RecursiveAI.OneModelContext" />
   </ItemGroup>
 

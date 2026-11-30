@@ -14,6 +14,10 @@
     <OneAppName>Shell Demo</OneAppName>
     <OneAppComment>Windows, menus, tray, notifications and dialogs of a OneApp app</OneAppComment>
     <OneAppCategories>Utility;</OneAppCategories>
+    <OneAppVersion>0.1.0</OneAppVersion>
+    <OneAppMaintainer>Recursive AI, LLC &lt;oss@recursive-ai.invalid&gt;</OneAppMaintainer>
+    <OneAppLicense>MIT OR Apache-2.0</OneAppLicense>
+    <OneAppHomepage>https://github.com/recursive-ai-oss</OneAppHomepage>
     <OneAppIcon>../../assets/icon.png</OneAppIcon>
   </PropertyGroup>
 

@@ -15,6 +15,8 @@ internal static class Program
           oneapp install <project|dir> [--configuration Release|Debug] [--rid RID] [--no-aot]
                                            publish the app and install it for the current user (Linux: desktop entry, icon, files;
                                            macOS: an app bundle in --prefix, default ~/Applications, and with --dmg [--dmg-out FILE] a disk image)
+          oneapp package <project|dir> --format appimage|deb [--rid linux-x64|linux-arm64] [--output DIR] [--configuration C] [--no-aot]
+                                           publish the app and write a file to hand out: a .deb or an .AppImage (Linux)
           oneapp uninstall <app id|project|dir> [--prefix DIR]
           oneapp apps                      running apps and where they listen
           oneapp tools                     the verbs the app offers
@@ -49,6 +51,7 @@ internal static class Program
             {
                 "run" => await Launcher.RunAsync(args).ConfigureAwait(false),
                 "install" => await Installer.InstallAsync(args).ConfigureAwait(false),
+                "package" => await Packaging.Packager.PackageAsync(args).ConfigureAwait(false),
                 "uninstall" => await Installer.UninstallAsync(args).ConfigureAwait(false),
                 "apps" => Apps(),
                 "mcp" => await Bridge(args).ConfigureAwait(false),

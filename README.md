@@ -23,7 +23,7 @@ The display list drawer handles rectangles, borders and radii, gradients, shadow
 
 - **Accessibility.** On Linux an app's windows appear to Orca and other assistive technology on the AT-SPI bus, from OneHtml's accessibility tree, and their actions go through the page's own input. Off by default until the desktop asks for it. See [docs/accessibility.md](docs/accessibility.md).
 
-- **Desktop shell.** Several windows (dialogs, keep-on-top overlays), popup menus, notifications, file dialogs, a tray icon, global hotkeys, screenshots and single-instance startup, over OnePlatform's portal and tray services; `oneapp install` puts an app in the user's launcher (a desktop entry on Linux; an app bundle and optional disk image on macOS). See [docs/shell.md](docs/shell.md); `samples/ShellDemo` uses all of it.
+- **Desktop shell.** Several windows (dialogs, keep-on-top overlays), popup menus, notifications, file dialogs, a tray icon, global hotkeys, screenshots and single-instance startup, over OnePlatform's portal and tray services; `oneapp install` puts an app in the user's launcher (a desktop entry on Linux; an app bundle and optional disk image on macOS). See [docs/shell.md](docs/shell.md); `samples/ShellDemo` uses all of it. `oneapp package` writes a `.deb` or an `.AppImage` to hand out ([docs/packaging.md](docs/packaging.md)).
 
 `samples/Hello` is a card with a heading, a counter button, a text field and an echo line.
 
