@@ -1,5 +1,25 @@
 # RecursiveAI.OneApp
 
-A .NET framework for desktop apps whose UI is HTML/CSS components with C# behind them, drawn natively on Windows, macOS and Linux and compiled to WebAssembly for the browser. BCL-only and NativeAOT-clean.
+Runs HTML and CSS pages as desktop apps, drawn natively on the GPU. A page is laid out and painted by [OneRender](https://github.com/recursive-ai-oss/onerender-csharp), drawn through [OneGpu](https://github.com/recursive-ai-oss/onegpu-csharp) in a window from RecursiveAI.OnePlatform, and redrawn only when something changed. BCL-only apart from the Recursive AI packages, NativeAOT- and trim-compatible.
+
+```csharp
+using var host = AppHost.Create(new AppOptions("<h1>Hello</h1><button id=b>Count</button>")
+{
+    Title = "Hello",
+    Setup = page => page.Events.AddEventListener(EventTarget.Of(page.FindElement("b")), "click", _ => Console.WriteLine("clicked")),
+});
+host.Run();
+```
+
+- **App loop.** `AppHost.Step` sleeps in the operating system until input arrives or the page asks for a frame (a running CSS transition, the text caret's next blink). It presents a frame only when the page changed. An untouched window uses no CPU.
+- **Input.** Pointer, wheel, key, text and IME events from the window go to the page, so hover, click, focus and typing into `<input>` work. Anything a listener edits (for example `SetTextContent`) is drawn.
+- **Captures.** `PageCapture.Rasterize` paints a page with OneRender's rasterizer and `PageCapture.RenderOnGpu` draws it the way the window does, offscreen; `AppHost` captures the live page both ways and the window's presented frame. `CapturedFrame.Compare` measures the difference.
+- **Resize.** A OneRender page cannot be resized in place yet, so a size or scale change makes the page again and runs `AppOptions.Setup` again.
+
+The display list drawer handles rectangles, borders and radii, gradients, shadows, images and SVG, glyph runs, paths, clips and masks, transforms, opacity groups, filters and backdrop effects. It was written for onegame's page screens and is shared with it.
+
+`samples/Hello` is a card with a heading, a counter button, a text field and an echo line.
+
+The project references OnePlatform through its sibling checkout (`../oneplatform-csharp`) until that package is published.
 
 Licensed under MIT OR Apache-2.0.

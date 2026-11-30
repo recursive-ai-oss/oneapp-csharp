@@ -8,6 +8,7 @@ using OneRender.Tree;
 //
 //   Hello                      open the window and run until it is closed
 //   Hello --self-check         headless: click, type, check the text, exit non-zero on a wrong answer (no GPU or display needed)
+//   Hello --run-for <seconds>  run as a window for a while, then print how many loop turns and presented frames there were
 //   Hello --drive <dir>        drive the window with synthetic input and save captures of the window, the GPU path and the rasterizer to <dir>
 var count = 0;
 
@@ -41,6 +42,21 @@ if (args.Contains("--self-check"))
 if (args.Length >= 2 && args[0] == "--drive")
 {
     return Drive(options, args[1]);
+}
+
+if (args.Length >= 2 && args[0] == "--run-for")
+{
+    // Runs like a normal window for a fixed time, then reports how often the loop woke and how many frames it presented.
+    var until = DateTime.UtcNow.AddSeconds(double.Parse(args[1], System.Globalization.CultureInfo.InvariantCulture));
+    using var timed = AppHost.Create(options);
+    var steps = 0;
+    while (DateTime.UtcNow < until && timed.Step((int)Math.Max(1, (until - DateTime.UtcNow).TotalMilliseconds)))
+    {
+        steps++;
+    }
+
+    Console.WriteLine($"steps={steps} presented={timed.PresentedFrames} pageCreations={timed.PageCreations}");
+    return 0;
 }
 
 using var host = AppHost.Create(options);
