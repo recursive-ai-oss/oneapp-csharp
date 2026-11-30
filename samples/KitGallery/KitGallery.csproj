@@ -10,6 +10,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <ProjectReference Include="../../src/OneApp.Kit/OneApp.Kit.csproj" />
     <!-- TODO(release): reference the RecursiveAI.OneUI package instead of its sibling checkout. -->
     <ProjectReference Include="../../../oneui-csharp/src/OneUI/OneUI.csproj" />
     <!-- TODO(release): comes with the RecursiveAI.OneUI package. -->
@@ -17,6 +18,5 @@
   </ItemGroup>
 
   <Import Project="../../../oneui-csharp/src/OneUI/build/RecursiveAI.OneUI.targets" />
-  <Import Project="../../src/OneApp.Kit/KitSources.props" />
 
 </Project>

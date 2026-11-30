@@ -5,18 +5,18 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <ProjectReference Include="../../src/OneApp.Kit/OneApp.Kit.csproj" />
     <ProjectReference Include="../../../oneui-csharp/src/OneUI/OneUI.csproj" />
     <!-- TODO(release): comes with the RecursiveAI.OneUI package. -->
     <ProjectReference Include="../../../oneui-csharp/src/OneUI.Generators/OneUI.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
   </ItemGroup>
 
   <Import Project="../../../oneui-csharp/src/OneUI/build/RecursiveAI.OneUI.targets" />
-  <Import Project="../../src/OneApp.Kit/KitSources.props" />
 
   <ItemGroup>
     <!-- The gallery page is the fixture for the structural tests. -->
-    <Compile Include="../../samples/KitGallery/KitGallery.cs" Link="Gallery/KitGallery.cs" />
-    <AdditionalFiles Include="../../samples/KitGallery/KitGallery.html;../../samples/KitGallery/KitGallery.css" Link="Gallery/%(Filename)%(Extension)" />
+    <Compile Include="../../samples/KitGallery/KitGallery.cs;../../samples/KitGallery/OverlayGallery.cs" Link="Gallery/%(Filename)%(Extension)" />
+    <AdditionalFiles Include="../../samples/KitGallery/KitGallery.html;../../samples/KitGallery/KitGallery.css;../../samples/KitGallery/OverlayGallery.html;../../samples/KitGallery/OverlayGallery.css" Link="Gallery/%(Filename)%(Extension)" />
   </ItemGroup>
 
 </Project>

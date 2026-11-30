@@ -2,7 +2,7 @@ using OneApp.Kit.Gallery;
 using OneUI.Components;
 using OneUI.Components.Reference;
 
-// Mounts the gallery on the reference document and writes it as HTML: KitGallery [--dark] [--out page.html] [--head head.html].
+// Mounts the gallery on the reference document and writes it as HTML: KitGallery [--dark] [--show demo] [--out page.html] [--head head.html].
 bool dark = args.Contains("--dark");
 string? outPath = ArgValue("--out");
 string head = ArgValue("--head") is { } h ? File.ReadAllText(h) : "";
@@ -10,7 +10,16 @@ string head = ArgValue("--head") is { } h ? File.ReadAllText(h) : "";
 var dom = new ReferenceDocument();
 var ctx = new UiContext(dom);
 dom.Context = ctx;
-ctx.Mount(new KitGallery { Dark = dark });
+string? show = ArgValue("--show");
+if (show is null)
+{
+    ctx.Mount(new KitGallery { Dark = dark });
+}
+else
+{
+    // One overlay, already open, on its own page.
+    ctx.Mount(new OverlayPage { Dark = dark, Show = show });
+}
 
 string page = HtmlExport.ToPage(dom, dark, head);
 if (outPath is null)

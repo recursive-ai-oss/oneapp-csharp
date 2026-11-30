@@ -1,0 +1,8 @@
+<span class="tooltip" on:mouseenter="Entered" on:mouseleave="Left" on:focusin="FocusedIn" on:focusout="FocusedOut" on:keydown="Keys">
+  <slot />
+  <template if="{Visible}">
+    <Anchored Side="{Side}" Align="{Align}" Offset="{4}">
+      <div class="content" id="{Id}" data-slot="tooltip-content" role="tooltip"><span class="text">{Text}</span><span class="arrow" class:on-top="{Side == OverlaySide.Top}" class:on-bottom="{Side == OverlaySide.Bottom}" class:on-left="{Side == OverlaySide.Left}" class:on-right="{Side == OverlaySide.Right}"></span></div>
+    </Anchored>
+  </template>
+</span>

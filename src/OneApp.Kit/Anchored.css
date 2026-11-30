@@ -1,0 +1,14 @@
+.layer { position: absolute; z-index: 50; }
+
+.layer.side-bottom { top: 100%; }
+.layer.side-top { bottom: 100%; }
+.layer.side-right { left: 100%; }
+.layer.side-left { right: 100%; }
+
+.layer.side-bottom.align-start, .layer.side-top.align-start { left: 0; }
+.layer.side-bottom.align-center, .layer.side-top.align-center { left: 50%; transform: translateX(-50%); }
+.layer.side-bottom.align-end, .layer.side-top.align-end { right: 0; }
+
+.layer.side-right.align-start, .layer.side-left.align-start { top: 0; }
+.layer.side-right.align-center, .layer.side-left.align-center { top: 50%; transform: translateY(-50%); }
+.layer.side-right.align-end, .layer.side-left.align-end { bottom: 0; }

@@ -1,0 +1,23 @@
+.item {
+  box-sizing: border-box;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  border-radius: var(--radius-md);
+  color: var(--popover-foreground);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 20px;
+  white-space: nowrap;
+  outline: none;
+}
+
+.item:focus { background-color: var(--accent); color: var(--accent-foreground); }
+.item.disabled { opacity: 0.5; pointer-events: none; }
+.item.inset { padding-left: 32px; }
+.item.destructive { color: var(--destructive); }
+.item.destructive:focus { background-color: color-mix(in oklab, var(--destructive) 10%, transparent); color: var(--destructive); }
+.dark .item.destructive:focus { background-color: color-mix(in oklab, var(--destructive) 20%, transparent); }
+

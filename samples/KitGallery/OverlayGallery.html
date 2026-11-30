@@ -1,0 +1,132 @@
+<div class="overlays">
+  <template if="{Shows("dialog")}">
+    <div class="demo" data-demo="dialog">
+      <Dialog Open="{DialogOpen}" OnOpenChange="{v => DialogOpen = v}" Id="edit-profile">
+        <template slot="trigger"><Button Variant="{ButtonVariant.Outline}">Open Dialog</Button></template>
+        <DialogHeader>
+          <DialogTitle DialogId="edit-profile">Edit profile</DialogTitle>
+          <DialogDescription DialogId="edit-profile">Make changes to your profile here. Click save when you're done.</DialogDescription>
+        </DialogHeader>
+        <div class="fields">
+          <div class="field"><Label For="dlg-name">Name</Label><Input Id="dlg-name" Value="Pedro Duarte" /></div>
+          <div class="field"><Label For="dlg-user">Username</Label><Input Id="dlg-user" Value="@peduarte" /></div>
+        </div>
+        <DialogFooter>
+          <Button Variant="{ButtonVariant.Outline}" OnClick="{() => DialogOpen = false}">Cancel</Button>
+          <Button OnClick="{() => DialogOpen = false}">Save changes</Button>
+        </DialogFooter>
+      </Dialog>
+    </div>
+  </template>
+
+  <template if="{Shows("alert-dialog")}">
+    <div class="demo" data-demo="alert-dialog">
+      <AlertDialog Open="{AlertOpen}" OnOpenChange="{v => AlertOpen = v}" Id="sure">
+        <template slot="trigger"><Button Variant="{ButtonVariant.Outline}">Show Dialog</Button></template>
+        <DialogHeader>
+          <DialogTitle DialogId="sure">Are you absolutely sure?</DialogTitle>
+          <DialogDescription DialogId="sure">This action cannot be undone. This will permanently delete your account from our servers.</DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <Button Variant="{ButtonVariant.Outline}" OnClick="{() => AlertOpen = false}">Cancel</Button>
+          <Button OnClick="{() => AlertOpen = false}">Continue</Button>
+        </DialogFooter>
+      </AlertDialog>
+    </div>
+  </template>
+
+  <template if="{Shows("popover")}">
+    <div class="demo" data-demo="popover">
+      <Popover Open="{PopoverOpen}" OnOpenChange="{v => PopoverOpen = v}" Width="20rem" Id="dims">
+        <template slot="trigger"><Button Variant="{ButtonVariant.Outline}" AriaHasPopup="dialog" AriaExpanded='{PopoverOpen ? "true" : "false"}' AriaControls="dims">Open popover</Button></template>
+        <div class="dims">
+          <div class="dims-head"><h4 class="dims-title">Dimensions</h4><p class="dims-text">Set the dimensions for the layer.</p></div>
+          <div class="dims-grid">
+            <div class="dims-row"><Label For="pw">Width</Label><div class="span2"><Input Id="pw" Value="100%" /></div></div>
+            <div class="dims-row"><Label For="pm">Max. width</Label><div class="span2"><Input Id="pm" Value="300px" /></div></div>
+            <div class="dims-row"><Label For="ph">Height</Label><div class="span2"><Input Id="ph" Value="25px" /></div></div>
+            <div class="dims-row"><Label For="px">Max. height</Label><div class="span2"><Input Id="px" Value="none" /></div></div>
+          </div>
+        </div>
+      </Popover>
+    </div>
+  </template>
+
+  <template if="{Shows("dropdown-menu")}">
+    <div class="demo tall" data-demo="dropdown-menu">
+      <DropdownMenu Model="{Account}" Side="{OverlaySide.Top}" Id="account-menu" Width="10rem">
+        <template slot="trigger"><Button Variant="{ButtonVariant.Outline}" AriaHasPopup="menu" AriaExpanded='{Account.Open ? "true" : "false"}' AriaControls="account-menu">Open</Button></template>
+        <DropdownMenuLabel>My Account</DropdownMenuLabel>
+        <DropdownMenuItem Model="{Account}" TextValue="Profile" OnSelect="{() => LastAction = "profile"}">Profile<DropdownMenuShortcut>⇧⌘P</DropdownMenuShortcut></DropdownMenuItem>
+        <DropdownMenuItem Model="{Account}" TextValue="Billing" OnSelect="{() => LastAction = "billing"}">Billing<DropdownMenuShortcut>⌘B</DropdownMenuShortcut></DropdownMenuItem>
+        <DropdownMenuItem Model="{Account}" TextValue="Settings" OnSelect="{() => LastAction = "settings"}">Settings<DropdownMenuShortcut>⌘S</DropdownMenuShortcut></DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem Model="{Account}" TextValue="Team">Team</DropdownMenuItem>
+        <DropdownMenuItem Model="{Account}" TextValue="Invite users">Invite users</DropdownMenuItem>
+        <DropdownMenuItem Model="{Account}" TextValue="New Team">New Team<DropdownMenuShortcut>⌘+T</DropdownMenuShortcut></DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem Model="{Account}" TextValue="GitHub">GitHub</DropdownMenuItem>
+        <DropdownMenuItem Model="{Account}" TextValue="Support">Support</DropdownMenuItem>
+        <DropdownMenuItem Model="{Account}" TextValue="API" Disabled="true">API</DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem Model="{Account}" TextValue="Log out">Log out<DropdownMenuShortcut>⇧⌘Q</DropdownMenuShortcut></DropdownMenuItem>
+      </DropdownMenu>
+      <span class="last" data-demo="last-action">{LastAction}</span>
+    </div>
+  </template>
+
+  <template if="{Shows("dropdown-menu-checkbox")}">
+    <div class="demo" data-demo="dropdown-menu-checkbox">
+      <DropdownMenu Model="{Notifications}" Width="12rem">
+        <template slot="trigger"><Button Variant="{ButtonVariant.Outline}" AriaHasPopup="menu" AriaExpanded='{Notifications.Open ? "true" : "false"}'>Notifications</Button></template>
+        <DropdownMenuLabel>Notification Preferences</DropdownMenuLabel>
+        <DropdownMenuCheckboxItem Model="{Notifications}" TextValue="Email notifications" Checked="{Email}" OnCheckedChange="{v => Email = v}" CloseOnSelect="{false}">Email notifications</DropdownMenuCheckboxItem>
+        <DropdownMenuCheckboxItem Model="{Notifications}" TextValue="SMS notifications" Checked="{Sms}" OnCheckedChange="{v => Sms = v}" CloseOnSelect="{false}">SMS notifications</DropdownMenuCheckboxItem>
+        <DropdownMenuCheckboxItem Model="{Notifications}" TextValue="Push notifications" Checked="{Push}" OnCheckedChange="{v => Push = v}" CloseOnSelect="{false}">Push notifications</DropdownMenuCheckboxItem>
+      </DropdownMenu>
+    </div>
+  </template>
+
+  <template if="{Shows("dropdown-menu-radio")}">
+    <div class="demo" data-demo="dropdown-menu-radio">
+      <DropdownMenu Model="{PaymentMenu}" Width="14rem">
+        <template slot="trigger"><Button Variant="{ButtonVariant.Outline}">Payment Method</Button></template>
+        <DropdownMenuLabel>Select Payment Method</DropdownMenuLabel>
+        <DropdownMenuRadioItem Model="{PaymentMenu}" TextValue="Credit Card" Checked='{Payment == "card"}' OnSelect='{() => Payment = "card"}' CloseOnSelect="{false}">Credit Card</DropdownMenuRadioItem>
+        <DropdownMenuRadioItem Model="{PaymentMenu}" TextValue="PayPal" Checked='{Payment == "paypal"}' OnSelect='{() => Payment = "paypal"}' CloseOnSelect="{false}">PayPal</DropdownMenuRadioItem>
+        <DropdownMenuRadioItem Model="{PaymentMenu}" TextValue="Bank Transfer" Checked='{Payment == "bank"}' OnSelect='{() => Payment = "bank"}' CloseOnSelect="{false}">Bank Transfer</DropdownMenuRadioItem>
+      </DropdownMenu>
+    </div>
+  </template>
+
+  <template if="{Shows("tooltip")}">
+    <div class="demo" data-demo="tooltip">
+      <Tooltip Text="Add to library" Id="tip-add" Open="{TipOpen}">
+        <Button Variant="{ButtonVariant.Outline}" AriaDescribedBy="tip-add">Hover</Button>
+      </Tooltip>
+    </div>
+  </template>
+
+  <template if="{Shows("toast")}">
+    <div class="demo" data-demo="toast">
+      <Button Variant="{ButtonVariant.Outline}" OnClick="{ShowToast}">Show Toast</Button>
+      <Toaster Model="{Messages}" />
+    </div>
+  </template>
+
+  <template if="{Shows("select")}">
+    <div class="demo" data-demo="select">
+      <SelectBox Model="{Fruit}" Placeholder="Select a fruit" Width="192px" TriggerId="fruit">
+        <SelectGroup>
+          <SelectLabel Model="{Fruit}">Fruits</SelectLabel>
+          <SelectItem Model="{Fruit}" Value="" Text="Select a fruit" />
+          <SelectItem Model="{Fruit}" Value="apple" Text="Apple" />
+          <SelectItem Model="{Fruit}" Value="banana" Text="Banana" />
+          <SelectItem Model="{Fruit}" Value="blueberry" Text="Blueberry" />
+          <SelectItem Model="{Fruit}" Value="grapes" Text="Grapes" />
+          <SelectItem Model="{Fruit}" Value="pineapple" Text="Pineapple" />
+        </SelectGroup>
+      </SelectBox>
+    </div>
+  </template>
+</div>

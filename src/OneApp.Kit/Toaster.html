@@ -1,0 +1,16 @@
+<section class="region" role="region" aria-live="polite" aria-relevant="additions text" aria-label="{AriaLabel}" data-slot="toast-viewport">
+  <template each="{Items}" item="m" key="{m.Id}">
+    <div class="toast" data-slot="toast" role="status" aria-atomic="true" class:success="{m.Variant == ToastVariant.Success}" class:info="{m.Variant == ToastVariant.Info}" class:warning="{m.Variant == ToastVariant.Warning}" class:error="{m.Variant == ToastVariant.Error}">
+      <template if="{m.Variant == ToastVariant.Success}"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="m9 12 2 2 4-4" /></svg></template>
+      <template else-if="{m.Variant == ToastVariant.Info}"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="M12 16v-4" /><path d="M12 8h.01" /></svg></template>
+      <template else-if="{m.Variant == ToastVariant.Warning}"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" /><path d="M12 9v4" /><path d="M12 17h.01" /></svg></template>
+      <template else-if="{m.Variant == ToastVariant.Error}"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="m15 9-6 6" /><path d="m9 9 6 6" /></svg></template>
+      <div class="text">
+        <div class="title" data-slot="toast-title">{m.Title}</div>
+        <template if="{m.Description is not null}"><div class="description" data-slot="toast-description">{m.Description}</div></template>
+      </div>
+      <template if="{m.ActionLabel is not null}"><Button Variant="{ButtonVariant.Outline}" Size="{ButtonSize.Sm}" OnClick="{() => Act(m)}">{m.ActionLabel}</Button></template>
+      <Button Variant="{ButtonVariant.Ghost}" Size="{ButtonSize.IconSm}" AriaLabel="Close" OnClick="{() => Close(m.Id)}"><svg class="close-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg></Button>
+    </div>
+  </template>
+</section>

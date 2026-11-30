@@ -1,0 +1,5 @@
+<div class="item" ref="{Element}" role="menuitemradio" tabindex="-1" data-slot="dropdown-menu-radio-item" aria-checked='{Checked ? "true" : "false"}' aria-disabled='{Disabled ? "true" : null}'
+  class:disabled="{Disabled}" on:click="Clicked" on:keydown="Keys" on:mouseenter="Hovered" on:focusin="Focused">
+  <slot />
+  <template if="{Checked}"><span class="indicator"><svg width="8" height="8" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10" /></svg></span></template>
+</div>

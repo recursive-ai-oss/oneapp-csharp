@@ -1,0 +1,61 @@
+.trigger { display: inline-flex; }
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background-color: color-mix(in oklab, black 10%, transparent);
+  backdrop-filter: blur(4px);
+}
+
+.dialog-content {
+  box-sizing: border-box;
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  z-index: 50;
+  display: grid;
+  gap: 16px;
+  width: calc(100% - 2rem);
+  max-height: calc(100% - 2rem);
+  padding: 16px;
+  transform: translate(-50%, -50%);
+  border-radius: var(--radius-xl);
+  background-color: var(--popover);
+  color: var(--popover-foreground);
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--foreground) 10%, transparent);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 20px;
+  outline: none;
+}
+
+.sentinel { position: absolute; width: 0; height: 0; overflow: hidden; outline: none; }
+
+.close {
+  box-sizing: border-box;
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background-color: transparent;
+  color: var(--foreground);
+  outline: none;
+}
+
+.close:hover { background-color: var(--muted); }
+.close:focus-visible { border-color: var(--ring); box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent); }
+
+.icon { display: block; flex-shrink: 0; }
+
+/* The alert variant sets its header and title a little looser; the parts are separate components, so the rules reach them through :global. */
+:global(.dialog-content.alert .dialog-header) { display: grid; gap: 6px; }
+:global(.dialog-content.alert .dialog-title) { line-height: 24px; }

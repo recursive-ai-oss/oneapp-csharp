@@ -32,6 +32,22 @@ public partial class Button
     [Param]
     public partial string? AriaLabel { get; set; }
 
+    /// <summary>For a button that opens a popup: the kind of popup (<c>menu</c>, <c>listbox</c>, <c>dialog</c>, <c>true</c>); null for none.</summary>
+    [Param]
+    public partial string? AriaHasPopup { get; set; }
+
+    /// <summary>For a button that opens something: <c>true</c> while it is open, <c>false</c> while it is closed; null for none.</summary>
+    [Param]
+    public partial string? AriaExpanded { get; set; }
+
+    /// <summary>The id of the element the button controls (the popup it opens); null for none.</summary>
+    [Param]
+    public partial string? AriaControls { get; set; }
+
+    /// <summary>The id of the element that describes the button (a tooltip, for example); null for none.</summary>
+    [Param]
+    public partial string? AriaDescribedBy { get; set; }
+
     /// <summary>Called when the button is clicked or activated from the keyboard. Not called while <see cref="Disabled"/>.</summary>
     [Param]
     public partial Action? OnClick { get; set; }

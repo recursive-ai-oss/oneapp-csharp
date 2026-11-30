@@ -1,0 +1,27 @@
+.tooltip { position: relative; display: inline-flex; }
+
+.content {
+  box-sizing: border-box;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: max-content;
+  max-width: 20rem;
+  padding: 6px 12px;
+  border-radius: var(--radius-md);
+  background-color: var(--foreground);
+  color: var(--background);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.text { position: relative; z-index: 1; display: block; }
+
+/* The arrow is a square turned 45 degrees, half hidden behind the bubble. */
+.arrow { position: absolute; width: 10px; height: 10px; border-radius: 2px; background-color: var(--foreground); transform: rotate(45deg); }
+.arrow.on-top { bottom: -2px; left: 50%; margin-left: -5px; }
+.arrow.on-bottom { top: -2px; left: 50%; margin-left: -5px; }
+.arrow.on-left { right: -2px; top: 50%; margin-top: -5px; }
+.arrow.on-right { left: -2px; top: 50%; margin-top: -5px; }

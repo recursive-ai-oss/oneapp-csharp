@@ -32,7 +32,7 @@ The display list drawer handles rectangles, borders and radii, gradients, shadow
 
 ## Component kit
 
-`RecursiveAI.OneApp.Kit` is the default component kit: buttons, inputs, checkboxes, switches, cards, badges, separators, avatars and tabs as OneUI markup components, themed with shadcn/ui's published design tokens (light and dark) and matched to its rendered components. It depends only on OneUI, so the same components run natively and in the browser. `docs/kit.md` lists the tokens and every component's parameters; `samples/KitGallery` shows each variant and state, and writes the page as HTML.
+`RecursiveAI.OneApp.Kit` is the default component kit: buttons, inputs, checkboxes, switches, cards, badges, separators, avatars, tabs, dialogs, alert dialogs, popovers, dropdown menus, tooltips, toasts and selects as OneUI markup components, themed with shadcn/ui's published design tokens (light and dark) and matched to its rendered components. It depends only on OneUI, so the same components run natively and in the browser. `docs/kit.md` lists the tokens and every component's parameters; `samples/KitGallery` shows each variant and state, and writes the page as HTML.
 
 The project references OnePlatform through its sibling checkout (`../oneplatform-csharp`) until that package is published, and `RecursiveAI.OneApp.Browser` and `RecursiveAI.OneApp.Kit` reference OneUI through `../oneui-csharp` likewise.
 
