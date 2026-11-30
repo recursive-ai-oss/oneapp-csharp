@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+### Added
+- `AppWindow.Presenter`, `AppHost.Presenter` (`PresenterStatus`, `PresenterKind`, `PresenterReason`): how a window is presented and why it is not on the GPU; the harness `status` verb reports `presenter`, `presenterReason` and `presenterDetail`. `ONEAPP_PRESENTER=cpu` forces the CPU path (as `AppOptions.UseGpu = false` does from code).
+- A window whose GPU swapchain, drawing or presenting fails moves to the CPU path once, with a log line. On Wayland a first GPU frame the compositor refuses (a fatal protocol error) stops the app with `PresenterUnavailableException`. Where the window cannot show CPU pixels, `PresenterUnavailableException` says what was expected instead of an unhandled `PlatformException` or a window that never draws.
+
 ### Fixed
 - Text: the command, shift and other key symbols, arrows and stars that no text family has draw from the symbol face of the fonts package (and from any opt-in fonts package the app references) instead of as empty boxes.
 - A translucent sheet over part of the window that no page content reaches (a dialog's dimming sheet over a page shorter than the window) is the same grey as over content. The page now starts on an opaque canvas, and a backdrop filter covers its whole box.

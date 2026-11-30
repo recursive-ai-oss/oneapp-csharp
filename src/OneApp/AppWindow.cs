@@ -424,10 +424,30 @@ public sealed class AppWindow
         _screen.Key(KeyNames.ToDomKey(e.Key, shift), null, e.Kind == EventKind.KeyDown, modifiers, textFollows);
     }
 
+    /// <summary>
+    /// How this window is presented and why it is not on the GPU. A window moves from the GPU to the CPU at most once (when the GPU fails for it) and
+    /// never back, so it cannot flap.
+    /// </summary>
+    public PresenterStatus Presenter => PresenterStatus.For(_host.Device is not null, _host.PresenterReason, _host.PresenterDetail, Window.CanPresentPixels, _fallback);
+
+    private PresenterStatus? _fallback;
+
+    // Called for a window made without a GPU device: if it is a real window that cannot show CPU pixels, nothing can ever draw it.
+    internal void RequireCpuPresenter()
+    {
+        if (Window.NativeHandle.Kind != NativeWindowKind.None && !Window.CanPresentPixels)
+        {
+            var status = Presenter;
+            throw new PresenterUnavailableException(status,
+                "No presenter can draw this window: the GPU is not used (" + status.Reason + (status.Detail is null ? "" : ": " + status.Detail) + ") and the " + _host.Platform.Backend +
+                " backend cannot show CPU pixels (Window.CanPresentPixels is false). Expected a working GPU device, or a backend with CPU presentation (Windows today).");
+        }
+    }
+
     // Draws the page to the window, and hands the presented pixels to grab when asked.
     internal void Present(Action<CapturedFrame>? grab)
     {
-        var device = _host.Device;
+        var device = _fallback is null ? _host.Device : null;
         if (device is null && !Window.IsClosed && !Window.IsMinimized && Window.CanPresentPixels)
         {
             PresentRasterized(grab);
@@ -441,6 +461,23 @@ public sealed class AppWindow
             return;
         }
 
+        try
+        {
+            PresentGpu(device, grab);
+        }
+        catch (GpuSurfaceLostException)
+        {
+            // The system took the surface before its event reached us; the event follows and a new surface gets a new swapchain.
+            DropSwapchain();
+        }
+        catch (Exception ex) when (ex is GpuException or DllNotFoundException or EntryPointNotFoundException)
+        {
+            FallBackToCpu(ex);
+        }
+    }
+
+    private void PresentGpu(GpuDevice device, Action<CapturedFrame>? grab)
+    {
         var swapchain = EnsureSwapchain(device);
         if (grab is null && Window.PresentWouldBlock(strict: true))
         {
@@ -450,34 +487,44 @@ public sealed class AppWindow
         }
 
         _throttled = false;
-        try
+        swapchain.AcquireTimeout = TimeSpan.FromMilliseconds(100);
+        if (swapchain.TryAcquire(out var backbuffer) != AcquireStatus.Ready)
         {
-            swapchain.AcquireTimeout = TimeSpan.FromMilliseconds(100);
-            if (swapchain.TryAcquire(out var backbuffer) != AcquireStatus.Ready)
-            {
-                DrawPending = true;
-                _throttled = true;
-                return;
-            }
-
-            Window.OnPresenting();
-            var drawer = _host.Drawer;
-            drawer.Draw(_screen, backbuffer, _screen.Size.Scale);
-            if (grab is not null)
-            {
-                grab(new CapturedFrame((int)backbuffer.Width, (int)backbuffer.Height, drawer.Read(backbuffer), "window: " + device.Adapter.Name));
-            }
-
-            swapchain.Present();
-            PresentedFrames++;
-            DrawPending = false;
-            SyncTextInput();
+            DrawPending = true;
+            _throttled = true;
+            return;
         }
-        catch (GpuSurfaceLostException)
+
+        Window.OnPresenting();
+        var drawer = _host.Drawer;
+        drawer.Draw(_screen, backbuffer, _screen.Size.Scale);
+        if (grab is not null)
         {
-            // The system took the surface before its event reached us; the event follows and a new surface gets a new swapchain.
-            DropSwapchain();
+            grab(new CapturedFrame((int)backbuffer.Width, (int)backbuffer.Height, drawer.Read(backbuffer), "window: " + device.Adapter.Name));
         }
+
+        swapchain.Present();
+        PresentedFrames++;
+        DrawPending = false;
+        SyncTextInput();
+    }
+
+    // The GPU failed for this window (swapchain, draw or present). Once is enough: the window draws on the CPU from now on.
+    private void FallBackToCpu(Exception ex)
+    {
+        var status = new PresenterStatus(Window.CanPresentPixels ? PresenterKind.Cpu : PresenterKind.None, PresenterReason.GpuFailed, ex.Message);
+        DropSwapchain(redraw: false);
+        if (!Window.CanPresentPixels)
+        {
+            throw new PresenterUnavailableException(status,
+                "The GPU failed for this window (" + ex.Message + ") and the " + _host.Platform.Backend +
+                " backend cannot show CPU pixels (Window.CanPresentPixels is false). Expected a working GPU swapchain, or a backend with CPU presentation (Windows today).", ex);
+        }
+
+        _fallback = status;
+        DrawPending = true;
+        _throttled = false;
+        Console.Error.WriteLine("oneapp: GPU presentation failed for window " + Window.Id + " (" + ex.Message + "); drawing it on the CPU instead.");
     }
 
     // No GPU device (a virtual machine, a remote session): OneRender's rasterizer paints the same display list on the CPU and the window shows the

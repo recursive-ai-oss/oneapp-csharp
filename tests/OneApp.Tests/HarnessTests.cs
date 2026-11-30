@@ -284,6 +284,20 @@ public sealed class HarnessTests : IDisposable
     }
 
     [Fact]
+    public void StatusNamesThePresenterAndWhyTheGpuIsNotUsed()
+    {
+        using var host = Start();
+        Drive(host, null, async s =>
+        {
+            var status = (await s.Call("status")).Json;
+            Assert.False(status.GetProperty("gpu").GetBoolean());
+            Assert.Equal("none", status.GetProperty("presenter").GetString());
+            Assert.Equal("Requested", status.GetProperty("presenterReason").GetString());
+            return 0;
+        });
+    }
+
+    [Fact]
     public void WindowsResizeAndAccessibilityTree()
     {
         using var host = Start();

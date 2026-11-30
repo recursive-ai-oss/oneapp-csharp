@@ -115,3 +115,19 @@ The same `AppShell` calls run over the platform layer's Windows services: `SetMe
 Windows decides per user whether an app may show notifications, and a packaged app is known by its package. When they are switched off for a packaged app (*Settings > System > Notifications*, or by group policy or the app's manifest), Windows would accept a toast and show nothing, so `NotifyAsync` asks first and faults with `NotificationsDisabledException` (a `ShellUnavailableException`), whose `Setting` says which switch is off. The setting is the per-user registry value `Enabled` under `HKCU\Software\Microsoft\Windows\CurrentVersion\Notifications\Settings\<package family>!<application id>`; Windows picks up a change to it only after a delay, and it can outlive uninstalling the package. An unpackaged app's notification has no setting Windows reports, so `NotifyAsync` completes as before; the notification platform's log (`Microsoft-Windows-PushNotification-Platform/Operational`, event 3150, `ToastSettingDisabled`) shows when one was hidden.
 
 When no graphics device is available (a virtual machine, a remote session) the page is drawn by OneRender's rasterizer on the CPU and shown through `Window.PresentPixels`; it draws only when the page changed, so an idle window costs nothing. Page images (`<img>`, CSS background images, `data:` URLs and files the app registered) are decoded once and drawn there too, placed, scaled, clipped and blended as on the GPU.
+
+### Presenter: GPU or CPU, and why
+
+`AppWindow.Presenter` (and `AppHost.Presenter` for the first window) is a `PresenterStatus`: the `Kind` (`Gpu`, `Cpu`, or `None` for a headless window), a typed `Reason` and, for a failure, the error text in `Detail`. The harness `status` verb shows it as `presenter`, `presenterReason` and `presenterDetail`.
+
+| `Reason` | Meaning |
+|---|---|
+| `None` | the GPU is used |
+| `Requested` | `AppOptions.UseGpu = false` |
+| `Environment` | the user set `ONEAPP_PRESENTER=cpu` (it wins over `UseGpu`) |
+| `NoGpuDevice` | no GPU device could be made |
+| `GpuFailed` | creating the swapchain, drawing or presenting failed for one window: that window moves to the CPU once, with one line on standard error, and does not go back |
+
+On Wayland a protocol error ends the whole connection, so a driver whose first GPU frame the compositor refuses cannot fall back in place: the app stops with a `PresenterUnavailableException` (reason `GpuFailed`) instead of a bare platform error.
+
+The CPU path needs a window that can show pixels (`Window.CanPresentPixels`, Windows today). Where it cannot, and the GPU is off or failed, the app throws `PresenterUnavailableException` (with the `Status`) naming what was expected, instead of an unhandled platform error or a window that never draws. Headless windows never need a presenter.

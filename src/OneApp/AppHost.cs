@@ -34,6 +34,8 @@ public sealed partial class AppHost : IDisposable
     private Accessibility.PlatformAccessibility? _ax;
     private Action? _releaseLocal;
     private GpuDevice? _device;
+    private PresenterReason _presenterReason;
+    private string? _presenterDetail;
     private DBusConnection? _bus;
     private AppShell? _shell;
     private MenuPopup? _menu;
@@ -60,7 +62,11 @@ public sealed partial class AppHost : IDisposable
 
         try
         {
-            if (options.UseGpu)
+            if (PresenterStatus.ForcedReason(options.UseGpu, Environment.GetEnvironmentVariable(PresenterStatus.EnvironmentVariable)) is { } forced)
+            {
+                _presenterReason = forced;
+            }
+            else
             {
                 try
                 {
@@ -70,11 +76,18 @@ public sealed partial class AppHost : IDisposable
                 {
                     // No driver (a virtual machine, a remote session): windows that can show CPU pixels draw with the rasterizer instead.
                     GpuUnavailable = ex.Message;
+                    _presenterReason = PresenterReason.NoGpuDevice;
+                    _presenterDetail = ex.Message;
                 }
             }
 
             _drawer = new PageDrawer(_device, options.Fonts);
             _first = OpenWindow(FirstWindow(options));
+            if (_device is null)
+            {
+                _first.RequireCpuPresenter();
+            }
+
             AttachHarness(options);
             if (OperatingSystem.IsMacOS() || OperatingSystem.IsWindows())
             {
@@ -118,6 +131,7 @@ public sealed partial class AppHost : IDisposable
     /// <exception cref="ArgumentNullException"><paramref name="options"/> is null.</exception>
     /// <exception cref="InvalidOperationException"><see cref="AppOptions.SingleInstance"/> is set: start such an app with <see cref="CreateOrActivate"/>.</exception>
     /// <exception cref="PlatformException">The window system refused.</exception>
+    /// <exception cref="PresenterUnavailableException">The GPU is not used and the window cannot show CPU pixels either (see <see cref="PresenterStatus"/>).</exception>
     public static AppHost Create(AppOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
@@ -139,6 +153,7 @@ public sealed partial class AppHost : IDisposable
     /// <exception cref="ArgumentNullException">An argument is null.</exception>
     /// <exception cref="DBusException">The session bus is missing or refused (single instance needs it), or the hand-over failed.</exception>
     /// <exception cref="PlatformException">The window system refused.</exception>
+    /// <exception cref="PresenterUnavailableException">The GPU is not used and the window cannot show CPU pixels either (see <see cref="PresenterStatus"/>).</exception>
     public static AppHost? CreateOrActivate(AppOptions options, IReadOnlyList<string> arguments)
     {
         ArgumentNullException.ThrowIfNull(options);
@@ -261,6 +276,9 @@ public sealed partial class AppHost : IDisposable
     /// <summary>Why the GPU is not used (no device could be made), or null.</summary>
     public string? GpuUnavailable { get; private set; }
 
+    /// <summary>How the first window is presented (GPU or CPU) and why it is not on the GPU. See <see cref="AppWindow.Presenter"/> for other windows.</summary>
+    public PresenterStatus Presenter => DefaultWindow.Presenter;
+
     /// <summary>True once the app should end: <see cref="Quit"/> was called, the window system asked to quit, or (by default) the last main window closed.</summary>
     public bool IsClosed => _quit || _disposed || (_options.Exit == ExitPolicy.LastMainWindowClosed && !_windows.Exists(w => w.IsMain && !w.IsClosed));
 
@@ -327,6 +345,7 @@ public sealed partial class AppHost : IDisposable
     /// <exception cref="ArgumentException">The parent window belongs to another host or is closed.</exception>
     /// <exception cref="OverlayUnavailableException">An overlay was asked for and the window system cannot make one.</exception>
     /// <exception cref="PlatformException">The window system refused.</exception>
+    /// <exception cref="PresenterUnavailableException">The GPU is not used and the window cannot show CPU pixels either (see <see cref="PresenterStatus"/>).</exception>
     public AppWindow OpenWindow(AppWindowOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
@@ -449,7 +468,19 @@ public sealed partial class AppHost : IDisposable
         }
 
         // The wait blocks in the operating system. Post (and so the session bus and the harness listener) ends it through Wake.
-        _app.PumpEvents(Math.Max(0, wait));
+        try
+        {
+            _app.PumpEvents(Math.Max(0, wait));
+        }
+        catch (PlatformException ex) when (_device is not null && _app.Backend == PlatformBackendKind.Wayland && PresentedFrames <= 2)
+        {
+            // Wayland ends the connection on a protocol error, and the first GPU frames are where a driver the compositor cannot import buffers from shows up.
+            var status = new PresenterStatus(PresenterKind.None, PresenterReason.GpuFailed, ex.Message);
+            throw new PresenterUnavailableException(status,
+                "The window system ended the connection right after the first GPU frame (" + ex.Message + "). Expected a GPU whose buffers the compositor can import; " +
+                "the connection cannot be reused, so the app cannot continue on the CPU path. Start it with ONEAPP_PRESENTER=cpu where the backend can show CPU pixels.", ex);
+        }
+
         PumpHarness();
         RunPosted();
 
@@ -524,6 +555,7 @@ public sealed partial class AppHost : IDisposable
         _releaseLocal?.Invoke();
         _bus?.Dispose();
         _bus = null;
+
         foreach (var w in _windows.ToArray())
         {
             w.ReleaseGpu();
@@ -563,6 +595,10 @@ public sealed partial class AppHost : IDisposable
     internal AppWindow? FindWindow(int id) => _byId.TryGetValue(id, out var w) && !w.IsClosed ? w : null;
 
     internal GpuDevice? Device => _device;
+
+    internal PresenterReason PresenterReason => _presenterReason;
+
+    internal string? PresenterDetail => _presenterDetail;
 
     internal PageDrawer Drawer => _drawer;
 

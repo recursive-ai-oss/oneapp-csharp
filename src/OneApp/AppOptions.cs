@@ -54,8 +54,9 @@ public sealed class AppOptions
     public IReadOnlyList<byte[]> Fonts { get; init; } = [];
 
     /// <summary>
-    /// Whether to draw on the GPU. When false (or when no GPU device can be made) the window is not drawn and only the rasterizer capture
-    /// works; this is for tests and tools on machines without a GPU.
+    /// Whether to draw on the GPU. When false (or when no GPU device can be made, or the user sets <c>ONEAPP_PRESENTER=cpu</c>) windows that can show
+    /// CPU pixels are drawn by the rasterizer; others are not drawn and only the rasterizer capture works (<see cref="AppHost.Presenter"/> says which).
+    /// A native window that can do neither makes <see cref="AppHost.Create"/> throw <see cref="PresenterUnavailableException"/>.
     /// </summary>
     public bool UseGpu { get; init; } = true;
 
