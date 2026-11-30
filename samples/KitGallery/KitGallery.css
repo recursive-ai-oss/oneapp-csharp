@@ -1,0 +1,19 @@
+.page { padding: 24px; width: 1100px; }
+.heading { margin: 28px 0 12px; font-size: 18px; font-weight: 600; }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; margin-bottom: 16px; }
+.row > div { display: flex; }
+.field { display: flex; flex-direction: column; gap: 8px; width: 320px; }
+.card-slot .field { width: auto; }
+.inline { display: flex; align-items: center; gap: 8px; }
+.card-slot { width: 384px; }
+.tabs-slot { width: 400px; }
+.sep-h { width: 300px; }
+.sep-v { display: flex; align-items: center; gap: 12px; height: 20px; font-size: 14px; }
+.form { display: flex; flex-direction: column; gap: 24px; }
+.group { display: flex; flex-direction: column; gap: 8px; }
+.split { display: flex; align-items: center; }
+.forgot { margin-left: auto; font-size: 14px; line-height: 20px; }
+.card-slot.sm { width: 320px; }
+.list { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 8px 0; list-style: none; }
+.list li { display: flex; gap: 8px; }
+.chev { width: 16px; color: var(--muted-foreground); text-align: center; }

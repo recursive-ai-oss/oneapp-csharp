@@ -3,9 +3,11 @@
     <Project Path="src/OneApp/OneApp.csproj" />
     <Project Path="src/OneApp.Cli/OneApp.Cli.csproj" />
     <Project Path="src/OneApp.Browser/OneApp.Browser.csproj" />
+    <Project Path="src/OneApp.Kit/OneApp.Kit.csproj" />
   </Folder>
   <Folder Name="/samples/">
     <Project Path="samples/Hello/Hello.csproj" />
+    <Project Path="samples/KitGallery/KitGallery.csproj" />
     <Project Path="samples/ShellDemo/ShellDemo.csproj" />
     <Project Path="samples/Todo.Browser/Todo.Browser.csproj" />
   </Folder>
@@ -15,5 +17,6 @@
   <Folder Name="/tests/">
     <Project Path="tests/OneApp.Tests/OneApp.Tests.csproj" />
     <Project Path="tests/OneApp.Browser.Tests/OneApp.Browser.Tests.csproj" />
+    <Project Path="tests/OneApp.Kit.Tests/OneApp.Kit.Tests.csproj" />
   </Folder>
 </Solution>

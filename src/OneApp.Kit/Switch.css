@@ -1,0 +1,29 @@
+.switch {
+  box-sizing: border-box;
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: flex-start;
+  width: 32px;
+  height: 18.4px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 9999px;
+  background-color: var(--input);
+  outline: none;
+}
+
+.switch.checked { justify-content: flex-end; background-color: var(--primary); }
+.switch:disabled { opacity: 0.5; pointer-events: none; }
+.switch:focus-visible { border-color: var(--ring); box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent); }
+
+.thumb { display: block; width: 16px; height: 16px; border-radius: 9999px; background-color: var(--background); }
+
+.switch.size-sm { width: 24px; height: 14px; }
+.switch.size-sm .thumb { width: 12px; height: 12px; }
+
+.dark .switch { background-color: color-mix(in oklab, var(--input) 80%, transparent); }
+.dark .switch.checked { background-color: var(--primary); }
+.dark .thumb { background-color: var(--foreground); }
+.dark .switch.checked .thumb { background-color: var(--primary-foreground); }

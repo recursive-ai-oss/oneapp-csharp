@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <Description>The default component kit for OneApp: buttons, inputs, checkboxes, switches, cards, badges, separators, avatars and tabs as OneUI markup components, themed with shadcn/ui's design tokens. Runs natively and in the browser.</Description>
+    <PackageTags>ui;components;kit;shadcn;theme;css;nativeaot;trimmable</PackageTags>
+    <RootNamespace>OneApp.Kit</RootNamespace>
+    <AssemblyName>OneApp.Kit</AssemblyName>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <!-- The markup compiler's generated members (Build, TryGetState, StateNames) have no XML docs, and it compiles its output with this project's
+         options, so CS1591 would fail the build. Doc completeness of the hand-written files is checked by building with -p:NoWarn= and ignoring *.oui.g.cs. -->
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- TODO(release): reference the RecursiveAI.OneUI package (it carries the markup compiler) instead of its sibling checkout. -->
+    <ProjectReference Include="../../../oneui-csharp/src/OneUI/OneUI.csproj" />
+    <ProjectReference Include="../../../oneui-csharp/src/OneUI.Generators/OneUI.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" PrivateAssets="all" />
+  </ItemGroup>
+
+  <!-- TODO(release): comes with the RecursiveAI.OneUI package. -->
+  <Import Project="../../../oneui-csharp/src/OneUI/build/RecursiveAI.OneUI.targets" />
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="OneApp.Kit.Tests" />
+  </ItemGroup>
+
+</Project>

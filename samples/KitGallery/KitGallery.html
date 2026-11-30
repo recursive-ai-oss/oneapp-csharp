@@ -1,0 +1,168 @@
+<Theme Dark="{Dark}">
+  <div class="page">
+    <h2 class="heading">Button</h2>
+    <div class="row" data-demo="button-variants">
+      <div data-demo="button-default"><Button Variant="{ButtonVariant.Default}">Button</Button></div>
+      <div data-demo="button-secondary"><Button Variant="{ButtonVariant.Secondary}">Secondary</Button></div>
+      <div data-demo="button-destructive"><Button Variant="{ButtonVariant.Destructive}">Destructive</Button></div>
+      <div data-demo="button-outline"><Button Variant="{ButtonVariant.Outline}">Outline</Button></div>
+      <div data-demo="button-ghost"><Button Variant="{ButtonVariant.Ghost}">Ghost</Button></div>
+      <div data-demo="button-link"><Button Variant="{ButtonVariant.Link}">Link</Button></div>
+    </div>
+    <div class="row" data-demo="button-sizes">
+      <div data-demo="button-xs"><Button Variant="{ButtonVariant.Outline}" Size="{ButtonSize.Xs}">Extra Small</Button></div>
+      <div data-demo="button-sm"><Button Variant="{ButtonVariant.Outline}" Size="{ButtonSize.Sm}">Small</Button></div>
+      <div data-demo="button-md"><Button Variant="{ButtonVariant.Outline}">Default</Button></div>
+      <div data-demo="button-lg"><Button Variant="{ButtonVariant.Outline}" Size="{ButtonSize.Lg}">Large</Button></div>
+      <div data-demo="button-icon-xs"><Button Variant="{ButtonVariant.Outline}" Size="{ButtonSize.IconXs}" AriaLabel="Up">↑</Button></div>
+      <div data-demo="button-icon-sm"><Button Variant="{ButtonVariant.Outline}" Size="{ButtonSize.IconSm}" AriaLabel="Up">↑</Button></div>
+      <div data-demo="button-icon"><Button Variant="{ButtonVariant.Outline}" Size="{ButtonSize.Icon}" AriaLabel="Up">↑</Button></div>
+      <div data-demo="button-icon-lg"><Button Variant="{ButtonVariant.Outline}" Size="{ButtonSize.IconLg}" AriaLabel="Up">↑</Button></div>
+    </div>
+    <div class="row" data-demo="button-disabled">
+      <div data-demo="button-disabled-default"><Button Disabled="true">Button</Button></div>
+      <div data-demo="button-disabled-secondary"><Button Variant="{ButtonVariant.Secondary}" Disabled="true">Secondary</Button></div>
+      <div data-demo="button-disabled-destructive"><Button Variant="{ButtonVariant.Destructive}" Disabled="true">Destructive</Button></div>
+      <div data-demo="button-disabled-outline"><Button Variant="{ButtonVariant.Outline}" Disabled="true">Outline</Button></div>
+      <div data-demo="button-disabled-ghost"><Button Variant="{ButtonVariant.Ghost}" Disabled="true">Ghost</Button></div>
+      <div data-demo="button-clicked"><Button Variant="{ButtonVariant.Outline}" OnClick="{() => Clicks++}">Clicked {Clicks} times</Button></div>
+    </div>
+
+    <h2 class="heading">Input, Textarea, Label</h2>
+    <div class="row">
+      <div class="field" data-demo="input-default"><Input Placeholder="Enter text" /></div>
+      <div class="field" data-demo="input-value"><Input Value="{Name}" OnValueChange="{v => Name = v}" /></div>
+      <div class="field" data-demo="input-disabled"><Input Placeholder="Email" Type="email" Disabled="true" /></div>
+      <div class="field" data-demo="input-invalid"><Input Placeholder="Error" Invalid="true" /></div>
+    </div>
+    <div class="row">
+      <div class="field" data-demo="label-input">
+        <Label For="gallery-email">Email</Label>
+        <Input Id="gallery-email" Type="email" Placeholder="name@example.com" />
+      </div>
+      <div class="field" data-demo="textarea-default"><Textarea Placeholder="Type your message here." /></div>
+      <div class="field" data-demo="textarea-disabled"><Textarea Placeholder="Type your message here." Disabled="true" /></div>
+      <div class="field" data-demo="textarea-invalid"><Textarea Placeholder="Type your message here." Invalid="true" /></div>
+    </div>
+
+    <h2 class="heading">Checkbox, Switch</h2>
+    <div class="row">
+      <div data-demo="checkbox-off"><Checkbox AriaLabel="Off" /></div>
+      <div data-demo="checkbox-on"><Checkbox AriaLabel="On" Checked="true" /></div>
+      <div data-demo="checkbox-disabled"><Checkbox AriaLabel="Disabled" Disabled="true" /></div>
+      <div data-demo="checkbox-disabled-on"><Checkbox AriaLabel="Disabled on" Checked="true" Disabled="true" /></div>
+      <div data-demo="checkbox-invalid"><Checkbox AriaLabel="Invalid" Invalid="true" /></div>
+      <div class="inline" data-demo="checkbox-label"><Checkbox Id="gallery-terms" Checked="{Terms}" OnCheckedChange="{v => Terms = v}" /><Label For="gallery-terms">Accept terms and conditions</Label></div>
+    </div>
+    <div class="row">
+      <div data-demo="switch-off"><Switch AriaLabel="Off" /></div>
+      <div data-demo="switch-on"><Switch AriaLabel="On" Checked="true" /></div>
+      <div data-demo="switch-disabled"><Switch AriaLabel="Disabled" Disabled="true" /></div>
+      <div data-demo="switch-disabled-on"><Switch AriaLabel="Disabled on" Checked="true" Disabled="true" /></div>
+      <div data-demo="switch-sm"><Switch AriaLabel="Small" Size="{ControlSize.Sm}" /></div>
+      <div class="inline" data-demo="switch-label"><Switch Id="gallery-airplane" Checked="{Airplane}" OnCheckedChange="{v => Airplane = v}" /><Label For="gallery-airplane">Airplane Mode</Label></div>
+    </div>
+
+    <h2 class="heading">Card, Badge, Separator, Avatar</h2>
+    <div class="row">
+      <div class="card-slot" data-demo="card-default">
+        <Card>
+          <CardHeader>
+            <CardTitle>Login to your account</CardTitle>
+            <CardDescription>Enter your email below to login to your account</CardDescription>
+            <CardAction><Button Variant="{ButtonVariant.Link}">Sign Up</Button></CardAction>
+          </CardHeader>
+          <CardContent>
+            <div class="form">
+              <div class="group"><Label For="card-email">Email</Label><Input Id="card-email" Type="email" Placeholder="m@example.com" /></div>
+              <div class="group">
+                <div class="split"><Label For="card-password">Password</Label><span class="forgot">Forgot your password?</span></div>
+                <Input Id="card-password" Type="password" />
+              </div>
+            </div>
+          </CardContent>
+          <CardFooter Vertical="true">
+            <Button>Login</Button>
+            <Button Variant="{ButtonVariant.Outline}">Login with Google</Button>
+          </CardFooter>
+        </Card>
+      </div>
+      <div class="card-slot sm" data-demo="card-sm">
+        <Card Size="{ControlSize.Sm}">
+          <CardHeader>
+            <CardTitle>Scheduled reports</CardTitle>
+            <CardDescription>Weekly snapshots. No more manual exports.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ul class="list">
+              <li><span class="chev">›</span><span>Choose a schedule (daily, or weekly).</span></li>
+              <li><span class="chev">›</span><span>Send to channels or specific teammates.</span></li>
+              <li><span class="chev">›</span><span>Include charts, tables, and key metrics.</span></li>
+            </ul>
+          </CardContent>
+          <CardFooter Vertical="true">
+            <Button Size="{ButtonSize.Sm}">Set up scheduled reports</Button>
+            <Button Size="{ButtonSize.Sm}" Variant="{ButtonVariant.Outline}">See what's new</Button>
+          </CardFooter>
+        </Card>
+      </div>
+    </div>
+    <div class="row">
+      <div data-demo="badge-default"><Badge>Badge</Badge></div>
+      <div data-demo="badge-secondary"><Badge Variant="{BadgeVariant.Secondary}">Secondary</Badge></div>
+      <div data-demo="badge-destructive"><Badge Variant="{BadgeVariant.Destructive}">Destructive</Badge></div>
+      <div data-demo="badge-outline"><Badge Variant="{BadgeVariant.Outline}">Outline</Badge></div>
+      <div data-demo="badge-ghost"><Badge Variant="{BadgeVariant.Ghost}">Ghost</Badge></div>
+      <div data-demo="badge-link"><Badge Variant="{BadgeVariant.Link}">Link</Badge></div>
+    </div>
+    <div class="row">
+      <div class="sep-h" data-demo="separator-horizontal"><Separator /></div>
+      <div class="sep-v" data-demo="separator-vertical"><span>Blog</span><Separator Orientation="{Orientation.Vertical}" /><span>Docs</span><Separator Orientation="{Orientation.Vertical}" /><span>Source</span></div>
+    </div>
+    <div class="row">
+      <div data-demo="avatar-image"><Avatar Src="{Photo}" Alt="Portrait" Fallback="CN" /></div>
+      <div data-demo="avatar-fallback"><Avatar Fallback="CN" /></div>
+      <div data-demo="avatar-sm"><Avatar Fallback="CN" Size="{ControlSize.Sm}" /></div>
+      <div data-demo="avatar-lg"><Avatar Fallback="CN" Size="{ControlSize.Lg}" /></div>
+    </div>
+
+    <h2 class="heading">Tabs</h2>
+    <div class="row">
+      <div class="tabs-slot" data-demo="tabs-default">
+        <Tabs Model="{Tab}">
+          <TabsList Model="{Tab}">
+            <TabsTrigger Model="{Tab}" Value="overview">Overview</TabsTrigger>
+            <TabsTrigger Model="{Tab}" Value="analytics">Analytics</TabsTrigger>
+            <TabsTrigger Model="{Tab}" Value="reports">Reports</TabsTrigger>
+            <TabsTrigger Model="{Tab}" Value="settings">Settings</TabsTrigger>
+          </TabsList>
+          <TabsContent Model="{Tab}" Value="overview">Make changes to your account here.</TabsContent>
+          <TabsContent Model="{Tab}" Value="analytics">Track your analytics here.</TabsContent>
+          <TabsContent Model="{Tab}" Value="reports">Read your reports here.</TabsContent>
+          <TabsContent Model="{Tab}" Value="settings">Change your password here.</TabsContent>
+        </Tabs>
+      </div>
+      <div class="tabs-slot" data-demo="tabs-disabled">
+        <Tabs Model="{DisabledTab}">
+          <TabsList Model="{DisabledTab}">
+            <TabsTrigger Model="{DisabledTab}" Value="home">Home</TabsTrigger>
+            <TabsTrigger Model="{DisabledTab}" Value="disabled" Disabled="true">Disabled</TabsTrigger>
+          </TabsList>
+          <TabsContent Model="{DisabledTab}" Value="home">Home.</TabsContent>
+        </Tabs>
+      </div>
+      <div class="tabs-slot" data-demo="tabs-line">
+        <Tabs Model="{LineTab}">
+          <TabsList Model="{LineTab}" Variant="{TabsVariant.Line}">
+            <TabsTrigger Model="{LineTab}" Line="true" Value="overview">Overview</TabsTrigger>
+            <TabsTrigger Model="{LineTab}" Line="true" Value="analytics">Analytics</TabsTrigger>
+            <TabsTrigger Model="{LineTab}" Line="true" Value="reports">Reports</TabsTrigger>
+          </TabsList>
+          <TabsContent Model="{LineTab}" Value="overview">Make changes to your account here.</TabsContent>
+          <TabsContent Model="{LineTab}" Value="analytics">Track your analytics here.</TabsContent>
+          <TabsContent Model="{LineTab}" Value="reports">Read your reports here.</TabsContent>
+        </Tabs>
+      </div>
+    </div>
+  </div>
+</Theme>

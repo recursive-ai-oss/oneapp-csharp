@@ -1,0 +1,29 @@
+.badge {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  gap: 4px;
+  height: 20px;
+  padding: 2px 8px;
+  overflow: hidden;
+  border: 1px solid transparent;
+  border-radius: var(--radius-4xl);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+.badge.variant-default { background-color: var(--primary); color: var(--primary-foreground); }
+.badge.variant-secondary { background-color: var(--secondary); color: var(--secondary-foreground); }
+.badge.variant-destructive { background-color: color-mix(in oklab, var(--destructive) 10%, transparent); color: var(--destructive); }
+.badge.variant-outline { border-color: var(--border); color: var(--foreground); }
+.badge.variant-ghost { color: var(--foreground); }
+.badge.variant-ghost:hover { background-color: var(--muted); color: var(--muted-foreground); }
+.badge.variant-link { color: var(--primary); }
+.badge.variant-link:hover { text-decoration: underline; text-underline-offset: 4px; }
+
+.dark .badge.variant-destructive { background-color: color-mix(in oklab, var(--destructive) 20%, transparent); }

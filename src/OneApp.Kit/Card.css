@@ -1,0 +1,23 @@
+.card {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px 0;
+  overflow: hidden;
+  border-radius: var(--radius-xl);
+  background-color: var(--card);
+  color: var(--card-foreground);
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--foreground) 10%, transparent);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.card.size-sm { gap: 12px; padding: 12px 0; }
+
+/* The compact card tightens its parts' padding; they are separate components, so the rules reach them through :global. */
+:global(.card.size-sm .card-header) { padding: 0 12px; }
+:global(.card.size-sm .card-content) { padding: 0 12px; }
+:global(.card.size-sm .card-footer) { margin-bottom: -12px; padding: 12px; }
+:global(.card.size-sm .card-title) { font-size: 14px; line-height: 19.25px; }

@@ -1,0 +1,2 @@
+/* Title and description fill the first column; an action takes the second and spans both rows. */
+.card-header { display: grid; grid-template-columns: 1fr auto; row-gap: 4px; align-items: start; padding: 0 16px; }

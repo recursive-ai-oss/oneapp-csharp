@@ -1,0 +1,2 @@
+.tabs { display: flex; flex-direction: column; gap: 8px; font-family: var(--font-sans); }
+.tabs.vertical { flex-direction: row; }

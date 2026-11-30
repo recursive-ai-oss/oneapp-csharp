@@ -1,0 +1,8 @@
+<div class="host">
+  <Label For="name">Name</Label>
+  <Input Id="name" Value="{Name}" OnValueChange="{v => Name = v}" Placeholder="Your name" />
+  <Input Id="bad" Invalid="{Bad}" Disabled="{Locked}" />
+  <Textarea Id="notes" Value="{Notes}" OnValueChange="{v => Notes = v}" />
+  <p id="echo">{Name}|{Notes}</p>
+  <Avatar Src="{Src}" Fallback="AB" Alt="Ada" />
+</div>

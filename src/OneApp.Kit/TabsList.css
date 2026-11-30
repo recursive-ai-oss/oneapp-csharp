@@ -1,0 +1,16 @@
+.tabs-list {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: flex-start;
+  height: 32px;
+  padding: 3px;
+  border-radius: var(--radius-lg);
+  background-color: var(--muted);
+  color: var(--muted-foreground);
+  font-family: var(--font-sans);
+}
+
+.tabs-list.line { gap: 4px; background-color: transparent; border-radius: 0; }
+.tabs-list.vertical { flex-direction: column; align-items: stretch; height: auto; }

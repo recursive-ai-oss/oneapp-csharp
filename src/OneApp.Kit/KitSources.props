@@ -1,0 +1,16 @@
+<Project>
+
+  <!-- Interim: the markup compiler looks for the components a template uses only in the assembly it compiles, so a project that uses the
+       kit's components has to compile the kit's files itself. Import this file instead of referencing OneApp.Kit. Once the compiler reads
+       components from referenced assemblies, apps reference the package and this file goes away. -->
+  <PropertyGroup>
+    <_KitDir>$(MSBuildThisFileDirectory)</_KitDir>
+    <OneUIMarkupGlob>false</OneUIMarkupGlob>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(_KitDir)*.cs" Link="Kit/%(Filename)%(Extension)" />
+    <AdditionalFiles Include="$(_KitDir)*.html;$(_KitDir)*.css" Link="Kit/%(Filename)%(Extension)" />
+    <AdditionalFiles Include="**/*.html;**/*.css" Exclude="bin/**;obj/**;wwwroot/**" />
+  </ItemGroup>
+
+</Project>

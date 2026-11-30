@@ -1,0 +1,9 @@
+<div class="host">
+  <Checkbox Id="box" Checked="{Agree}" OnCheckedChange="{v => Agree = v}" />
+  <Label For="box">Agree</Label>
+  <Checkbox Id="free" />
+  <Checkbox Id="off" Disabled="true" OnCheckedChange="{v => Fired++}" />
+  <Switch Id="sw" Checked="{On}" OnCheckedChange="{v => On = v}" />
+  <Switch Id="sw-off" Disabled="true" OnCheckedChange="{v => Fired++}" />
+  <p id="state">{Agree}/{On}/{Fired}</p>
+</div>
