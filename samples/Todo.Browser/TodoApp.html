@@ -1,0 +1,18 @@
+<section class="todo">
+  <h1>{Heading}</h1>
+  <div class="new">
+    <input id="new-title" type="text" placeholder="What needs doing?" bind:value="Draft" on:keydown="OnKey" />
+    <button id="add" on:click="Add" disabled="{Draft.Trim().Length == 0}">Add</button>
+  </div>
+  <template if="{Items.Count == 0}">
+    <p class="empty">Nothing to do.</p>
+  </template>
+  <template else>
+    <ul class="list">
+      <template each="{Items}" item="todo" key="{todo.Id}">
+        <TodoRow Title="{todo.Title}" Done="{todo.Done}" OnToggle="{() => Toggle(todo.Id)}" OnRemove="{() => Remove(todo.Id)}" />
+      </template>
+    </ul>
+    <p class="summary">{Remaining} of {Items.Count} left</p>
+  </template>
+</section>

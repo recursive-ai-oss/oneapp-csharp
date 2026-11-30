@@ -1,0 +1,2 @@
+.row { display: flex; align-items: center; gap: 8px; }
+.done .title { text-decoration-line: line-through; color: #737373; }

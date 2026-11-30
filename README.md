@@ -22,6 +22,10 @@ The display list drawer handles rectangles, borders and radii, gradients, shadow
 
 `samples/Hello` is a card with a heading, a counter button, a text field and an echo line.
 
-The project references OnePlatform through its sibling checkout (`../oneplatform-csharp`) until that package is published.
+## In the browser
+
+`RecursiveAI.OneApp.Browser` runs OneUI components on `browser-wasm`: each top-level component becomes a custom element (shadow DOM by default), and a small JavaScript module applies the component model's change sets to the real DOM. `samples/Todo.Browser` publishes to a static folder; `docs/browser.md` has the API, the bridge protocol and how to host it.
+
+The project references OnePlatform through its sibling checkout (`../oneplatform-csharp`) until that package is published, and `RecursiveAI.OneApp.Browser` references OneUI through `../oneui-csharp` likewise.
 
 Licensed under MIT OR Apache-2.0.

@@ -1,0 +1,352 @@
+// The browser side of RecursiveAI.OneApp.Browser: applies OneUI change sets to the real DOM, sends DOM events back to .NET, and
+// registers each component as a custom element. Plain ES module, no dependencies. The protocol it implements is documented in
+// docs/browser.md; the packed commit layout is written by OneApp.Browser.Internal.ChangeEncoder.
+//
+// A page uses it with one module script:
+//   import { boot } from './oneui-browser.js';
+//   await boot();
+
+const FORMAT = 1;           // layout of a packed commit
+const PROTOCOL = 1;         // OneUI change-set protocol version
+const ROOT = 1;             // id of the container node each element owns
+
+// Change kinds, in the order of OneUI.Components.ChangeKind.
+const CreateElement = 0, CreateText = 1, Insert = 2, Move = 3, Remove = 4, SetAttribute = 5, RemoveAttribute = 6, SetText = 7,
+  AddClass = 8, RemoveClass = 9, SetStyle = 10, RemoveStyle = 11, SetProperty = 12, AddListener = 13, RemoveListener = 14,
+  AddStyleSheet = 15;
+
+const decoder = new TextDecoder();
+const hosts = new Map();    // host id -> Host, for every connected custom element
+let nextHost = 1;
+let onCommit = null;        // optional boot() callback that receives the cost of each applied commit
+let dotnet = null;          // the .NET exports, once boot() has loaded the runtime
+const sheetCache = new Map(); // CSS text -> CSSStyleSheet, shared by every element that adopts it
+
+/** The DOM state of one custom element: the nodes .NET knows by id and the listeners it asked for. */
+class Host {
+  constructor(id, element, root, shadow) {
+    this.id = id;
+    this.element = element;
+    this.root = root;
+    this.shadow = shadow;
+    this.nodes = new Map([[ROOT, root]]);
+    this.ids = new WeakMap();
+    this.listeners = new Map(); // node id -> Map(type -> function)
+    this.sheets = new Set();    // keys already added
+    this.sequence = 0;
+  }
+
+  node(id) {
+    const n = this.nodes.get(id);
+    if (n === undefined) throw new Error(`oneui: change names unknown node ${id}`);
+    return n;
+  }
+
+  /** Forgets a removed subtree so ids never leak; the node's own listeners are collected with it. */
+  release(node) {
+    const id = this.ids.get(node);
+    if (id !== undefined) {
+      this.nodes.delete(id);
+      this.listeners.delete(id);
+    }
+    for (let c = node.firstChild; c !== null; c = c.nextSibling) this.release(c);
+  }
+
+  /** The id of the nearest ancestor-or-self that .NET created, for an event's target. */
+  idOf(node) {
+    for (let n = node; n; n = n.parentNode) {
+      const id = this.ids.get(n);
+      if (id !== undefined) return id;
+    }
+    return 0;
+  }
+}
+
+/** Reads the varints and strings of one packed commit. */
+class Reader {
+  constructor(bytes) { this.b = bytes; this.p = 0; }
+  int() {
+    let r = 0, scale = 1, byte;
+    do {
+      byte = this.b[this.p++];
+      if (byte === undefined) throw new Error('oneui: truncated commit');
+      r += (byte & 0x7f) * scale;
+      scale *= 128;
+    } while (byte & 0x80);
+    return r;
+  }
+}
+
+function adoptable(css) {
+  let s = sheetCache.get(css);
+  if (s === undefined) {
+    s = new CSSStyleSheet();
+    s.replaceSync(css);
+    sheetCache.set(css, s);
+  }
+  return s;
+}
+
+function addStyleSheet(host, key, css) {
+  if (host.sheets.has(key)) return;
+  host.sheets.add(key);
+  if (host.shadow && 'adoptedStyleSheets' in host.root) {
+    host.root.adoptedStyleSheets = [...host.root.adoptedStyleSheets, adoptable(css)];
+  } else {
+    const style = document.createElement('style');
+    style.dataset.oneuiKey = key;
+    style.textContent = css;
+    host.root.appendChild(style);
+  }
+}
+
+function listenerFor(host, id, type) {
+  return (e) => {
+    const t = e.target;
+    const isForm = type === 'input' || type === 'change';
+    const flags = (e.repeat ? 1 : 0) | (isForm && t && t.checked ? 2 : 0);
+    const mods = (e.shiftKey ? 1 : 0) | (e.ctrlKey ? 2 : 0) | (e.altKey ? 4 : 0) | (e.metaKey ? 8 : 0);
+    const value = isForm && t && typeof t.value === 'string' ? t.value : '';
+    const related = e.relatedTarget ? host.idOf(e.relatedTarget) : 0;
+    const r = dotnet.Dispatch(host.id, id, host.idOf(t), type, mods, e.button | 0, e.clientX || 0, e.clientY || 0,
+      e.deltaX || 0, e.deltaY || 0, e.key || '', e.code || '', flags, value, related);
+    if (r & 1) e.stopPropagation();
+    if (r & 2) e.preventDefault();
+  };
+}
+
+/** Applies one packed commit (see ChangeEncoder) to a host's DOM. */
+function apply(hostId, view) {
+  const host = hosts.get(hostId);
+  if (host === undefined) throw new Error(`oneui: commit for unknown element ${hostId}`);
+  const started = onCommit === null ? 0 : performance.now();
+  const r = new Reader(view.slice());
+  if (r.int() !== FORMAT) throw new Error('oneui: unknown commit format; the bridge and the .NET package differ in version');
+  if (r.int() !== PROTOCOL) throw new Error('oneui: unknown change-set protocol version');
+  const sequence = r.int();
+  if (sequence !== host.sequence + 1) throw new Error(`oneui: commit ${sequence} follows ${host.sequence}; a commit was lost`);
+  host.sequence = sequence;
+  const stringCount = r.int(), poolBytes = r.int(), opCount = r.int();
+  const lengths = new Array(stringCount);
+  for (let i = 0; i < stringCount; i++) lengths[i] = r.int();
+  // One decode for the whole pool; lengths are UTF-16 code units, so slicing the decoded text is exact.
+  const pool = decoder.decode(r.b.subarray(r.p, r.p + poolBytes));
+  r.p += poolBytes;
+  const strings = new Array(stringCount);
+  for (let i = 0, at = 0; i < stringCount; at += lengths[i++]) strings[i] = pool.substr(at, lengths[i]);
+
+  const { nodes, ids } = host;
+  for (let n = 0; n < opCount; n++) {
+    const kind = r.b[r.p++];
+    switch (kind) {
+      case CreateElement: {
+        const id = r.int();
+        const el = document.createElement(strings[r.int()]);
+        nodes.set(id, el); ids.set(el, id);
+        break;
+      }
+      case CreateText: {
+        const id = r.int();
+        const t = document.createTextNode(strings[r.int()]);
+        nodes.set(id, t); ids.set(t, id);
+        break;
+      }
+      case Insert:
+      case Move: {
+        const parent = host.node(r.int()), child = host.node(r.int()), beforeId = r.int();
+        const before = beforeId === 0 ? null : host.node(beforeId);
+        // moveBefore keeps focus, selection and running animations of a node that only changes place.
+        if (kind === Move && typeof parent.moveBefore === 'function') {
+          try { parent.moveBefore(child, before); break; } catch { /* a move the DOM refuses falls back to insertBefore */ }
+        }
+        parent.insertBefore(child, before);
+        break;
+      }
+      case Remove: {
+        const node = host.node(r.int());
+        node.remove();
+        host.release(node);
+        break;
+      }
+      case SetAttribute: {
+        const node = host.node(r.int()), name = strings[r.int()];
+        node.setAttribute(name, strings[r.int()]);
+        break;
+      }
+      case RemoveAttribute: {
+        const node = host.node(r.int());
+        node.removeAttribute(strings[r.int()]);
+        break;
+      }
+      case SetText: {
+        const node = host.node(r.int());
+        node.data = strings[r.int()];
+        break;
+      }
+      case AddClass: {
+        const node = host.node(r.int());
+        node.classList.add(strings[r.int()]);
+        break;
+      }
+      case RemoveClass: {
+        const node = host.node(r.int());
+        node.classList.remove(strings[r.int()]);
+        break;
+      }
+      case SetStyle: {
+        const node = host.node(r.int()), name = strings[r.int()];
+        node.style.setProperty(name, strings[r.int()]);
+        break;
+      }
+      case RemoveStyle: {
+        const node = host.node(r.int());
+        node.style.removeProperty(strings[r.int()]);
+        break;
+      }
+      case SetProperty: {
+        const node = host.node(r.int()), name = strings[r.int()], value = strings[r.int()];
+        if (name === 'checked') {
+          node.checked = value === 'true';
+        } else if (node[name] !== value) {
+          // Assigning the value a control already has would move its caret.
+          node[name] = value;
+        }
+        break;
+      }
+      case AddListener: {
+        const id = r.int(), type = strings[r.int()], node = host.node(id);
+        let byType = host.listeners.get(id);
+        if (byType === undefined) host.listeners.set(id, byType = new Map());
+        if (!byType.has(type)) {
+          const fn = listenerFor(host, id, type);
+          byType.set(type, fn);
+          node.addEventListener(type, fn);
+        }
+        break;
+      }
+      case RemoveListener: {
+        const id = r.int(), type = strings[r.int()], node = host.node(id);
+        const fn = host.listeners.get(id)?.get(type);
+        if (fn !== undefined) {
+          node.removeEventListener(type, fn);
+          host.listeners.get(id).delete(type);
+        }
+        break;
+      }
+      case AddStyleSheet: {
+        const key = strings[r.int()];
+        addStyleSheet(host, key, strings[r.int()]);
+        break;
+      }
+      default:
+        throw new Error(`oneui: unknown change kind ${kind}`);
+    }
+  }
+  if (onCommit !== null) onCommit({ host: hostId, sequence, ops: opCount, bytes: r.b.length, ms: performance.now() - started });
+}
+
+function emit(hostId, type, detail) {
+  hosts.get(hostId)?.element.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, composed: true }));
+}
+
+const camel = (attribute) => attribute.replace(/-([a-z0-9])/g, (_, c) => c.toUpperCase());
+
+function paramText(value) {
+  if (value === null || value === undefined) return null;
+  if (typeof value === 'boolean') return value ? 'true' : 'false';
+  return String(value);
+}
+
+/** Registers a custom element class for a component that .NET defined. */
+function define(tag, shadow, attributes) {
+  const props = attributes.map((attribute) => [attribute, camel(attribute)]);
+
+  class OneUIElement extends HTMLElement {
+    static get observedAttributes() { return attributes; }
+
+    #host = null;
+    #props = new Map(); // attribute -> property value set before the element mounted, or since
+
+    constructor() {
+      super();
+      if (shadow) this.attachShadow({ mode: 'open' });
+    }
+
+    connectedCallback() {
+      // A property set on the element before the class was defined shadows the accessor; move it back through the accessor.
+      for (const [, prop] of props) {
+        if (Object.prototype.hasOwnProperty.call(this, prop)) {
+          const v = this[prop];
+          delete this[prop];
+          this[prop] = v;
+        }
+      }
+      if (this.#host !== null) return;
+      const id = nextHost++;
+      const root = shadow ? this.shadowRoot : this;
+      const host = new Host(id, this, root, shadow);
+      hosts.set(id, host);
+      this.#host = host;
+      if (shadow && 'adoptedStyleSheets' in root) root.adoptedStyleSheets = [adoptable(':host{display:block}')];
+      dotnet.Create(tag, id);
+      for (const [attribute] of props) {
+        if (this.#props.has(attribute)) dotnet.SetParam(id, attribute, paramText(this.#props.get(attribute)));
+        else if (this.hasAttribute(attribute)) dotnet.SetParam(id, attribute, this.getAttribute(attribute));
+      }
+      dotnet.Mount(id);
+    }
+
+    disconnectedCallback() {
+      // Moving an element in the DOM disconnects and reconnects it in one task; only unmount if it stays out.
+      queueMicrotask(() => {
+        const host = this.#host;
+        if (host === null || this.isConnected) return;
+        this.#host = null;
+        dotnet.Unmount(host.id);
+        dotnet.Destroy(host.id);
+        hosts.delete(host.id);
+        if (host.shadow) host.root.adoptedStyleSheets = [];
+        else this.replaceChildren();
+      });
+    }
+
+    attributeChangedCallback(name, _old, value) {
+      this.#props.delete(name);
+      if (this.#host !== null) dotnet.SetParam(this.#host.id, name, value);
+    }
+
+    // One accessor per mapped attribute. They sit in a static block so they can reach the private fields.
+    static {
+      for (const [attribute, prop] of props) {
+        Object.defineProperty(this.prototype, prop, {
+          configurable: true,
+          enumerable: true,
+          get() { return this.#props.has(attribute) ? this.#props.get(attribute) : this.getAttribute(attribute); },
+          set(value) {
+            this.#props.set(attribute, value);
+            if (this.#host !== null) dotnet.SetParam(this.#host.id, attribute, paramText(value));
+          },
+        });
+      }
+    }
+  }
+
+  customElements.define(tag, OneUIElement);
+}
+
+/**
+ * Loads the .NET runtime, connects it to this module and runs the app's Main, which registers its components. Call once.
+ * @param {{runtime?: string, onCommit?: (c: {host: number, sequence: number, ops: number, bytes: number, ms: number}) => void}} [options]
+ *   `runtime` is the URL of dotnet.js; the default is `_framework/dotnet.js` next to this module. `onCommit` is called after each commit
+ *   is applied with its size and the milliseconds the DOM work took.
+ */
+export async function boot(options = {}) {
+  onCommit = options.onCommit ?? null;
+  const url = options.runtime ?? new URL('./_framework/dotnet.js', import.meta.url).href;
+  const { dotnet: loader } = await import(url);
+  const runtime = await loader.create();
+  runtime.setModuleImports('oneui-bridge', { define, apply, emit });
+  const exports = await runtime.getAssemblyExports('OneApp.Browser.dll');
+  dotnet = exports.OneApp.Browser.Internal.Exports;
+  await runtime.runMain();
+}

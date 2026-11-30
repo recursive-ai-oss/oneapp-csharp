@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <link rel="icon" href="data:,">
+  <title>oneui-todo timings</title>
+</head>
+<body>
+  <oneui-todo id="a"></oneui-todo>
+  <script type="module">
+    import { boot } from './oneui-browser.js';
+    // Records the DOM time of every commit so a script can read it from window.commits.
+    window.commits = [];
+    await boot({ onCommit: (c) => window.commits.push(c) });
+    window.ready = true;
+  </script>
+</body>
+</html>

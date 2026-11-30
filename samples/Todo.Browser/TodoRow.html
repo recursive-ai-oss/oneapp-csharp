@@ -1,0 +1,5 @@
+<li class="row" class:done="{Done}">
+  <input type="checkbox" bind:checked="Done" on:change="{OnToggle?.Invoke()}" />
+  <span class="title">{Title}</span>
+  <button class="remove" on:click="{OnRemove?.Invoke()}">Remove</button>
+</li>

@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>BrowserCompare</RootNamespace>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+    <!-- The sample's templates are compiled in from the browser sample, so both renderings come from the same components. -->
+    <OneUIMarkupGlob>false</OneUIMarkupGlob>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/OneApp/OneApp.csproj" />
+    <!-- TODO(release): in an app these two lines are the RecursiveAI.OneUI package, which carries the markup compiler. -->
+    <ProjectReference Include="../../../oneui-csharp/src/OneUI/OneUI.csproj" />
+    <ProjectReference Include="../../../oneui-csharp/src/OneUI.Generators/OneUI.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <Compile Include="../../samples/Todo.Browser/TodoApp.cs;../../samples/Todo.Browser/TodoRow.cs" Link="Todo/%(Filename)%(Extension)" />
+    <AdditionalFiles Include="../../samples/Todo.Browser/TodoApp.html;../../samples/Todo.Browser/TodoApp.css;../../samples/Todo.Browser/TodoRow.html;../../samples/Todo.Browser/TodoRow.css" Link="Todo/%(Filename)%(Extension)" />
+  </ItemGroup>
+
+</Project>

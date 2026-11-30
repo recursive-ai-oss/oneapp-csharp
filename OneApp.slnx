@@ -2,11 +2,17 @@
   <Folder Name="/src/">
     <Project Path="src/OneApp/OneApp.csproj" />
     <Project Path="src/OneApp.Cli/OneApp.Cli.csproj" />
+    <Project Path="src/OneApp.Browser/OneApp.Browser.csproj" />
   </Folder>
   <Folder Name="/samples/">
     <Project Path="samples/Hello/Hello.csproj" />
+    <Project Path="samples/Todo.Browser/Todo.Browser.csproj" />
+  </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/BrowserCompare/BrowserCompare.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/OneApp.Tests/OneApp.Tests.csproj" />
+    <Project Path="tests/OneApp.Browser.Tests/OneApp.Browser.Tests.csproj" />
   </Folder>
 </Solution>

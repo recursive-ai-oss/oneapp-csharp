@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <Description>Runs OneUI components in the browser on browser-wasm: each top-level component becomes a custom element, and a small JavaScript module applies the component model's change sets to the real DOM and sends DOM events back.</Description>
+    <PackageTags>browser;wasm;webassembly;custom-elements;components;nativeaot;trimmable</PackageTags>
+    <RootNamespace>OneApp.Browser</RootNamespace>
+    <AssemblyName>OneApp.Browser</AssemblyName>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <!-- The JSImport/JSExport source generators emit marshalling code that uses pointers. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- TODO(release): reference the RecursiveAI.OneUI package instead of its sibling checkout. -->
+    <ProjectReference Include="../../../oneui-csharp/src/OneUI/OneUI.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="OneApp.Browser.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The bridge module travels with the package; the targets file copies it into an app's wwwroot. -->
+    <None Include="js/oneui-browser.js" Pack="true" PackagePath="content/" />
+    <None Include="build/RecursiveAI.OneApp.Browser.targets" Pack="true" PackagePath="build/" />
+  </ItemGroup>
+
+</Project>

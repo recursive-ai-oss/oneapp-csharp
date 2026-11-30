@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <link rel="icon" href="data:,">
+  <title>oneui-todo</title>
+  <style>
+    body { font: 14px system-ui, sans-serif; margin: 24px; }
+    .row { display: flex; gap: 24px; align-items: flex-start; }
+    oneui-todo { width: 320px; border: 1px solid #e5e5e5; border-radius: 8px; }
+  </style>
+</head>
+<body>
+  <div class="row">
+    <oneui-todo id="a"></oneui-todo>
+    <oneui-todo id="b" heading="Groceries"></oneui-todo>
+  </div>
+  <oneui-todo-light id="light" heading="Light"></oneui-todo-light>
+  <script type="module">
+    import { boot } from './oneui-browser.js';
+    await boot();
+    window.ready = true;
+  </script>
+</body>
+</html>

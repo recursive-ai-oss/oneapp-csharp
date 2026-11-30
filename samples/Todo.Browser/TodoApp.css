@@ -1,0 +1,4 @@
+.todo { display: flex; flex-direction: column; gap: 12px; padding: 16px; color: #0a0a0a; }
+.new { display: flex; gap: 8px; }
+.empty, .summary { color: #737373; }
+.list { display: flex; flex-direction: column; gap: 4px; }

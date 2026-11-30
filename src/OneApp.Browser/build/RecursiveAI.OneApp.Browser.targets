@@ -1,0 +1,13 @@
+<Project>
+
+  <!-- Puts the bridge module next to index.html in an app that uses Microsoft.NET.Sdk.WebAssembly, so a page loads it as ./oneui-browser.js.
+       In a package the module sits in content/; in this repository it sits in js/. -->
+  <PropertyGroup>
+    <_OneAppBrowserJs Condition="Exists('$(MSBuildThisFileDirectory)../js/oneui-browser.js')">$(MSBuildThisFileDirectory)../js/oneui-browser.js</_OneAppBrowserJs>
+    <_OneAppBrowserJs Condition="'$(_OneAppBrowserJs)' == ''">$(MSBuildThisFileDirectory)../content/oneui-browser.js</_OneAppBrowserJs>
+  </PropertyGroup>
+  <ItemGroup>
+    <Content Include="$(_OneAppBrowserJs)" Link="wwwroot/oneui-browser.js" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

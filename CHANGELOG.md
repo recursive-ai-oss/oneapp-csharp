@@ -10,3 +10,4 @@ All notable changes to this project are documented in this file. The format foll
 - Harness: Debug builds listen for MCP on a local socket (`ONEAPP_HARNESS`) and answer verbs to query, click, type, press, wheel, focus, wait, resize, capture and read the accessibility tree through the window's real event queue. Release builds contain no listener. See `docs/harness.md`.
 - `oneapp` command line tool (`RecursiveAI.OneApp.Cli`): launches an app with the listener on and drives it; `oneapp mcp` bridges stdio to it.
 - `AppOptions.Harness`.
+- `RecursiveAI.OneApp.Browser`: OneUI components as custom elements on `browser-wasm`, with a JavaScript bridge that applies change sets to the DOM; `samples/Todo.Browser`.

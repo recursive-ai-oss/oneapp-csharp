@@ -1,0 +1,103 @@
+# Running components in the browser
+
+`RecursiveAI.OneApp.Browser` runs OneUI components on `browser-wasm`. Each top-level component is registered as a custom element; a
+small JavaScript module (`oneui-browser.js`, a plain ES module with no dependencies) applies the component model's change sets to the
+real DOM and sends DOM events back. Layout and painting are the browser's.
+
+## Using it
+
+```csharp
+// Program.cs of a Microsoft.NET.Sdk.WebAssembly app
+BrowserApp.Define("oneui-todo", host => new TodoApp { Added = t => host.Emit("added", t) }, o => o
+    .StringParam("heading", (c, v) => c.Heading = v));
+```
+
+```html
+<oneui-todo heading="Groceries"></oneui-todo>
+<script type="module">
+  import { boot } from './oneui-browser.js';
+  await boot();
+</script>
+```
+
+The project references `RecursiveAI.OneApp.Browser` (which brings OneUI and its markup compiler) and imports the package's build
+targets, which copy `oneui-browser.js` into `wwwroot`. See `samples/Todo.Browser`. Publish with `dotnet publish -c Release`; the result
+is a static folder (`wwwroot/` with `index.html`, `oneui-browser.js` and `_framework/`) for any static file server. Set
+`WasmFingerprintAssets` to `false` so the runtime files keep their names, as the sample does.
+
+`boot(options)` loads `_framework/dotnet.js` next to the module (`options.runtime` overrides the URL), runs the app's `Main`, which
+registers the tags, and returns when `Main` has returned. Elements already in the page upgrade as soon as their tag is defined.
+`options.onCommit` receives `{host, sequence, ops, bytes, ms}` after each applied commit.
+
+## Custom elements
+
+- `BrowserApp.Define<T>(tag, create, configure)` calls `customElements.define`. The tag follows the HTML custom element name rules.
+  `create` runs once per element and gets an `ElementHost`; every element has its own `UiContext` and component, so several instances
+  on one page are independent.
+- **Lifecycle.** `connectedCallback` creates the component, applies the attributes and properties present, and mounts it (the first
+  commit is applied before the callback returns). `disconnectedCallback` unmounts it (`OnDisposed` runs, its nodes are removed) unless
+  the element is connected again in the same task, so moving an element keeps its state. An element that stays disconnected and is
+  attached again mounts a fresh component.
+- **Parameters.** `options.Param(attribute, set)` and the typed `StringParam`, `BoolParam`, `Int32Param`, `DoubleParam` map an
+  attribute, and the camel-case property of the same name (`due-date` and `dueDate`), to a setter on the component. The attribute is
+  observed. A property set before the element was defined or mounted is applied when it mounts. A removed attribute or a `null`
+  property passes `null`, which the typed helpers turn into `""`, `false` or `0`.
+- **Events out.** `ElementHost.Emit(type, detail)` dispatches a bubbling, composed `CustomEvent` on the element.
+- **Shadow DOM** (default) renders into an open shadow root, so the component's scoped CSS cannot leak out and page CSS cannot leak
+  in. Its style sheets are constructable sheets adopted by the root (one `CSSStyleSheet` per distinct text, shared by all instances),
+  with a `:host { display: block }` default that a page rule on the tag overrides. `ShadowDom = false` renders into the element
+  itself and the sheets become `<style>` children of the element, which still apply to the whole document.
+
+## The bridge protocol
+
+.NET to JavaScript, by `[JSImport]` from the module registered as `oneui-bridge`:
+
+| Function | Meaning |
+|---|---|
+| `define(tag, shadow, attributes)` | Register the custom element class. |
+| `apply(host, packed)` | Apply one commit to element `host`'s DOM, synchronously. `packed` is a `Uint8Array` view valid only during the call. |
+| `emit(host, type, detail)` | Dispatch a `CustomEvent`. |
+
+JavaScript to .NET, by `[JSExport]` on `OneApp.Browser.Internal.Exports`: `Create(tag, host)`, `SetParam(host, name, value)`,
+`Mount(host)`, `Unmount(host)`, `Destroy(host)` and `Dispatch(...)`. Host ids are allocated by the bridge, one per connected element.
+
+**Commits** (change-set protocol version 1, see OneUI's `docs/change-sets.md`) cross as one packed buffer per `ChangeSet`, one call
+per commit, applied in order and synchronously inside the .NET batch that produced them. All integers are unsigned LEB128 varints:
+
+```
+format(1) protocolVersion sequence stringCount poolBytes opCount
+stringLength[stringCount]        UTF-16 code units of each pooled string
+pool                             the strings, UTF-8, back to back (decoded with one TextDecoder call)
+ops...                           kind (1 byte, the ChangeKind number), then:
+  CreateElement  node name               CreateText   node text          SetText         node text
+  Insert / Move  parent child before     Remove       node
+  SetAttribute / SetStyle / SetProperty  node name value
+  RemoveAttribute / AddClass / RemoveClass / RemoveStyle / AddListener / RemoveListener   node name
+  AddStyleSheet  key css
+```
+
+Strings are indexes into the pool, so a repeated tag, class or property name travels once per commit. A bridge refuses an unknown
+format or protocol version and a gap in `sequence`. Node ids are never reused; the root container (id 1) is the shadow root, or the
+element in light DOM. `Move` uses `moveBefore` where the browser has it (focus and selection survive a keyed reorder) and
+`insertBefore` otherwise. `SetProperty` for `value` skips an assignment that would not change the control, so the caret stays put.
+
+**Events** are real DOM listeners on the nodes that have an `AddListener`, so bubbling is the browser's. Each call to
+`Dispatch(host, node, target, type, modifiers, button, clientX, clientY, deltaX, deltaY, key, code, flags, value, relatedTarget)` carries
+the same fields for every type (`modifiers`: shift 1, control 2, alt 4, meta 8; `flags`: repeat 1, checked 2; `value` and checked
+are read from the target for `input` and `change`). .NET builds the payload class OneUI names for the type and returns bit 0 if a handler
+stopped propagation and bit 1 if it cancelled the default action; the bridge applies both to the real event. An exception thrown by a
+handler is reported as an uncaught error.
+
+## Limits
+
+- Elements are created with `document.createElement`; the HTML namespace only (no SVG or MathML elements yet).
+- Strings and events are the only things that cross, so a component's callbacks (`Action` parameters) cannot be set from JavaScript:
+  use attributes and properties in, `Emit` out.
+- Layout is Chrome's (or the browser's). Where it differs from OneRender's rendering of the same markup, OneRender is the one to fix.
+
+## Checking it
+
+`tools/web/run-browser.mjs` drives the published sample in headless Chrome over the DevTools protocol (typing, Enter, ticking,
+removing, two instances, attributes and properties, moving elements, light DOM), fails on any console error, and saves screenshots;
+`--bench` times a 1,000-row append and a single text change. `tools/BrowserCompare` renders the same state natively through the
+reference document and OneRender for a side-by-side.
