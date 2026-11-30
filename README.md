@@ -28,6 +28,10 @@ The display list drawer handles rectangles, borders and radii, gradients, shadow
 
 `RecursiveAI.OneApp.Browser` runs OneUI components on `browser-wasm`: each top-level component becomes a custom element (shadow DOM by default), and a small JavaScript module applies the component model's change sets to the real DOM. `samples/Todo.Browser` publishes to a static folder; `docs/browser.md` has the API, the bridge protocol and how to host it.
 
-The project references OnePlatform through its sibling checkout (`../oneplatform-csharp`) until that package is published, and `RecursiveAI.OneApp.Browser` references OneUI through `../oneui-csharp` likewise.
+## Component kit
+
+`RecursiveAI.OneApp.Kit` is the default component kit: buttons, inputs, checkboxes, switches, cards, badges, separators, avatars and tabs as OneUI markup components, themed with shadcn/ui's published design tokens (light and dark) and matched to its rendered components. It depends only on OneUI, so the same components run natively and in the browser. `docs/kit.md` lists the tokens and every component's parameters; `samples/KitGallery` shows each variant and state, and writes the page as HTML.
+
+The project references OnePlatform through its sibling checkout (`../oneplatform-csharp`) until that package is published, and `RecursiveAI.OneApp.Browser` and `RecursiveAI.OneApp.Kit` reference OneUI through `../oneui-csharp` likewise.
 
 Licensed under MIT OR Apache-2.0.
