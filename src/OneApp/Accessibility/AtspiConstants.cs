@@ -10,6 +10,8 @@ internal static class Atspi
     public const string IAccessible = "org.a11y.atspi.Accessible";
     public const string IApplication = "org.a11y.atspi.Application";
     public const string IComponent = "org.a11y.atspi.Component";
+    public const string ICache = "org.a11y.atspi.Cache";
+    public const string CachePath = "/org/a11y/atspi/cache";
     public const string IAction = "org.a11y.atspi.Action";
     public const string IText = "org.a11y.atspi.Text";
     public const string IEditableText = "org.a11y.atspi.EditableText";

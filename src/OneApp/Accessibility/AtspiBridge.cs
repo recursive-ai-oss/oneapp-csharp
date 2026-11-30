@@ -213,6 +213,7 @@ internal sealed class AtspiBridge : IDisposable
         bus.Closed += why => _host.Post(() => Lost(bus, why));
         bus.Export(Atspi.RootPath, new AccessibleHandler(this, 0));
         bus.Export(Atspi.RootPath, new ApplicationHandler(this));
+        bus.Export(Atspi.CachePath, new CacheHandler(this));
         _exported[0] = AtspiInterfaces.None;
         _ = RegisterAsync(bus);
     }
@@ -286,6 +287,19 @@ internal sealed class AtspiBridge : IDisposable
 
     public DBusValue ParentRef(AtspiNode n) => n.Parent is { } p ? Ref(p) : _registryRoot;
 
+    /// <summary>One object in the form the registry's cache uses: (node, application, parent, index in parent, child count, interfaces, name, role, description, states).</summary>
+    public DBusValue CacheItem(AtspiNode n) => DBusValue.FromStruct(
+        Ref(n),
+        Ref(Snapshot.Root),
+        ParentRef(n),
+        DBusValue.FromInt32(n.IndexInParent),
+        DBusValue.FromInt32(n.Children.Count),
+        DBusValue.FromStrings(AccessibleHandler.Interfaces(n)),
+        DBusValue.FromString(n.Name),
+        DBusValue.FromUInt32(n.Role),
+        DBusValue.FromString(n.Description),
+        DBusValue.FromArray("u", [DBusValue.FromUInt32((uint)n.States), DBusValue.FromUInt32((uint)(n.States >> 32))]));
+
     public static string TextOf(AtspiNode n) => n.Role == Atspi.PasswordText ? new string('\u2022', n.Text.Length) : n.Text;
 
     // ---- Building, exporting and announcing ----
@@ -323,6 +337,14 @@ internal sealed class AtspiBridge : IDisposable
         {
             try
             {
+                foreach (var n in next.ById.Values.OrderBy(n => n.Id))
+                {
+                    if (!prev.ById.ContainsKey(n.Id))
+                    {
+                        bus.EmitSignal(Atspi.CachePath, Atspi.ICache, "AddAccessible", CacheItem(n));
+                    }
+                }
+
                 Announce(bus, prev, next);
             }
             catch (DBusException)
@@ -334,6 +356,14 @@ internal sealed class AtspiBridge : IDisposable
             {
                 if (id != 0 && !next.ById.ContainsKey(id))
                 {
+                    try
+                    {
+                        bus.EmitSignal(Atspi.CachePath, Atspi.ICache, "RemoveAccessible", Ref(prev.ById[id]));
+                    }
+                    catch (DBusException)
+                    {
+                    }
+
                     bus.Unexport(Atspi.PathPrefix + id.ToString(CultureInfo.InvariantCulture));
                     _exported.Remove(id);
                 }

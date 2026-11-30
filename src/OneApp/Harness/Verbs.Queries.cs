@@ -90,7 +90,7 @@ internal sealed partial class Verbs
     }
 
     private Verb Status => new("status",
-        "How the app is doing: process id, backend, whether a GPU is used, frames presented, how often the page was laid out again, whether an animation runs, the viewport and the focused element. Two calls with no input between them show whether the app draws while idle.",
+        "How the app is doing: process id, backend, whether a GPU is used, frames presented, how often the page was laid out again, whether an animation runs, the accessibility bridge's state, the viewport and the focused element. Two calls with no input between them show whether the app draws while idle.",
         Schema(string.Empty),
         false,
         a =>
@@ -109,6 +109,16 @@ internal sealed partial class Verbs
 
             w.WriteNumber("presentedFrames", W.PresentedFrames);
             w.WriteNumber("pageCreations", W.PageCreations);
+            var ally = _host.AccessibilityStatus;
+            w.WriteStartObject("accessibility");
+            w.WriteString("state", ally.State.ToString().ToLowerInvariant());
+            if (ally.Reason != AccessibilityReason.None)
+            {
+                w.WriteString("reason", ally.Reason.ToString());
+                w.WriteString("detail", ally.Detail);
+            }
+
+            w.WriteEndObject();
             w.WriteBoolean("animating", page.IsAnimating);
             w.WriteStartObject("viewport");
             w.WriteNumber("width", ViewportWidth);

@@ -385,7 +385,8 @@ internal sealed class AtspiSnapshot
 
         var stale = Collapse(el.TextContent ?? string.Empty);
         var live = Collapse(page.GetTextContent(el));
-        return stale != live && (node.Kind == AxNodeKind.Text || name == stale) ? live : name;
+        // An element whose role takes no name from its content (a plain block of text) has an empty name and keeps it; its text is its child.
+        return stale != live && (node.Kind == AxNodeKind.Text || name.Length > 0 && name == stale) ? live : name;
     }
 
     internal static string Collapse(string s)

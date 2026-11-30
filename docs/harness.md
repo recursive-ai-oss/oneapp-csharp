@@ -43,7 +43,7 @@ Input goes through `OnePlatform`'s input injector into the window's own event qu
 | `query` | `selector`, `limit` (20, ≤200) | `{count, matches:[element…]}`; an *element* is `{tag, id, classes[], text, attributes{}, bounds{x,y,width,height}\|null, visible, hittable, focused, hovered, active, disabled, value?, checked?}`. `visible`: a non-empty box that meets the viewport. `hittable`: the element is the topmost thing at its own centre. `text`: a text control's value, else the text with whitespace collapsed. |
 | `page_text` | `selector?` | `{text}` of the body, or of the first match |
 | `windows` | | `{backend, windows:[{id,title,width,height,scale,focused,minimized,maximized,fullscreen,closed,role,parent?}]}`; `role` is `toplevel`, `dialog`, `overlay` or `popup` |
-| `status` | | `{pid, backend, gpu, gpuUnavailable?, presentedFrames, pageCreations, animating, viewport{width,height,scale}, focused}`. Call it twice with nothing between to see whether the app draws while idle. |
+| `status` | | `{pid, backend, gpu, gpuUnavailable?, presentedFrames, pageCreations, accessibility{state, reason?, detail?}, animating, viewport{width,height,scale}, focused}`. Call it twice with nothing between to see whether the app draws while idle. |
 | `a11y` | `selector?`, `includeIgnored` (false), `maxDepth` (64) | OneHtml's accessibility tree, nested: `{role, name, description?, element, focused?, tabbable?\|focusable?, states…, children[]}`; text nodes are `{role:"text", name}`. State fields appear only when set: `disabled required readOnly busy modal expanded selected checked pressed level invalid value valueText valueNow`. |
 
 **Input**

@@ -176,6 +176,13 @@ internal sealed class AccessibleHandler(AtspiBridge bridge, int id) : AtspiHandl
     }
 }
 
+// The registry-side cache: one call hands a client every object of the app, so it does not ask object by object.
+internal sealed class CacheHandler(AtspiBridge bridge) : AtspiHandler(Atspi.ICache, bridge, 0)
+{
+    public override DBusValue[]? HandleMethodCall(DBusMessage m) =>
+        m.Member == "GetItems" ? [DBusValue.FromArray("((so)(so)(so)iiassusau)", Bridge.Snapshot.ById.Values.OrderBy(n => n.Id).Select(Bridge.CacheItem))] : null;
+}
+
 internal sealed class ApplicationHandler(AtspiBridge bridge) : AtspiHandler(Atspi.IApplication, bridge, 0)
 {
     public override DBusValue? GetProperty(string name) => name switch
