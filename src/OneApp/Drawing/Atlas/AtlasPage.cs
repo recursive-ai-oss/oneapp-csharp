@@ -1,7 +1,7 @@
-namespace OneGame.Atlas;
+namespace OneApp.Rendering;
 
 /// <summary>The pixel layout of an atlas page.</summary>
-public enum AtlasFormat
+internal enum AtlasFormat
 {
     /// <summary>One byte per pixel: coverage (0 = outside, 255 = fully inside). Glyph pages use it; the shader multiplies it into the text color.</summary>
     R8,
@@ -15,7 +15,7 @@ public enum AtlasFormat
 /// <param name="Y">Top edge.</param>
 /// <param name="Width">Width in pixels.</param>
 /// <param name="Height">Height in pixels.</param>
-public readonly record struct AtlasRect(int X, int Y, int Width, int Height)
+internal readonly record struct AtlasRect(int X, int Y, int Width, int Height)
 {
     /// <summary>Gets whether the rectangle covers no pixels.</summary>
     public bool IsEmpty => Width <= 0 || Height <= 0;
@@ -47,7 +47,7 @@ public readonly record struct AtlasRect(int X, int Y, int Width, int Height)
 /// One texture-sized page of pixels in system memory. The atlas writes into it; the renderer uploads the dirty region to a texture and
 /// samples it. Rows are tightly packed (<see cref="Stride"/> = width × bytes per pixel), top row first.
 /// </summary>
-public sealed class AtlasPage
+internal sealed class AtlasPage
 {
     private readonly byte[] _pixels;
     private AtlasRect _dirty;

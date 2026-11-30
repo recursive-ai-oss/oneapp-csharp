@@ -2,7 +2,7 @@ using System.Numerics;
 using RecursiveAI.OneGpu;
 using OneRender.Painting;
 
-namespace OneGame.Pages;
+namespace OneApp.Rendering;
 
 /// <summary>
 /// One row of 1024 texels per distinct gradient, holding its colours interpolated linearly in premultiplied sRGB (CSS Images 3 §3.5.2) between

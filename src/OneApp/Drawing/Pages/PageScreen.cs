@@ -6,10 +6,10 @@ using OneRender.Text;
 using OneRender.Tree;
 using RecursiveAI.OneHtml;
 
-namespace OneGame.Pages;
+namespace OneApp.Rendering;
 
 /// <summary>What a page is made from.</summary>
-public sealed class PageOptions
+internal sealed class PageOptions
 {
     /// <summary>Creates options.</summary>
     /// <param name="fonts">The fonts the page may use.</param>
@@ -48,7 +48,7 @@ public sealed class PageOptions
 /// }));
 /// </code>
 /// </example>
-public sealed class PageScreen
+internal sealed class PageScreen
 {
     private readonly string? _html;
     private readonly StyledTree? _tree;
@@ -91,7 +91,7 @@ public sealed class PageScreen
     /// <summary>A screen that draws a display list built by hand (tests, tools). It lays out nothing and takes no input.</summary>
     internal static PageScreen FromList(DisplayList list, PageImages? images)
     {
-        var screen = new PageScreen(null, null, new PageOptions(new PageFonts(new OneGame.Text.FontLibrary())) { Images = images });
+        var screen = new PageScreen(null, null, new PageOptions(new PageFonts(new OneApp.Rendering.FontLibrary())) { Images = images });
         screen.Draw = new PageDraw(list, images);
         screen._width = int.MaxValue;
         screen._height = int.MaxValue;

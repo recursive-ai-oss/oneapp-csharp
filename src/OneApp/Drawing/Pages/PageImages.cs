@@ -1,7 +1,6 @@
-using OneGame.Atlas;
 using OneRender.Painting;
 
-namespace OneGame.Pages;
+namespace OneApp.Rendering;
 
 /// <summary>What <see cref="PageImages"/> knows about one image address.</summary>
 internal sealed record PageImageEntry(string ArtId, bool IsSvg, int Width, int Height);
@@ -11,7 +10,7 @@ internal sealed record PageImageEntry(string ArtId, bool IsSvg, int Width, int H
 /// the bytes under that address and the images live in the game's <see cref="ArtAtlas"/> next to the UI's art. OneRender never sees pixels, only the
 /// handle and size this class hands back.
 /// </summary>
-public sealed class PageImages : IImageSource
+internal sealed class PageImages : IImageSource
 {
     /// <summary>The most images one set holds.</summary>
     public const int MaxImages = 4096;

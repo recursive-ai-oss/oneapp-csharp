@@ -1,13 +1,10 @@
 using System.Numerics;
 using System.Runtime.InteropServices;
 using System.Text;
-using OneGame.Atlas;
 using RecursiveAI.OneGpu;
-using OneGame.Gpu.Graph;
-using OneGame.Text;
 using OneRender.Painting;
 
-namespace OneGame.Pages;
+namespace OneApp.Rendering;
 
 /// <summary>How a frame of pages is drawn.</summary>
 /// <param name="Width">Target width in device pixels.</param>
@@ -16,10 +13,10 @@ namespace OneGame.Pages;
 /// <param name="FrameNumber">A number that grows with every frame, shared with the UI renderer's atlas bookkeeping (<c>Renderer2D.FrameNumber</c>).</param>
 /// <param name="Layer">The host-scope layer to draw: pages draw their own content as layer 0 and any <see cref="PageScopes.Layer"/> subtree in its layer.</param>
 /// <param name="Clear">Clear the target to this linear colour first, or <see langword="null"/> to draw over what is there.</param>
-public readonly record struct PageFrame(int Width, int Height, float Scale, int FrameNumber, int Layer = 0, Vector4? Clear = null);
+internal readonly record struct PageFrame(int Width, int Height, float Scale, int FrameNumber, int Layer = 0, Vector4? Clear = null);
 
 /// <summary>What the last <see cref="PageRenderer.AddPasses(RenderGraph, GraphTexture, IReadOnlyList{PageScreen}, PageScopes, in PageFrame)"/> did.</summary>
-public readonly record struct PageStats(int Passes, int Instances, int Layers, int Dropped, int MissingImages, int RefusedGlyphs, int PathBitmaps, int ArtPages, int GlyphPages);
+internal readonly record struct PageStats(int Passes, int Instances, int Layers, int Dropped, int MissingImages, int RefusedGlyphs, int PathBitmaps, int ArtPages, int GlyphPages);
 
 /// <summary>One display list to draw and the images it names.</summary>
 internal readonly record struct PageDraw(DisplayList List, PageImages? Images);
@@ -28,7 +25,7 @@ internal readonly record struct PageDraw(DisplayList List, PageImages? Images);
 /// The GPU side of pages: turns display lists into passes of a render graph. One per device and target format. It keeps the textures, pipelines
 /// and buffers it needs between frames, so a frame that changes nothing allocates nothing.
 /// </summary>
-public sealed class PageRenderer : IDisposable
+internal sealed class PageRenderer : IDisposable
 {
     internal const int MaxInstances = 1 << 20;
     internal const int MaxClips = 4096;

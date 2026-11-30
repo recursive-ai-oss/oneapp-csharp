@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <Description>Runs HTML and CSS pages as desktop apps: a OneRender page drawn on the GPU in a window, redrawn only when something changes, with input from the window and headless captures.</Description>
+    <PackageTags>desktop;app;html;css;gpu;vulkan;wayland;nativeaot;trimmable</PackageTags>
+    <RootNamespace>OneApp</RootNamespace>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <!-- Every backend gets its shader form: SPIR-V (Vulkan), MSL (Metal), WGSL (browser). -->
+    <OneShaderTargets>SpirV;Msl;Wgsl</OneShaderTargets>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- TODO(release): reference the RecursiveAI.OnePlatform package instead of its sibling checkout. -->
+    <ProjectReference Include="../../../oneplatform-csharp/src/OnePlatform/OnePlatform.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="RecursiveAI.OneHtml" />
+    <PackageReference Include="RecursiveAI.OneRender" />
+    <PackageReference Include="RecursiveAI.OneRender.Image" />
+    <PackageReference Include="RecursiveAI.OneFont" />
+    <PackageReference Include="RecursiveAI.OneImage" />
+    <PackageReference Include="RecursiveAI.OneImage.Svg" />
+    <PackageReference Include="RecursiveAI.OneGpu.Backends" />
+    <!-- Compiles Drawing/Pages/Shaders/*.hlsl during the build and generates the C# bindings. -->
+    <PackageReference Include="RecursiveAI.OneShader.Build" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="OneApp.Tests" />
+    <!-- The copied graph and pages code is written against the GPU layer's types unqualified. -->
+    <Using Include="RecursiveAI.OneGpu" />
+  </ItemGroup>
+
+</Project>

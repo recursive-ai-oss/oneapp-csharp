@@ -1,0 +1,75 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, rid: linux-x64 }
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: oneapp-csharp
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: oneapp-csharp
+      # Until RecursiveAI.OnePlatform is on nuget.org the project references its sibling checkout (see src/OneApp/OneApp.csproj).
+      # While that repository is private, SIBLING_READ_TOKEN must be a token that can read it.
+      - uses: actions/checkout@v4
+        with:
+          repository: recursive-ai-oss/oneplatform-csharp
+          path: oneplatform-csharp
+          token: ${{ secrets.SIBLING_READ_TOKEN || github.token }}
+      # Build output goes outside the checkout, as it does locally; the runner context is only available inside steps.
+      - name: Artifacts directory
+        run: echo "ONEAPP_ARTIFACTS=$RUNNER_TEMP/artifacts" >> "$GITHUB_ENV"
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: oneapp-csharp/global.json
+      - name: Build
+        run: dotnet build -c Release
+      - name: Test
+        # Tests that need a GPU or a display skip themselves, printing why.
+        run: dotnet test -c Release --no-build
+      - name: Native AOT toolchain
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends clang zlib1g-dev
+      - name: Publish the sample with NativeAOT (warnings are errors)
+        run: dotnet publish samples/Hello -c Release -r ${{ matrix.rid }} -o ${{ runner.temp }}/hello -warnaserror
+      - name: Run the sample's self-check
+        run: '"$RUNNER_TEMP/hello/Hello" --self-check'
+
+  pack:
+    # Builds the package as an artifact only; nothing is pushed anywhere.
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: oneapp-csharp
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: oneapp-csharp
+      - uses: actions/checkout@v4
+        with:
+          repository: recursive-ai-oss/oneplatform-csharp
+          path: oneplatform-csharp
+          token: ${{ secrets.SIBLING_READ_TOKEN || github.token }}
+      - name: Artifacts directory
+        run: echo "ONEAPP_ARTIFACTS=$RUNNER_TEMP/artifacts" >> "$GITHUB_ENV"
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: oneapp-csharp/global.json
+      - name: Pack
+        run: dotnet pack OneApp.slnx -c Release -o ${{ runner.temp }}/packages
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packages
+          path: ${{ runner.temp }}/packages/*

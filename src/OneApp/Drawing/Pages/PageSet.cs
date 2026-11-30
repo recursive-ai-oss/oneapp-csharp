@@ -1,13 +1,13 @@
 using System.Collections.ObjectModel;
 using OneRender.Interaction;
 
-namespace OneGame.Pages;
+namespace OneApp.Rendering;
 
 /// <summary>
 /// The page screens of a game (<c>game.Pages</c>): which are shown, in what order, the clock they run on and the input routed to them. Pages are
 /// view-only; nothing here is simulation state.
 /// </summary>
-public sealed class PageSet
+internal sealed class PageSet
 {
     private readonly List<PageScreen> _all = [];
     private readonly List<PageScreen> _ordered = [];

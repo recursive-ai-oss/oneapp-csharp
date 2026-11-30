@@ -1,0 +1,22 @@
+<Project>
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- The engine, from nuget.org. -->
+    <PackageVersion Include="RecursiveAI.OneHtml" Version="1.6.0" />
+    <PackageVersion Include="RecursiveAI.OneRender" Version="1.4.0" />
+    <PackageVersion Include="RecursiveAI.OneRender.Fonts" Version="1.4.0" />
+    <PackageVersion Include="RecursiveAI.OneRender.Image" Version="1.4.0" />
+    <PackageVersion Include="RecursiveAI.OneFont" Version="1.4.0" />
+    <PackageVersion Include="RecursiveAI.OneImage" Version="1.11.2" />
+    <PackageVersion Include="RecursiveAI.OneImage.Svg" Version="1.11.2" />
+    <PackageVersion Include="RecursiveAI.OneGpu" Version="1.0.0" />
+    <PackageVersion Include="RecursiveAI.OneGpu.Backends" Version="1.0.0" />
+    <PackageVersion Include="RecursiveAI.OneGpu.Vulkan" Version="1.0.0" />
+    <!-- Compiles the page shaders at build time. -->
+    <PackageVersion Include="RecursiveAI.OneShader.Build" Version="1.7.0" />
+    <!-- Test projects only. -->
+    <PackageVersion Include="xunit.v3" Version="4.0.2" />
+  </ItemGroup>
+</Project>

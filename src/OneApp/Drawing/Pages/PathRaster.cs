@@ -1,6 +1,6 @@
 using System.Numerics;
 
-namespace OneGame.Pages;
+namespace OneApp.Rendering;
 
 /// <summary>
 /// Fills a vector path into an 8-bit coverage bitmap on the CPU: curves are flattened, each pixel row is sampled at eight sub-scanlines with

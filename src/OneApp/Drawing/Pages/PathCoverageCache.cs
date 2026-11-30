@@ -2,7 +2,7 @@ using System.Numerics;
 using RecursiveAI.OneGpu;
 using OneRender.Painting;
 
-namespace OneGame.Pages;
+namespace OneApp.Rendering;
 
 /// <summary>An 8-bit coverage texture for the device rectangle (X, Y, W, H) of a path.</summary>
 internal readonly record struct PathCoverage(GpuTexture Texture, int X, int Y, int W, int H);

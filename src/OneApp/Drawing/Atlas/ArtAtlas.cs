@@ -5,14 +5,14 @@ using System.Threading.Tasks;
 using OneImage;
 using OneImage.Svg;
 
-namespace OneGame.Atlas;
+namespace OneApp.Rendering;
 
 /// <summary>Insets, in pixels, that cut a frame into nine parts: the corners keep their size, the edges stretch along one axis, the middle in both.</summary>
 /// <param name="Left">Width of the left column.</param>
 /// <param name="Top">Height of the top row.</param>
 /// <param name="Right">Width of the right column.</param>
 /// <param name="Bottom">Height of the bottom row.</param>
-public readonly record struct NineSlice(float Left, float Top, float Right, float Bottom)
+internal readonly record struct NineSlice(float Left, float Top, float Right, float Bottom)
 {
     /// <summary>Gets whether all four insets are zero (the image is not sliced).</summary>
     public bool IsZero => Left == 0 && Top == 0 && Right == 0 && Bottom == 0;
@@ -60,7 +60,7 @@ public readonly record struct NineSlice(float Left, float Top, float Right, floa
 }
 
 /// <summary>The outcome of a lookup that may rasterize.</summary>
-public enum AtlasStatus
+internal enum AtlasStatus
 {
     /// <summary>The entry is in the atlas.</summary>
     Ok,
@@ -90,13 +90,13 @@ public enum AtlasStatus
 /// <param name="V1">Bottom texture coordinate.</param>
 /// <param name="Slice">Nine-slice insets in pixels of this raster (the registered insets scaled to this size); zero when not sliced.</param>
 /// <param name="Standalone">Zero when the raster sits on page <paramref name="Page"/>. Otherwise the handle of a standalone texture (see <see cref="ArtAtlas.TryGetStandalone"/>): <paramref name="Page"/> is -1, the rectangle is the whole texture and the texture coordinates run 0 to 1.</param>
-public readonly record struct ArtRegion(int Page, int X, int Y, int Width, int Height, float U0, float V0, float U1, float V1, NineSlice Slice, int Standalone = 0);
+internal readonly record struct ArtRegion(int Page, int X, int Y, int Width, int Height, float U0, float V0, float U1, float V1, NineSlice Slice, int Standalone = 0);
 
 /// <summary>
 /// A raster too big for the shared pages: it has a texture of its own, at full resolution. The renderer uploads <see cref="Pixels"/> once,
 /// calls <see cref="MarkUploaded"/>, and drops the texture when the atlas reports the handle as released.
 /// </summary>
-public sealed class StandaloneArt
+internal sealed class StandaloneArt
 {
     internal StandaloneArt(int handle, int width, int height, byte[] pixels)
     {
@@ -133,7 +133,7 @@ public sealed class StandaloneArt
 }
 
 /// <summary>Progress of one <see cref="ArtAtlas.Preload(IEnumerable{string}, float)"/> call. Safe to read from any thread.</summary>
-public sealed class ArtPreload
+internal sealed class ArtPreload
 {
     private int _total;
     private int _finished;
@@ -168,7 +168,7 @@ public sealed class ArtPreload
 }
 
 /// <summary>A registered asset was refused: it is damaged or breaks a size budget.</summary>
-public class AtlasAssetException : Exception
+internal class AtlasAssetException : Exception
 {
     /// <summary>Creates the exception.</summary>
     /// <param name="message">What was refused.</param>
@@ -180,7 +180,7 @@ public class AtlasAssetException : Exception
 }
 
 /// <summary>Budgets that bound what a hostile SVG or image can make the atlas do.</summary>
-public sealed class ArtLimits
+internal sealed class ArtLimits
 {
     /// <summary>Gets the largest SVG file in bytes. Default 4 MiB.</summary>
     public int MaxSvgBytes { get; init; } = 4 * 1024 * 1024;
@@ -224,7 +224,7 @@ public sealed class ArtLimits
 /// // In a screen: Ui.Image("icons/save", naturalWidth: 24, naturalHeight: 24)
 /// </code>
 /// </example>
-public sealed class ArtAtlas
+internal sealed class ArtAtlas
 {
     private sealed class Source(bool svg, byte[] data, int width, int height, NineSlice slice)
     {

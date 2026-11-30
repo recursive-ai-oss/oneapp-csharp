@@ -1,7 +1,7 @@
-namespace OneGame.Gpu.Graph;
+namespace OneApp.Rendering;
 
 /// <summary>What a pass may do while it records: get the physical textures and buffers it declared, and the render or compute pass the graph opened for it.</summary>
-public sealed class PassContext
+internal sealed class PassContext
 {
     readonly RenderGraph _graph;
     RenderGraph.PassInfo? _pass;
@@ -94,7 +94,7 @@ public sealed class PassContext
 }
 
 /// <summary>Declares what one pass touches. Only valid inside <see cref="IGraphPass.Setup"/> (or the setup delegate).</summary>
-public sealed class PassBuilder
+internal sealed class PassBuilder
 {
     readonly RenderGraph _graph;
     RenderGraph.PassInfo? _pass;

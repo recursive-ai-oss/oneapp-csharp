@@ -1,9 +1,9 @@
 using OneFont;
 
-namespace OneGame.Text;
+namespace OneApp.Rendering;
 
 /// <summary>A font could not be found: the library holds no faces, or a face id is unknown.</summary>
-public sealed class FontNotFoundException : Exception
+internal sealed class FontNotFoundException : Exception
 {
     /// <summary>Creates the exception.</summary>
     /// <param name="message">What was asked for.</param>
@@ -14,7 +14,7 @@ public sealed class FontNotFoundException : Exception
 }
 
 /// <summary>A text or font request broke a budget: nothing was shaped or allocated for it.</summary>
-public sealed class TextLimitException : Exception
+internal sealed class TextLimitException : Exception
 {
     /// <summary>Creates the exception.</summary>
     /// <param name="message">Which limit and by how much.</param>
@@ -73,7 +73,7 @@ internal sealed class FontStack
 /// }
 /// </code>
 /// </example>
-public sealed class FontLibrary
+internal sealed class FontLibrary
 {
     /// <summary>The largest font file accepted, in bytes.</summary>
     public const int MaxFontBytes = 64 * 1024 * 1024;

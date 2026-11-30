@@ -1,6 +1,5 @@
-using OneGame.Atlas;
 
-namespace OneGame.Text;
+namespace OneApp.Rendering;
 
 /// <summary>Where one rasterized glyph sits in the atlas, and how to place it. A glyph with no ink (a space) has <see cref="Width"/> 0 and no atlas entry.</summary>
 /// <param name="Page">Page index.</param>
@@ -14,10 +13,10 @@ namespace OneGame.Text;
 /// <param name="V1">Bottom texture coordinate.</param>
 /// <param name="OffsetX">Distance from the whole-pixel pen position to the bitmap's left edge (the subpixel shift is already inside the bitmap).</param>
 /// <param name="OffsetY">Distance from the baseline to the bitmap's top edge, y down (negative above the baseline).</param>
-public readonly record struct GlyphInfo(int Page, int X, int Y, int Width, int Height, float U0, float V0, float U1, float V1, int OffsetX, int OffsetY);
+internal readonly record struct GlyphInfo(int Page, int X, int Y, int Width, int Height, float U0, float V0, float U1, float V1, int OffsetX, int OffsetY);
 
 /// <summary>Budgets for glyph rasterization.</summary>
-public sealed class GlyphLimits
+internal sealed class GlyphLimits
 {
     /// <summary>Gets the largest font size that is rasterized, in pixels. Default 512.</summary>
     public float MaxFontSize { get; init; } = 512;
@@ -34,7 +33,7 @@ public sealed class GlyphLimits
 /// face's outline, into <see cref="AtlasFormat.R8"/> pages. Keyed by face, glyph, size (to 1/64 px) and subpixel step; when the pages are
 /// full the least recently used page is cleared as a whole.
 /// </summary>
-public sealed class GlyphAtlas
+internal sealed class GlyphAtlas
 {
     /// <summary>The number of horizontal subpixel positions a glyph is rasterized at.</summary>
     public const int SubpixelSteps = 4;
@@ -106,7 +105,7 @@ public sealed class GlyphAtlas
     public void BeginFrame(long frame) => _pages.BeginFrame(frame);
 
     /// <summary>Looks up a glyph, rasterizing it on first use.</summary>
-    /// <param name="faceId">Face id from a <see cref="PositionedGlyph"/>.</param>
+    /// <param name="faceId">Face id from a a positioned glyph.</param>
     /// <param name="glyphId">Glyph index.</param>
     /// <param name="size">Font size in pixels (rounded to 1/64).</param>
     /// <param name="subpixelStep">Horizontal position within the pixel in quarters, 0 to <see cref="SubpixelSteps"/> - 1.</param>

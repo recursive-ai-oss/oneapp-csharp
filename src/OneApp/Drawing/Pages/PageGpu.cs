@@ -1,12 +1,12 @@
 using System.Numerics;
 using System.Runtime.InteropServices;
 using RecursiveAI.OneGpu;
-using OneGame.Pages.Shaders;
+using OneApp.Shaders;
 using EntryLayout = OneShader.Layouts.EntryLayout;
 using VertexAttributeOverride = OneShader.Layouts.VertexAttributeOverride;
 using VertexLayoutOverrides = OneShader.Layouts.VertexLayoutOverrides;
 
-namespace OneGame.Pages;
+namespace OneApp.Rendering;
 
 /// <summary>One instanced quad of the page shader. The layout matches <c>PageIn</c> in <c>Page.hlsl</c>.</summary>
 [StructLayout(LayoutKind.Sequential)]

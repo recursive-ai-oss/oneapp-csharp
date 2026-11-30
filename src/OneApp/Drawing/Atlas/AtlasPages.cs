@@ -1,7 +1,7 @@
-namespace OneGame.Atlas;
+namespace OneApp.Rendering;
 
 /// <summary>How an atlas is sized.</summary>
-public sealed class AtlasOptions
+internal sealed class AtlasOptions
 {
     /// <summary>The smallest page edge accepted.</summary>
     public const int MinPageSize = 64;
@@ -33,14 +33,14 @@ public sealed class AtlasOptions
 /// <param name="Page">Page index.</param>
 /// <param name="X">Left edge of the usable rectangle, inside the padding.</param>
 /// <param name="Y">Top edge of the usable rectangle.</param>
-public readonly record struct AtlasSlot(int Page, int X, int Y);
+internal readonly record struct AtlasSlot(int Page, int X, int Y);
 
 /// <summary>
 /// A growing set of equal-sized pages with a shelf packer. Entries are never moved. When every page is full, the page that was used
 /// least recently is cleared as a whole (every entry on it is gone, <see cref="Epoch"/> grows, and the owner drops them); pages in use
 /// during the current frame are never cleared, so a request that cannot fit is refused instead.
 /// </summary>
-public sealed class AtlasPages
+internal sealed class AtlasPages
 {
     private sealed class Shelf(int y, int height)
     {

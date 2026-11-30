@@ -1,10 +1,8 @@
 using System.Numerics;
-using OneGame.Atlas;
 using RecursiveAI.OneGpu;
-using OneGame.Text;
 using OneRender.Painting;
 
-namespace OneGame.Pages;
+namespace OneApp.Rendering;
 
 internal sealed partial class PageWalker
 {

@@ -1,8 +1,8 @@
 using System.Diagnostics;
-namespace OneGame.Gpu.Graph;
+namespace OneApp.Rendering;
 
 /// <summary>Tuning for a <see cref="RenderGraph"/>.</summary>
-public sealed class RenderGraphOptions
+internal sealed class RenderGraphOptions
 {
     /// <summary>Measure GPU time per pass when the device can (<see cref="GpuCapabilities.Timestamps"/>). On by default.</summary>
     public bool Timing { get; init; } = true;
@@ -36,7 +36,7 @@ public sealed class RenderGraphOptions
 /// frame once its pools have warmed up. Lambdas that capture variables allocate every frame.
 /// </para>
 /// </remarks>
-public sealed class RenderGraph : IDisposable
+internal sealed class RenderGraph : IDisposable
 {
     const int MaxColorTargets = 8;
     const int TimingRing = GpuDevice.MaxFramesInFlight + 1;
@@ -1227,7 +1227,7 @@ public sealed class RenderGraph : IDisposable
 }
 
 /// <summary>Counts and sizes from one executed frame of a <see cref="RenderGraph"/>.</summary>
-public struct GraphStats
+internal struct GraphStats
 {
     /// <summary>Passes added.</summary>
     public int Passes { get; internal set; }

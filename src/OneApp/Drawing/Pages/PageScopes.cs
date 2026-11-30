@@ -1,7 +1,7 @@
-namespace OneGame.Pages;
+namespace OneApp.Rendering;
 
 /// <summary>What a host-scope number means to the page renderer.</summary>
-public enum PageScopeKind
+internal enum PageScopeKind
 {
     /// <summary>The scope is drawn as if it were not there.</summary>
     None,
@@ -16,13 +16,13 @@ public enum PageScopeKind
 /// <summary>A resolved host-scope binding.</summary>
 /// <param name="Kind">What the scope does.</param>
 /// <param name="Layer">The layer a <see cref="PageScopeKind.Layer"/> scope draws with.</param>
-public readonly record struct PageScopeBinding(PageScopeKind Kind, int Layer = 0);
+internal readonly record struct PageScopeBinding(PageScopeKind Kind, int Layer = 0);
 
 /// <summary>
 /// Gives the numbers a page sets with <c>--host-scope</c> (or <c>StyleDeclaration.SetHostScope</c>) their meaning. An unbound number draws as if the
 /// scope were absent, so a page can be written before the game decides what its scopes do.
 /// </summary>
-public sealed class PageScopes
+internal sealed class PageScopes
 {
     /// <summary>The layer drawn beneath the game's 2D pass: sprites and the <c>OneGame.UI</c> tree draw over it.</summary>
     public const int Under = -1;

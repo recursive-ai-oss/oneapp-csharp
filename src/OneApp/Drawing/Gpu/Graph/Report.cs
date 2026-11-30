@@ -1,11 +1,11 @@
-namespace OneGame.Gpu.Graph;
+namespace OneApp.Rendering;
 
 /// <summary>One thing a pass touches, as shown in a report.</summary>
 /// <param name="Resource">Resource name.</param>
 /// <param name="Access">How: Sampled, StorageRead, StorageWrite, ColorTarget, DepthTarget, ResolveTarget, CopySource, CopyDestination, Uniform, Vertex, Index, Indirect, Write or ReadWrite.</param>
 /// <param name="Mip">Mip level for render targets; 0 otherwise.</param>
 /// <param name="Layer">Array layer or cube face for render targets; 0 otherwise.</param>
-public sealed record AccessReport(string Resource, string Access, uint Mip, uint Layer);
+internal sealed record AccessReport(string Resource, string Access, uint Mip, uint Layer);
 
 /// <summary>One pass of the last frame.</summary>
 /// <param name="Name">Pass name.</param>
@@ -15,7 +15,7 @@ public sealed record AccessReport(string Resource, string Access, uint Mip, uint
 /// <param name="Reads">What it reads (including what it loads and keeps).</param>
 /// <param name="Writes">What it writes.</param>
 /// <param name="GpuMicroseconds">GPU time in microseconds from the newest finished frame that ran this pass; null when unknown (culled, timing off, or not finished yet).</param>
-public sealed record PassReport(string Name, string Type, bool Culled, int Order, AccessReport[] Reads, AccessReport[] Writes, double? GpuMicroseconds);
+internal sealed record PassReport(string Name, string Type, bool Culled, int Order, AccessReport[] Reads, AccessReport[] Writes, double? GpuMicroseconds);
 
 /// <summary>One texture or buffer of the last frame.</summary>
 /// <param name="Name">Resource name.</param>
@@ -29,7 +29,7 @@ public sealed record PassReport(string Name, string Type, bool Culled, int Order
 /// <param name="FirstPass">First pass that ran and touched it.</param>
 /// <param name="LastPass">Last pass that ran and touched it.</param>
 /// <param name="Usage">Flags the memory was created with.</param>
-public sealed record ResourceReport(string Name, string Kind, bool Imported, bool Used, string? Format, string Size, ulong Bytes, int Slot, string? FirstPass, string? LastPass, string Usage);
+internal sealed record ResourceReport(string Name, string Kind, bool Imported, bool Used, string? Format, string Size, ulong Bytes, int Slot, string? FirstPass, string? LastPass, string Usage);
 
 /// <summary>What <see cref="RenderGraph.Describe"/> returns: the structure of the last frame.</summary>
 /// <param name="Frame">Frame number.</param>
@@ -38,9 +38,9 @@ public sealed record ResourceReport(string Name, string Kind, bool Imported, boo
 /// <param name="Passes">Every pass added, in declaration order, culled ones included.</param>
 /// <param name="Resources">Every resource declared.</param>
 /// <param name="Stats">Totals.</param>
-public sealed record RenderGraphReport(int Frame, bool Timing, int TimingFrame, PassReport[] Passes, ResourceReport[] Resources, GraphStats Stats);
+internal sealed record RenderGraphReport(int Frame, bool Timing, int TimingFrame, PassReport[] Passes, ResourceReport[] Resources, GraphStats Stats);
 
 /// <summary>The GPU time of one pass, from <see cref="RenderGraph.ReadPassTimes"/>.</summary>
 /// <param name="Name">Pass name.</param>
 /// <param name="Microseconds">GPU time in microseconds.</param>
-public readonly record struct PassTime(string Name, double Microseconds);
+internal readonly record struct PassTime(string Name, double Microseconds);

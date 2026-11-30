@@ -1,8 +1,6 @@
-using OneGame.Atlas;
 using RecursiveAI.OneGpu;
-using OneGame.Text;
 
-namespace OneGame.Pages;
+namespace OneApp.Rendering;
 
 /// <summary>
 /// The textures behind the game's glyph and art atlases, in the formats a page layer wants: art pages as <c>Rgba8Unorm</c> (the atlas stores

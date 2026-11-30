@@ -2,7 +2,7 @@ using System.Numerics;
 using RecursiveAI.OneGpu;
 using OneRender.Painting;
 
-namespace OneGame.Pages;
+namespace OneApp.Rendering;
 
 /// <summary>
 /// Turns one display list (format 1.3) into a <see cref="PagePlan"/>: instanced primitives for the leaf items, and layers with composite steps for

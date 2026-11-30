@@ -1,7 +1,7 @@
-namespace OneGame.Gpu.Graph;
+namespace OneApp.Rendering;
 
 /// <summary>A texture inside one frame of a <see cref="RenderGraph"/>: either created by the graph (transient) or imported. Valid only for the frame that made it.</summary>
-public readonly struct GraphTexture : IEquatable<GraphTexture>
+internal readonly struct GraphTexture : IEquatable<GraphTexture>
 {
     internal GraphTexture(int frame, int index)
     {
@@ -33,7 +33,7 @@ public readonly struct GraphTexture : IEquatable<GraphTexture>
 }
 
 /// <summary>A buffer inside one frame of a <see cref="RenderGraph"/>. Valid only for the frame that made it.</summary>
-public readonly struct GraphBuffer : IEquatable<GraphBuffer>
+internal readonly struct GraphBuffer : IEquatable<GraphBuffer>
 {
     internal GraphBuffer(int frame, int index)
     {
@@ -65,7 +65,7 @@ public readonly struct GraphBuffer : IEquatable<GraphBuffer>
 }
 
 /// <summary>How a pass reads a buffer.</summary>
-public enum BufferRead
+internal enum BufferRead
 {
     /// <summary>As a constant (uniform) buffer.</summary>
     Uniform,
@@ -82,7 +82,7 @@ public enum BufferRead
 }
 
 /// <summary>What kind of work a pass records, which decides how the graph runs it.</summary>
-public enum PassType
+internal enum PassType
 {
     /// <summary>The pass declared color or depth targets; the graph opens the render pass and the pass draws in it.</summary>
     Raster,
@@ -93,7 +93,7 @@ public enum PassType
 }
 
 /// <summary>A pass of the render graph. Keep one instance per pass and reuse it every frame: a graph built from such objects allocates nothing per frame.</summary>
-public interface IGraphPass
+internal interface IGraphPass
 {
     /// <summary>Name shown in reports and timings.</summary>
     string Name { get; }
@@ -106,7 +106,7 @@ public interface IGraphPass
 }
 
 /// <summary>A problem in how a graph was declared: reading something no pass wrote, using a stale handle, touching a resource a pass did not declare.</summary>
-public sealed class RenderGraphException : Exception
+internal sealed class RenderGraphException : Exception
 {
     /// <summary>Creates the exception.</summary>
     public RenderGraphException(string message)

@@ -1,8 +1,7 @@
 using System.Numerics;
 using RecursiveAI.OneGpu;
-using OneGame.Gpu.Graph;
 
-namespace OneGame.Pages;
+namespace OneApp.Rendering;
 
 internal enum StepKind : byte
 {

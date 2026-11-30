@@ -1,16 +1,15 @@
 using OneFont;
-using OneGame.Text;
 using OneRender.Layout;
 using OneRender.Style;
 using OneRender.Text;
 
-namespace OneGame.Pages;
+namespace OneApp.Rendering;
 
 /// <summary>
 /// The fonts of a page, shared with the game's <see cref="FontLibrary"/>: each face is loaded once and the same <see cref="FontFace"/> object sits in
 /// OneRender's catalog and in the library, so a page and a <c>OneGame.UI</c> screen shape and draw with identical faces and glyph bitmaps.
 /// </summary>
-public sealed class PageFonts
+internal sealed class PageFonts
 {
     private readonly FontLibrary _library;
 

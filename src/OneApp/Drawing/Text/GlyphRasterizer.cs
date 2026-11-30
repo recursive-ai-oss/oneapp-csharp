@@ -1,6 +1,6 @@
 using OneFont;
 
-namespace OneGame.Text;
+namespace OneApp.Rendering;
 
 /// <summary>
 /// Turns a glyph outline into an 8-bit coverage bitmap. Coverage is the exact area of each pixel inside the outline: every edge adds its
