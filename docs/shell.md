@@ -131,3 +131,13 @@ When no graphics device is available (a virtual machine, a remote session) the p
 On Wayland a protocol error ends the whole connection, so a driver whose first GPU frame the compositor refuses cannot fall back in place: the app stops with a `PresenterUnavailableException` (reason `GpuFailed`) instead of a bare platform error.
 
 The CPU path needs a window that can show pixels (`Window.CanPresentPixels`, Windows today). Where it cannot, and the GPU is off or failed, the app throws `PresenterUnavailableException` (with the `Status`) naming what was expected, instead of an unhandled platform error or a window that never draws. Headless windows never need a presenter.
+
+### Memory: which Vulkan drivers a Linux app maps
+
+The Vulkan loader opens every installed driver when the first instance is made, and a software driver pulls in the compiler runtime with it (about 40 MB resident, 3.5 MB per extra driver). Before it makes the GPU device, OneApp reads the machine's GPUs (PCI vendor ids under `/sys/class/drm`) and the installed driver manifests (the loader's search folders for `icd.d`), and gives the loader only the driver of the best GPU present: NVIDIA, then AMD, then Intel, then others. Manifests it cannot attribute to a vendor are kept. The loader variables are set for the device creation only and removed afterwards, so programs the app starts do not inherit them. On a machine whose only driver is a software one, or whose GPUs match no installed driver, nothing is changed.
+
+A test machine with an NVIDIA GPU, an AMD integrated GPU, and the NVIDIA, Radeon and software drivers installed went from 255 MB to 175 MB resident for the shell demo; the CPU path (`ONEAPP_PRESENTER=cpu`) uses about 57 MB.
+
+To choose drivers yourself, set `VK_DRIVER_FILES` (or `VK_ICD_FILENAMES`, `VK_LOADER_DRIVERS_SELECT`, `VK_LOADER_DRIVERS_DISABLE`), `ONEGPU_ADAPTER` or `ONEGPU_VULKAN_LIBRARY` before the app starts: when any is set OneApp leaves the loader alone. Set `VK_DRIVER_FILES` to a software driver's manifest, for instance, to run on it.
+
+The runtime's garbage collector is left at its defaults. Measured on the samples, workstation or server, concurrent or not, `GCConserveMemory` and gen0 limits change resident memory by under 1 MB; an app that holds a lot of managed data can set `ConcurrentGarbageCollection`, `ServerGarbageCollector` and `System.GC.ConserveMemory` in its project as for any .NET app.
