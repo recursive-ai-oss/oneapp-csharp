@@ -88,6 +88,36 @@ are read from the target for `input` and `change`). .NET builds the payload clas
 stopped propagation and bit 1 if it cancelled the default action; the bridge applies both to the real event. An exception thrown by a
 handler is reported as an uncaught error.
 
+## The host interface
+
+An app talks to the page that hosts it through `IHostFetch`, not `HttpClient`, so the host decides how a request is authenticated.
+
+```csharp
+// JSON over the source generator: no reflection, trim-safe.
+[JsonSerializable(typeof(Reply))] partial class AppJson : JsonSerializerContext { }
+Reply r = await BrowserHost.GetJsonAsync("/api/thing", AppJson.Default.Reply);
+Reply s = await BrowserHost.PostJsonAsync("/api/thing", request, AppJson.Default.Request, AppJson.Default.Reply);
+```
+
+- `BrowserHost.Fetch` is the `IHostFetch` in use. `SendAsync(HostRequest, ct)` returns a `HostResponse` (status, reason, lower-case
+  headers, body as UTF-8 text) for any HTTP status, and throws `HostFetchException` only when no response arrived. Bodies are text.
+  The helpers throw `HostFetchException` (with the response) on a non-2xx status or a body that is not the expected JSON. Tests set
+  `BrowserHost.Fetch` to a fake.
+- The default implementation calls the bridge's `hostFetch`, which uses the function given to `boot({ fetch })`, else the browser's
+  `fetch` with `credentials: 'include'`. A relative URL resolves against the page.
+- `aleraOsFetch`, exported by `oneui-browser.js`, is the function for pages served by Alera OS: it delegates to the page's
+  `alera-os--sdk` `authedFetch` when that module resolves, and otherwise sends the same credentials itself (`X-Alera-Auth` from
+  `WebappCore.getToken()` or localStorage `webapp-core-auth-token`, `X-App-Name` from `<meta name="webapp-core-app">`,
+  `X-Account-Id`, `credentials: 'include'`). Boot with `await boot({ fetch: aleraOsFetch })`.
+- `ElementHost.EmitJson(type, json)` is `Emit` with the detail parsed from JSON. `OsWindowEvents` uses it for the events a shell that
+  shows the element in a window listens for: `SetTitle` (`os-window-title`), `SetActivity` (`os-window-activity`), `SaveState`
+  (`os-window-state`) and `BindDesktop` (`os-desktop-bind`). Another page ignores them.
+
+### Serving the published folder
+
+Some static servers refuse paths that start with an underscore, which `_framework/` does. Rename the folder after publishing and
+pass its URL: `boot({ runtime: '.../framework/dotnet.js' })`; the runtime finds its files next to `dotnet.js`.
+
 ## Limits
 
 - Elements are created with `document.createElement`; the HTML namespace only (no SVG or MathML elements yet).

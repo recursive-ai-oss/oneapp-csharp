@@ -26,4 +26,18 @@ public sealed class ElementHost
         ArgumentNullException.ThrowIfNull(type);
         Interop.Emit(Id, type, detail);
     }
+
+    /// <summary>
+    /// Like <see cref="Emit"/>, but the event's <c>detail</c> is the value parsed from <paramref name="detailJson"/>, so a page sees an
+    /// object rather than a string. Call on the UI thread.
+    /// </summary>
+    /// <param name="type">The event type.</param>
+    /// <param name="detailJson">Valid JSON text.</param>
+    /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
+    public void EmitJson(string type, string detailJson)
+    {
+        ArgumentNullException.ThrowIfNull(type);
+        ArgumentNullException.ThrowIfNull(detailJson);
+        Interop.EmitJson(Id, type, detailJson);
+    }
 }

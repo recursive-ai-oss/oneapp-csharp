@@ -2,3 +2,4 @@
 .new { display: flex; gap: 8px; }
 .empty, .summary { color: #737373; }
 .list { display: flex; flex-direction: column; gap: 4px; }
+.note { color: #737373; font-size: 12px; }

@@ -21,6 +21,10 @@ internal static partial class Interop
     /// <summary>Dispatches a <c>CustomEvent</c> on an element.</summary>
     [JSImport("emit", Module)]
     internal static partial void Emit(int host, string type, string? detail);
+
+    /// <summary>Dispatches a <c>CustomEvent</c> whose detail is parsed from JSON.</summary>
+    [JSImport("emitJson", Module)]
+    internal static partial void EmitJson(int host, string type, string detailJson);
 }
 
 /// <summary>The functions .NET provides to the bridge module (<c>[JSExport]</c>). Every call arrives on the UI thread.</summary>

@@ -249,6 +249,47 @@ function emit(hostId, type, detail) {
   hosts.get(hostId)?.element.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, composed: true }));
 }
 
+function emitJson(hostId, type, detailJson) {
+  emit(hostId, type, JSON.parse(detailJson));
+}
+
+// The fetch .NET's host interface uses. A page replaces it with boot({ fetch }); the default sends the page's cookies.
+let hostFetchFn = (input, init) => fetch(input, { credentials: 'include', ...init });
+
+/** Runs one request for .NET and answers with JSON text: {status, statusText, headers, body}. Rejects only when no response arrived. */
+async function hostFetch(method, url, headers, body) {
+  const h = {};
+  for (let i = 0; i + 1 < headers.length; i += 2) h[headers[i]] = headers[i + 1];
+  const response = await hostFetchFn(url, { method, headers: h, body: body ?? undefined });
+  const out = {};
+  response.headers.forEach((value, name) => { out[name.toLowerCase()] = value; });
+  return JSON.stringify({ status: response.status, statusText: response.statusText, headers: out, body: await response.text() });
+}
+
+/**
+ * A `fetch` for Alera OS pages: it delegates to the page's `alera-os--sdk` `authedFetch` when that module resolves, and otherwise adds the
+ * same credentials itself (`X-Alera-Auth` from `WebappCore.getToken()` or localStorage `webapp-core-auth-token`, `X-App-Name` from
+ * `<meta name="webapp-core-app">`, `X-Account-Id`, and `credentials: 'include'`). Pass it as `boot({ fetch: aleraOsFetch })`.
+ */
+export async function aleraOsFetch(input, init) {
+  try {
+    const sdk = await import('alera-os--sdk');
+    if (typeof sdk.authedFetch === 'function') return sdk.authedFetch(input, init);
+  } catch { /* no SDK on this page: fall through */ }
+  const headers = new Headers();
+  const core = window.WebappCore;
+  let token;
+  try { token = core?.getToken?.(); } catch { /* ignore */ }
+  if (!token) { try { token = localStorage.getItem('webapp-core-auth-token'); } catch { /* ignore */ } }
+  if (token) headers.set('X-Alera-Auth', token);
+  const app = document.querySelector('meta[name="webapp-core-app"]')?.getAttribute('content');
+  if (app) headers.set('X-App-Name', app);
+  const account = core?.account?.accountId;
+  if (account) headers.set('X-Account-Id', account);
+  new Headers(init?.headers ?? undefined).forEach((value, name) => headers.set(name, value));
+  return fetch(input, { ...init, headers, credentials: init?.credentials ?? 'include' });
+}
+
 const camel = (attribute) => attribute.replace(/-([a-z0-9])/g, (_, c) => c.toUpperCase());
 
 function paramText(value) {
@@ -336,16 +377,17 @@ function define(tag, shadow, attributes) {
 
 /**
  * Loads the .NET runtime, connects it to this module and runs the app's Main, which registers its components. Call once.
- * @param {{runtime?: string, onCommit?: (c: {host: number, sequence: number, ops: number, bytes: number, ms: number}) => void}} [options]
+ * @param {{runtime?: string, fetch?: typeof fetch, onCommit?: (c: {host: number, sequence: number, ops: number, bytes: number, ms: number}) => void}} [options]
  *   `runtime` is the URL of dotnet.js; the default is `_framework/dotnet.js` next to this module. `onCommit` is called after each commit
- *   is applied with its size and the milliseconds the DOM work took.
+ *   is applied with its size and the milliseconds the DOM work took. `fetch` is what the app's host interface calls (see aleraOsFetch).
  */
 export async function boot(options = {}) {
   onCommit = options.onCommit ?? null;
+  if (options.fetch) hostFetchFn = options.fetch;
   const url = options.runtime ?? new URL('./_framework/dotnet.js', import.meta.url).href;
   const { dotnet: loader } = await import(url);
   const runtime = await loader.create();
-  runtime.setModuleImports('oneui-bridge', { define, apply, emit });
+  runtime.setModuleImports('oneui-bridge', { define, apply, emit, emitJson, hostFetch });
   const exports = await runtime.getAssemblyExports('OneApp.Browser.dll');
   dotnet = exports.OneApp.Browser.Internal.Exports;
   await runtime.runMain();
