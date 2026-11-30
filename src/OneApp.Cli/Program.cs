@@ -18,7 +18,7 @@ internal static class Program
           oneapp apps                      running apps and where they listen
           oneapp tools                     the verbs the app offers
           oneapp call <verb> [json]        any verb, with its arguments as a JSON object
-          oneapp query <selector> [--limit N]
+          oneapp query <selector> [--limit N]      every command that acts on a page takes --window <id|main|focused>
           oneapp click <selector> [--index N] [--button left|middle|right]      (or: click --at X,Y)
           oneapp type <text> [--into <selector>] [--clear]
           oneapp press <keys>              Tab, Enter, Shift+Tab, Ctrl+A ...

@@ -1,10 +1,12 @@
+using System.Diagnostics;
 using OneApp;
 using OnePlatform;
+using OnePlatform.DBus;
 
 namespace OneApp.Tests;
 
 // The window and menu behaviour that does not need a display: the headless backend gives every window kind.
-public sealed class ShellTests
+public sealed class ShellTests(ITestOutputHelper output)
 {
     private const string Page = "<html><body style=\"margin:0\"><button id=\"b\" style=\"width:100px;height:30px\">b</button></body></html>";
 
@@ -184,5 +186,85 @@ public sealed class ShellTests
             Environment.SetEnvironmentVariable("DBUS_SESSION_BUS_ADDRESS", saved);
         }
     }
-}
 
+    // The loop blocks in the operating system; Post from another thread has to end the wait. A wait that polled would show as steps while
+    // idle, and one that never woke would show as seconds of latency.
+    [Fact]
+    public void PostFromAnotherThreadWakesTheSleepingLoop()
+    {
+        using var host = Host();
+        host.Step(0);
+        var steps = 0;
+        var idle = Stopwatch.StartNew();
+        while (idle.ElapsedMilliseconds < 600)
+        {
+            host.Step(150);
+            steps++;
+        }
+
+        Assert.InRange(steps, 1, 6);
+
+        var latencies = new List<double>();
+        for (var i = 0; i < 25; i++)
+        {
+            using var done = new ManualResetEventSlim();
+            double ms = 0;
+            long sent = 0;
+            _ = Task.Run(() =>
+            {
+                Thread.Sleep(20);
+                sent = Stopwatch.GetTimestamp();
+                host.Post(() =>
+                {
+                    ms = Stopwatch.GetElapsedTime(sent).TotalMilliseconds;
+                    done.Set();
+                });
+            }, TestContext.Current.CancellationToken);
+            while (!done.IsSet)
+            {
+                host.Step(5000);
+            }
+
+            latencies.Add(ms);
+        }
+
+        latencies.Sort();
+        output.WriteLine($"Post to running on the UI thread, 25 runs: median {latencies[12]:F3} ms, p90 {latencies[22]:F3} ms, max {latencies[^1]:F3} ms; {steps} loop turns in 600 ms idle");
+        Assert.True(latencies[^1] < 250, $"slowest wake took {latencies[^1]} ms");
+    }
+
+    [Fact]
+    public void ADBusReplyWakesTheSleepingLoop()
+    {
+        using var bus = new PrivateBus();
+        Assert.SkipUnless(bus.Address is not null, "dbus-daemon is not installed");
+        using var host = Host();
+        host.Step(0);
+        using var connection = DBusConnection.Connect(bus.Address!, host.Post);
+        var latencies = new List<double>();
+        for (var i = 0; i < 20; i++)
+        {
+            var sent = Stopwatch.GetTimestamp();
+            var task = connection.CallAsync("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "GetId");
+            double ms = -1;
+            var thread = Environment.CurrentManagedThreadId;
+            var onUi = false;
+            _ = task.ContinueWith(_ =>
+            {
+                ms = Stopwatch.GetElapsedTime(sent).TotalMilliseconds;
+                onUi = Environment.CurrentManagedThreadId == thread;
+            }, TestContext.Current.CancellationToken, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+            while (ms < 0)
+            {
+                host.Step(5000);
+            }
+
+            Assert.True(onUi, "the reply must reach the UI thread");
+            latencies.Add(ms);
+        }
+
+        latencies.Sort();
+        output.WriteLine($"D-Bus call to reply handled on the UI thread, 20 runs: median {latencies[10]:F3} ms, max {latencies[^1]:F3} ms");
+        Assert.True(latencies[^1] < 250, $"slowest reply took {latencies[^1]} ms");
+    }
+}

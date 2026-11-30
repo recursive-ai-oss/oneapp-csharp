@@ -58,7 +58,7 @@ internal sealed partial class Verbs
     private void MoveTo(double cssX, double cssY)
     {
         var s = Scale;
-        _host.Platform.Injector.PointerMove(_host.Window.Id, (float)(cssX * s), (float)(cssY * s));
+        _host.Platform.Injector.PointerMove(W.Window.Id, (float)(cssX * s), (float)(cssY * s));
         _host.Step(0);
     }
 
@@ -77,8 +77,8 @@ internal sealed partial class Verbs
         var inj = _host.Platform.Injector;
         for (var i = 0; i < count; i++)
         {
-            inj.PointerButton(_host.Window.Id, button, true);
-            inj.PointerButton(_host.Window.Id, button, false);
+            inj.PointerButton(W.Window.Id, button, true);
+            inj.PointerButton(W.Window.Id, button, false);
         }
 
         Settle();
@@ -94,7 +94,12 @@ internal sealed partial class Verbs
         w.WriteNumber("x", Math.Round(x, 2));
         w.WriteNumber("y", Math.Round(y, 2));
         w.WriteEndObject();
-        if (!el.IsNull)
+        // A click that picks a menu item or closes a dialog closes the window it was sent to, so there is no element left to describe.
+        if (W.IsClosed)
+        {
+            w.WriteBoolean("windowClosed", true);
+        }
+        else if (!el.IsNull)
         {
             w.WritePropertyName("element");
             WriteElement(w, el, full: false);
@@ -134,7 +139,7 @@ internal sealed partial class Verbs
             var dy = a.Number("dy") ?? 0;
             var (x, y, el) = Target(a, needVisible: false);
             MoveTo(x, y);
-            _host.Platform.Injector.Wheel(_host.Window.Id, (float)dx, (float)dy);
+            _host.Platform.Injector.Wheel(W.Window.Id, (float)dx, (float)dy);
             Settle();
             return PointResult(x, y, el);
         });
@@ -181,8 +186,8 @@ internal sealed partial class Verbs
                 }
 
                 MoveTo(box.X + (box.Width / 2), box.Y + (box.Height / 2));
-                _host.Platform.Injector.PointerButton(_host.Window.Id, MouseButton.Left, true);
-                _host.Platform.Injector.PointerButton(_host.Window.Id, MouseButton.Left, false);
+                _host.Platform.Injector.PointerButton(W.Window.Id, MouseButton.Left, true);
+                _host.Platform.Injector.PointerButton(W.Window.Id, MouseButton.Left, false);
                 Settle();
             }
 
@@ -197,7 +202,7 @@ internal sealed partial class Verbs
                 PressChord("Ctrl+A");
             }
 
-            _host.Platform.Injector.Text(_host.Window.Id, text);
+            _host.Platform.Injector.Text(W.Window.Id, text);
             Settle();
             using var o = new JsonOut();
             o.Writer.WriteStartObject();
@@ -231,7 +236,12 @@ internal sealed partial class Verbs
             using var o = new JsonOut();
             o.Writer.WriteStartObject();
             o.Writer.WritePropertyName("focused");
-            if (Page.FocusedElement.IsNull)
+            if (W.IsClosed)
+            {
+                o.Writer.WriteNullValue();
+                o.Writer.WriteBoolean("windowClosed", true);
+            }
+            else if (Page.FocusedElement.IsNull)
             {
                 o.Writer.WriteNullValue();
             }
@@ -248,7 +258,7 @@ internal sealed partial class Verbs
     {
         var (mods, key) = ParseChord(chord);
         var inj = _host.Platform.Injector;
-        var id = _host.Window.Id;
+        var id = W.Window.Id;
         foreach (var m in mods)
         {
             inj.Key(id, m, true);

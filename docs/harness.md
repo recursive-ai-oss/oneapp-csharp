@@ -23,7 +23,7 @@ Input goes through `OnePlatform`'s input injector into the window's own event qu
 - MCP over the stdio framing: one JSON-RPC message per line, UTF-8, at most 1 MiB per line.
 - **Unix socket** (default): in a folder created `0700` (an existing folder that is readable by others is refused), the socket and the discovery file `0600`. Only the same user can connect.
 - **TCP** binds `127.0.0.1` only, never another interface. The first line a client sends must be the token (compared in constant time, 5 s to send it, 256 bytes at most); otherwise the connection is dropped before MCP starts. The `oneapp` tool and `oneapp mcp` do this from the discovery file.
-- Every verb runs on the app's UI thread, between loop turns. While a listener is up the loop wakes every 50 ms to look for requests (the platform layer has no cross-thread wake yet); an app with no listener sleeps until input as before. Idle with a listener and no requests: no frames are drawn, about half a percent of one core.
+- Every verb runs on the app's UI thread, between loop turns. The loop sleeps in the operating system until input, a page timer or a request arrives; a request ends the sleep (`PlatformApp.Wake`), so there is no polling. Idle with a listener and no requests: no frames are drawn and no CPU is used.
 
 ## Conventions
 
@@ -31,6 +31,8 @@ Input goes through `OnePlatform`'s input injector into the window's own event qu
 - Elements are picked with a CSS selector; `index` picks the nth match when several match (default 0).
 - Results are JSON text. A failing verb returns an MCP tool error whose text is `{"error":{"code":"…","message":"…"}}`. Codes: `invalid_argument` (the message says what was expected, including unknown argument names), `no_match`, `not_visible`, `obscured`, `no_focus`, `timeout`, `unavailable`, `no_window`, `internal_error`.
 - `tools/list` returns each verb's JSON Schema.
+
+- **Windows.** An app can have several windows (dialogs, overlays, menu popups). Every verb that acts on a page (`query`, `page_text`, `status`, `a11y`, `click`, `double_click`, `hover`, `type`, `press`, `wheel`, `focus`, `capture`, `wait`) takes an optional `window`: an id from `windows`, `main` (the first main window still open, the default) or `focused`. A menu popup is driven like any window: `press` ArrowDown/Enter or `click` one of its `#mi<N>` rows with `window` set to its id. A click that picks a menu item or closes a dialog closes the window it went to, and the result then says `windowClosed: true` in place of an element. `resize` and `close_window` keep their own `id` argument. In the CLI every such command takes `--window`.
 
 ## Verbs
 
@@ -40,7 +42,7 @@ Input goes through `OnePlatform`'s input injector into the window's own event qu
 |---|---|---|
 | `query` | `selector`, `limit` (20, ≤200) | `{count, matches:[element…]}`; an *element* is `{tag, id, classes[], text, attributes{}, bounds{x,y,width,height}\|null, visible, hittable, focused, hovered, active, disabled, value?, checked?}`. `visible`: a non-empty box that meets the viewport. `hittable`: the element is the topmost thing at its own centre. `text`: a text control's value, else the text with whitespace collapsed. |
 | `page_text` | `selector?` | `{text}` of the body, or of the first match |
-| `windows` | | `{backend, windows:[{id,title,width,height,scale,focused,minimized,maximized,fullscreen,closed}]}` |
+| `windows` | | `{backend, windows:[{id,title,width,height,scale,focused,minimized,maximized,fullscreen,closed,role,parent?}]}`; `role` is `toplevel`, `dialog`, `overlay` or `popup` |
 | `status` | | `{pid, backend, gpu, gpuUnavailable?, presentedFrames, pageCreations, animating, viewport{width,height,scale}, focused}`. Call it twice with nothing between to see whether the app draws while idle. |
 | `a11y` | `selector?`, `includeIgnored` (false), `maxDepth` (64) | OneHtml's accessibility tree, nested: `{role, name, description?, element, focused?, tabbable?\|focusable?, states…, children[]}`; text nodes are `{role:"text", name}`. State fields appear only when set: `disabled required readOnly busy modal expanded selected checked pressed level invalid value valueText valueNow`. |
 
@@ -78,7 +80,7 @@ There is room for a `component` verb (component state, once the component model 
 oneapp run <project|dir> [--headless] [--detach] [--tcp] [--timeout SECONDS] [-- app args]
 oneapp apps | tools
 oneapp call <verb> [json]
-oneapp query <selector> [--limit N]
+oneapp query <selector> [--limit N]           (all of these take --window <id|main|focused>)
 oneapp click <selector> [--index N] [--button b]      oneapp click --at X,Y      oneapp hover …
 oneapp type <text> [--into <selector>] [--clear]
 oneapp press <keys>
@@ -93,6 +95,6 @@ Run apps under a headless backend (`--headless`) or a session of your own; the t
 
 ## Known limits
 
-- A page cannot be resized in place yet: `resize` (or the user resizing) makes the page again and runs `AppOptions.Setup` again, so what a person typed into a field and DOM-only state are lost; state kept in the app survives.
+- A page cannot be resized in place yet (OneRender 1.4.0 has no in-place viewport change): `resize` (or the user resizing) makes the page again and runs `AppOptions.Setup` again, so what a person typed into a field and DOM-only state are lost; state kept in the app survives.
 - The page keeps text set by a listener (`SetTextContent`) beside its document. `query` and `page_text` read the current text; `a11y` patches names and text of elements that hold a single text node and text controls' values, and nothing else yet.
 - Selectors are OneHtml's: no `:hover` or `:focus` matching; use the `hovered` and `focused` fields.

@@ -23,7 +23,7 @@ internal sealed partial class Verbs
             var index = a.Int("index", 0, int.MaxValue) ?? 0;
             var path = a.String("path");
             var inline = a.Bool("inline") ?? path is null;
-            if (_host.IsClosed)
+            if (W.IsClosed)
             {
                 throw new HarnessException("no_window", "The window is closed.");
             }
@@ -72,15 +72,15 @@ internal sealed partial class Verbs
         switch (source)
         {
             case "raster":
-                return _host.CaptureRasterized();
+                return W.CaptureRasterized();
             case "gpu":
-                return Gpu(() => _host.CaptureGpu());
+                return Gpu(() => W.CaptureGpu());
             case "window":
-                return Gpu(() => _host.CaptureWindow());
+                return Gpu(() => W.CaptureWindow());
             default:
                 try
                 {
-                    return _host.CaptureWindow();
+                    return W.CaptureWindow();
                 }
                 catch (InvalidOperationException)
                 {
@@ -89,11 +89,11 @@ internal sealed partial class Verbs
 
                 try
                 {
-                    return _host.CaptureGpu();
+                    return W.CaptureGpu();
                 }
                 catch (InvalidOperationException)
                 {
-                    return _host.CaptureRasterized();
+                    return W.CaptureRasterized();
                 }
         }
     }

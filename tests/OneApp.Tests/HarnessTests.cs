@@ -135,6 +135,73 @@ public sealed class HarnessTests : IDisposable
     }
 
     [Fact]
+    public void VerbsAddressADialogAndAMenuPopupByWindow()
+    {
+        using var host = Start(html: "<button id=main>Main</button>");
+        var picked = new List<string>();
+        var dialog = host.OpenWindow(new AppWindowOptions("<input id=f><button id=ok>OK</button><p id=t>closed</p>")
+        {
+            Parent = host.MainWindow,
+        });
+        host.Step(0);
+        var dialogId = dialog.Window.Id;
+        var shot = Path.Combine(_dir, "dialog.png");
+        Drive(host, null, async s =>
+        {
+            var windows = (await s.Call("windows")).Json.GetProperty("windows");
+            Assert.Equal(2, windows.GetArrayLength());
+            Assert.Equal("dialog", windows[1].GetProperty("role").GetString());
+
+            // No 'window' means the first main window, as before.
+            Assert.Equal("main", (await s.Call("query", """{"selector":"button"}""")).Json.GetProperty("matches")[0].GetProperty("id").GetString());
+            Assert.Equal("ok", (await s.Call("query", $$"""{"selector":"button","window":{{dialogId}}}""")).Json.GetProperty("matches")[0].GetProperty("id").GetString());
+
+            var type = await s.Call("type", $$"""{"selector":"#f","text":"Ada","window":{{dialogId}}}""");
+            Assert.False(type.IsError, type.Json.ToString());
+            Assert.Equal("Ada", (await s.Call("query", $$"""{"selector":"#f","window":"{{dialogId}}"}""")).Json.GetProperty("matches")[0].GetProperty("value").GetString());
+            var click = await s.Call("click", $$"""{"selector":"#ok","window":{{dialogId}}}""");
+            Assert.False(click.IsError, click.Json.ToString());
+
+            var cap = await s.Call("capture", $$"""{"source":"raster","window":{{dialogId}},"path":"{{shot.Replace("\\", "\\\\")}}"}""");
+            Assert.False(cap.IsError, cap.Json.ToString());
+            Assert.Equal(dialog.Window.Width, cap.Json.GetProperty("width").GetInt32());
+
+            Assert.True((await s.Call("query", """{"selector":"#ok","window":99}""")).IsError);
+            Assert.True((await s.Call("query", """{"selector":"#ok","window":"nope"}""")).IsError);
+            return 0;
+        });
+        Assert.True(new FileInfo(shot).Length > 500);
+
+        var menu = host.ShowMenu(host.MainWindow, new Menu(new MenuItem("One", () => picked.Add("one")), new MenuItem("Two", () => picked.Add("two"))), 5, 5);
+        host.Step(0);
+        var menuId = menu.Window.Window.Id;
+        Drive(host, null, async s =>
+        {
+            Assert.False((await s.Call("press", $$"""{"keys":"ArrowDown","window":{{menuId}}}""")).IsError);
+            Assert.False((await s.Call("press", $$"""{"keys":"ArrowDown","window":{{menuId}}}""")).IsError);
+            Assert.False((await s.Call("press", $$"""{"keys":"Enter","window":{{menuId}}}""")).IsError);
+            return 0;
+        });
+        host.Step(0);
+        Assert.False(menu.IsOpen);
+        Assert.Equal(["two"], picked);
+
+        var again = host.ShowMenu(host.MainWindow, new Menu(new MenuItem("One", () => picked.Add("one")), new MenuItem("Two")), 5, 5);
+        host.Step(0);
+        var againId = again.Window.Window.Id;
+        Drive(host, null, async s =>
+        {
+            var click = await s.Call("click", $$"""{"selector":"#mi0","window":{{againId}}}""");
+            Assert.False(click.IsError, click.Json.ToString());
+            return 0;
+        });
+        host.Step(0);
+        host.Step(0);
+        Assert.False(again.IsOpen);
+        Assert.Equal(["two", "one"], picked);
+    }
+
+    [Fact]
     public void PressTabMovesFocusAndShiftTabBack()
     {
         using var host = Start(html: "<input id=a><input id=b><button id=c>Go</button>");

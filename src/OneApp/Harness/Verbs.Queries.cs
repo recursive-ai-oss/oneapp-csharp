@@ -80,6 +80,12 @@ internal sealed partial class Verbs
         w.WriteBoolean("maximized", win.IsMaximized);
         w.WriteBoolean("fullscreen", win.IsFullscreen);
         w.WriteBoolean("closed", win.IsClosed);
+        w.WriteString("role", win.Role.ToString().ToLowerInvariant());
+        if (win.Parent is { } parent)
+        {
+            w.WriteNumber("parent", parent.Id);
+        }
+
         w.WriteEndObject();
     }
 
@@ -101,8 +107,8 @@ internal sealed partial class Verbs
                 w.WriteString("gpuUnavailable", _host.GpuUnavailable);
             }
 
-            w.WriteNumber("presentedFrames", _host.PresentedFrames);
-            w.WriteNumber("pageCreations", _host.PageCreations);
+            w.WriteNumber("presentedFrames", W.PresentedFrames);
+            w.WriteNumber("pageCreations", W.PageCreations);
             w.WriteBoolean("animating", page.IsAnimating);
             w.WriteStartObject("viewport");
             w.WriteNumber("width", ViewportWidth);

@@ -24,10 +24,6 @@ public sealed partial class AppHost : IDisposable
     // The longest sleep when nothing needs drawing: an hour. Real wake-ups are input and the pages' own timers.
     private const int IdleSleepMilliseconds = 3_600_000;
 
-    // While something posts work from another thread (the session bus, the harness) the loop wakes this often to run it; the platform layer
-    // has no cross-thread wake yet.
-    private const int CrossThreadPollMilliseconds = 50;
-
     private readonly AppOptions _options;
     private readonly PlatformApp _app;
     private readonly PageDrawer _drawer;
@@ -290,8 +286,8 @@ public sealed partial class AppHost : IDisposable
     }
 
     /// <summary>
-    /// Runs <paramref name="action"/> on the UI thread during a later <see cref="Step"/>. Safe to call from any thread. Until the platform layer
-    /// has a cross-thread wake, a host that has a session bus or a listener checks for such work every 50 ms.
+    /// Runs <paramref name="action"/> on the UI thread during a later <see cref="Step"/>. Safe to call from any thread, also after the host was
+    /// disposed (the action then never runs). It wakes a loop that is waiting for events, so the action runs promptly and nothing polls.
     /// </summary>
     /// <param name="action">The work.</param>
     /// <exception cref="ArgumentNullException"><paramref name="action"/> is null.</exception>
@@ -299,7 +295,11 @@ public sealed partial class AppHost : IDisposable
     {
         ArgumentNullException.ThrowIfNull(action);
         _posted.Enqueue(action);
+        _app.Wake();
     }
+
+    /// <summary>Ends the loop's wait so it looks at its work again. Safe to call from any thread.</summary>
+    internal void Wake() => _app.Wake();
 
     /// <summary>Ends the app: <see cref="IsClosed"/> becomes true and <see cref="Run"/> returns.</summary>
     public void Quit() => _quit = true;
@@ -340,12 +340,12 @@ public sealed partial class AppHost : IDisposable
             wait = Math.Min(maxWaitMilliseconds, WaitUntilPageNeedsAFrame());
         }
 
-        if (_bus is not null || _shell is not null)
+        if (!_posted.IsEmpty)
         {
-            wait = Math.Min(wait, CrossThreadPollMilliseconds);
+            wait = 0;
         }
 
-        LimitHarnessWait(ref wait);
+        // The wait blocks in the operating system. Post (and so the session bus and the harness listener) ends it through Wake.
         _app.PumpEvents(Math.Max(0, wait));
         PumpHarness();
         RunPosted();
@@ -420,13 +420,16 @@ public sealed partial class AppHost : IDisposable
 
     partial void AttachHarness(AppOptions options);
 
-    partial void LimitHarnessWait(ref int waitMilliseconds);
-
     partial void PumpHarness();
 
     partial void DetachHarness();
 
     internal AppOptions Options => _options;
+
+    // The window a harness verb acts on when it names none: the first main window that is still open.
+    internal AppWindow DefaultWindow => _windows.Find(w => w.IsMain && !w.IsClosed) ?? _windows.Find(w => !w.IsClosed) ?? _first!;
+
+    internal AppWindow? FindWindow(int id) => _byId.TryGetValue(id, out var w) && !w.IsClosed ? w : null;
 
     internal GpuDevice? Device => _device;
 

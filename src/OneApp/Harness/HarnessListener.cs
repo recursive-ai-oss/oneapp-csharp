@@ -54,13 +54,15 @@ internal sealed class HarnessListener : IDisposable
     private readonly List<Socket> _clients = [];
     private readonly CancellationTokenSource _stop = new();
     private readonly byte[]? _token;
+    private readonly Action? _wake;
     private Socket? _listener;
     private Thread? _acceptor;
     private string? _socketPath;
     private string? _infoPath;
 
-    public HarnessListener(IReadOnlyList<Verb> verbs, string instructions, string? token)
+    public HarnessListener(IReadOnlyList<Verb> verbs, string instructions, string? token, Action? wake = null)
     {
+        _wake = wake;
         _token = token is null ? null : Encoding.UTF8.GetBytes(token);
         _verbs = verbs.ToDictionary(v => v.Name, StringComparer.Ordinal);
         var options = new ContextServerOptions { ReaderOptions = new JsonRpcReaderOptions { MaxMessageBytes = MaxLineBytes } };
@@ -215,15 +217,10 @@ internal sealed class HarnessListener : IDisposable
             Socket client;
             try
             {
-                // Closing a listening socket does not wake a blocked Accept everywhere, so wait in short slices and look at _stop.
-                if (!_listener!.Poll(100_000, SelectMode.SelectRead))
-                {
-                    continue;
-                }
-
-                client = _listener.Accept();
+                // Blocks until a client connects. Dispose cancels _stop, which ends the wait; nothing polls, so an idle listener costs no wake-ups.
+                client = _listener!.AcceptAsync(_stop.Token).AsTask().GetAwaiter().GetResult();
             }
-            catch (Exception ex) when (ex is SocketException or ObjectDisposedException)
+            catch (Exception ex) when (ex is SocketException or ObjectDisposedException or OperationCanceledException)
             {
                 return;
             }
@@ -306,6 +303,8 @@ internal sealed class HarnessListener : IDisposable
     {
         var request = new Pending(_verbs[name], arguments.ValueKind == JsonValueKind.Object ? arguments.Clone() : default);
         _queue.Enqueue(request);
+        // The app loop sleeps in the operating system; this ends the sleep so the verb runs now.
+        _wake?.Invoke();
         return new ValueTask<CallToolResult>(request.Done.Task);
     }
 

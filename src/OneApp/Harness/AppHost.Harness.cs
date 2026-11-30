@@ -7,10 +7,6 @@ namespace OneApp;
 // app listen for MCP on a local socket; docs/harness.md lists the verbs.
 public sealed partial class AppHost
 {
-    // While a listener is up the loop wakes this often to run verbs that arrived on another thread; the platform layer has no
-    // cross-thread wake yet. A host without a listener sleeps as long as before.
-    private const int HarnessPollMilliseconds = 50;
-
     private Harness.HarnessListener? _harness;
     private bool _harnessBusy;
     private bool _quitRequestedByHarness;
@@ -52,7 +48,7 @@ public sealed partial class AppHost
         }
 
         var verbs = new Harness.Verbs(this);
-        _harness = new Harness.HarnessListener(verbs.All, Harness.Verbs.Instructions, token);
+        _harness = new Harness.HarnessListener(verbs.All, Harness.Verbs.Instructions, token, Wake);
         try
         {
             _harness.Start(spec, Environment.GetEnvironmentVariable("ONEAPP_HARNESS_INFO"));
@@ -62,14 +58,6 @@ public sealed partial class AppHost
             _harness.Dispose();
             _harness = null;
             throw;
-        }
-    }
-
-    partial void LimitHarnessWait(ref int waitMilliseconds)
-    {
-        if (_harness is not null)
-        {
-            waitMilliseconds = Math.Min(waitMilliseconds, HarnessPollMilliseconds);
         }
     }
 

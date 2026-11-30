@@ -93,6 +93,8 @@ internal static class Verbs
                     throw new CliException("usage", $"Unknown command '{command}'. Run 'oneapp' for the list.", 2);
             }
 
+            // Any verb that acts on a page can be pointed at another window: an id from 'call windows', main or focused.
+            Text(w, a, "window", "window");
             w.WriteEndObject();
         }
 

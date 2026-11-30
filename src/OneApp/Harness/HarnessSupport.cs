@@ -93,6 +93,22 @@ internal sealed class HarnessArgs
         return v.GetString();
     }
 
+    /// <summary>The optional <c>window</c> argument, which may be a string (<c>main</c>, <c>focused</c>) or a window id number.</summary>
+    public string? WindowName()
+    {
+        if (!TryGet("window", out var v))
+        {
+            return null;
+        }
+
+        return v.ValueKind switch
+        {
+            JsonValueKind.String => v.GetString(),
+            JsonValueKind.Number when v.TryGetInt32(out var id) && id >= 0 => id.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            _ => throw HarnessException.Invalid($"'{_verb}': 'window' must be a window id, 'main' or 'focused'."),
+        };
+    }
+
     public string RequiredString(string name) =>
         String(name) ?? throw HarnessException.Invalid($"'{_verb}' needs '{name}' (a string).");
 

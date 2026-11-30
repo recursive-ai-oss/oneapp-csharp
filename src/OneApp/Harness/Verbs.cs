@@ -27,10 +27,10 @@ internal sealed partial class Verbs
         _host = host;
         All =
         [
-            Query, PageText, Windows, Status, Accessibility,
-            Click, DoubleClick, Hover, TypeText, Press, Wheel, Focus,
-            Capture,
-            Wait, Resize, CloseWindow, Quit,
+            OnWindow(Query), OnWindow(PageText), Windows, OnWindow(Status), OnWindow(Accessibility),
+            OnWindow(Click), OnWindow(DoubleClick), OnWindow(Hover), OnWindow(TypeText), OnWindow(Press), OnWindow(Wheel), OnWindow(Focus),
+            OnWindow(Capture),
+            OnWindow(Wait), Resize, CloseWindow, Quit,
         ];
     }
 
@@ -38,27 +38,74 @@ internal sealed partial class Verbs
 
     // ---- shared helpers -------------------------------------------------------------------------------------------------------------
 
-    private double ViewportWidth => _host.Window.Width / (double)Scale;
+    // The window the running verb acts on: the one its 'window' argument names, else the first main window. Verbs run one at a time on the UI thread.
+    private AppWindow? _target;
 
-    private double ViewportHeight => _host.Window.Height / (double)Scale;
+    private AppWindow W => _target ?? _host.DefaultWindow;
 
-    private float Scale => _host.Window.Scale > 0 ? _host.Window.Scale : 1f;
+    private const string WindowProp = "\"window\":{\"type\":[\"string\",\"integer\"],\"description\":\"Which window to act on: an id from 'windows', 'main' (the first main window, the default) or 'focused'. Menu popups and dialogs have ids too.\"}";
+
+    // Adds the optional 'window' argument to a verb, and points the verb at that window while it runs.
+    private Verb OnWindow(Verb verb) => verb with
+    {
+        InputSchema = verb.InputSchema.Replace("\"properties\":{}", "\"properties\":{" + WindowProp + "}", StringComparison.Ordinal)
+            .Replace("\"properties\":{\"", "\"properties\":{" + WindowProp + ",\"", StringComparison.Ordinal),
+        Run = a =>
+        {
+            var previous = _target;
+            _target = ResolveWindow(a.WindowName());
+            try
+            {
+                return verb.Run(a);
+            }
+            finally
+            {
+                _target = previous;
+            }
+        },
+    };
+
+    private AppWindow ResolveWindow(string? name)
+    {
+        if (name is null or "" or "main")
+        {
+            return _host.DefaultWindow;
+        }
+
+        if (name == "focused")
+        {
+            return _host.Windows.FirstOrDefault(w => !w.IsClosed && w.Window.IsFocused) ?? _host.DefaultWindow;
+        }
+
+        if (int.TryParse(name, System.Globalization.NumberStyles.None, CultureInfo.InvariantCulture, out var id))
+        {
+            return _host.FindWindow(id) ?? throw new HarnessException("no_window", $"No open window has id {id}. Call 'windows' to list them.");
+        }
+
+        throw HarnessException.Invalid($"'window' must be a window id, 'main' or 'focused' (got '{name}').");
+    }
+
+    private double ViewportWidth => W.Window.Width / (double)Scale;
+
+    private double ViewportHeight => W.Window.Height / (double)Scale;
+
+    private float Scale => W.Window.Scale > 0 ? W.Window.Scale : 1f;
 
     private InteractivePage Page
     {
         get
         {
-            if (_host.IsClosed)
+            if (W.IsClosed || _host.IsClosed)
             {
                 throw new HarnessException("no_window", "The window is closed.");
             }
 
-            if (_host.Page is null)
+            if (W.Page is null)
             {
                 _host.Step(0);
             }
 
-            return _host.Page ?? throw new HarnessException("unavailable", "The page is not laid out yet.");
+            return W.Page ?? throw new HarnessException("unavailable", "The page is not laid out yet.");
         }
     }
 
