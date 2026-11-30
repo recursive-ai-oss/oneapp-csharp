@@ -5,6 +5,9 @@ All notable changes to this project are documented in this file. The format foll
 ## [Unreleased]
 
 ### Added
+- Desktop shell: `AppHost.OpenWindow` (dialogs, overlays, several windows), `AppWindow`, `ShowMenu` with `Menu`/`MenuItem`, `AppHost.Shell` (notifications, file dialogs, tray, global hotkeys, screenshots), `AppHost.CreateOrActivate` for one copy per session, `ExitPolicy`. See `docs/shell.md`.
+- `oneapp install` and `oneapp uninstall`: desktop entry, icon and published app for the current user.
+- `samples/ShellDemo`.
 - `AppHost`: an HTML/CSS page in a window, drawn on the GPU, redrawn only on change.
 - `PageCapture`: PNG pixels of a page from OneRender's rasterizer or from the GPU path offscreen.
 - Harness: Debug builds listen for MCP on a local socket (`ONEAPP_HARNESS`) and answer verbs to query, click, type, press, wheel, focus, wait, resize, capture and read the accessibility tree through the window's real event queue. Release builds contain no listener. See `docs/harness.md`.

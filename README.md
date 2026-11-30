@@ -20,6 +20,8 @@ The display list drawer handles rectangles, borders and radii, gradients, shadow
 
 - **Harness.** A Debug build listens for MCP on a local socket when `ONEAPP_HARNESS` is set; tools and agents click, type, press keys, query, read the accessibility tree and capture, through the window's real event queue. Release builds contain no listener. The `oneapp` command line tool launches and drives apps. See [docs/harness.md](docs/harness.md).
 
+- **Desktop shell.** Several windows (dialogs, keep-on-top overlays), popup menus, notifications, file dialogs, a tray icon, global hotkeys, screenshots and single-instance startup, over OnePlatform's portal and tray services; `oneapp install` puts an app in the user's launcher. See [docs/shell.md](docs/shell.md); `samples/ShellDemo` uses all of it.
+
 `samples/Hello` is a card with a heading, a counter button, a text field and an echo line.
 
 ## In the browser

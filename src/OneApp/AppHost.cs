@@ -1,53 +1,60 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using OneApp.Rendering;
 using OnePlatform;
-using OneRender.Interaction;
+using OnePlatform.DBus;
+using OnePlatform.Shell;
 using RecursiveAI.OneGpu;
 using EventKind = OnePlatform.PlatformEventKind;
-using DomModifiers = OneRender.Interaction.KeyModifiers;
 
 namespace OneApp;
 
 /// <summary>
-/// One window showing one HTML page. It is an app loop, not a game loop: <see cref="Step"/> sleeps in the operating system until an event
-/// arrives or the page asks for a frame (a CSS transition is running, the text caret is about to blink), feeds the window's input to the
-/// page, and draws and presents a frame only when something that shows has changed. A window nobody touches uses no CPU.
+/// An app: its windows, each showing one HTML page, and the services around them (menus, tray, notifications, dialogs). It is an app loop,
+/// not a game loop: <see cref="Step"/> sleeps in the operating system until an event arrives or a page asks for a frame (a CSS transition is
+/// running, the text caret is about to blink), feeds each window's input to its page, and draws and presents a frame only for a window whose page
+/// changed. An app nobody touches uses no CPU.
 /// </summary>
 /// <remarks>
-/// All members must be called on the thread that created the host (the UI thread), except where stated. The page cannot be resized in place yet,
-/// so a size or scale change makes the page again and runs <see cref="AppOptions.Setup"/> again.
+/// All members must be called on the thread that created the host (the UI thread), except <see cref="Post"/>. A page cannot be resized in place yet,
+/// so a size or scale change makes that window's page again and runs its setup callback again.
 /// </remarks>
 public sealed partial class AppHost : IDisposable
 {
-    // Window presents that hit a compositor which is not drawing the window are retried this often (milliseconds).
-    private const int ThrottledRetryMilliseconds = 8;
-
-    // The longest sleep when the page wants nothing: an hour. Real wake-ups are input and the page's own timers.
+    // The longest sleep when nothing needs drawing: an hour. Real wake-ups are input and the pages' own timers.
     private const int IdleSleepMilliseconds = 3_600_000;
 
-    private readonly PlatformApp _app;
-    private readonly bool _ownsApp;
-    private readonly PageDrawer _drawer;
-    private readonly PageScreen _screen;
-    private readonly Window _window;
-    private readonly Stopwatch _clock = Stopwatch.StartNew();
-    private GpuDevice? _device;
-    private GpuSwapchain? _swapchain;
-    private bool _drawPending = true;
-    private bool _throttled;
-    private bool _textInputWanted;
-    private (int X, int Y, int W, int H) _textInputArea;
-    private bool _closed;
+    // While something posts work from another thread (the session bus, the harness) the loop wakes this often to run it; the platform layer
+    // has no cross-thread wake yet.
+    private const int CrossThreadPollMilliseconds = 50;
 
-    private AppHost(AppOptions options)
+    private readonly AppOptions _options;
+    private readonly PlatformApp _app;
+    private readonly PageDrawer _drawer;
+    private readonly Stopwatch _clock = Stopwatch.StartNew();
+    private readonly ConcurrentQueue<Action> _posted = new();
+    private readonly List<AppWindow> _windows = [];
+    private readonly Dictionary<int, AppWindow> _byId = [];
+    private readonly SingleInstance? _single;
+    private GpuDevice? _device;
+    private DBusConnection? _bus;
+    private AppShell? _shell;
+    private MenuPopup? _menu;
+    private AppWindow? _first;
+    private bool _registered;
+    private bool _quit;
+    private bool _disposed;
+
+    private AppHost(AppOptions options, DBusConnection? bus, SingleInstance? single)
     {
+        _options = options;
+        _bus = bus;
+        _single = single;
         var backend = options.Backend;
         OverrideBackend(ref backend);
         _app = PlatformApp.Create(new PlatformOptions { Backend = backend, DisplayName = options.DisplayName, EnableGamepadDevices = false });
-        _ownsApp = true;
         try
         {
-            _window = _app.CreateWindow(new WindowOptions { Title = options.Title, Width = options.Width, Height = options.Height });
             if (options.UseGpu)
             {
                 try
@@ -61,11 +68,26 @@ public sealed partial class AppHost : IDisposable
             }
 
             _drawer = new PageDrawer(_device, options.Fonts);
-            _screen = _drawer.CreateScreen(options.Html, options.Setup);
+            _first = OpenWindow(new AppWindowOptions(options.Html)
+            {
+                Title = options.Title,
+                Width = options.Width,
+                Height = options.Height,
+                MinWidth = options.MinWidth,
+                MinHeight = options.MinHeight,
+                Decorations = options.Decorations,
+                Setup = options.Setup,
+                IsMain = true,
+            });
             AttachHarness(options);
         }
         catch
         {
+            foreach (var w in _windows.ToArray())
+            {
+                w.ReleaseGpu();
+            }
+
             _drawer?.Dispose();
             _device?.Dispose();
             _app.Dispose();
@@ -73,56 +95,219 @@ public sealed partial class AppHost : IDisposable
         }
     }
 
-    /// <summary>Opens a window showing the page.</summary>
+    /// <summary>Opens the app's first window.</summary>
     /// <param name="options">What to show.</param>
-    /// <returns>The running host; dispose it to close the window.</returns>
+    /// <returns>The running host; dispose it to close the windows.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="options"/> is null.</exception>
+    /// <exception cref="InvalidOperationException"><see cref="AppOptions.SingleInstance"/> is set: start such an app with <see cref="CreateOrActivate"/>.</exception>
     /// <exception cref="PlatformException">The window system refused.</exception>
     public static AppHost Create(AppOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
-        return new AppHost(options);
+        if (options.SingleInstance)
+        {
+            throw new InvalidOperationException("AppOptions.SingleInstance is set; start the app with AppHost.CreateOrActivate so a second launch can hand over to the first.");
+        }
+
+        return new AppHost(options, null, null);
+    }
+
+    /// <summary>
+    /// Starts the app, or, when <see cref="AppOptions.SingleInstance"/> is set and a copy is already running in this login session, hands this
+    /// launch's arguments to that copy (it raises <see cref="Activated"/>) and returns null: the process should then exit.
+    /// </summary>
+    /// <param name="options">What to show.</param>
+    /// <param name="arguments">This launch's command-line arguments, passed to the running copy when there is one.</param>
+    /// <returns>The running host, or null when another instance took over.</returns>
+    /// <exception cref="ArgumentNullException">An argument is null.</exception>
+    /// <exception cref="DBusException">The session bus is missing or refused (single instance needs it), or the hand-over failed.</exception>
+    /// <exception cref="PlatformException">The window system refused.</exception>
+    public static AppHost? CreateOrActivate(AppOptions options, IReadOnlyList<string> arguments)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(arguments);
+        if (!options.SingleInstance)
+        {
+            return new AppHost(options, null, null);
+        }
+
+        // The activation handler runs on the UI thread through the connection's dispatcher, which needs the host that does not exist yet:
+        // the queue below holds work until the host's loop runs it.
+        var pending = new ConcurrentQueue<Action>();
+        AppHost? host = null;
+        var bus = DBusConnection.ConnectSession(a => { if (host is { } h) { h.Post(a); } else { pending.Enqueue(a); } });
+        SingleInstance single;
+        try
+        {
+            single = SingleInstance.Acquire(bus, options.AppId, arguments, r =>
+            {
+                if (host is { } h)
+                {
+                    h.Activated?.Invoke(r);
+                }
+            });
+        }
+        catch
+        {
+            bus.Dispose();
+            throw;
+        }
+
+        if (!single.IsPrimary)
+        {
+            single.Dispose();
+            bus.Dispose();
+            return null;
+        }
+
+        try
+        {
+            host = new AppHost(options, bus, single);
+        }
+        catch
+        {
+            single.Dispose();
+            bus.Dispose();
+            throw;
+        }
+
+        while (pending.TryDequeue(out var work))
+        {
+            host.Post(work);
+        }
+
+        return host;
     }
 
     /// <summary>The platform connection: the injector for synthetic input and the clipboard.</summary>
     public PlatformApp Platform => _app;
 
-    /// <summary>The window.</summary>
-    public Window Window => _window;
+    /// <summary>The app's first window. It stays valid after it is closed (check <see cref="AppWindow.IsClosed"/>).</summary>
+    public AppWindow MainWindow => _first!;
 
-    /// <summary>The page, or null until the first <see cref="Step"/> (or capture) has laid it out. It is replaced when the window's size or scale changes.</summary>
-    public InteractivePage? Page => _screen.Interactive;
+    /// <summary>The first window's operating-system window.</summary>
+    public Window Window => _first!.Window;
+
+    /// <summary>The open windows, oldest first. Menu popups are included while they are open.</summary>
+    public IReadOnlyList<AppWindow> Windows => _windows;
+
+    /// <summary>The first window's page, or null until the first <see cref="Step"/> (or capture) has laid it out. It is replaced when the window's size or scale changes.</summary>
+    public OneRender.Interaction.InteractivePage? Page => _first!.Page;
 
     /// <summary>Why the GPU is not used (no device could be made), or null.</summary>
     public string? GpuUnavailable { get; private set; }
 
-    /// <summary>True once the window was closed or a quit was requested.</summary>
-    public bool IsClosed => _closed || _window.IsClosed;
+    /// <summary>True once the app should end: <see cref="Quit"/> was called, the window system asked to quit, or (by default) the last main window closed.</summary>
+    public bool IsClosed => _quit || _disposed || (_options.Exit == ExitPolicy.LastMainWindowClosed && !_windows.Exists(w => w.IsMain && !w.IsClosed));
 
-    /// <summary>How many frames were presented to the window.</summary>
-    public int PresentedFrames { get; private set; }
+    /// <summary>How many frames were presented to the first window.</summary>
+    public int PresentedFrames => _first!.PresentedFrames;
 
-    /// <summary>How many times the page was laid out and painted again after a change (the first layout counts).</summary>
-    public int PageCreations => _screen.Creations;
+    /// <summary>How many times the first window's page was laid out and painted again after a change (the first layout counts).</summary>
+    public int PageCreations => _first!.PageCreations;
 
-    /// <summary>The text of an element by <c>id</c> (or a text control's value), or null when there is none.</summary>
+    /// <summary>
+    /// Raised on the UI thread when a second launch of a single-instance app handed over to this one (see <see cref="CreateOrActivate"/>).
+    /// A window system does not let a program raise its own window unasked, so the handler decides what to show: it can restore a minimized
+    /// window, open one, or post a notification.
+    /// </summary>
+    public event Action<ActivationRequest>? Activated;
+
+    /// <summary>The desktop services: notifications, file dialogs, tray, global hotkeys, screenshots. Created on first use.</summary>
+    public AppShell Shell => _shell ??= new AppShell(this);
+
+    /// <summary>The text of an element of the first window by <c>id</c> (or a text control's value), or null when there is none.</summary>
     /// <param name="id">The element's id.</param>
     /// <returns>The text.</returns>
-    public string? TextOf(string id) => _screen.TextOf(id);
+    public string? TextOf(string id) => _first!.TextOf(id);
 
-    /// <summary>The box of an element by <c>id</c> in device pixels (X, Y, width, height), or null when there is none.</summary>
+    /// <summary>The box of an element of the first window by <c>id</c> in device pixels (X, Y, width, height), or null when there is none.</summary>
     /// <param name="id">The element's id.</param>
     /// <returns>The box.</returns>
-    public (float X, float Y, float W, float H)? BoundsOf(string id) => _screen.BoundsOf(id);
+    public (float X, float Y, float W, float H)? BoundsOf(string id) => _first!.BoundsOf(id);
 
-    /// <summary>Tells the host the page was changed outside input handling (from a timer, say): it picks the change up and draws it.</summary>
-    public void Invalidate()
+    /// <summary>
+    /// Opens another window of the app with its own page: an ordinary window, a dialog of a parent window, or a keep-on-top overlay, by
+    /// <paramref name="options"/>.
+    /// </summary>
+    /// <param name="options">What to show and how the window behaves.</param>
+    /// <returns>The window.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="options"/> is null.</exception>
+    /// <exception cref="ArgumentException">The parent window belongs to another host or is closed.</exception>
+    /// <exception cref="OverlayUnavailableException">An overlay was asked for and the window system cannot make one.</exception>
+    /// <exception cref="PlatformException">The window system refused.</exception>
+    public AppWindow OpenWindow(AppWindowOptions options)
     {
-        _screen.Sync();
-        _drawPending = true;
+        ArgumentNullException.ThrowIfNull(options);
+        if (options.Parent is { } parent && (parent.IsClosed || !_windows.Contains(parent)))
+        {
+            throw new ArgumentException("The parent window belongs to another host or is closed.", nameof(options));
+        }
+
+        var window = _app.CreateWindow(new WindowOptions
+        {
+            Title = options.Title ?? _options.Title,
+            Width = options.Width,
+            Height = options.Height,
+            Resizable = options.Resizable,
+            AppId = _options.AppId,
+            Decorations = options.Decorations,
+            MinWidth = options.MinWidth,
+            MinHeight = options.MinHeight,
+            MaxWidth = options.MaxWidth,
+            MaxHeight = options.MaxHeight,
+            Parent = options.Parent?.Window,
+            Overlay = options.Overlay,
+        });
+        return Register(window, options.Html, options.Setup, options.IsMain ?? (options.Parent is null && options.Overlay is null), options.Parent);
     }
 
-    /// <summary>Runs until the window is closed.</summary>
+    /// <summary>
+    /// Shows a menu as a popup window next to a point of a window, drawn by the page renderer, with arrow-key navigation, Enter or a click to
+    /// pick, and Escape or a click elsewhere to dismiss. Only one menu is open at a time; opening another closes the first.
+    /// </summary>
+    /// <param name="parent">The window the menu opens from.</param>
+    /// <param name="menu">The items.</param>
+    /// <param name="x">Left edge of the point the menu opens at, in the parent's pixels.</param>
+    /// <param name="y">Top edge of that point.</param>
+    /// <returns>The open menu, which can be closed early with <see cref="MenuHandle.Close"/>.</returns>
+    /// <exception cref="ArgumentNullException">An argument is null.</exception>
+    /// <exception cref="ArgumentException"><paramref name="parent"/> is closed or belongs to another host, or the menu has no items.</exception>
+    /// <exception cref="PlatformException">The window system cannot make popups here, or refused (a grabbing popup needs a recent click or key press in the parent).</exception>
+    public MenuHandle ShowMenu(AppWindow parent, Menu menu, int x, int y)
+    {
+        ArgumentNullException.ThrowIfNull(parent);
+        ArgumentNullException.ThrowIfNull(menu);
+        if (parent.IsClosed || !_windows.Contains(parent))
+        {
+            throw new ArgumentException("The parent window belongs to another host or is closed.", nameof(parent));
+        }
+
+        _menu?.Close();
+        var popup = new MenuPopup(this, parent, menu, x, y);
+        _menu = popup;
+        return new MenuHandle(popup);
+    }
+
+    /// <summary>
+    /// Runs <paramref name="action"/> on the UI thread during a later <see cref="Step"/>. Safe to call from any thread. Until the platform layer
+    /// has a cross-thread wake, a host that has a session bus or a listener checks for such work every 50 ms.
+    /// </summary>
+    /// <param name="action">The work.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="action"/> is null.</exception>
+    public void Post(Action action)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+        _posted.Enqueue(action);
+    }
+
+    /// <summary>Ends the app: <see cref="IsClosed"/> becomes true and <see cref="Run"/> returns.</summary>
+    public void Quit() => _quit = true;
+
+    /// <summary>Tells the host the first window's page was changed outside input handling (from a timer, say): it picks the change up and draws it.</summary>
+    public void Invalidate() => _first!.Invalidate();
+
+    /// <summary>Runs until the app ends (see <see cref="IsClosed"/>).</summary>
     public void Run()
     {
         while (Step(IdleSleepMilliseconds))
@@ -131,10 +316,11 @@ public sealed partial class AppHost : IDisposable
     }
 
     /// <summary>
-    /// One turn of the loop: waits for events, applies them, and draws if something changed.
+    /// One turn of the loop: waits for events, applies them to the windows' pages, runs work posted from other threads, and draws each window
+    /// whose page changed. When nothing needs drawing it sleeps in the operating system.
     /// </summary>
     /// <param name="maxWaitMilliseconds">The longest to wait for an event or a page timer when nothing needs drawing; 0 does not wait.</param>
-    /// <returns>False once the window is closed.</returns>
+    /// <returns>False once the app has ended.</returns>
     public bool Step(int maxWaitMilliseconds = IdleSleepMilliseconds)
     {
         if (IsClosed)
@@ -142,77 +328,91 @@ public sealed partial class AppHost : IDisposable
             return false;
         }
 
-        EnsurePage();
-        var wait = _drawPending ? (_throttled ? ThrottledRetryMilliseconds : 0) : Math.Min(maxWaitMilliseconds, WaitUntilPageNeedsAFrame());
+        RunPosted();
+        EnsurePages();
+        int wait;
+        if (_windows.Exists(w => w.DrawPending))
+        {
+            wait = _windows.Exists(w => w.DrawPending && !w.Throttled) ? 0 : AppWindow.ThrottledRetryMilliseconds;
+        }
+        else
+        {
+            wait = Math.Min(maxWaitMilliseconds, WaitUntilPageNeedsAFrame());
+        }
+
+        if (_bus is not null || _shell is not null)
+        {
+            wait = Math.Min(wait, CrossThreadPollMilliseconds);
+        }
+
         LimitHarnessWait(ref wait);
         _app.PumpEvents(Math.Max(0, wait));
         PumpHarness();
+        RunPosted();
 
         var now = Now;
-        EnsurePage();
-        _screen.Advance(now);
+        EnsurePages();
+        foreach (var w in _windows.ToArray())
+        {
+            w.Advance(now);
+        }
+
         while (_app.TryGetEvent(out var e))
         {
-            Handle(e);
+            Route(e);
         }
 
-        if (_screen.TakeChanged())
+        Reap();
+        foreach (var w in _windows.ToArray())
         {
-            _drawPending = true;
-        }
-
-        if (_drawPending && !IsClosed)
-        {
-            Present(grab: null);
+            if (w.DrawPending && !w.IsClosed && !IsClosed)
+            {
+                w.Present(grab: null);
+            }
         }
 
         return !IsClosed;
     }
 
-    /// <summary>Paints the page with OneRender's rasterizer at the window's current size and scale. Needs no GPU.</summary>
+    /// <summary>Paints the first window's page with OneRender's rasterizer at its current size and scale. Needs no GPU.</summary>
     /// <returns>The frame.</returns>
-    public CapturedFrame CaptureRasterized()
-    {
-        EnsurePage();
-        var (w, h, scale) = _screen.Size;
-        return PageDrawer.Rasterize(_screen, w, h, scale);
-    }
+    public CapturedFrame CaptureRasterized() => _first!.CaptureRasterized();
 
-    /// <summary>Draws the page on the GPU into an offscreen image at the window's current size and scale and reads it back.</summary>
+    /// <summary>Draws the first window's page on the GPU into an offscreen image at its current size and scale and reads it back.</summary>
     /// <returns>The frame.</returns>
     /// <exception cref="InvalidOperationException">There is no GPU (<see cref="GpuUnavailable"/>).</exception>
-    public CapturedFrame CaptureGpu()
-    {
-        EnsurePage();
-        var (w, h, scale) = _screen.Size;
-        return _drawer.CaptureGpu(_screen, w, h, scale);
-    }
+    public CapturedFrame CaptureGpu() => _first!.CaptureGpu();
 
-    /// <summary>Draws the page to the window and returns the image that was presented, read from the window's own back buffer.</summary>
+    /// <summary>Draws the first window's page to the window and returns the image that was presented, read from the window's own back buffer.</summary>
     /// <returns>The frame.</returns>
     /// <exception cref="InvalidOperationException">The window cannot present: it is headless, minimized, or has no GPU.</exception>
-    public CapturedFrame CaptureWindow()
-    {
-        EnsurePage();
-        CapturedFrame? grabbed = null;
-        Present(grab: f => grabbed = f);
-        return grabbed ?? throw new InvalidOperationException("No frame could be presented to the window" + (GpuUnavailable is null ? "." : ": " + GpuUnavailable));
-    }
+    public CapturedFrame CaptureWindow() => _first!.CaptureWindow();
 
-    /// <summary>Closes the window and releases the GPU.</summary>
+    /// <summary>Closes every window, the tray and the bus connection, and releases the GPU.</summary>
     public void Dispose()
     {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
         DetachHarness();
-        _swapchain?.Dispose();
-        _swapchain = null;
+        _menu = null;
+        _shell?.Dispose();
+        _single?.Dispose();
+        _bus?.Dispose();
+        _bus = null;
+        foreach (var w in _windows.ToArray())
+        {
+            w.ReleaseGpu();
+        }
+
         _device?.WaitIdle();
         _drawer.Dispose();
         _device?.Dispose();
         _device = null;
-        if (_ownsApp)
-        {
-            _app.Dispose();
-        }
+        _app.Dispose();
     }
 
     // Hooks for the development harness (Harness/AppHost.Harness.cs). A Release build has no implementation, so the calls are removed.
@@ -226,20 +426,103 @@ public sealed partial class AppHost : IDisposable
 
     partial void DetachHarness();
 
-    private double Now => _clock.Elapsed.TotalMilliseconds;
+    internal AppOptions Options => _options;
 
-    private void EnsurePage()
+    internal GpuDevice? Device => _device;
+
+    internal PageDrawer Drawer => _drawer;
+
+    internal double Now => _clock.Elapsed.TotalMilliseconds;
+
+    internal DBusConnection Bus
     {
-        if (_window.Width > 0 && _window.Height > 0)
+        get
         {
-            _screen.Prepare(_window.Width, _window.Height, _window.Scale > 0 ? _window.Scale : 1f, Now);
+            _bus ??= DBusConnection.ConnectSession(Post);
+            if (!_registered)
+            {
+                _registered = true;
+                RegisterWithPortal(_bus, _options.AppId);
+            }
+
+            return _bus;
+        }
+    }
+
+    internal AppWindow OpenPopup(AppWindow parent, PopupOptions options, string html, Action<OneRender.Interaction.InteractivePage>? setup) =>
+        Register(_app.CreatePopup(parent.Window, options), html, setup, isMain: false, parent);
+
+    // Removes windows that are gone (closed by the program, the user, or the window system) and tells their owners.
+    internal void Reap()
+    {
+        for (var i = _windows.Count - 1; i >= 0; i--)
+        {
+            var w = _windows[i];
+            if (!w.IsClosed)
+            {
+                continue;
+            }
+
+            _windows.RemoveAt(i);
+            _byId.Remove(w.Window.Id);
+            w.ReleaseGpu();
+            w.RaiseClosed();
+        }
+
+        if (_menu is { IsOpen: false })
+        {
+            _menu = null;
+        }
+    }
+
+    // A program that no sandbox or service manager names is anonymous to the desktop portals, which then refuse requests that need an app
+    // id (global shortcuts, notifications). The portals' Registry interface lets such a program say who it is, once per connection.
+    // Desktops without it answer with an error, which just means the portal knows the app another way.
+    internal static void RegisterWithPortal(DBusConnection bus, string appId)
+    {
+        try
+        {
+            bus.Call("org.freedesktop.portal.Desktop", "/org/freedesktop/portal/desktop", "org.freedesktop.host.portal.Registry", "Register", DBusValue.FromString(appId), DBusValue.FromEmptyOptions());
+        }
+        catch (DBusException)
+        {
+        }
+    }
+
+    private AppWindow Register(Window window, string html, Action<OneRender.Interaction.InteractivePage>? setup, bool isMain, AppWindow? parent)
+    {
+        var aw = new AppWindow(this, window, _drawer.CreateScreen(html, setup), isMain, parent);
+        _windows.Add(aw);
+        _byId[window.Id] = aw;
+        return aw;
+    }
+
+    private void RunPosted()
+    {
+        // Work posted while this runs waits for the next turn, so a callback that posts again cannot starve the loop.
+        for (var n = _posted.Count; n > 0 && _posted.TryDequeue(out var work); n--)
+        {
+            work();
+        }
+    }
+
+    private void EnsurePages()
+    {
+        foreach (var w in _windows.ToArray())
+        {
+            w.EnsurePage();
         }
     }
 
     private int WaitUntilPageNeedsAFrame()
     {
         var now = Now;
-        var next = _screen.NextWake(now);
+        var next = double.PositiveInfinity;
+        foreach (var w in _windows)
+        {
+            next = Math.Min(next, w.NextWake(now));
+        }
+
         if (double.IsPositiveInfinity(next))
         {
             return IdleSleepMilliseconds;
@@ -248,174 +531,26 @@ public sealed partial class AppHost : IDisposable
         return (int)Math.Clamp(Math.Ceiling(next - now), 1, IdleSleepMilliseconds);
     }
 
-    private void Handle(in PlatformEvent e)
+    private void Route(in PlatformEvent e)
     {
         switch (e.Kind)
         {
             case EventKind.QuitRequested:
-            case EventKind.WindowCloseRequested:
-                _closed = true;
-                break;
-            case EventKind.WindowResized:
-                _swapchain?.Resize((uint)Math.Max(1, e.Width), (uint)Math.Max(1, e.Height));
-                EnsurePage();
-                _drawPending = true;
-                break;
-            case EventKind.WindowScaleChanged:
-            case EventKind.SurfaceCreated:
-                EnsurePage();
-                _drawPending = true;
-                break;
-            case EventKind.SurfaceLost:
-                DropSwapchain();
-                break;
-            case EventKind.PointerMoved:
-                _screen.Pointer(PointerAction.Move, e.X, e.Y, 0);
-                break;
-            case EventKind.PointerButtonDown:
-                _screen.Pointer(PointerAction.Down, e.X, e.Y, DomButton(e.Button));
-                break;
-            case EventKind.PointerButtonUp:
-                _screen.Pointer(PointerAction.Up, e.X, e.Y, DomButton(e.Button));
-                break;
-            case EventKind.PointerWheel:
-                // Wheel steps are lines; the page scrolls by CSS pixels, and DOM wheel deltas grow downwards.
-                _screen.Wheel(e.X, e.Y, -e.DeltaX * 48f, -e.DeltaY * 48f);
-                break;
-            case EventKind.KeyDown or EventKind.KeyUp:
-                var shift = (e.Modifiers & OnePlatform.KeyModifiers.Shift) != 0;
-                var modifiers = DomModifiers.None;
-                if (shift)
-                {
-                    modifiers |= DomModifiers.Shift;
-                }
-
-                if ((e.Modifiers & OnePlatform.KeyModifiers.Control) != 0)
-                {
-                    modifiers |= DomModifiers.Control;
-                }
-
-                if ((e.Modifiers & OnePlatform.KeyModifiers.Alt) != 0)
-                {
-                    modifiers |= DomModifiers.Alt;
-                }
-
-                if ((e.Modifiers & OnePlatform.KeyModifiers.Meta) != 0)
-                {
-                    modifiers |= DomModifiers.Meta;
-                }
-
-                _screen.Key(KeyNames.ToDomKey(e.Key, shift), null, e.Kind == EventKind.KeyDown, modifiers);
-                break;
-            case EventKind.TextInput when !string.IsNullOrEmpty(e.Text):
-                _screen.Text(e.Text);
-                break;
-            case EventKind.TextComposition:
-                _screen.Compose(e.Text ?? "", e.CursorStart, e.CursorEnd);
-                break;
-        }
-    }
-
-    private static int DomButton(MouseButton b) => b switch
-    {
-        MouseButton.Left => 0,
-        MouseButton.Middle => 1,
-        MouseButton.Right => 2,
-        _ => 3,
-    };
-
-    private void DropSwapchain()
-    {
-        _swapchain?.Dispose();
-        _swapchain = null;
-        _drawPending = true;
-    }
-
-    private GpuSwapchain EnsureSwapchain()
-    {
-        if (_swapchain is not null)
-        {
-            return _swapchain;
-        }
-
-        var h = _window.NativeHandle;
-        var source = h.Kind switch
-        {
-            NativeWindowKind.X11 => SurfaceSource.X11(h.Display, h.Window),
-            NativeWindowKind.Wayland => SurfaceSource.Wayland(h.Display, h.Window),
-            NativeWindowKind.Browser => SurfaceSource.Canvas("oneapp-canvas"),
-            NativeWindowKind.Cocoa or NativeWindowKind.MetalLayer => SurfaceSource.MetalLayer(h.Window),
-            NativeWindowKind.Android => SurfaceSource.Android(h.Window),
-            _ => SurfaceSource.Win32(h.Display, h.Window),
-        };
-
-        // Wayland's own vsync (FIFO) waits inside the present for a frame callback that a covered or minimized window never gets, which
-        // would park the loop. Presenting without waiting, and pacing by the window's frame callbacks instead, never blocks.
-        var mode = h.Kind == NativeWindowKind.Wayland ? PresentMode.LowLatency : PresentMode.Vsync;
-        return _swapchain = _device!.CreateSwapchain(source, new SwapchainDesc((uint)_window.Width, (uint)_window.Height) { Srgb = true, PresentMode = mode });
-    }
-
-    // Draws the page to the window, and hands the presented pixels to grab when asked.
-    private void Present(Action<CapturedFrame>? grab)
-    {
-        if (_device is null || _window.IsClosed || _window.NativeHandle.Kind == NativeWindowKind.None || _window.IsMinimized)
-        {
-            // Nothing to show it on: the change stays recorded as drawn, since the next window or capture draws the page afresh.
-            _drawPending = false;
-            return;
-        }
-
-        var swapchain = EnsureSwapchain();
-        if (grab is null && _window.PresentWouldBlock(strict: true))
-        {
-            _throttled = true;
-            _drawPending = true;
-            return;
-        }
-
-        _throttled = false;
-        try
-        {
-            swapchain.AcquireTimeout = TimeSpan.FromMilliseconds(100);
-            if (swapchain.TryAcquire(out var backbuffer) != AcquireStatus.Ready)
-            {
-                _drawPending = true;
-                _throttled = true;
+                _quit = true;
                 return;
-            }
-
-            _window.OnPresenting();
-            _drawer.Draw(_screen, backbuffer, _screen.Size.Scale);
-            if (grab is not null)
-            {
-                grab(new CapturedFrame((int)backbuffer.Width, (int)backbuffer.Height, _drawer.Read(backbuffer), "window: " + _device.Adapter.Name));
-            }
-
-            swapchain.Present();
-            PresentedFrames++;
-            _drawPending = false;
-            SyncTextInput();
+            case EventKind.PopupDismissed:
+                // The window system already closed the popup; Reap tells whoever owns it.
+                return;
         }
-        catch (GpuSurfaceLostException)
-        {
-            // The system took the surface before its event reached us; the event follows and a new surface gets a new swapchain.
-            DropSwapchain();
-        }
-    }
 
-    // Tells the window system whether a text field has focus and where its caret is, so input methods can place their popup.
-    private void SyncTextInput()
-    {
-        var area = _screen.TextCaretArea();
-        var wanted = area is not null;
-        var rect = area ?? default;
-        if (wanted == _textInputWanted && rect == _textInputArea)
+        if (_menu is { IsOpen: true } menu && menu.Intercept(e))
         {
             return;
         }
 
-        _textInputWanted = wanted;
-        _textInputArea = rect;
-        _window.SetTextInput(wanted, rect.X, rect.Y, rect.W, rect.H);
+        if (_byId.TryGetValue(e.WindowId, out var window))
+        {
+            window.Handle(e);
+        }
     }
 }

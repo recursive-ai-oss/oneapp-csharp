@@ -59,4 +59,38 @@ public sealed class AppOptions
     /// never listen.
     /// </summary>
     public string? Harness { get; init; }
+
+    /// <summary>
+    /// The application id: reverse-DNS such as <c>org.example.Notes</c>. It is the window's app id (which the window system matches to the app's
+    /// <c>.desktop</c> file for its icon and grouping) and, with <see cref="SingleInstance"/>, the app's name on the session bus. Default <c>"oneapp"</c>.
+    /// </summary>
+    public string AppId { get; init; } = "oneapp";
+
+    /// <summary>Who draws the main window's frame. Default: the window system where it can, otherwise the platform layer.</summary>
+    public DecorationPreference Decorations { get; init; } = DecorationPreference.Auto;
+
+    /// <summary>Smallest width in pixels the user can resize the main window to; 0 for no limit.</summary>
+    public int MinWidth { get; init; }
+
+    /// <summary>Smallest height in pixels the user can resize the main window to; 0 for no limit.</summary>
+    public int MinHeight { get; init; }
+
+    /// <summary>When the app ends. Default: when its last main window closes.</summary>
+    public ExitPolicy Exit { get; init; } = ExitPolicy.LastMainWindowClosed;
+
+    /// <summary>
+    /// Allows one running copy of the app per login session (needs <see cref="AppId"/> to be a valid bus name). Start it with
+    /// <see cref="AppHost.CreateOrActivate"/>: a second launch hands its arguments to the first and gets no host.
+    /// </summary>
+    public bool SingleInstance { get; init; }
+}
+
+/// <summary>When an <see cref="AppHost"/> ends.</summary>
+public enum ExitPolicy : byte
+{
+    /// <summary>When the last main window closes, or <see cref="AppHost.Quit"/> is called. Dialogs, overlays and popups do not keep the app alive.</summary>
+    LastMainWindowClosed,
+
+    /// <summary>Only when <see cref="AppHost.Quit"/> is called or the window system asks the app to quit: a tray app keeps running with no window.</summary>
+    Never,
 }

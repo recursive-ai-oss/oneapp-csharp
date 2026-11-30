@@ -1,0 +1,356 @@
+using OnePlatform;
+using OneApp.Rendering;
+using OneRender.Interaction;
+using RecursiveAI.OneGpu;
+using EventKind = OnePlatform.PlatformEventKind;
+using DomModifiers = OneRender.Interaction.KeyModifiers;
+
+namespace OneApp;
+
+/// <summary>
+/// One window of an <see cref="AppHost"/>: an operating-system window showing one HTML page. Windows share the host's GPU device, fonts and
+/// atlases, and each draws only when its own page changed.
+/// </summary>
+/// <remarks>All members must be called on the host's UI thread.</remarks>
+public sealed class AppWindow
+{
+    // Window presents that hit a compositor which is not drawing the window are retried this often (milliseconds).
+    internal const int ThrottledRetryMilliseconds = 8;
+
+    private readonly AppHost _host;
+    private readonly PageScreen _screen;
+    private GpuSwapchain? _swapchain;
+    private bool _throttled;
+    private bool _textInputWanted;
+    private (int X, int Y, int W, int H) _textInputArea;
+
+    internal AppWindow(AppHost host, Window window, PageScreen screen, bool isMain, AppWindow? parent)
+    {
+        _host = host;
+        Window = window;
+        _screen = screen;
+        IsMain = isMain;
+        Parent = parent;
+        DrawPending = true;
+    }
+
+    /// <summary>The operating-system window: size, scale, focus, decorations, title.</summary>
+    public Window Window { get; }
+
+    /// <summary>The window this one belongs to (a dialog's or popup's parent), or null.</summary>
+    public AppWindow? Parent { get; }
+
+    /// <summary>
+    /// True for a window that keeps the app alive: the app ends when its last main window closes (unless <see cref="AppOptions.Exit"/> says
+    /// otherwise). Dialogs, overlays and popups are not main windows by default.
+    /// </summary>
+    public bool IsMain { get; }
+
+    /// <summary>The page, or null until the first <see cref="AppHost.Step"/> has laid it out. It is replaced when the window's size or scale changes.</summary>
+    public InteractivePage? Page => _screen.Interactive;
+
+    /// <summary>True once the window was closed, by the program, the user or the window system.</summary>
+    public bool IsClosed => Window.IsClosed;
+
+    /// <summary>How many frames were presented to this window.</summary>
+    public int PresentedFrames { get; private set; }
+
+    /// <summary>
+    /// Raised when the user asks to close the window (the close button, Alt+F4). With no handler the window closes; with one, the app decides
+    /// and calls <see cref="Close"/> (or does not, to keep the window, say after asking "save changes?").
+    /// </summary>
+    public event Action? CloseRequested;
+
+    /// <summary>Raised once, after the window is closed, by whatever means.</summary>
+    public event Action? Closed;
+
+    /// <summary>The text of an element by <c>id</c> (or a text control's value), or null when there is none.</summary>
+    /// <param name="id">The element's id.</param>
+    /// <returns>The text.</returns>
+    public string? TextOf(string id) => _screen.TextOf(id);
+
+    /// <summary>The box of an element by <c>id</c> in device pixels (X, Y, width, height), or null when there is none.</summary>
+    /// <param name="id">The element's id.</param>
+    /// <returns>The box.</returns>
+    public (float X, float Y, float W, float H)? BoundsOf(string id) => _screen.BoundsOf(id);
+
+    /// <summary>Sets the window's title.</summary>
+    /// <param name="title">The new title.</param>
+    public void SetTitle(string title) => Window.SetTitle(title);
+
+    /// <summary>Tells the host the page was changed outside input handling (from a timer or a task, say): it picks the change up and draws it.</summary>
+    public void Invalidate()
+    {
+        _screen.Sync();
+        DrawPending = true;
+    }
+
+    /// <summary>Closes the window. Closing a window leaves the others open. Does nothing when it is already closed.</summary>
+    public void Close()
+    {
+        if (!Window.IsClosed)
+        {
+            // The swapchain has to go before the surface it draws to.
+            DropSwapchain();
+            DrawPending = false;
+            Window.Close();
+        }
+
+        _host.Reap();
+    }
+
+    /// <summary>Paints the page with OneRender's rasterizer at the window's current size and scale. Needs no GPU.</summary>
+    /// <returns>The frame.</returns>
+    public CapturedFrame CaptureRasterized()
+    {
+        EnsurePage();
+        var (w, h, scale) = _screen.Size;
+        return PageDrawer.Rasterize(_screen, w, h, scale);
+    }
+
+    /// <summary>Draws the page on the GPU into an offscreen image at the window's current size and scale and reads it back.</summary>
+    /// <returns>The frame.</returns>
+    /// <exception cref="InvalidOperationException">There is no GPU (<see cref="AppHost.GpuUnavailable"/>).</exception>
+    public CapturedFrame CaptureGpu()
+    {
+        EnsurePage();
+        var (w, h, scale) = _screen.Size;
+        return _host.Drawer.CaptureGpu(_screen, w, h, scale);
+    }
+
+    /// <summary>Draws the page to the window and returns the image that was presented, read from the window's own back buffer.</summary>
+    /// <returns>The frame.</returns>
+    /// <exception cref="InvalidOperationException">The window cannot present: it is headless, minimized, or has no GPU.</exception>
+    public CapturedFrame CaptureWindow()
+    {
+        EnsurePage();
+        CapturedFrame? grabbed = null;
+        Present(grab: f => grabbed = f);
+        return grabbed ?? throw new InvalidOperationException("No frame could be presented to the window" + (_host.GpuUnavailable is null ? "." : ": " + _host.GpuUnavailable));
+    }
+
+    internal PageScreen Screen => _screen;
+
+    internal bool DrawPending { get; set; }
+
+    internal int PageCreations => _screen.Creations;
+
+    internal bool Throttled => _throttled;
+
+    internal void EnsurePage()
+    {
+        if (Window.Width > 0 && Window.Height > 0)
+        {
+            _screen.Prepare(Window.Width, Window.Height, Window.Scale > 0 ? Window.Scale : 1f, _host.Now);
+        }
+    }
+
+    internal double NextWake(double now) => _screen.NextWake(now);
+
+    internal void Advance(double now)
+    {
+        _screen.Advance(now);
+        if (_screen.TakeChanged())
+        {
+            DrawPending = true;
+        }
+    }
+
+    internal void RaiseClosed() => Closed?.Invoke();
+
+    internal void Handle(in PlatformEvent e)
+    {
+        switch (e.Kind)
+        {
+            case EventKind.WindowCloseRequested:
+                if (CloseRequested is { } handler)
+                {
+                    handler();
+                }
+                else
+                {
+                    Close();
+                }
+
+                break;
+            case EventKind.WindowResized:
+                _swapchain?.Resize((uint)Math.Max(1, e.Width), (uint)Math.Max(1, e.Height));
+                EnsurePage();
+                DrawPending = true;
+                break;
+            case EventKind.WindowScaleChanged:
+            case EventKind.SurfaceCreated:
+                EnsurePage();
+                DrawPending = true;
+                break;
+            case EventKind.SurfaceLost:
+                DropSwapchain();
+                break;
+            case EventKind.PointerMoved:
+                _screen.Pointer(PointerAction.Move, e.X, e.Y, 0);
+                break;
+            case EventKind.PointerButtonDown:
+                _screen.Pointer(PointerAction.Down, e.X, e.Y, DomButton(e.Button));
+                break;
+            case EventKind.PointerButtonUp:
+                _screen.Pointer(PointerAction.Up, e.X, e.Y, DomButton(e.Button));
+                break;
+            case EventKind.PointerWheel:
+                // Wheel steps are lines; the page scrolls by CSS pixels, and DOM wheel deltas grow downwards.
+                _screen.Wheel(e.X, e.Y, -e.DeltaX * 48f, -e.DeltaY * 48f);
+                break;
+            case EventKind.KeyDown or EventKind.KeyUp:
+                KeyEvent(e);
+                break;
+            case EventKind.TextInput when !string.IsNullOrEmpty(e.Text):
+                _screen.Text(e.Text);
+                break;
+            case EventKind.TextComposition:
+                _screen.Compose(e.Text ?? "", e.CursorStart, e.CursorEnd);
+                break;
+        }
+
+        if (_screen.TakeChanged())
+        {
+            DrawPending = true;
+        }
+    }
+
+    /// <summary>Feeds a key to the page.</summary>
+    internal void KeyEvent(in PlatformEvent e)
+    {
+        var shift = (e.Modifiers & OnePlatform.KeyModifiers.Shift) != 0;
+        var modifiers = DomModifiers.None;
+        if (shift)
+        {
+            modifiers |= DomModifiers.Shift;
+        }
+
+        if ((e.Modifiers & OnePlatform.KeyModifiers.Control) != 0)
+        {
+            modifiers |= DomModifiers.Control;
+        }
+
+        if ((e.Modifiers & OnePlatform.KeyModifiers.Alt) != 0)
+        {
+            modifiers |= DomModifiers.Alt;
+        }
+
+        if ((e.Modifiers & OnePlatform.KeyModifiers.Meta) != 0)
+        {
+            modifiers |= DomModifiers.Meta;
+        }
+
+        _screen.Key(KeyNames.ToDomKey(e.Key, shift), null, e.Kind == EventKind.KeyDown, modifiers);
+    }
+
+    // Draws the page to the window, and hands the presented pixels to grab when asked.
+    internal void Present(Action<CapturedFrame>? grab)
+    {
+        var device = _host.Device;
+        if (device is null || Window.IsClosed || Window.NativeHandle.Kind == NativeWindowKind.None || Window.IsMinimized)
+        {
+            // Nothing to show it on: the change stays recorded as drawn, since the next window or capture draws the page afresh.
+            DrawPending = false;
+            return;
+        }
+
+        var swapchain = EnsureSwapchain(device);
+        if (grab is null && Window.PresentWouldBlock(strict: true))
+        {
+            _throttled = true;
+            DrawPending = true;
+            return;
+        }
+
+        _throttled = false;
+        try
+        {
+            swapchain.AcquireTimeout = TimeSpan.FromMilliseconds(100);
+            if (swapchain.TryAcquire(out var backbuffer) != AcquireStatus.Ready)
+            {
+                DrawPending = true;
+                _throttled = true;
+                return;
+            }
+
+            Window.OnPresenting();
+            var drawer = _host.Drawer;
+            drawer.Draw(_screen, backbuffer, _screen.Size.Scale);
+            if (grab is not null)
+            {
+                grab(new CapturedFrame((int)backbuffer.Width, (int)backbuffer.Height, drawer.Read(backbuffer), "window: " + device.Adapter.Name));
+            }
+
+            swapchain.Present();
+            PresentedFrames++;
+            DrawPending = false;
+            SyncTextInput();
+        }
+        catch (GpuSurfaceLostException)
+        {
+            // The system took the surface before its event reached us; the event follows and a new surface gets a new swapchain.
+            DropSwapchain();
+        }
+    }
+
+    internal void ReleaseGpu() => DropSwapchain(redraw: false);
+
+    private static int DomButton(MouseButton b) => b switch
+    {
+        MouseButton.Left => 0,
+        MouseButton.Middle => 1,
+        MouseButton.Right => 2,
+        _ => 3,
+    };
+
+    private void DropSwapchain(bool redraw = true)
+    {
+        _swapchain?.Dispose();
+        _swapchain = null;
+        if (redraw)
+        {
+            DrawPending = true;
+        }
+    }
+
+    private GpuSwapchain EnsureSwapchain(GpuDevice device)
+    {
+        if (_swapchain is not null)
+        {
+            return _swapchain;
+        }
+
+        var h = Window.NativeHandle;
+        var source = h.Kind switch
+        {
+            NativeWindowKind.X11 => SurfaceSource.X11(h.Display, h.Window),
+            NativeWindowKind.Wayland => SurfaceSource.Wayland(h.Display, h.Window),
+            NativeWindowKind.Browser => SurfaceSource.Canvas("oneapp-canvas"),
+            NativeWindowKind.Cocoa or NativeWindowKind.MetalLayer => SurfaceSource.MetalLayer(h.Window),
+            NativeWindowKind.Android => SurfaceSource.Android(h.Window),
+            _ => SurfaceSource.Win32(h.Display, h.Window),
+        };
+
+        // Wayland's own vsync (FIFO) waits inside the present for a frame callback that a covered or minimized window never gets, which
+        // would park the loop. Presenting without waiting, and pacing by the window's frame callbacks instead, never blocks.
+        var mode = h.Kind == NativeWindowKind.Wayland ? PresentMode.LowLatency : PresentMode.Vsync;
+        return _swapchain = device.CreateSwapchain(source, new SwapchainDesc((uint)Window.Width, (uint)Window.Height) { Srgb = true, PresentMode = mode });
+    }
+
+    // Tells the window system whether a text field has focus and where its caret is, so input methods can place their popup.
+    private void SyncTextInput()
+    {
+        var area = _screen.TextCaretArea();
+        var wanted = area is not null;
+        var rect = area ?? default;
+        if (wanted == _textInputWanted && rect == _textInputArea)
+        {
+            return;
+        }
+
+        _textInputWanted = wanted;
+        _textInputArea = rect;
+        Window.SetTextInput(wanted, rect.X, rect.Y, rect.W, rect.H);
+    }
+}

@@ -6,6 +6,7 @@
   </Folder>
   <Folder Name="/samples/">
     <Project Path="samples/Hello/Hello.csproj" />
+    <Project Path="samples/ShellDemo/ShellDemo.csproj" />
     <Project Path="samples/Todo.Browser/Todo.Browser.csproj" />
   </Folder>
   <Folder Name="/tools/">

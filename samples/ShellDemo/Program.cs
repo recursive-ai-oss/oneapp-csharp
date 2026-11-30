@@ -1,0 +1,41 @@
+using OneApp;
+using OnePlatform;
+using OnePlatform.DBus;
+using OnePlatform.Shell;
+
+// A window with the things a desktop app does around its page: a dialog, a keep-on-top overlay, a context menu, a tray icon, a
+// notification, a file dialog, a global hotkey. One copy runs per login session; starting it again tells the first.
+//
+//   ShellDemo        run the app
+//   ShellDemo --self-check   headless: open the windows and the menu without a display, exit non-zero on a wrong answer
+var demo = new Demo();
+
+AppOptions Options(bool headless) => new(Demo.MainHtml)
+{
+    Title = "Shell Demo",
+    AppId = Demo.AppId,
+    Width = 560,
+    Height = 520,
+    MinWidth = 420,
+    MinHeight = 320,
+    SingleInstance = !headless,
+    Backend = headless ? PlatformBackendKind.Headless : PlatformBackendKind.Auto,
+    UseGpu = !headless,
+    Setup = demo.Wire,
+};
+
+if (args.Contains("--self-check"))
+{
+    return demo.SelfCheck(Options(headless: true));
+}
+
+using var host = AppHost.CreateOrActivate(Options(headless: false), args);
+if (host is null)
+{
+    Console.WriteLine("Another instance is running; it was told.");
+    return 0;
+}
+
+demo.Start(host);
+host.Run();
+return 0;

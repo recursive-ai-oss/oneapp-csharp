@@ -1,0 +1,64 @@
+using OnePlatform;
+using OneRender.Interaction;
+
+namespace OneApp;
+
+/// <summary>What <see cref="AppHost.OpenWindow"/> opens: a window of the app with its own page.</summary>
+/// <remarks>
+/// With neither <see cref="Parent"/> nor <see cref="Overlay"/> set the window is an ordinary main window. With a parent it is a dialog the
+/// window system keeps above that window. With <see cref="Overlay"/> it is a keep-on-top window without a frame (a layer-shell surface on
+/// Wayland).
+/// </remarks>
+public sealed class AppWindowOptions
+{
+    /// <summary>Creates options for a page.</summary>
+    /// <param name="html">The document: HTML with inline <c>&lt;style&gt;</c> and style attributes.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="html"/> is null.</exception>
+    public AppWindowOptions(string html)
+    {
+        ArgumentNullException.ThrowIfNull(html);
+        Html = html;
+    }
+
+    /// <summary>The document to show.</summary>
+    public string Html { get; }
+
+    /// <summary>The window's title. Default is the app's title.</summary>
+    public string? Title { get; init; }
+
+    /// <summary>Initial width in pixels. Default 480.</summary>
+    public int Width { get; init; } = 480;
+
+    /// <summary>Initial height in pixels. Default 320.</summary>
+    public int Height { get; init; } = 320;
+
+    /// <summary>Smallest width in pixels the user can resize to; 0 for no limit.</summary>
+    public int MinWidth { get; init; }
+
+    /// <summary>Smallest height in pixels the user can resize to; 0 for no limit.</summary>
+    public int MinHeight { get; init; }
+
+    /// <summary>Largest width in pixels the user can resize to; 0 for no limit.</summary>
+    public int MaxWidth { get; init; }
+
+    /// <summary>Largest height in pixels the user can resize to; 0 for no limit.</summary>
+    public int MaxHeight { get; init; }
+
+    /// <summary>Whether the user can resize the window. Default true.</summary>
+    public bool Resizable { get; init; } = true;
+
+    /// <summary>Who draws the frame. Default: the window system where it can, otherwise the platform layer.</summary>
+    public DecorationPreference Decorations { get; init; } = DecorationPreference.Auto;
+
+    /// <summary>Makes the window a dialog of this window. It must belong to the same host and be open.</summary>
+    public AppWindow? Parent { get; init; }
+
+    /// <summary>Makes the window a keep-on-top overlay. Throws <see cref="OverlayUnavailableException"/> from <see cref="AppHost.OpenWindow"/> when the window system has none, unless <see cref="OverlayOptions.FallbackToToplevel"/> is set.</summary>
+    public OverlayOptions? Overlay { get; init; }
+
+    /// <summary>Whether closing this window counts toward ending the app. Default: true for ordinary windows, false for dialogs and overlays.</summary>
+    public bool? IsMain { get; init; }
+
+    /// <summary>Runs on the UI thread every time this window's page is made (see <see cref="AppOptions.Setup"/>).</summary>
+    public Action<InteractivePage>? Setup { get; init; }
+}

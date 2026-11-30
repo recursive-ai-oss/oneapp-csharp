@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>ShellDemo</RootNamespace>
+    <AssemblyName>shelldemo</AssemblyName>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <PublishAot>true</PublishAot>
+    <IsAotCompatible>true</IsAotCompatible>
+    <TrimmerSingleWarn>false</TrimmerSingleWarn>
+    <IsPackable>false</IsPackable>
+    <!-- What `oneapp install` writes into the desktop entry. -->
+    <OneAppId>org.recursiveai.ShellDemo</OneAppId>
+    <OneAppName>Shell Demo</OneAppName>
+    <OneAppComment>Windows, menus, tray, notifications and dialogs of a OneApp app</OneAppComment>
+    <OneAppCategories>Utility;</OneAppCategories>
+    <OneAppIcon>../../assets/icon.png</OneAppIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/OneApp/OneApp.csproj" />
+  </ItemGroup>
+
+</Project>

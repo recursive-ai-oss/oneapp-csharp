@@ -12,6 +12,9 @@ internal static class Program
         oneapp: launch a OneApp app with its development listener and drive it. Output is JSON.
 
           oneapp run <project|dir> [--headless] [--detach] [--tcp] [--timeout SECONDS] [-- app args]
+          oneapp install <project|dir> [--configuration Release|Debug] [--rid RID] [--no-aot]
+                                           publish the app and install it for the current user (desktop entry, icon, files)
+          oneapp uninstall <app id|project|dir>
           oneapp apps                      running apps and where they listen
           oneapp tools                     the verbs the app offers
           oneapp call <verb> [json]        any verb, with its arguments as a JSON object
@@ -44,6 +47,8 @@ internal static class Program
             return command switch
             {
                 "run" => await Launcher.RunAsync(args).ConfigureAwait(false),
+                "install" => await Installer.InstallAsync(args).ConfigureAwait(false),
+                "uninstall" => await Installer.UninstallAsync(args).ConfigureAwait(false),
                 "apps" => Apps(),
                 "mcp" => await Bridge(args).ConfigureAwait(false),
                 _ => await Drive(command, args).ConfigureAwait(false),
