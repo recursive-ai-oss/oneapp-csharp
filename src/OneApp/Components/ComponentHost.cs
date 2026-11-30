@@ -17,7 +17,8 @@ namespace OneApp.Components;
 /// Events: one capturing listener per event type on the page's window sees every event, finds the nodes on its path that have a
 /// component listener and delivers the event to each in turn, so <c>StopPropagation</c> and <c>PreventDefault</c> in a handler act on
 /// the page's event as they do in a browser. The changes those handlers make are committed once the page has finished its input
-/// (<see cref="Settle"/>), not while it is still dispatching, because laying the page out then can fire hover events on the event in flight. An event that the page raises while a commit is being applied (focus moving because
+/// (<see cref="Settle"/>). A handler that needs one laid out sooner calls <c>Context.Commit()</c> and then queries, which the engine allows from
+/// inside a handler. Committing every handler's changes during the dispatch instead left a kit dialog unopened by a real click, so that stays. An event that the page raises while a commit is being applied (focus moving because
 /// an element was removed) waits and is delivered when the commit is done, because the component model is not re-entered.
 /// </para>
 /// <para>
@@ -173,11 +174,7 @@ internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries
                     var m = _focus.Dequeue();
                     if (!m.IsStale && _screen is not null && _page is not null)
                     {
-                        var n = _page.NodeOf(m);
-                        if (!n.IsNull)
-                        {
-                            _screen.FocusNode(n);
-                        }
+                        _screen.FocusNode(m);
                     }
                 }
                 else if (_holding)
@@ -503,7 +500,7 @@ internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries
         }
 
         // The handlers run now, so StopPropagation and PreventDefault reach the page's event, but their changes are committed when the page has
-        // finished dispatching (Settle): showing them means laying the page out, which can fire pointer events on the event being dispatched.
+        // finished dispatching (Settle), unless a handler commits and queries sooner.
         if (!_holding)
         {
             _holding = true;

@@ -284,4 +284,28 @@ public sealed class ComponentWindowTests
         var ex = Assert.Throws<ChangeSetException>(() => ctx.SetAttribute(9999, "id", "x"));
         Assert.Contains("9999", ex.Message);
     }
+
+    [Fact]
+    public void AnInlineIconTakesItsColourFromTheComponentsStylesheet()
+    {
+        // The stylesheet sets `color` on the svg and the icon strokes with currentColor, so hover and theme changes recolour it.
+        using var host = Open(new IconProbe(), 100, 60);
+        host.Step(0);
+        var frame = host.CaptureRasterized();
+        int red = 0, dark = 0;
+        for (var i = 0; i < frame.Rgba.Length; i += 4)
+        {
+            if (frame.Rgba[i] > 150 && frame.Rgba[i + 1] < 60 && frame.Rgba[i + 2] < 60)
+            {
+                red++;
+            }
+            else if (frame.Rgba[i] < 60 && frame.Rgba[i + 1] < 60 && frame.Rgba[i + 2] < 60)
+            {
+                dark++;
+            }
+        }
+
+        Assert.True(red > 40, $"the icon should be drawn in the stylesheet's red (red {red}, dark {dark})");
+        Assert.Equal(0, dark);
+    }
 }

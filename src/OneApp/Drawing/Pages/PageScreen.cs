@@ -6,6 +6,7 @@ using OneRender.Painting;
 using OneRender.Text;
 using OneRender.Tree;
 using RecursiveAI.OneHtml;
+using RecursiveAI.OneHtml.Mutation;
 
 namespace OneApp.Rendering;
 
@@ -467,6 +468,18 @@ internal sealed class PageScreen
 
         Apply(p.Focus(element, FocusReason.Script));
         return p.FocusedElement == element;
+    }
+
+    /// <summary>Focuses a node of the mutable document by identity, so no snapshot node is needed.</summary>
+    internal bool FocusNode(MutableNode element)
+    {
+        if (Interactive is not { } p)
+        {
+            return false;
+        }
+
+        Apply(p.Focus(element, FocusReason.Script));
+        return p.FocusedMutableNode == element;
     }
 
     /// <summary>Selects all the text of the focused text field.</summary>

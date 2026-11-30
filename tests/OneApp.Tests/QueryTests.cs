@@ -1,3 +1,4 @@
+using OnePlatform;
 using OneUI.Components;
 
 namespace OneApp.Tests;
@@ -184,4 +185,27 @@ public sealed class QueryTests
     private static int IdOf(Queried q, string name) => q.Ids[name];
 
     private static string NameOf(Queried q, int node) => q.Ids.FirstOrDefault(p => p.Value == node).Key ?? "?";
+
+    [Fact]
+    public void AClickHandlerCanInsertAnElementUnderThePointerAndMeasureIt()
+    {
+        // The overlays of the kit do exactly this: open on a click, then ask where the new box is. The engine used to refuse the query because
+        // the click's event object was still being dispatched when the hover refresh at the query reached for it again.
+        var o = new Opener();
+        using var host = AppHost.Create(new AppOptions(o) { Backend = OnePlatform.PlatformBackendKind.Headless, UseGpu = false, Width = 400, Height = 300 });
+        host.Step(0);
+        var b = host.BoundsOf("open")!.Value;
+        var injector = host.Platform.Injector;
+        var window = host.Window.Id;
+        injector.PointerMove(window, b.X + (b.W / 2), b.Y + (b.H / 2));
+        injector.PointerButton(window, MouseButton.Left, true);
+        injector.PointerButton(window, MouseButton.Left, false);
+        host.Step(0);
+
+        Assert.True(o.Shown);
+        Assert.NotNull(o.Measured);
+        Assert.Equal(240, o.Measured!.Value.Width, 0.5);
+        Assert.Equal(160, o.Measured.Value.Height, 0.5);
+        Assert.NotNull(host.BoundsOf("panel"));
+    }
 }

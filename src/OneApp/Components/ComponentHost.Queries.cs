@@ -67,12 +67,12 @@ internal sealed partial class ComponentHost
     {
         // A focus request from the last commit is applied when the commit is settled; show it as the DOM's synchronous focus() would.
         Settle();
-        if (_page is not { } page || page.FocusedElement.IsNull)
+        if (_page is not { } page || page.FocusedMutableNode is not { IsStale: false } focused)
         {
             return 0;
         }
 
-        return _ids.TryGetValue(page.MutableNodeOf(page.FocusedElement).Key, out var id) ? id : 0;
+        return _ids.TryGetValue(focused.Key, out var id) ? id : 0;
     }
 
     /// <inheritdoc/>

@@ -46,8 +46,8 @@ using var host = AppHost.Create(new AppOptions(root)
 {
     Title = $"OneApp components: {which}",
     AppId = "dev.oneapp.native",
-    Width = which == "gallery" ? 1100 : 520,
-    Height = which == "gallery" ? 800 : which == "edges" ? 420 : 480,
+    Width = which is "gallery" or "overlays" ? 1100 : 520,
+    Height = which is "gallery" or "overlays" ? 800 : which == "edges" ? 420 : 480,
     Backend = headless ? PlatformBackendKind.Headless : PlatformBackendKind.Auto,
     UseGpu = !headless,
 });
