@@ -2,7 +2,15 @@ using static OneApp.VulkanDrivers;
 
 namespace OneApp.Tests;
 
+/// <summary>
+/// Runs alone: the driver variables are process-wide, and any test that makes a GPU device sets them for a moment, so a test that reads them
+/// must not overlap one.
+/// </summary>
+[CollectionDefinition("Vulkan environment", DisableParallelization = true)]
+public sealed class VulkanEnvironmentDefinition;
+
 /// <summary>Which Vulkan driver manifests the loader is given: only the best present GPU's, never a software or other vendor's driver beside it.</summary>
+[Collection("Vulkan environment")]
 public sealed class VulkanDriversTests
 {
     private static Manifest M(string file, string lib) => new("/usr/share/vulkan/icd.d/" + file, lib);
@@ -57,16 +65,23 @@ public sealed class VulkanDriversTests
     [Fact]
     public void ADriverChosenByTheUserIsNotChanged()
     {
-        var before = Environment.GetEnvironmentVariable("ONEGPU_ADAPTER");
-        Environment.SetEnvironmentVariable("ONEGPU_ADAPTER", "llvmpipe");
+        string[] names = ["ONEGPU_ADAPTER", "VK_DRIVER_FILES", "VK_ICD_FILENAMES"];
+        var before = names.Select(Environment.GetEnvironmentVariable).ToArray();
         try
         {
+            Environment.SetEnvironmentVariable("VK_DRIVER_FILES", null);
+            Environment.SetEnvironmentVariable("VK_ICD_FILENAMES", null);
+            Environment.SetEnvironmentVariable("ONEGPU_ADAPTER", "llvmpipe");
             Assert.Equal(7, WithDriversChosen(() => 7));
             Assert.Null(Environment.GetEnvironmentVariable("VK_DRIVER_FILES"));
+            Assert.Null(Environment.GetEnvironmentVariable("VK_ICD_FILENAMES"));
         }
         finally
         {
-            Environment.SetEnvironmentVariable("ONEGPU_ADAPTER", before);
+            for (var i = 0; i < names.Length; i++)
+            {
+                Environment.SetEnvironmentVariable(names[i], before[i]);
+            }
         }
     }
 }
