@@ -370,7 +370,7 @@ public sealed class AppShell : IDisposable
             throw new ShellUnavailableException("Menu bar", "this desktop has no application menu bar; use AppHost.ShowMenu for menus inside the window");
         }
 
-        Mac.SetMenuBar([.. menus.Select(m => new OnePlatform.Shell.MenuBarMenu(m.Title, [.. m.Menu.Items.Select(Native)]))]);
+        Mac.SetMenuBar([.. menus.Select(m => new OnePlatform.Shell.NativeMenu(m.Title, [.. m.Menu.Items.Select(Native)]))]);
     }
 
     internal MacDesktop? MacOrNull => OnMac ? Mac : null;
