@@ -3,7 +3,7 @@ using OnePlatform.Accessibility;
 namespace OneApp.Accessibility;
 
 /// <summary>
-/// Offers an app's windows to the platform's own accessibility service (macOS: NSAccessibility) through <see cref="WindowAccessibility"/>. Each window
+/// Offers an app's windows to the platform's own accessibility service (macOS: NSAccessibility, Windows: UI Automation) through <see cref="WindowAccessibility"/>. Each window
 /// gets a provider that answers from one picture of the app's pages, the same picture the AT-SPI bridge uses. The picture is built when a client first
 /// asks and again only after something changed and a client has asked since; while no client is connected nothing is built and nothing is compared.
 /// Every call is on the host's UI thread.

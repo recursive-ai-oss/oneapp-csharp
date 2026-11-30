@@ -76,9 +76,9 @@ public sealed partial class AppHost : IDisposable
             _drawer = new PageDrawer(_device, options.Fonts);
             _first = OpenWindow(FirstWindow(options));
             AttachHarness(options);
-            if (OperatingSystem.IsMacOS())
+            if (OperatingSystem.IsMacOS() || OperatingSystem.IsWindows())
             {
-                // The system's own accessibility service pulls from each window's provider; nothing is built until a client asks.
+                // The system's own accessibility service (NSAccessibility, UI Automation) pulls from each window's provider; nothing is built until a client asks.
                 _ax = new Accessibility.PlatformAccessibility(this, options.Accessibility, options.DisplayName ?? options.Title);
                 _ax.StatusChanged += s => AccessibilityStatusChanged?.Invoke(s);
                 foreach (var w in _windows)
