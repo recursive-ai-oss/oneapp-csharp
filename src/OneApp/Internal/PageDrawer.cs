@@ -35,6 +35,9 @@ internal sealed class PageDrawer : IDisposable
             Fonts.Add(font);
         }
 
+        // Last, so they only supply characters no family the page names has (key symbols, arrows, scripts the app's packages add).
+        Fonts.AddFallbackFaces();
+
         Glyphs = new GlyphAtlas(Library);
         Art = new ArtAtlas();
         Images = new PageImages(Art);

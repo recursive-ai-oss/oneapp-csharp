@@ -93,6 +93,13 @@ internal sealed class PagePlan
     public int Width;
     public int Height;
     public int Root;
+
+    /// <summary>
+    /// The colour, encoded and premultiplied, the page's first layer starts from: the opaque colour of the surface the page is shown over, or transparent
+    /// when the page is drawn over what is already there. A document sits on an opaque canvas, so a translucent box over nothing (a dialog's dimming sheet
+    /// over a page shorter than the window) blends in the encoded space as it does over the page's own content, and not in linear light at the end.
+    /// </summary>
+    public Vector4 RootClear;
     public GraphTexture[] Handles = new GraphTexture[32];
 
     public GpuBuffer? InstanceBuffer;

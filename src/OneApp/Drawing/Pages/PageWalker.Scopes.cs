@@ -598,6 +598,23 @@ internal sealed partial class PageWalker
         }
 
         EnsureWritten(_cur);
+
+        // The filter works on what has been drawn, and the shader below takes the filtered copy over the whole box. Where the box reaches past the
+        // painted content (a backdrop over a page shorter than the window) the copy was never written, so it would replace the content there with
+        // nothing. Counting the box as drawn makes the filter write all of it.
+        var c0 = Vector2.Transform(new Vector2(rect.X, rect.Y), _ctm);
+        var c1 = Vector2.Transform(new Vector2(rect.X + rect.Width, rect.Y), _ctm);
+        var c2 = Vector2.Transform(new Vector2(rect.X, rect.Y + rect.Height), _ctm);
+        var c3 = Vector2.Transform(new Vector2(rect.X + rect.Width, rect.Y + rect.Height), _ctm);
+        var bx0 = Math.Max((int)MathF.Floor(MathF.Min(MathF.Min(c0.X, c1.X), MathF.Min(c2.X, c3.X))), 0);
+        var by0 = Math.Max((int)MathF.Floor(MathF.Min(MathF.Min(c0.Y, c1.Y), MathF.Min(c2.Y, c3.Y))), 0);
+        var bx1 = Math.Min((int)MathF.Ceiling(MathF.Max(MathF.Max(c0.X, c1.X), MathF.Max(c2.X, c3.X))), _plan.Width);
+        var by1 = Math.Min((int)MathF.Ceiling(MathF.Max(MathF.Max(c0.Y, c1.Y), MathF.Max(c2.Y, c3.Y))), _plan.Height);
+        if (bx1 > bx0 && by1 > by0)
+        {
+            _plan.GrowBounds(_cur, bx0, by0, bx1, by1);
+        }
+
         var filtered = ApplyChain(_cur, it, _scale, _ctm);
         if (filtered == _cur)
         {

@@ -19,6 +19,7 @@ internal sealed class PageImages : IImageSource
     private readonly Dictionary<string, int> _handles = new(StringComparer.Ordinal);
     private readonly List<PageImageEntry> _entries = [];
     private readonly List<string> _addresses = [];
+    private readonly HashSet<string> _failed = new(StringComparer.Ordinal);
 
     /// <summary>Creates an empty set over the game's art atlas.</summary>
     /// <param name="art">The atlas the images are registered in.</param>
@@ -96,6 +97,27 @@ internal sealed class PageImages : IImageSource
     /// <inheritdoc />
     public bool TryGetImage(string address, out ImageInfo image)
     {
+        // A data: URL carries its own bytes: register it the first time a page asks, so <img src="data:..."> and url(data:...) draw without the app
+        // having to know about them. A URL that does not decode (or is not an image) is remembered as failed and not tried again.
+        if (DataUri.IsDataUri(address) && !_handles.ContainsKey(address) && !_failed.Contains(address))
+        {
+            try
+            {
+                if (DataUri.TryDecode(address, out var bytes) && _entries.Count < MaxImages)
+                {
+                    Add(address, bytes);
+                }
+                else
+                {
+                    _failed.Add(address);
+                }
+            }
+            catch (AtlasAssetException)
+            {
+                _failed.Add(address);
+            }
+        }
+
         if (address is not null && _handles.TryGetValue(address, out var h))
         {
             var e = _entries[h - 1];

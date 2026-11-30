@@ -1,4 +1,5 @@
 using OneFont;
+using OneRender.Fonts;
 using OneRender.Layout;
 using OneRender.Style;
 using OneRender.Text;
@@ -28,6 +29,46 @@ internal sealed class PageFonts
 
     /// <summary>The font provider a page is created with.</summary>
     public IFontProvider Provider { get; }
+
+    /// <summary>
+    /// Registers the faces that only supply characters the listed families lack, last so they never win over a family a page names: the opt-in fonts
+    /// packages the app references (Noto scripts, CJK, emoji) and the symbol face of the base fonts package (arrows, stars, key symbols such as the
+    /// command and shift signs). Without them those characters draw as empty boxes.
+    /// </summary>
+    /// <exception cref="TextLimitException">The library is full.</exception>
+    public void AddFallbackFaces()
+    {
+        foreach (var package in OptionalFonts.Packages)
+        {
+            string? lastFile = null;
+            byte[]? bytes = null;
+            foreach (var info in package.Faces)
+            {
+                if (!string.Equals(lastFile, info.FileName, StringComparison.Ordinal))
+                {
+                    bytes = info.ReadAllBytes();
+                    lastFile = info.FileName;
+                }
+
+                AddInfo(bytes!, info);
+            }
+        }
+
+        foreach (var info in DefaultFonts.FallbackFaces)
+        {
+            if (!OptionalFonts.Packages.Any(p => p.Faces.Any(f => f.Family == info.Family && f.Weight == info.Weight && f.Slant == info.Slant)))
+            {
+                AddInfo(info.ReadAllBytes(), info);
+            }
+        }
+    }
+
+    private void AddInfo(byte[] bytes, FontFaceInfo info)
+    {
+        var face = FontFace.Load(bytes, info.FaceIndex);
+        _library.Add(face, info.Family);
+        Catalog.AddFont(face, info.Family, info.Weight, info.Slant == FontSlant.Italic ? FontStyleKind.Italic : FontStyleKind.Normal, info.Stretch);
+    }
 
     /// <summary>Loads a font file and registers its face for pages and for the game's text.</summary>
     /// <param name="fontData">The file's bytes (TrueType or OpenType).</param>

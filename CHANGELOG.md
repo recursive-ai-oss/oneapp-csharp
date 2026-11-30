@@ -5,6 +5,9 @@ All notable changes to this project are documented in this file. The format foll
 ## [Unreleased]
 
 ### Fixed
+- Text: the command, shift and other key symbols, arrows and stars that no text family has draw from the symbol face of the fonts package (and from any opt-in fonts package the app references) instead of as empty boxes.
+- A translucent sheet over part of the window that no page content reaches (a dialog's dimming sheet over a page shorter than the window) is the same grey as over content. The page now starts on an opaque canvas, and a backdrop filter covers its whole box.
+- `<img src>` and `url()` accept `data:` URLs (SVG and raster images) without the app registering them.
 - A pointer move during a press carries the held button, so dragging a scrollbar thumb works (it ended on the first move before).
 
 ### Changed

@@ -132,6 +132,7 @@ internal sealed class PageRenderer : IDisposable
         var plan = RentPlan();
         plan.Reset(frame.Width, frame.Height);
         plan.Root = plan.NewSlot();
+        plan.RootClear = frame.Clear is { W: >= 1f } c0 ? new Vector4(LinearToEncoded(c0.X), LinearToEncoded(c0.Y), LinearToEncoded(c0.Z), 1f) : default;
         for (var i = 0; i < draws.Count; i++)
         {
             _walker.Walk(plan, draws[i].List, draws[i].Images, scopes, frame.Scale, frame.Layer);
@@ -304,6 +305,9 @@ internal sealed class PageRenderer : IDisposable
         return _passes[_passUsed++];
     }
 
+    // The sRGB transfer function, to turn the linear clear colour of the target into the encoded space the page's layers are drawn in.
+    private static float LinearToEncoded(float c) => c <= 0.0031308f ? c * 12.92f : (1.055f * MathF.Pow(c, 1f / 2.4f)) - 0.055f;
+
     private void AddClearOnly(RenderGraph graph, GraphTexture target, Vector4 clear)
     {
         var pass = RentPass();
@@ -410,7 +414,8 @@ internal sealed class PageRenderer : IDisposable
                 }
             }
 
-            builder.ColorTarget(plan.Handles[s.Dst], s.Clear ? LoadOp.Clear : LoadOp.Load, 0, 0, 0, 0);
+            var from = s.Clear && s.Dst == 0 ? plan.RootClear : default;
+            builder.ColorTarget(plan.Handles[s.Dst], s.Clear ? LoadOp.Clear : LoadOp.Load, from.X, from.Y, from.Z, from.W);
         }
 
         public void Execute(PassContext context)

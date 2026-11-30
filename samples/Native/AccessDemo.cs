@@ -5,6 +5,9 @@ namespace OneApp.Kit.Gallery;
 /// <summary>A page that gives a screen reader something of everything: tabs, a menu, a table, a link in a paragraph, a labelled field, an image and a toast.</summary>
 public partial class AccessDemo
 {
+    /// <summary>A small logo as an SVG data URI, so the image has pixels to draw without a file.</summary>
+    public const string Logo = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='48' height='24'><rect width='48' height='24' rx='4' fill='%23c4b5fd'/><circle cx='12' cy='12' r='6' fill='%23ede9fe'/><rect x='23' y='8' width='18' height='8' rx='2' fill='%23ede9fe'/></svg>";
+
     /// <summary>The tab strip's selection.</summary>
     public TabsModel Tab { get; } = new("overview");
 

@@ -77,6 +77,50 @@ public sealed class PageTests
     }
 
     [Fact]
+    public void KeyAndArrowSymbolsComeFromTheSymbolFace()
+    {
+        // The command and shift signs are in none of the text families; the symbol face of the fonts package supplies them.
+        using var host = Headless("<body style='margin:0'><p style='margin:0;font-size:48px;line-height:60px;color:#000'>\u2318\u21e7</p></body>");
+        host.Step(0);
+        var frame = host.CaptureRasterized();
+        var dark = 0;
+        for (var y = 0; y < 60; y++)
+        {
+            for (var x = 0; x < 120; x++)
+            {
+                dark += frame.Rgba[(((y * frame.Width) + x) * 4)] < 128 ? 1 : 0;
+            }
+        }
+
+        Assert.True(dark > 150, $"{dark} dark pixels");
+    }
+
+    [Fact]
+    public void ADimmingSheetOverAnEmptyCanvasBlendsLikeOverTheContent()
+    {
+        // A page shorter than the window with a translucent fixed sheet over all of it: the sheet is the same grey where nothing is painted
+        // under it as where a box is (the canvas is opaque white, and blending is in the page's own space).
+        const string page = "<body style='margin:0'><div style='height:100px;background:#fff'></div>"
+            + "<div style='position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(0,0,0,.1);backdrop-filter:blur(4px)'></div></body>";
+        using var host = AppHost.Create(new AppOptions(page) { Backend = PlatformBackendKind.Headless, Width = 200, Height = 200 });
+        host.Step(0);
+        CapturedFrame frame;
+        try
+        {
+            frame = host.CaptureGpu();
+        }
+        catch (InvalidOperationException e)
+        {
+            Assert.Skip("no GPU device here: " + e.Message);
+            return;
+        }
+
+        int Red(int y) => frame.Rgba[((y * frame.Width) + 100) * 4];
+        Assert.InRange(Red(50), 226, 232);
+        Assert.InRange(Red(190), 226, 232);
+    }
+
+    [Fact]
     public void ListenerEditsAreDrawnAgain()
     {
         using var host = Headless(SamplePage(), page =>
