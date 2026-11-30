@@ -17,14 +17,14 @@ public sealed class HarnessDirectoryTests
             return;
         }
 
-        Assert.Equal(MacTemp + "oneapp-harness-kurtis", HarnessDirectory.Choose("kurtis", [MacTemp, "/tmp"]));
+        Assert.Equal(MacTemp + "oneapp-harness-someone", HarnessDirectory.Choose("someone", [MacTemp, "/tmp"]));
     }
 
     [Fact]
     public void AShortTempFolderIsUsed()
     {
-        var dir = HarnessDirectory.Choose("kurtis", ["/tmp/x", "/tmp"]);
-        Assert.Equal("/tmp/x/oneapp-harness-kurtis", dir);
+        var dir = HarnessDirectory.Choose("someone", ["/tmp/x", "/tmp"]);
+        Assert.Equal("/tmp/x/oneapp-harness-someone", dir);
     }
 
     [Fact]
