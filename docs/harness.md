@@ -71,6 +71,9 @@ Input goes through `OnePlatform`'s input injector into the window's own event qu
 | `resize` | `width`, `height`, `id?` | Resizes the window and runs the app until it has. The page is made again at the new size (see below). |
 | `close_window` | `id?` | Closes a window as its close button does |
 | `quit` | | Asks the app to quit; the reply is sent first |
+| `menu_bar` | `path?` (titles joined by ` > `) | macOS. No `path`: every menu and item as JSON (`title`, `enabled`, `key`, `checked`, `items`), and `tray` (`visible`, window `frame`, `items`) when the app has a tray item. With `path` (`Shell Demo > Quit Shell Demo`, `tray > Open dialog`): chooses that item as a click would. An item that quits the app ends the connection before it replies (the CLI prints `{"closed":true}`) |
+| `native_dialog` | `action` (`status`, `cancel`, `accept`) | macOS. Whether a native file dialog is open, and presses its Cancel or Open/Save button |
+| `press_hotkey` | `id` | macOS. Sends the system's own "hotkey pressed" event for a hotkey the app bound, so the registration and handler run without a keyboard |
 
 There is room for a `component` verb (component state, once the component model lands): add it to `Verbs.All`.
 

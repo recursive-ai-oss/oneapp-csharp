@@ -28,7 +28,7 @@ Closing a window leaves the others open. The app ends when its last *main* windo
 - The callback runs on the UI thread *after* the menu has closed, so it can open a dialog or another menu. Only one menu is open at a time.
 - A grabbing popup needs a recent click or key press in the parent window, so call `ShowMenu` from an input handler.
 
-Linux has no global menu bar, so an app menu is part of the page: each title in the page's own menu strip calls `ShowMenu` at its bottom-left corner. On macOS the same `Menu` and `MenuItem` types will also be able to fill the system menu bar; only the host differs, not the item model.
+Linux has no global menu bar, so an app menu is part of the page: each title in the page's own menu strip calls `ShowMenu` at its bottom-left corner. On macOS the same `Menu` and `MenuItem` types fill the system menu bar (see *macOS* below); only the host differs, not the item model.
 
 ## Desktop services: `host.Shell`
 
@@ -42,7 +42,35 @@ Each call returns a task that completes on the UI thread. A service the session 
 | `BindHotkeysAsync(Hotkey[])` | `org.freedesktop.portal.GlobalShortcuts` | the desktop may ask the user to confirm the keys |
 | `TakeScreenshotAsync()` | `org.freedesktop.portal.Screenshot` | local path of the image |
 
+`ShowTrayAsync` returns the tray item as an `IDisposable` (also `Shell.TrayHandle`); on Linux it is the `TrayIcon`, also in `Shell.Tray`. A service the system will not give the app as it is (a permission, an unsigned bundle) throws `ShellUnavailableException` through the task, with `Service` and `Requirement` saying what to do. On macOS see the section below.
+
 The session bus connection is made on first use. Its signals and replies reach the UI thread through `DBusConnection.Dispatcher`, which the host points at `Post`. The host also tells the portal the app's id (`org.freedesktop.host.portal.Registry`), because a program that no sandbox names is anonymous to the portals, and the portals refuse requests that need an id.
+
+## macOS
+
+The same `AppHost` runs on Apple silicon macOS: pages draw through OneGpu's Metal backend into Cocoa windows, and `OpenWindow`, overlays and `ShowMenu` use OnePlatform's Cocoa windows (see its desktop-windows notes). The desktop services map to AppKit and friends, written against Apple's documentation, and run on the main thread, which is the UI thread.
+
+| You call | macOS API | Notes |
+|---|---|---|
+| `Shell.SetMenuBar([new MenuBarMenu("File", menu), ...])` | `NSMenu` set on `NSApp.mainMenu`, after the application menu | `Shortcut` strings use Command for `Ctrl`, Option for `Alt`, Control for `MacCtrl`; an item without a callback is greyed out. `AppShell.HasMenuBar` tells where it exists; elsewhere it throws `ShellUnavailableException` |
+| (nothing) | the application menu: Hide, Full Screen, Quit | made by the platform layer and named with `CFBundleName` (`Quit Shell Demo`); Quit raises the quit request, so `ExitPolicy` and `CloseRequested` apply |
+| `ShowTrayAsync(title, icon, items)` | `NSStatusItem` with an `NSMenu` | `icon` is an image file path, an `NSImage` name, or else the app's own icon, drawn 18 points high; with no image the title is shown |
+| `OpenFilesAsync`, `OpenFolderAsync`, `SaveFileAsync` | `NSOpenPanel`, `NSSavePanel` (not modal, so the loop keeps running) | filters must be `*.ext` patterns (`ArgumentException` otherwise); `Parent` is ignored: the panel is its own window |
+| `NotifyAsync` | `UNUserNotificationCenter` | needs an app bundle (see below). The first call makes the system ask the user for permission and the task completes when they answer; a refusal, or a program that is not a bundle, throws `ShellUnavailableException`. Buttons are notification actions; a notification shows even while the app is in front |
+| `BindHotkeysAsync` | Carbon `RegisterEventHotKey` | needs no privacy permission. macOS has no shortcut chooser, so each `Hotkey` needs a `PreferredTrigger` (`CTRL+ALT+d`: `CTRL` is Control, `ALT` Option, `META`/`CMD`/`LOGO` Command); a key another app holds throws `ShellUnavailableException` |
+| `TakeScreenshotAsync` | none | throws `ShellUnavailableException`: capturing the screen needs the user's Screen Recording permission, which an app cannot grant itself |
+| `AppHost.CreateOrActivate` | a Unix socket in a private per-user folder | the first launch listens; a later launch (from a terminal, say) hands over its arguments and exits. The first copy raises `host.LaunchedAgain`, after bringing its main window forward (`Window.Activate`: `activateIgnoringOtherApps`, un-minimize). A launch through LaunchServices (`open`, Finder, the Dock) never starts a second copy: the system activates the running one |
+
+`host.LaunchedAgain` (the second launch's arguments) is raised on every desktop; `host.Activated` carries the same launch with the D-Bus activation details on Linux only.
+
+### App bundles and disk images: `oneapp install` on macOS
+
+```
+oneapp install <project|dir> [--prefix ~/Applications] [--configuration Release] [--rid osx-arm64] [--no-aot] [--dmg] [--dmg-out FILE]
+oneapp uninstall <app id|project|dir> [--prefix DIR]
+```
+
+`install` publishes the app (NativeAOT when the project sets `PublishAot`) and builds `<prefix>/<OneAppName>.app`: `Contents/Info.plist` (bundle identifier `OneAppId`, `OneAppName`, `OneAppVersion` default `1.0`, high-resolution capable), `Contents/Resources/AppIcon.icns` (the `OneAppIcon` PNG scaled to every icon-set size with `sips` and `iconutil`; use a 1024-pixel square source) and the published program in `Contents/MacOS`. The default prefix is `~/Applications`, never `/Applications`. The bundle is sealed with an ad-hoc signature (`codesign --sign -`, no identity), which Apple silicon requires and which ties the bundle identifier to the program, so notification permission is kept per app. `--dmg` also builds `<prefix>/<name>.dmg` (or `--dmg-out`) with `hdiutil`: the bundle and a link to `/Applications`, compressed. Signing with a developer identity and notarization are done on the result by whoever owns the account; the image is not signed. A Debug install keeps the development harness (Release builds contain no listener); a LaunchServices launch passes it with `open --env ONEAPP_HARNESS=unix:PATH --env ONEAPP_HARNESS_INFO=FILE <bundle>`.
 
 ## One copy per session
 
@@ -73,4 +101,4 @@ The app names itself in its project file:
 | `D/applications/<id>.desktop` | Desktop Entry: `Name`, `Comment`, `Exec` (absolute, quoted per the spec, with `%U`), `Icon=<id>`, `Terminal=false`, `StartupWMClass=<id>`, `Categories` |
 | `D/icons/hicolor/<W>x<H>/apps/<id>.png` or `scalable/apps/<id>.svg` | the icon, sized from the PNG header |
 
-The app's `AppOptions.AppId` should equal `OneAppId`: the compositor ties a window to its entry by that name. `DBusActivatable` is not written; a second launch runs the binary, which hands over and exits (see above). `uninstall` removes exactly those three things. Linux only for now.
+The app's `AppOptions.AppId` should equal `OneAppId`: the compositor ties a window to its entry by that name. `DBusActivatable` is not written; a second launch runs the binary, which hands over and exits (see above). `uninstall` removes exactly those three things. See *App bundles and disk images* above for macOS; Windows is not done yet.

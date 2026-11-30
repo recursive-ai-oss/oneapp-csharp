@@ -5,12 +5,17 @@ All notable changes to this project are documented in this file. The format foll
 ## [Unreleased]
 
 ### Changed
+- `AppShell.ShowTrayAsync` returns `IDisposable` (the `TrayIcon` on Linux, also in `Tray`); `Shell.TrayHandle` holds it on every desktop.
 - `OneApp.Browser` speaks OneUI change-set protocol 2: inline SVG elements (`CreateElementNS`) and focus from code (`Focus`, applied after the commit; the events it raises are delivered after the commit has applied). Protocol 1 commits still apply; versions above 2 are refused.
 - The app loop blocks in the operating system and is woken by `PlatformApp.Wake` from `AppHost.Post`, bus replies and harness requests; the 50 ms poll and the harness listener's 100 ms accept poll are gone.
 
 ### Added
 - `RecursiveAI.OneApp.Kit`: shadcn/ui-style kit (button, input, textarea, label, checkbox, switch, card, badge, separator, avatar, tabs), light and dark tokens, `samples/KitGallery`.
 - Linux accessibility: the app's windows are exported as AT-SPI2 objects on the accessibility bus (application, frames, the page's accessibility tree with roles, names, states, `Component`, `Action`, `Text`, `EditableText`, `Value`, `Cache`) and the events screen readers need (focus, state, name, children, text, caret, windows) are announced. `AppOptions.Accessibility` (`AccessibilityMode` `Auto`, `On`, `Off`), `AppHost.AccessibilityStatus` and `AccessibilityStatusChanged` (`AccessibilityStatus`, `AccessibilityState`, `AccessibilityReason`); the harness `status` verb reports it. See `docs/accessibility.md`.
+- macOS (Apple silicon): `AppHost` renders through Metal into Cocoa windows; `AppShell` maps to AppKit: `SetMenuBar` (`MenuBarMenu`, `AppShell.HasMenuBar`), `NSStatusItem` tray, `NSOpenPanel`/`NSSavePanel`, `UNUserNotificationCenter` notifications, Carbon global hotkeys, single instance over a private Unix socket. A service macOS will not give the app throws `ShellUnavailableException`. See `docs/shell.md`.
+- `AppHost.LaunchedAgain`: a second launch's arguments, on every desktop.
+- `oneapp install` on macOS builds an app bundle (`Info.plist`, `.icns`, ad-hoc sealed) in `--prefix` and, with `--dmg`, a disk image with `hdiutil`.
+- Harness verbs `menu_bar`, `native_dialog` and `press_hotkey` (macOS).
 - A second launch of a single-instance app brings the running instance's main window to the front (`Window.Activate` with the forwarded activation token) before `AppHost.Activated`; `AppHost.ActivationFailed` and `LastActivationFailure` report why it could not; `AppOptions.ActivateOnSecondLaunch` opts out.
 - Harness verbs that act on a page take an optional `window` (an id, `main` or `focused`), so dialogs and menu popups can be queried, driven and captured; the CLI takes `--window`. `windows` reports each window's `role` and `parent`.
 - Desktop shell: `AppHost.OpenWindow` (dialogs, overlays, several windows), `AppWindow`, `ShowMenu` with `Menu`/`MenuItem`, `AppHost.Shell` (notifications, file dialogs, tray, global hotkeys, screenshots), `AppHost.CreateOrActivate` for one copy per session, `ExitPolicy`. See `docs/shell.md`.

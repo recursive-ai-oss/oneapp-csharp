@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using OneApp.Rendering;
 using OnePlatform;
+using OneApp.Internal;
 using OnePlatform.DBus;
 using OnePlatform.Shell;
 using RecursiveAI.OneGpu;
@@ -33,6 +34,7 @@ public sealed partial class AppHost : IDisposable
     private readonly Dictionary<int, AppWindow> _byId = [];
     private readonly SingleInstance? _single;
     private Accessibility.AtspiBridge? _a11y;
+    private Action? _releaseLocal;
     private GpuDevice? _device;
     private DBusConnection? _bus;
     private AppShell? _shell;
@@ -130,6 +132,11 @@ public sealed partial class AppHost : IDisposable
             return new AppHost(options, null, null);
         }
 
+        if (OperatingSystem.IsMacOS())
+        {
+            return CreateOrActivateLocal(options, arguments);
+        }
+
         // The activation handler runs on the UI thread through the connection's dispatcher, which needs the host that does not exist yet:
         // the queue below holds work until the host's loop runs it.
         var pending = new ConcurrentQueue<Action>();
@@ -178,6 +185,48 @@ public sealed partial class AppHost : IDisposable
         return host;
     }
 
+    // Without a session bus (macOS) the running copy listens on a private Unix socket; a later launch's arguments arrive there.
+    [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
+    private static AppHost? CreateOrActivateLocal(AppOptions options, IReadOnlyList<string> arguments)
+    {
+        var pending = new ConcurrentQueue<IReadOnlyList<string>>();
+        AppHost? host = null;
+        var local = LocalSingleInstance.Acquire(options.AppId, arguments, a =>
+        {
+            if (host is { } h)
+            {
+                h.Post(() => h.HandleSecondLaunch(a, null));
+            }
+            else
+            {
+                pending.Enqueue(a);
+            }
+        });
+        if (!local.IsPrimary)
+        {
+            local.Dispose();
+            return null;
+        }
+
+        try
+        {
+            host = new AppHost(options, null, null) { _releaseLocal = local.Dispose };
+        }
+        catch
+        {
+            local.Dispose();
+            throw;
+        }
+
+        while (pending.TryDequeue(out var a))
+        {
+            var args = a;
+            host.Post(() => host.HandleSecondLaunch(args, null));
+        }
+
+        return host;
+    }
+
     /// <summary>The platform connection: the injector for synthetic input and the clipboard.</summary>
     public PlatformApp Platform => _app;
 
@@ -211,6 +260,13 @@ public sealed partial class AppHost : IDisposable
     /// decides what else to do with the launch's arguments: open a file, show another window, post a notification.
     /// </summary>
     public event Action<ActivationRequest>? Activated;
+
+    /// <summary>
+    /// Raised on the UI thread, after the host has tried to bring the main window to the front (see <see cref="AppOptions.ActivateOnSecondLaunch"/>),
+    /// when a second launch of a single-instance app handed over to this one, on every desktop. The arguments are that launch's command line.
+    /// <see cref="Activated"/> carries the same launch on Linux, with the activation details the session bus delivers.
+    /// </summary>
+    public event Action<IReadOnlyList<string>>? LaunchedAgain;
 
     /// <summary>
     /// Raised on the UI thread, just before <see cref="Activated"/>, when the window system could not bring the main window forward for a
@@ -426,6 +482,7 @@ public sealed partial class AppHost : IDisposable
         _a11y?.Dispose();
         _shell?.Dispose();
         _single?.Dispose();
+        _releaseLocal?.Invoke();
         _bus?.Dispose();
         _bus = null;
         foreach (var w in _windows.ToArray())
@@ -532,6 +589,11 @@ public sealed partial class AppHost : IDisposable
     // the token the launcher gave that launch (without one, window systems may refuse and only flag the window).
     private void HandleActivation(ActivationRequest request)
     {
+        HandleSecondLaunch(request.Arguments, request);
+    }
+
+    private void HandleSecondLaunch(IReadOnlyList<string> arguments, ActivationRequest? request)
+    {
         LastActivationFailure = null;
         if (_options.ActivateOnSecondLaunch && !_disposed)
         {
@@ -540,7 +602,7 @@ public sealed partial class AppHost : IDisposable
             {
                 try
                 {
-                    window.Window.Activate(request.ActivationToken);
+                    window.Window.Activate(request?.ActivationToken);
                 }
                 catch (PlatformException ex)
                 {
@@ -550,7 +612,12 @@ public sealed partial class AppHost : IDisposable
             }
         }
 
-        Activated?.Invoke(request);
+        if (request is not null)
+        {
+            Activated?.Invoke(request);
+        }
+
+        LaunchedAgain?.Invoke(arguments);
     }
 
     private AppWindow Register(Window window, string html, Action<OneRender.Interaction.InteractivePage>? setup, bool isMain, AppWindow? parent)

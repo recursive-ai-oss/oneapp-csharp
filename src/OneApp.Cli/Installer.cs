@@ -19,10 +19,15 @@ internal static class Installer
 {
     private static readonly System.Buffers.SearchValues<char> Reserved = System.Buffers.SearchValues.Create(" \t\n\"'\\><~|&;$*?#()`");
 
-    private static readonly string[] Properties = ["OneAppId", "OneAppName", "OneAppComment", "OneAppCategories", "OneAppIcon", "AssemblyName", "PublishAot"];
+    private static readonly string[] Properties = ["OneAppId", "OneAppName", "OneAppComment", "OneAppCategories", "OneAppIcon", "OneAppVersion", "AssemblyName", "PublishAot"];
 
     public static async Task<int> InstallAsync(CliArgs args)
     {
+        if (OperatingSystem.IsMacOS())
+        {
+            return await MacInstaller.InstallAsync(args).ConfigureAwait(false);
+        }
+
         EnsureLinux();
         var project = FindProject(args.Word(1, "project file or folder"));
         var projectDir = Path.GetDirectoryName(project)!;
@@ -92,6 +97,11 @@ internal static class Installer
 
     public static async Task<int> UninstallAsync(CliArgs args)
     {
+        if (OperatingSystem.IsMacOS())
+        {
+            return await MacInstaller.UninstallAsync(args).ConfigureAwait(false);
+        }
+
         EnsureLinux();
         var target = args.Word(1, "app id, project file or folder");
         var appId = target;
@@ -241,7 +251,7 @@ internal static class Installer
         return w is > 0 and < 8192 && h is > 0 and < 8192 ? ((int)w, (int)h) : null;
     }
 
-    private static string RequireAppId(Dictionary<string, string> p, string project)
+    internal static string RequireAppId(Dictionary<string, string> p, string project)
     {
         var id = p.GetValueOrDefault("OneAppId");
         if (string.IsNullOrEmpty(id))
@@ -270,7 +280,7 @@ internal static class Installer
         }
     }
 
-    private static string FindProject(string target)
+    internal static string FindProject(string target)
     {
         if (File.Exists(target))
         {
@@ -288,7 +298,7 @@ internal static class Installer
         throw new CliException("usage", $"'{target}' is not a project file or a folder.", 2);
     }
 
-    private static async Task<Dictionary<string, string>> ReadProperties(string project)
+    internal static async Task<Dictionary<string, string>> ReadProperties(string project)
     {
         var start = new ProcessStartInfo("dotnet") { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true };
         foreach (var a in new[] { "msbuild", project, "-nologo", "-getProperty:" + string.Join(',', Properties) })
@@ -315,7 +325,7 @@ internal static class Installer
         return result;
     }
 
-    private static async Task<int> RunAsync(string program, List<string> arguments)
+    internal static async Task<int> RunAsync(string program, List<string> arguments)
     {
         var start = new ProcessStartInfo(program) { UseShellExecute = false };
         foreach (var a in arguments)
@@ -328,7 +338,7 @@ internal static class Installer
         return process.ExitCode;
     }
 
-    private static void MakeExecutable(string path)
+    internal static void MakeExecutable(string path)
     {
         if (!OperatingSystem.IsWindows())
         {
@@ -362,7 +372,7 @@ internal static class Installer
         }
     }
 
-    private static string Json(params (string Name, string? Value)[] fields)
+    internal static string Json(params (string Name, string? Value)[] fields)
     {
         using var ms = new MemoryStream();
         using (var w = new Utf8JsonWriter(ms))

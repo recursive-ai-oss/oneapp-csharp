@@ -88,13 +88,33 @@ internal sealed class Demo
     public void Start(AppHost host)
     {
         _host = host;
-        host.Activated += _ =>
+        host.LaunchedAgain += _ =>
         {
             _launches++;
             Set("launches", $"Second launches: {_launches}" + (host.LastActivationFailure is { } why ? " (could not raise the window: " + why.Message + ")" : ""));
         };
+        MenuBar();
         _ = Tray();
         _ = Hotkey();
+    }
+
+    // The menu bar exists on macOS; elsewhere the page's own buttons and the context menu do the same.
+    private void MenuBar()
+    {
+        if (!AppShell.HasMenuBar)
+        {
+            return;
+        }
+
+        _host!.Shell.SetMenuBar(
+        [
+            new MenuBarMenu("Demo", new Menu(
+                new MenuItem("Open dialog", OpenDialog) { Shortcut = "Ctrl+D" },
+                new MenuItem("Toggle overlay", ToggleOverlay) { Shortcut = "Ctrl+Shift+O" },
+                MenuItem.Separator(),
+                new MenuItem("Notify", () => _ = Notify()),
+                new MenuItem("Open file…", () => _ = OpenFile()) { Shortcut = "Ctrl+O" })),
+        ]);
     }
 
     // Registers the page's listeners; runs again whenever the page is made anew, so it also puts the status lines back.
@@ -231,7 +251,7 @@ internal sealed class Demo
             });
             Set("notice", $"Notification: sent {n}");
         }
-        catch (DBusException ex)
+        catch (Exception ex) when (ex is DBusException or ShellUnavailableException)
         {
             Set("notice", "Notification unavailable: " + ex.Message);
         }
@@ -244,7 +264,7 @@ internal sealed class Demo
             var files = await _host!.Shell.OpenFilesAsync(new FileDialogOptions { Title = "Open a file" });
             Set("file", files.Count == 0 ? "File: cancelled" : "File: " + files[0]);
         }
-        catch (DBusException ex)
+        catch (Exception ex) when (ex is DBusException or ShellUnavailableException)
         {
             Set("file", "File dialog unavailable: " + ex.Message);
         }
@@ -257,7 +277,7 @@ internal sealed class Demo
             var path = await _host!.Shell.TakeScreenshotAsync();
             Set("shot", path is null ? "Screenshot: cancelled" : "Screenshot: " + path);
         }
-        catch (DBusException ex)
+        catch (Exception ex) when (ex is DBusException or ShellUnavailableException)
         {
             Set("shot", "Screenshot unavailable: " + ex.Message);
         }
@@ -276,7 +296,7 @@ internal sealed class Demo
             ]);
             Set("tray", "Tray: shown");
         }
-        catch (DBusException ex)
+        catch (Exception ex) when (ex is DBusException or ShellUnavailableException)
         {
             Set("tray", "Tray unavailable: " + ex.Message);
         }
@@ -297,7 +317,7 @@ internal sealed class Demo
             ]);
             Set("hotkey", "Hotkey: bound to " + (bound.Count > 0 ? bound[0].TriggerDescription ?? "?" : "nothing"));
         }
-        catch (DBusException ex)
+        catch (Exception ex) when (ex is DBusException or ShellUnavailableException)
         {
             Set("hotkey", "Hotkey unavailable: " + ex.Message);
         }

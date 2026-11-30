@@ -13,8 +13,9 @@ internal static class Program
 
           oneapp run <project|dir> [--headless] [--detach] [--tcp] [--timeout SECONDS] [-- app args]
           oneapp install <project|dir> [--configuration Release|Debug] [--rid RID] [--no-aot]
-                                           publish the app and install it for the current user (desktop entry, icon, files)
-          oneapp uninstall <app id|project|dir>
+                                           publish the app and install it for the current user (Linux: desktop entry, icon, files;
+                                           macOS: an app bundle in --prefix, default ~/Applications, and with --dmg [--dmg-out FILE] a disk image)
+          oneapp uninstall <app id|project|dir> [--prefix DIR]
           oneapp apps                      running apps and where they listen
           oneapp tools                     the verbs the app offers
           oneapp call <verb> [json]        any verb, with its arguments as a JSON object
@@ -161,7 +162,18 @@ internal static class Program
         }
 
         using var doc = JsonDocument.Parse(json);
-        var result = await client.CallToolAsync(verb, doc.RootElement.Clone()).ConfigureAwait(false);
+        CallToolResult result;
+        try
+        {
+            result = await client.CallToolAsync(verb, doc.RootElement.Clone()).ConfigureAwait(false);
+        }
+        catch (TransportException) when (verb is "quit" or "menu_bar")
+        {
+            // A request that ends the app (the application menu's Quit) closes the connection before any reply.
+            Console.Out.WriteLine("{\"closed\":true,\"message\":\"The app closed the connection while handling the request, which a quit does.\"}");
+            return 0;
+        }
+
         foreach (var block in result.Content)
         {
             if (block is TextContent text)
