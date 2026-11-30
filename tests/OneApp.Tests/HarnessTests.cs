@@ -380,8 +380,9 @@ public sealed class NoHarnessInRelease
     [Fact]
     public void ReleaseBuildHasNoListener()
     {
-        Assert.Null(typeof(AppHost).Assembly.GetType("OneApp.Harness.HarnessListener"));
-        var socket = Path.Combine(Path.GetTempPath(), "oneapp-release-" + Guid.NewGuid().ToString("N") + ".sock");
+        // The listener type is in the package; a Release app has the switch off, so it never runs and the trimmer removes it.
+        Assert.False(OneApp.Harness.HarnessSwitch.IsEnabled);
+        var socket = Path.Combine("/tmp", "oneapp-rel-" + Guid.NewGuid().ToString("N")[..8] + ".sock");
         using var host = AppHost.Create(new AppOptions("<p>x</p>") { Backend = PlatformBackendKind.Headless, UseGpu = false, Harness = "unix:" + socket });
         host.Step(0);
         Assert.False(File.Exists(socket));

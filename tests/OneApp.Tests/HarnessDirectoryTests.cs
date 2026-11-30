@@ -10,6 +10,17 @@ public sealed class HarnessDirectoryTests
     private const string MacTemp = "/var/folders/km/y0zhn31137d6s5t2x5y888cw0000gn/T/";
 
     [Fact]
+    public void TheMacTempFolderIsKeptWhenItFits()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        Assert.Equal(MacTemp + "oneapp-harness-kurtis", HarnessDirectory.Choose("kurtis", [MacTemp, "/tmp"]));
+    }
+
+    [Fact]
     public void AShortTempFolderIsUsed()
     {
         var dir = HarnessDirectory.Choose("kurtis", ["/tmp/x", "/tmp"]);
@@ -24,8 +35,10 @@ public sealed class HarnessDirectoryTests
             return;
         }
 
-        var dir = HarnessDirectory.Choose("kurtis", [MacTemp, "/tmp"]);
-        Assert.Equal("/tmp/oneapp-harness-kurtis", dir);
+        // The macOS temp folder alone fits a short user name, so the name here is long enough to push it over.
+        const string user = "a.rather.long.user.name.for.test";
+        var dir = HarnessDirectory.Choose(user, [MacTemp, "/tmp"]);
+        Assert.Equal("/tmp/oneapp-harness-" + user, dir);
         // The longest name the harness binds in it: a ten-digit pid.
         Assert.True(Encoding.UTF8.GetByteCount(Path.Combine(dir, "2147483647.sock")) <= HarnessDirectory.MaxSocketPathBytes);
     }
