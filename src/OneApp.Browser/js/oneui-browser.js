@@ -7,18 +7,20 @@
 //   await boot();
 
 const FORMAT = 1;           // layout of a packed commit
-const PROTOCOL = 1;         // OneUI change-set protocol version
+const MIN_PROTOCOL = 1, MAX_PROTOCOL = 2; // OneUI change-set protocol versions this bridge applies (2 adds CreateElementNS and Focus)
 const ROOT = 1;             // id of the container node each element owns
 
 // Change kinds, in the order of OneUI.Components.ChangeKind.
 const CreateElement = 0, CreateText = 1, Insert = 2, Move = 3, Remove = 4, SetAttribute = 5, RemoveAttribute = 6, SetText = 7,
   AddClass = 8, RemoveClass = 9, SetStyle = 10, RemoveStyle = 11, SetProperty = 12, AddListener = 13, RemoveListener = 14,
-  AddStyleSheet = 15;
+  AddStyleSheet = 15, CreateElementNS = 16, Focus = 17;
 
 const decoder = new TextDecoder();
 const hosts = new Map();    // host id -> Host, for every connected custom element
 let nextHost = 1;
 let onCommit = null;        // optional boot() callback that receives the cost of each applied commit
+let applying = 0;           // > 0 while a commit is being applied: events the DOM raises meanwhile wait in `deferred`
+const deferred = [];        // [host, node id, type, ...Dispatch arguments] raised during apply, delivered once it has finished
 let dotnet = null;          // the .NET exports, once boot() has loaded the runtime
 const sheetCache = new Map(); // CSS text -> CSSStyleSheet, shared by every element that adopts it
 
@@ -108,11 +110,25 @@ function listenerFor(host, id, type) {
     const mods = (e.shiftKey ? 1 : 0) | (e.ctrlKey ? 2 : 0) | (e.altKey ? 4 : 0) | (e.metaKey ? 8 : 0);
     const value = isForm && t && typeof t.value === 'string' ? t.value : '';
     const related = e.relatedTarget ? host.idOf(e.relatedTarget) : 0;
-    const r = dotnet.Dispatch(host.id, id, host.idOf(t), type, mods, e.button | 0, e.clientX || 0, e.clientY || 0,
-      e.deltaX || 0, e.deltaY || 0, e.key || '', e.code || '', flags, value, related);
+    const args = [host.id, id, host.idOf(t), type, mods, e.button | 0, e.clientX || 0, e.clientY || 0,
+      e.deltaX || 0, e.deltaY || 0, e.key || '', e.code || '', flags, value, related];
+    if (applying > 0) {
+      // element.focus() raises focus events synchronously, inside the commit; the component model is not re-entered from there.
+      // Such an event is not cancelable, so there is nothing to answer.
+      if (deferred.length === 0) queueMicrotask(flushDeferred);
+      deferred.push(args);
+      return;
+    }
+    const r = dotnet.Dispatch(...args);
     if (r & 1) e.stopPropagation();
     if (r & 2) e.preventDefault();
   };
+}
+
+function flushDeferred() {
+  // Dispatching can commit again and raise more events; those append to the same queue and run in order.
+  for (let i = 0; i < deferred.length; i++) dotnet.Dispatch(...deferred[i]);
+  deferred.length = 0;
 }
 
 /** Applies one packed commit (see ChangeEncoder) to a host's DOM. */
@@ -122,7 +138,10 @@ function apply(hostId, view) {
   const started = onCommit === null ? 0 : performance.now();
   const r = new Reader(view.slice());
   if (r.int() !== FORMAT) throw new Error('oneui: unknown commit format; the bridge and the .NET package differ in version');
-  if (r.int() !== PROTOCOL) throw new Error('oneui: unknown change-set protocol version');
+  const version = r.int();
+  if (version < MIN_PROTOCOL || version > MAX_PROTOCOL) {
+    throw new Error(`oneui: change-set protocol version ${version} is not supported (this bridge applies ${MIN_PROTOCOL} to ${MAX_PROTOCOL}); update oneui-browser.js with the .NET package`);
+  }
   const sequence = r.int();
   if (sequence !== host.sequence + 1) throw new Error(`oneui: commit ${sequence} follows ${host.sequence}; a commit was lost`);
   host.sequence = sequence;
@@ -136,6 +155,9 @@ function apply(hostId, view) {
   for (let i = 0, at = 0; i < stringCount; at += lengths[i++]) strings[i] = pool.substr(at, lengths[i]);
 
   const { nodes, ids } = host;
+  let focusIds = null;
+  applying++;
+  try {
   for (let n = 0; n < opCount; n++) {
     const kind = r.b[r.p++];
     switch (kind) {
@@ -145,6 +167,17 @@ function apply(hostId, view) {
         nodes.set(id, el); ids.set(el, id);
         break;
       }
+      case CreateElementNS: {
+        // The name keeps its case (viewBox-style attributes and linearGradient need it); the namespace comes after it in the pool.
+        const id = r.int(), name = strings[r.int()];
+        const el = document.createElementNS(strings[r.int()], name);
+        nodes.set(id, el); ids.set(el, id);
+        break;
+      }
+      case Focus:
+        // Applied after the rest of the commit, so a node created and inserted in the same commit can take focus.
+        (focusIds ??= []).push(r.int());
+        break;
       case CreateText: {
         const id = r.int();
         const t = document.createTextNode(strings[r.int()]);
@@ -241,6 +274,11 @@ function apply(hostId, view) {
       default:
         throw new Error(`oneui: unknown change kind ${kind}`);
     }
+  }
+  // A node that was removed again, is detached or is not focusable is skipped: focus() does nothing for it.
+  if (focusIds !== null) for (const id of focusIds) nodes.get(id)?.focus?.();
+  } finally {
+    applying--;
   }
   if (onCommit !== null) onCommit({ host: hostId, sequence, ops: opCount, bytes: r.b.length, ms: performance.now() - started });
 }

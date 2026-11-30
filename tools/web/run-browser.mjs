@@ -83,6 +83,7 @@ try {
     if (m.method === 'Network.responseReceived' && m.params.response.status >= 400) problems.push(`HTTP ${m.params.response.status} ${m.params.response.url}`);
   });
   await cdp('Page.enable'); await cdp('Runtime.enable'); await cdp('Log.enable'); await cdp('Network.enable');
+  await cdp('Emulation.setFocusEmulationEnabled', { enabled: true }); // headless pages are not focused otherwise, and focus events need a focused page
   await cdp('Emulation.setDeviceMetricsOverride', { width: 900, height: 700, deviceScaleFactor: 1, mobile: false });
 
   const evaluate = async (expression) => {
@@ -230,6 +231,44 @@ try {
     await evaluate("(() => { const e = document.getElementById('light'); const i = e.querySelector('#new-title'); i.value = 'Plain'; i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); })()");
     await until("document.getElementById('light').querySelectorAll('li').length === 1", 'a light-DOM row');
     check('events work in light DOM', await evaluate("document.getElementById('light').querySelector('.summary').textContent") === '1 of 1 left');
+
+    // Protocol 2: inline SVG (CreateElementNS) and focus from code (Focus), inside a shadow root.
+    const rv = (js) => evaluate(`(() => { const r = $$('roving'); return ${js}; })()`);
+    const press = async (key) => {
+      await cdp('Input.dispatchKeyEvent', { type: 'rawKeyDown', key, code: key, windowsVirtualKeyCode: key === 'ArrowRight' ? 39 : 37 });
+      await cdp('Input.dispatchKeyEvent', { type: 'keyUp', key, code: key, windowsVirtualKeyCode: key === 'ArrowRight' ? 39 : 37 });
+    };
+    const svg = await rv(`{ ns: r.querySelector('#icon').namespaceURI, tag: r.querySelector('#icon').tagName, grad: r.querySelector('linearGradient')?.namespaceURI,
+      gradName: r.querySelector('linearGradient')?.localName, circle: r.querySelector('circle').namespaceURI, viewBox: r.querySelector('#icon').getAttribute('viewBox'),
+      w: r.querySelector('#icon').getBoundingClientRect().width, cw: r.querySelector('circle').getBoundingClientRect().width,
+      stroke: r.querySelector('#icon').getAttribute('stroke-width'), cls: typeof r.querySelector('circle').className }`);
+    check('the icon is in the SVG namespace, keeps its names\' case and renders',
+      svg.ns === 'http://www.w3.org/2000/svg' && svg.tag === 'svg' && svg.grad === svg.ns && svg.gradName === 'linearGradient' && svg.circle === svg.ns &&
+      svg.viewBox === '0 0 24 24' && svg.w === 24 && svg.cw > 10, svg);
+    check('a bound SVG attribute starts at 1', svg.stroke === '1', svg);
+    await click('roving', '#t0');
+    await until("$$('roving').activeElement?.id === 't0'", 'the first tab to take focus');
+    check('clicking a tab focuses it inside the shadow root', await evaluate("document.activeElement.id === 'roving' && $$('roving').activeElement.id") === 't0');
+    const log = () => rv("r.querySelector('.log').textContent.trim()");
+    const before = await log();
+    await press('ArrowRight');
+    await until("$$('roving').activeElement?.id === 't1'", 'focus to move to the second tab');
+    await until("$$('roving').querySelector('.selected-text').textContent === '1'", 'the selection to render');
+    const after = await log();
+    check('ArrowRight moves roving focus with Focus(): the second tab is active', await rv("r.activeElement.id") === 't1');
+    check('the roving tabindex follows the selection', same(await rv("[...r.querySelectorAll('button')].map((b) => b.tabIndex)"), [-1, 0, -1]));
+    check('the bound SVG attribute updated in the same commit', await rv("r.querySelector('#icon').getAttribute('stroke-width')") === '2');
+    check('the class toggled on an SVG element works (classList)', await rv("r.querySelector('circle').classList.contains('selected')") === true);
+    await press('ArrowRight');
+    await until("$$('roving').activeElement?.id === 't2'", 'focus to reach the third tab');
+    await press('ArrowRight');
+    await until("$$('roving').activeElement?.id === 't0'", 'focus to wrap to the first tab');
+    const events = (await log()).split(/\s+/);
+    const tail = events.slice(events.length - 12);
+    // Each move: the old tab blurs, the strip sees focusout, the new tab gets focus, the strip sees focusin. focus and blur reach only their own tab.
+    check('focus events arrive in order: blur, focusout, focus, focusin (focus and blur reach only the target)',
+      same(tail, ['blur0', 'focusout', 'focus1', 'focusin', 'blur1', 'focusout', 'focus2', 'focusin', 'blur2', 'focusout', 'focus0', 'focusin']), { before, after, events });
+    await shot('05-roving.png');
     await shot('05-final.png');
 
   }

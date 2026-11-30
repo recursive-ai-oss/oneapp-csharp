@@ -17,3 +17,6 @@ BrowserApp.Define("oneui-todo-light", _ => new TodoApp(), o =>
     o.ShadowDom = false;
     o.StringParam("heading", (c, v) => c.Heading = v);
 });
+
+// A tab strip with roving focus and an inline SVG icon: exercises focus from code and SVG elements in the bridge.
+BrowserApp.Define("oneui-roving", _ => new RovingTabs());

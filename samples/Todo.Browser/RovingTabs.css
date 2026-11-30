@@ -1,0 +1,6 @@
+.roving { font: 14px system-ui, sans-serif; padding: 12px; }
+.icon { display: block; margin-bottom: 8px; color: #111; }
+.tabs { display: flex; gap: 4px; }
+button { padding: 6px 12px; border: 1px solid #ccc; border-radius: 6px; background: white; }
+button:focus-visible { outline: 2px solid #2563eb; outline-offset: 1px; }
+.log { color: #555; font-size: 12px; }

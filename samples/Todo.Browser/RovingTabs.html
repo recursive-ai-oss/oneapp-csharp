@@ -1,0 +1,16 @@
+<section class="roving">
+  <svg id="icon" class="icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="{StrokeWidth}" stroke-linecap="round">
+    <defs>
+      <linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2563eb" /><stop offset="1" stop-color="#16a34a" /></linearGradient>
+    </defs>
+    <circle cx="12" cy="12" r="9" fill="url(#g)" class:selected="{Selected == 1}" />
+    <path d="M7 12l3 3 7-7" />
+  </svg>
+  <div class="tabs" role="tablist" on:keydown="OnKey" on:focusin='{Log("focusin")}' on:focusout='{Log("focusout")}'>
+    <button id="t0" role="tab" tabindex="{TabIndex(0)}" ref="{First}" on:click='{Choose(0)}' on:focus='{Log("focus0")}' on:blur='{Log("blur0")}'>One</button>
+    <button id="t1" role="tab" tabindex="{TabIndex(1)}" ref="{Second}" on:click='{Choose(1)}' on:focus='{Log("focus1")}' on:blur='{Log("blur1")}'>Two</button>
+    <button id="t2" role="tab" tabindex="{TabIndex(2)}" ref="{Third}" on:click='{Choose(2)}' on:focus='{Log("focus2")}' on:blur='{Log("blur2")}'>Three</button>
+  </div>
+  <p class="selected-text">{Selected}</p>
+  <p class="log">{LogText}</p>
+</section>

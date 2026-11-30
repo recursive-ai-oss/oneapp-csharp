@@ -81,6 +81,14 @@ internal sealed class ChangeEncoder
                 _ops.Varint(Id(c.Node));
                 _ops.Varint(Str(c.Name));
                 break;
+            case ChangeKind.CreateElementNS:
+                _ops.Varint(Id(c.Node));
+                _ops.Varint(Str(c.Name));
+                _ops.Varint(Str(c.Value));
+                break;
+            case ChangeKind.Focus:
+                _ops.Varint(Id(c.Node));
+                break;
             case ChangeKind.CreateText:
             case ChangeKind.SetText:
                 _ops.Varint(Id(c.Node));

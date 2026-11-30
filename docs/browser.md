@@ -61,7 +61,7 @@ registers the tags, and returns when `Main` has returned. Elements already in th
 JavaScript to .NET, by `[JSExport]` on `OneApp.Browser.Internal.Exports`: `Create(tag, host)`, `SetParam(host, name, value)`,
 `Mount(host)`, `Unmount(host)`, `Destroy(host)` and `Dispatch(...)`. Host ids are allocated by the bridge, one per connected element.
 
-**Commits** (change-set protocol version 1, see OneUI's `docs/change-sets.md`) cross as one packed buffer per `ChangeSet`, one call
+**Commits** (change-set protocol versions 1 and 2, see OneUI's `docs/change-sets.md`) cross as one packed buffer per `ChangeSet`, one call
 per commit, applied in order and synchronously inside the .NET batch that produced them. All integers are unsigned LEB128 varints:
 
 ```
@@ -74,12 +74,21 @@ ops...                           kind (1 byte, the ChangeKind number), then:
   SetAttribute / SetStyle / SetProperty  node name value
   RemoveAttribute / AddClass / RemoveClass / RemoveStyle / AddListener / RemoveListener   node name
   AddStyleSheet  key css
+  CreateElementNS (16)  node name namespace      Focus (17)   node
 ```
 
 Strings are indexes into the pool, so a repeated tag, class or property name travels once per commit. A bridge refuses an unknown
-format or protocol version and a gap in `sequence`. Node ids are never reused; the root container (id 1) is the shadow root, or the
+format, a protocol version above 2 and a gap in `sequence`; versions 1 and 2 are both applied. Node ids are never reused; the root container (id 1) is the shadow root, or the
 element in light DOM. `Move` uses `moveBefore` where the browser has it (focus and selection survive a keyed reorder) and
 `insertBefore` otherwise. `SetProperty` for `value` skips an assignment that would not change the control, so the caret stays put.
+
+**SVG and focus (protocol 2).** `CreateElementNS` calls `document.createElementNS(namespace, name)` with the name's case kept, so inline SVG
+(`viewBox`, `linearGradient`) works; attributes, classes and styles on it go through `setAttribute`, `classList` and `style.setProperty`, never
+`className`. `Focus` calls `element.focus()` after every other change of the commit has applied, so a node created and inserted in the same
+commit can take focus; for a node that is detached, removed again, disabled or not focusable it does nothing, and it works inside a shadow root.
+The focus events `focus()` raises synchronously are not dispatched from inside `apply`: they are queued and delivered, in order, in a
+microtask once the commit has finished, because the component model is not re-entered during a commit. Events the user causes (a click, a
+key, Tab) are dispatched at once as before. `focus` and `blur` reach only the target's listeners, `focusin` and `focusout` bubble, as in the DOM.
 
 **Events** are real DOM listeners on the nodes that have an `AddListener`, so bubbling is the browser's. Each call to
 `Dispatch(host, node, target, type, modifiers, button, clientX, clientY, deltaX, deltaY, key, code, flags, value, relatedTarget)` carries
