@@ -3,6 +3,7 @@ using OneApp.Rendering;
 using OneRender.Fonts;
 using OneRender.Image;
 using OneRender.Interaction;
+using OneRender.Layout;
 using OneRender.Painting;
 using RecursiveAI.OneGpu;
 
@@ -54,17 +55,19 @@ internal sealed class PageDrawer : IDisposable
     /// <summary>Frames drawn on the GPU so far.</summary>
     public int GpuFrames => _frame - 1;
 
-    public PageScreen CreateScreen(string html, Action<InteractivePage>? setup) =>
+    public PageScreen CreateScreen(string html, Action<InteractivePage>? setup, ScrollbarMode scrollbars = ScrollbarMode.Classic) =>
         PageScreen.FromHtml(html, new PageOptions(Fonts)
         {
             Images = Images,
+            Scrollbars = scrollbars,
             Setup = setup is null ? null : s => setup(s.Interactive!),
         });
 
-    public PageScreen CreateScreen(OneApp.Components.ComponentHost components, Action<InteractivePage>? setup) =>
+    public PageScreen CreateScreen(OneApp.Components.ComponentHost components, Action<InteractivePage>? setup, ScrollbarMode scrollbars = ScrollbarMode.Classic) =>
         PageScreen.FromComponents(components, new PageOptions(Fonts)
         {
             Images = Images,
+            Scrollbars = scrollbars,
             Setup = setup is null ? null : s => setup(s.Interactive!),
         });
 

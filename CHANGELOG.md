@@ -4,10 +4,18 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+### Fixed
+- A pointer move during a press carries the held button, so dragging a scrollbar thumb works (it ended on the first move before).
+
 ### Changed
+- OneRender 1.5.0-preview.4: `ComponentHost` no longer holds a handler's changes until the page finishes dispatching an event; the page now keeps its event paths and default actions right across a commit made in a listener.
+- Scrollbars. Scroll containers that overflow, and the document, get classic scrollbars with their space (15 px), as Chrome lays out a page with classic scrollbars; `AppOptions.Scrollbars` and `AppWindowOptions.Scrollbars` (`ScrollbarMode`) choose `Hidden` instead. Pages that scroll lay out 15 px narrower than before. See docs/components.md.
+- `text-overflow` and `cursor` work in component stylesheets.
+- Kit: `ScrollArea` uses the thin scrollbar with the thumb in `--border`; the icon strokes of the dialog, select, dropdown and toast components are set from the stylesheet (`currentColor`) instead of presentation attributes. Pixels are unchanged.
 - `RecursiveAI.OneApp`, `.Kit` and `.Browser` depend on `RecursiveAI.OneUI` with its build assets included, so the markup build and generator reach an app that references only them.
 
 ### Added
+- `AppOptions.Scrollbars` and `AppWindowOptions.Scrollbars` (`ScrollbarMode`, default `Classic`).
 - `RecursiveAI.OneApp.Templates`: `dotnet new oneapp` makes an app with a kit-based markup component, the app host, an app id and icon, and the `oneapp` tool as a local tool. The app references only `RecursiveAI.OneApp` and `RecursiveAI.OneApp.Kit`; the markup build reaches it through them.
 
 ### Changed (API)

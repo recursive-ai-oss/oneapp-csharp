@@ -78,6 +78,9 @@ public sealed class AppWindowOptions
     /// <summary>Runs on the UI thread when this window's page is made (see <see cref="AppOptions.Setup"/>).</summary>
     public Action<InteractivePage>? Setup { get; init; }
 
+    /// <summary>Scrollbar layout for this window's page; see <see cref="AppOptions.Scrollbars"/>.</summary>
+    public OneRender.Layout.ScrollbarMode Scrollbars { get; init; } = OneRender.Layout.ScrollbarMode.Classic;
+
     // The main window's settings from the app's options.
     internal AppWindowOptions With(AppOptions app) => new(this)
     {
@@ -89,6 +92,7 @@ public sealed class AppWindowOptions
         Decorations = app.Decorations,
         KeepAbove = app.KeepAbove,
         Setup = app.Setup,
+        Scrollbars = app.Scrollbars,
         IsMain = true,
     };
 

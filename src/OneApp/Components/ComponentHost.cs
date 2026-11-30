@@ -44,7 +44,6 @@ internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries
     private InteractivePage? _page;
     private int _applying;
     private bool _settling;
-    private bool _holding;
 
     /// <summary>Creates a host with an empty document and mounts <paramref name="root"/> into its body.</summary>
     /// <param name="root">The top-level component.</param>
@@ -76,7 +75,7 @@ internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries
     public event Action? Changed;
 
     /// <summary>True when events or focus changes are waiting for <see cref="Settle"/>.</summary>
-    public bool HasWork => _held.Count > 0 || _focus.Count > 0 || _staleRoots.Count > 0 || _holding;
+    public bool HasWork => _held.Count > 0 || _focus.Count > 0 || _staleRoots.Count > 0;
 
     /// <summary>Connects a (new) page: registers the event listeners the components asked for so far.</summary>
     public void Attach(PageScreen screen, InteractivePage page)
@@ -176,12 +175,6 @@ internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries
                     {
                         _screen.FocusNode(m);
                     }
-                }
-                else if (_holding)
-                {
-                    // The page has finished the event it was dispatching: now the handlers' changes can be committed and shown.
-                    _holding = false;
-                    Context.EndBatch();
                 }
                 else if (_staleRoots.Count > 0)
                 {
@@ -499,14 +492,8 @@ internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries
             return;
         }
 
-        // The handlers run now, so StopPropagation and PreventDefault reach the page's event, but their changes are committed when the page has
-        // finished dispatching (Settle), unless a handler commits and queries sooner.
-        if (!_holding)
-        {
-            _holding = true;
-            Context.BeginBatch();
-        }
-
+        // The handlers run now, so StopPropagation and PreventDefault reach the page's event, and their changes are committed as they are made:
+        // the page applies a commit made during dispatch and keeps the event's path and default actions on the right nodes.
         Deliver([.. path], ui);
         if (ui.DefaultPrevented)
         {

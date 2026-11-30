@@ -28,6 +28,12 @@ internal sealed class PageOptions
     public PageImages? Images { get; init; }
 
     /// <summary>
+    /// Whether scroll containers and the document get classic scrollbars with their space (<see cref="ScrollbarMode.Classic"/>, the default), as Chrome
+    /// lays out a page with classic scrollbars, or none (<see cref="ScrollbarMode.Hidden"/>).
+    /// </summary>
+    public ScrollbarMode Scrollbars { get; init; } = ScrollbarMode.Classic;
+
+    /// <summary>
     /// Runs when the page is created: once at the start, and again after <see cref="PageScreen.Refresh"/>. A size or scale change resizes the
     /// page in place, so listeners, focus, typed values and scroll positions stay. Register DOM listeners here: <c>s.Interactive!.Events.AddEventListener(...)</c>.
     /// </summary>
@@ -59,6 +65,7 @@ internal sealed class PageScreen
     private readonly Painter _painter = new();
     private readonly RetainedDisplayList _list = new();
     private double _now;
+    private MouseButtons _buttonsDown;
     private int _width;
     private int _height;
     private float _scale;
@@ -218,6 +225,7 @@ internal sealed class PageScreen
                 ViewportHeight = h,
                 Images = _options.Images,
                 DevicePixelRatio = scale,
+                Scrollbars = _options.Scrollbars,
             };
             var interaction = new InteractionOptions { AnimationStartTime = nowMs };
             var made = _components is not null
@@ -524,7 +532,19 @@ internal sealed class PageScreen
         }
 
         var covers = Covers(x, y);
-        var buttons = action == PointerAction.Down ? (button == 2 ? MouseButtons.Secondary : button == 1 ? MouseButtons.Auxiliary : MouseButtons.Primary) : MouseButtons.None;
+        // The DOM's `buttons` is the set held at the time of the event: a move during a press carries it (a scrollbar thumb drag ends when it is
+        // missing), a press includes the button just pressed, and a release no longer does.
+        var changed = button == 2 ? MouseButtons.Secondary : button == 1 ? MouseButtons.Auxiliary : MouseButtons.Primary;
+        if (action == PointerAction.Down)
+        {
+            _buttonsDown |= changed;
+        }
+        else if (action == PointerAction.Up)
+        {
+            _buttonsDown &= ~changed;
+        }
+
+        var buttons = _buttonsDown;
         var outcome = p.HandlePointer(new PointerInput { Action = action, X = x / _scale, Y = y / _scale, Button = button, Buttons = buttons, Time = _now, PointerType = "mouse" });
         Apply(outcome);
         return covers || action == PointerAction.Up && (outcome & InputOutcome.DefaultPrevented) != 0;

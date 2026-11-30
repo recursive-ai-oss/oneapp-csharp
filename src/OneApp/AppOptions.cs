@@ -66,6 +66,15 @@ public sealed class AppOptions
     public Action<InteractivePage>? Setup { get; init; }
 
     /// <summary>
+    /// How scroll containers and the document are laid out: <c>ScrollbarMode.Classic</c> (the default) gives a box with <c>overflow: scroll</c>, or
+    /// <c>overflow: auto</c> and content beyond its box, a 15 px scrollbar that narrows its content, and does the same for the document: the layout Chrome gives
+    /// a page with classic scrollbars (Linux, Windows), which is what the same components get in a browser there. A box that does not overflow keeps its full width.
+    /// <c>ScrollbarMode.Hidden</c> reserves no space and draws no bars, as a browser with overlay scrollbars lays out (macOS); an element can also opt out
+    /// with <c>scrollbar-width: none</c>.
+    /// </summary>
+    public OneRender.Layout.ScrollbarMode Scrollbars { get; init; } = OneRender.Layout.ScrollbarMode.Classic;
+
+    /// <summary>
     /// Where a development build listens for tools driving the app over MCP (see <c>docs/harness.md</c>): <c>unix:PATH</c>,
     /// <c>unix:auto</c> (a socket in a private per-user folder), or <c>tcp:PORT</c> (loopback only, with a token; port 0 picks one).
     /// Null reads the <c>ONEAPP_HARNESS</c> environment variable, and with neither set nothing listens. A build with the harness switched off (the default

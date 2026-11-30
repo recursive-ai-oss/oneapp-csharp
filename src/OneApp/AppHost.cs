@@ -343,7 +343,7 @@ public sealed partial class AppHost : IDisposable
             Overlay = options.Overlay,
         });
         Components.ComponentHost? components = options.Root is { } root ? new Components.ComponentHost(root, new Components.HostScheduler(this)) : null;
-        var screen = components is not null ? _drawer.CreateScreen(components, options.Setup) : _drawer.CreateScreen(options.Html, options.Setup);
+        var screen = components is not null ? _drawer.CreateScreen(components, options.Setup, options.Scrollbars) : _drawer.CreateScreen(options.Html, options.Setup, options.Scrollbars);
         var opened = Register(window, screen, options.IsMain ?? (options.Parent is null && options.Overlay is null), options.Parent);
         if (options.KeepAbove)
         {

@@ -9,8 +9,8 @@ namespace OneApp.Kit;
 /// <remarks>
 /// <para>The scrolling surface is focusable (<c>tabindex="0"</c>) so a keyboard user can scroll it; it shows the kit's focus ring. Give it an <see cref="AriaLabel"/> when the
 /// content needs a name for assistive technology, and it becomes a <c>region</c>.</para>
-/// <para>The scrollbars are the platform's. shadcn/ui draws its own slim thumb; the component stylesheet language cannot ask for that yet (see the kit documentation).
-/// All members are for the UI thread.</para>
+/// <para>The scrollbars are the platform's, in their thin form with the thumb in the <c>--border</c> colour (<c>scrollbar-width: thin</c>), the nearest the
+/// platform comes to shadcn/ui's slim thumb. They take 10 px of the area's width or height, where shadcn/ui's overlay thumb takes none. All members are for the UI thread.</para>
 /// </remarks>
 public partial class ScrollArea
 {

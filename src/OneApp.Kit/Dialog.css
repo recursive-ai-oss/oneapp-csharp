@@ -58,3 +58,6 @@
 /* The alert variant sets its header and title a little looser; the parts are separate components, so the rules reach them through :global. */
 :global(.dialog-content.alert .dialog-header) { display: grid; gap: 6px; }
 :global(.dialog-content.alert .dialog-title) { line-height: 24px; }
+
+/* The icon is drawn with the text colour, as an outline (Lucide's drawing style). */
+svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }

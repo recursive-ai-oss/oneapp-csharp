@@ -24,3 +24,5 @@
 .item { padding-right: 32px; }
 .indicator { position: absolute; top: 50%; right: 8px; display: flex; align-items: center; justify-content: center; width: 16px; height: 16px; margin-top: -8px; pointer-events: none; }
 
+/* The dot is a filled circle in the text colour. */
+svg { fill: currentColor; stroke: currentColor; stroke-width: 2; }

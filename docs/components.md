@@ -39,6 +39,12 @@ Everything runs on the UI thread. A state change made from another thread goes t
 `page.LastMutationRebuildReason` names why OneRender built the page again instead of patching it (a style sheet, an edit inside a form control, a
 table or an SVG, `value`/`type`/`src` attributes, generated content).
 
+## Scrollbars
+
+A box with `overflow: scroll`, or `overflow: auto` and content beyond its box, gets a classic 15 px scrollbar (10 px with `scrollbar-width: thin`) that narrows its content, and so does the document when it is taller or wider than the window. Presses on the arrows, the track and the thumb (and dragging it) work like any window's. A box whose content fits keeps its full width. That is the layout Chrome gives a page with classic scrollbars (Linux, Windows), so the same component lays out the same natively and as a custom element in a browser there. We checked clientWidth of an overflowing `auto` box, a fitting one, an `overflow: scroll` box, a `scrollbar-gutter: stable` box and the document against headless Chrome: 185, 200, 185, 185 and 785 in both.
+
+`AppOptions.Scrollbars` (and `AppWindowOptions.Scrollbars`) chooses: `ScrollbarMode.Classic` (the default) or `ScrollbarMode.Hidden`, which reserves no space and draws no bars, as a browser with overlay scrollbars (macOS) lays out. An element can opt out with `scrollbar-width: none`. `scrollbar-color` and `scrollbar-gutter` are supported.
+
 ## Resizing
 
 A window resize or scale change calls `InteractivePage.SetViewport`: the page, its listeners, focus, typed values, scroll positions and running

@@ -42,6 +42,40 @@ public sealed class PageTests
         Assert.Equal("Ada", host.TextOf("name"));
     }
 
+    private const string ScrollBox = "<div id=box style='width:200px;height:100px;overflow:auto'><div id=inner style='height:1000px'>x</div></div>";
+
+    [Fact]
+    public void DraggingAScrollbarThumbScrollsTheBox()
+    {
+        using var host = Headless(ScrollBox);
+        host.Step(0);
+        var injector = host.Platform.Injector;
+        var id = host.Window.Id;
+        var box = host.BoundsOf("box")!.Value;
+        var x = box.X + box.W - 7;
+        injector.PointerMove(id, x, box.Y + 30);
+        injector.PointerButton(id, MouseButton.Left, true);
+        injector.PointerMove(id, x, box.Y + 45);
+        injector.PointerMove(id, x, box.Y + 60);
+        injector.PointerButton(id, MouseButton.Left, false);
+        host.Step(0);
+
+        // A move during the press carries the held button, so the thumb follows the pointer.
+        Assert.True(host.Page!.Layout.ScrollTop(host.Page.FindElement("box")) > 100);
+    }
+
+    [Fact]
+    public void ScrollbarsTakeRoomFromAnOverflowingBoxOnlyUnlessHidden()
+    {
+        using var classic = Headless(ScrollBox);
+        classic.Step(0);
+        Assert.Equal(185, classic.BoundsOf("inner")!.Value.W, 0.5);
+
+        using var hidden = AppHost.Create(new AppOptions(ScrollBox) { Backend = PlatformBackendKind.Headless, UseGpu = false, Width = 400, Height = 300, Scrollbars = OneRender.Layout.ScrollbarMode.Hidden });
+        hidden.Step(0);
+        Assert.Equal(200, hidden.BoundsOf("inner")!.Value.W, 0.5);
+    }
+
     [Fact]
     public void ListenerEditsAreDrawnAgain()
     {
