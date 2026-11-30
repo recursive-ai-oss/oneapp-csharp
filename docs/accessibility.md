@@ -1,6 +1,6 @@
 # Accessibility (Linux AT-SPI, macOS NSAccessibility)
 
-A running app offers its windows to screen readers (Orca) and other assistive technology on the desktop's accessibility bus. What it offers is the accessibility tree OneHtml computes for each page (roles, names, descriptions and states from WAI-ARIA, HTML-AAM and the accessible-name algorithm), exported as AT-SPI2 objects. On macOS the same tree is given to the system's NSAccessibility (see the end of this page). Windows gets its bridge later.
+A running app offers its windows to screen readers (Orca) and other assistive technology on the desktop's accessibility bus. What it offers is the accessibility tree OneHtml computes for each page (roles, names, descriptions and states from WAI-ARIA, HTML-AAM and the accessible-name algorithm), exported as AT-SPI2 objects. On macOS the same tree is given to the system's NSAccessibility and on Windows to UI Automation (see the end of this page).
 
 ## Switching it
 
@@ -108,3 +108,16 @@ On macOS, when a window has no platform bridge (the headless backend), `Accessib
 ## Trying it on macOS
 
 `tools/AxProbe` is a small `AXUIElement` client: `AxProbe <pid> tree watch press:Add set:... wait:1 notes`. The program that runs it needs the Accessibility permission. It touches only the pid it is given. The in-process tests (`tests/OneApp.Tests/PlatformAccessibilityTests.cs`) drive the provider directly and run everywhere.
+
+## Windows (UI Automation)
+
+On Windows each window hands OnePlatform's `WindowAccessibility` the same provider macOS uses, so roles, names, descriptions, states, text, ranges and bounds are the same picture on every desktop. The platform layer answers the window's `WM_GETOBJECT` with a UI Automation provider tree built from it: control types follow Core-AAM, and the Invoke, Toggle, Value, RangeValue, ExpandCollapse and SelectionItem patterns are offered where the element has the matching action or state. The modes, cost, ids, change reporting and the way actions go through the page's own input are as in the macOS section above; nothing is built until a client (Narrator, Accessibility Insights, any UI Automation client) asks.
+
+| | Linux (AT-SPI) | macOS (NSAccessibility) | Windows (UI Automation) |
+|---|---|---|---|
+| Tree, names, roles, states | yes | yes | yes |
+| Actions (press, focus, set value) | yes | yes | Invoke, Toggle, Value, RangeValue, ExpandCollapse, SelectionItem; `SetFocus` |
+| Focus and structure changes | yes | yes | yes |
+| Relations, tables, text attributes, live regions | yes | not yet | not yet |
+
+To try it, run an app and read it from a UI Automation client in the same desktop session: the window is found by its title, its buttons are children with the `Button` control type, `InvokePattern.Invoke()` runs a click handler and `SetFocus()` moves the keyboard focus (`AutomationElement.FocusedElement` follows).

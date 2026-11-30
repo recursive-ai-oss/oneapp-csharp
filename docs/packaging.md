@@ -110,3 +110,16 @@ dpkg-deb -x App.deb /some/scratch/root && /some/scratch/root/usr/bin/<package> .
 ./App.AppImage --appimage-extract-and-run     # or just run it
 unsquashfs -l -offset $(./App.AppImage --appimage-offset) App.AppImage
 ```
+
+## Windows: MSIX
+
+`oneapp package <project> --format msix` publishes the app for `win-x64` (or `--rid win-arm64`) and writes an **unsigned** `.msix`, an ordinary package that Windows installs per user once it is signed. It reads the same project properties as the other formats (`OneAppId` becomes the package name, `OneAppName` the display name, `OneAppVersion` the version, padded to four parts, and `OneAppIcon` the tile logos). `--publisher "CN=Name"` sets the package publisher; it must equal the subject of the certificate you sign with. The writer is ours: a stored zip, the block map, the manifest and the content types, with no Windows SDK needed to produce the file. The result object has `"signed": false`.
+
+Sign it with your own certificate (for a test machine, a self-signed one whose subject is the publisher, trusted in `LocalMachine\TrustedPeople`):
+
+```
+signtool sign /fd SHA256 /f cert.pfx /p password app.msix
+Add-AppxPackage -Path app.msix
+```
+
+The app then has a Start-menu entry, its own identity and an entry in Settings > Apps; `Remove-AppxPackage` removes it. A packaged app is a full-trust desktop app: it keeps the tray icon, the global hotkeys and the file dialogs of an unpackaged one. Installing through a remote shell session fails with access denied; install from the user's own desktop session. Signing with a certificate from a certificate authority, and the Store, are outside this tool.

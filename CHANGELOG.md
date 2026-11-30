@@ -19,8 +19,12 @@ All notable changes to this project are documented in this file. The format foll
 - `RecursiveAI.OneApp`, `.Kit` and `.Browser` depend on `RecursiveAI.OneUI` with its build assets included, so the markup build and generator reach an app that references only them.
 
 ### Added
+- Windows: windows draw with the GPU where there is a driver and otherwise with OneRender's rasterizer on the CPU, shown through the platform layer's `Window.PresentPixels` (`status` reports the `presenter`). `AppShell` runs on the Windows services: menu bar (`HasMenuBar` is true), tray icon, notifications, file dialogs, global hotkeys with release, own-window and region screenshots; a second launch is handed to the first. The page's accessibility tree is offered to UI Automation. `AppShell.NotificationButtons` says whether a notification can carry buttons. The harness verbs `menu_bar` and `press_hotkey` work on Windows. `oneapp package --format msix` writes an unsigned MSIX (`--publisher`, `--rid win-x64|win-arm64`). `ShellDemo` and `Native` are windowed (no console) apps on Windows. See `docs/shell.md`, `docs/packaging.md` and `docs/accessibility.md`.
 - `AppOptions.Scrollbars` and `AppWindowOptions.Scrollbars` (`ScrollbarMode`, default `Classic`).
 - `RecursiveAI.OneApp.Templates`: `dotnet new oneapp` makes an app with a kit-based markup component, the app host, an app id and icon, and the `oneapp` tool as a local tool. The app references only `RecursiveAI.OneApp` and `RecursiveAI.OneApp.Kit`; the markup build reaches it through them.
+
+### Fixed
+- An `await` begun on the UI thread now resumes on it: the host installs a synchronization context for the thread that created it. Before, shell calls (tray, hotkeys, dialogs, notifications) continued on a pool thread, where touching a page while the window was drawing it corrupted the display list (a crash or a spinning loop at start-up).
 
 ### Changed (API)
 - `HostFetchException` is sealed.

@@ -107,3 +107,9 @@ The app names itself in its project file:
 | `D/icons/hicolor/<W>x<H>/apps/<id>.png` or `scalable/apps/<id>.svg` | the icon, sized from the PNG header |
 
 The app's `AppOptions.AppId` should equal `OneAppId`: the compositor ties a window to its entry by that name. `DBusActivatable` is not written; a second launch runs the binary, which hands over and exits (see above). `uninstall` removes exactly those three things. See *App bundles and disk images* above for macOS; Windows is not done yet.
+
+## Windows
+
+The same `AppShell` calls run over the platform layer's Windows services: `SetMenuBar` fills the window's own menu bar (with its accelerators), `ShowTrayAsync` puts an icon in the notification area, `NotifyAsync` raises a notification (a toast shows only for an app that is not in the foreground; actions on a toast need a packaged app, so `AppShell.NotificationButtons` is false for an unpackaged one), `OpenFilesAsync`, `OpenFolderAsync` and `SaveFileAsync` open the Common Item Dialog, `BindHotkeysAsync` registers global hotkeys (`Hotkey.Released` runs when the keys are let go), and `TakeScreenshotAsync` captures the app's own window, or with `interactive` lets the user drag a region. A second launch of an app with `SingleInstance` hands its arguments to the first and exits. Calls made from the UI thread continue on the UI thread after an `await`, so a handler may touch windows and pages afterwards.
+
+When no graphics device is available (a virtual machine, a remote session) the page is drawn by OneRender's rasterizer on the CPU and shown through `Window.PresentPixels`; it draws only when the page changed, so an idle window costs nothing. The rasterizer draws no page images, so a picture that the GPU path shows is missing there.

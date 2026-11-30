@@ -24,7 +24,7 @@ public sealed class HarnessDirectoryTests
     public void AShortTempFolderIsUsed()
     {
         var dir = HarnessDirectory.Choose("someone", ["/tmp/x", "/tmp"]);
-        Assert.Equal("/tmp/x/oneapp-harness-someone", dir);
+        Assert.Equal(Path.Combine("/tmp/x", "oneapp-harness-someone"), dir);
     }
 
     [Fact]

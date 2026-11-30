@@ -56,7 +56,7 @@ The private folder is `oneapp-harness-<user>` under the temp folder (`TMPDIR`), 
 | `query` | `selector`, `limit` (20, ≤200) | `{count, matches:[element…]}`; an *element* is `{tag, id, classes[], text, attributes{}, bounds{x,y,width,height}\|null, visible, hittable, focused, hovered, active, disabled, value?, checked?}`. `visible`: a non-empty box that meets the viewport. `hittable`: the element is the topmost thing at its own centre. `text`: a text control's value, else the text with whitespace collapsed. |
 | `page_text` | `selector?` | `{text}` of the body, or of the first match |
 | `windows` | | `{backend, windows:[{id,title,width,height,scale,focused,minimized,maximized,fullscreen,closed,keepAbove,role,parent?}]}`; `role` is `toplevel`, `dialog`, `overlay` or `popup` |
-| `status` | | `{pid, backend, gpu, gpuUnavailable?, presentedFrames, pageCreations, accessibility{state, reason?, detail?}, animating, viewport{width,height,scale}, focused}`. Call it twice with nothing between to see whether the app draws while idle. |
+| `status` | | `{pid, backend, gpu, presenter, gpuUnavailable?, presentedFrames, pageCreations, accessibility{state, reason?, detail?}, animating, viewport{width,height,scale}, focused}`. `presenter` is `gpu` or `cpu` (no graphics device: OneRender's rasterizer draws the page and the window shows the pixels). Call it twice with nothing between to see whether the app draws while idle. |
 | `a11y` | `selector?`, `includeIgnored` (false), `maxDepth` (64) | OneHtml's accessibility tree, nested: `{role, name, description?, element, focused?, tabbable?\|focusable?, states…, children[]}`; text nodes are `{role:"text", name}`. State fields appear only when set: `disabled required readOnly busy modal expanded selected checked pressed level invalid value valueText valueNow`. |
 
 **Input**
@@ -85,9 +85,9 @@ The private folder is `oneapp-harness-<user>` under the temp folder (`TMPDIR`), 
 | `close_window` | `id?` | Closes a window as its close button does |
 | `keep_above` | `value?`, `window?` | Reads, or with `value` sets, whether the window is kept above ordinary windows. Result `{keepAbove, canKeepAbove, pending, failure?}`; `pending` while a request waits for the window to be shown. `unavailable` when the window system cannot do it. |
 | `quit` | | Asks the app to quit; the reply is sent first |
-| `menu_bar` | `path?` (titles joined by ` > `) | macOS. No `path`: every menu and item as JSON (`title`, `enabled`, `key`, `checked`, `items`), and `tray` (`visible`, window `frame`, `items`) when the app has a tray item. With `path` (`Shell Demo > Quit Shell Demo`, `tray > Open dialog`): chooses that item as a click would. An item that quits the app ends the connection before it replies (the CLI prints `{"closed":true}`) |
+| `menu_bar` | `path?` (titles joined by ` > `) | macOS and Windows. No `path`: every menu and item as JSON (`title`, `enabled`, `key`, `checked`, `items`), and `tray` (`visible`, window `frame`, `items`) when the app has a tray item. With `path` (`Shell Demo > Quit Shell Demo`, `tray > Open dialog`): chooses that item as a click would. An item that quits the app ends the connection before it replies (the CLI prints `{"closed":true}`) |
 | `native_dialog` | `action` (`status`, `cancel`, `accept`) | macOS. Whether a native file dialog is open, and presses its Cancel or Open/Save button |
-| `press_hotkey` | `id` | macOS. Sends the system's own "hotkey pressed" event for a hotkey the app bound, so the registration and handler run without a keyboard |
+| `press_hotkey` | `id` | macOS and Windows. Sends the system's own "hotkey pressed" event for a hotkey the app bound, so the registration and handler run without a keyboard |
 
 | `component` | `path?`, `window?` | A window that shows OneUI components (see `components.md`): the mounted tree with each component's state, or one state value by path (`TodoApp/Items`). |
 
