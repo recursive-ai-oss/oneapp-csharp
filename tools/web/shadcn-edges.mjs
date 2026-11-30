@@ -1,6 +1,6 @@
 // Opens ui.shadcn.com's popover, dropdown menu, tooltip and dialog examples in headless Chrome, pins each trigger where run-kit.mjs measured the
 // kit's trigger (so both start from the same geometry against the same window edges), opens it like a person, and records where the layer
-// went, which side Radix reports and what has focus, with a screenshot. Only the rendered page is used; nothing from the site's source.
+// went, which side the rendered layer reports in its data-side attribute and what has focus, with a screenshot. Only the rendered page is used; nothing from the site's source.
 //
 //   node tools/web/shadcn-edges.mjs --measured <run-kit out>/measured.json --out <dir> [--width 520 --height 420]
 
