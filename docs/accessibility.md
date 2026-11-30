@@ -68,7 +68,7 @@ On macOS each window hands OnePlatform's `WindowAccessibility` a provider (`IAcc
 
 On macOS, when a window has no platform bridge (the headless backend), `AccessibilityStatus` is `Unavailable` / `UnsupportedPlatform`.
 
-**Cost.** While no client is connected the app builds and compares nothing: a change only marks the picture stale. Once a client is connected, each turn of the loop in which the page changed builds the picture again (one accessibility-tree build, like the AT-SPI bridge), compares it with the last one and posts what differs, then `WindowAccessibility.Flush()` tells the system once. When the client goes away the next turn drops the picture and stops comparing. An idle app does nothing in either state.
+**Cost.** While no client is connected the app builds and compares nothing: a change only marks the picture stale. Once a client is connected, each turn of the loop in which the page changed builds the picture again (one accessibility-tree build, like the AT-SPI bridge), compares it with the last one and posts what differs, then `WindowAccessibility.Flush()` tells the system once. The system does not tell the app when a client goes away, so once one has asked the app keeps comparing after each page change (an idle app still does nothing). Measured on an Apple-silicon Mac mini with a todo list open: 0.00 s of CPU in 60 s with no client, 0.01 s in 60 s with a client connected and listening, 0.00 s in 60 s after it left.
 
 **Ids.** A node's id comes from the same key the AT-SPI bridge uses (the element's `id`, or its tag and position among its siblings, under the window), handed out once and never reused, so a client's reference to a button stays good while the button exists, across re-renders.
 
@@ -76,7 +76,7 @@ On macOS, when a window has no platform bridge (the headless backend), `Accessib
 
 **Doing things** goes through the page's own input exactly as AT-SPI does (`PageActions`, shared by both): press is the pointer path with the DOM `click()` as the fallback for an element that is covered or off screen, focus is the DOM's `focus()`, set value focuses the field, selects all and types, set selection moves the field's selection (a range outside the text is refused), and increment and decrement press ArrowUp and ArrowDown on the focused slider or spin button, so the page's own keys decide what a step means.
 
-**Limits.** The same as on Linux (no relations, table or selection interfaces, live regions or text attributes). Password fields are reported masked. VoiceOver itself has not been run: it speaks aloud on the owner's desktop; the Accessibility API client in `tools/AxProbe` stands in for it.
+**Limits.** The same as on Linux (no relations, table or selection interfaces, live regions or text attributes). Password fields are reported masked. VoiceOver itself was not run for this work, because it speaks aloud; the `AXUIElement` client in `tools/AxProbe` stands in for it.
 
 ## Trying it on macOS
 

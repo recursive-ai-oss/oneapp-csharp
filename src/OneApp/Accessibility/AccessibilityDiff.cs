@@ -53,6 +53,20 @@ internal static class AccessibilityDiff
         {
             list.Add(new(AccessibilityNotificationKind.FocusChanged, f.Id, f.Window));
         }
+        else if (next.Focused is null && prev.Focused is { } lost)
+        {
+            // Focus left the page's elements (the focused one went away or was disabled): it rests on the window's content again.
+            var top = lost;
+            while (top.Parent is { IsFrame: false, IsApplication: false } up)
+            {
+                top = up;
+            }
+
+            if (next.ById.ContainsKey(top.Id))
+            {
+                list.Add(new(AccessibilityNotificationKind.FocusChanged, top.Id, top.Window));
+            }
+        }
 
         return list;
     }

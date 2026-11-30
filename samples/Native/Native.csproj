@@ -11,6 +11,11 @@
     <NoWarn>$(NoWarn);CS1591</NoWarn>
     <!-- The components are shared with the other samples as source: their markup files are listed below, not globbed. -->
     <OneUIMarkupGlob>false</OneUIMarkupGlob>
+    <!-- What `oneapp install` and `oneapp package` need to make a launcher entry or a bundle. -->
+    <OneAppId>dev.oneapp.native</OneAppId>
+    <OneAppName>OneApp Native</OneAppName>
+    <OneAppVersion>0.1.0</OneAppVersion>
+    <OneAppIcon>../../assets/icon.png</OneAppIcon>
   </PropertyGroup>
 
   <ItemGroup>

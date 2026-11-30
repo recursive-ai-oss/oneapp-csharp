@@ -18,6 +18,7 @@ internal sealed class PlatformAccessibility : IDisposable
     private readonly Dictionary<int, WindowProvider> _providers = [];
     private int _nextId = 1;
     private AtspiSnapshot? _snap;
+    private AtspiSnapshot? _announced;
     private bool _dirty = true;
     private bool _disposed;
 
@@ -72,24 +73,41 @@ internal sealed class PlatformAccessibility : IDisposable
 
     public void MarkDirty() => _dirty = true;
 
+    // A client's request is answered inside the operating system's own event handling, which is no event of ours: without a nudge the loop
+    // would keep sleeping and the page's change would not be announced until the next input.
+    private void ActionDone()
+    {
+        _dirty = true;
+        _host.Post(static () => { });
+    }
+
     /// <summary>Compares the pages with the last picture and tells the platform what changed, when a client is connected and anything changed.</summary>
     public void Flush()
     {
-        if (!_dirty || _disposed)
+        if (_disposed)
         {
             return;
         }
 
         if (!AnyActive())
         {
-            // Nobody is looking: drop the picture so the next client gets a fresh one, and compare nothing.
+            // Nobody is looking: drop the pictures so the next client gets a fresh one, and compare nothing.
             _snap = null;
-            _dirty = false;
+            _announced = null;
+            _dirty = true;
             return;
         }
 
-        var prev = _snap;
-        var next = Rebuild();
+        // A client's own question may already have built the newer picture; what clients were last told about is kept apart, so that
+        // change is still announced.
+        if (!_dirty && ReferenceEquals(_snap, _announced))
+        {
+            return;
+        }
+
+        var prev = _announced;
+        var next = Snapshot;
+        _announced = next;
         if (prev is null)
         {
             return;
@@ -142,6 +160,7 @@ internal sealed class PlatformAccessibility : IDisposable
 
         _providers.Clear();
         _snap = null;
+        _announced = null;
     }
 
     internal AtspiSnapshot Snapshot => _snap is null || _dirty ? Rebuild() : _snap;
@@ -174,7 +193,15 @@ internal sealed class PlatformAccessibility : IDisposable
             }
         }
 
-        return _snap = AtspiSnapshot.Build(_host, _appName, IdOf);
+        _snap = AtspiSnapshot.Build(_host, _appName, IdOf);
+
+        // The first picture a client sees is the one later changes are compared with.
+        if (_announced is null && AnyActive())
+        {
+            _announced = _snap;
+        }
+
+        return _snap;
     }
 
     private bool AnyActive()
@@ -226,7 +253,7 @@ internal sealed class PlatformAccessibility : IDisposable
                 return false;
             }
 
-            var changed = owner.MarkDirty;
+            var changed = owner.ActionDone;
             switch (action)
             {
                 case AccessibleAction.Press when (n.Interfaces & AtspiInterfaces.Action) != 0:

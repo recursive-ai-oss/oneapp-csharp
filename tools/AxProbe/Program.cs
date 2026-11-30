@@ -9,7 +9,7 @@ using System.Text;
 //
 //   tree                 print the application's windows as a tree (role, subrole, label, value, frame, identifier, actions)
 //   watch                start listening for the notifications below on every element of the tree as it is now
-//   press:<label>        AXPress the first element whose label, title or value is <label> (an exact match)
+//   press:<label>        AXPress the first element whose label, title or value is <label> (an exact match); #<id> matches the AXIdentifier instead
 //   set:<label>=<text>   set AXValue of that element
 //   focus:<label>        set AXFocused on that element
 //   inc:<label> | dec:<label>   AXIncrement or AXDecrement it
@@ -208,7 +208,10 @@ internal sealed unsafe partial class Ax
 
     private static nint FindIn(nint el, string label)
     {
-        if (Str(Attr(el, "AXDescription")) == label || Str(Attr(el, "AXTitle")) == label || Str(Attr(el, "AXValue")) == label)
+        var matches = label.StartsWith('#')
+            ? Str(Attr(el, "AXIdentifier")) == label[1..]
+            : Str(Attr(el, "AXDescription")) == label || Str(Attr(el, "AXTitle")) == label || Str(Attr(el, "AXValue")) == label;
+        if (matches)
         {
             return el;
         }
