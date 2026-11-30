@@ -1,0 +1,123 @@
+using System.Diagnostics;
+using System.Text;
+using System.Text.Json;
+
+namespace OneApp.Cli;
+
+/// <summary>Starts an app with <c>dotnet run</c> in the Debug configuration and its listener on, and reports where it listens.</summary>
+internal static class Launcher
+{
+    public static async Task<int> RunAsync(CliArgs args)
+    {
+        var target = args.Word(1, "project file or folder");
+        if (!File.Exists(target) && !Directory.Exists(target))
+        {
+            throw new CliException("usage", $"'{target}' is not a project file or a folder.", 2);
+        }
+
+        var timeout = TimeSpan.FromSeconds(args.Int("timeout") ?? 300);
+        var id = Guid.NewGuid().ToString("N");
+        var dir = AppEndpoint.PrivateDirectory();
+        var info = Path.Combine(dir, id + ".json");
+        var log = Path.Combine(dir, id + ".log");
+        var detach = args.Flag("detach");
+
+        // Debug on purpose: Release builds contain no listener.
+        var command = new List<string> { "dotnet", "run", "--project", Path.GetFullPath(target), "-c", "Debug", "--no-launch-profile" };
+        if (args.Rest.Length > 0)
+        {
+            command.Add("--");
+            command.AddRange(args.Rest);
+        }
+
+        var start = detach ? Detached(command, log) : Attached(command);
+        start.Environment["ONEAPP_HARNESS"] = args.Flag("tcp") ? "tcp:0" : "unix:auto";
+        start.Environment["ONEAPP_HARNESS_INFO"] = info;
+        if (args.Flag("headless"))
+        {
+            start.Environment["ONEAPP_BACKEND"] = "headless";
+        }
+
+        using var process = Process.Start(start) ?? throw new CliException("launch_failed", "dotnet could not be started.");
+        if (!detach)
+        {
+            process.OutputDataReceived += (_, e) => Console.Error.WriteLine(e.Data);
+            process.ErrorDataReceived += (_, e) => Console.Error.WriteLine(e.Data);
+            process.BeginOutputReadLine();
+            process.BeginErrorReadLine();
+        }
+
+        var clock = Stopwatch.StartNew();
+        while (!File.Exists(info))
+        {
+            if (process.HasExited)
+            {
+                throw new CliException("app_exited", $"The app exited with code {process.ExitCode} before it listened." + (detach ? $" Output: {log}" : string.Empty), 1);
+            }
+
+            if (clock.Elapsed > timeout)
+            {
+                throw new CliException("timeout", $"The app did not start listening within {timeout.TotalSeconds:0} s." + (detach ? $" Output: {log}" : string.Empty), 1);
+            }
+
+            await Task.Delay(100).ConfigureAwait(false);
+        }
+
+        var endpoint = AppEndpoint.ReadInfo(info);
+        using var ms = new MemoryStream();
+        using (var w = new Utf8JsonWriter(ms))
+        {
+            w.WriteStartObject();
+            w.WriteNumber("pid", endpoint.Pid);
+            w.WriteNumber("launcherPid", process.Id);
+            w.WriteString("address", endpoint.Address);
+            w.WriteString("info", info);
+            if (detach)
+            {
+                w.WriteString("log", log);
+            }
+
+            w.WriteEndObject();
+        }
+
+        Console.Out.WriteLine(Encoding.UTF8.GetString(ms.ToArray()));
+        if (detach)
+        {
+            return 0;
+        }
+
+        await process.WaitForExitAsync().ConfigureAwait(false);
+        return process.ExitCode;
+    }
+
+    private static ProcessStartInfo Attached(List<string> command)
+    {
+        var start = new ProcessStartInfo(command[0]) { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true };
+        foreach (var a in command.Skip(1))
+        {
+            start.ArgumentList.Add(a);
+        }
+
+        return start;
+    }
+
+    // Detached, the app's output goes to a file, so nothing is left waiting on a pipe this process is about to close.
+    private static ProcessStartInfo Detached(List<string> command, string log)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            var start = new ProcessStartInfo("cmd.exe") { UseShellExecute = false, CreateNoWindow = true };
+            start.ArgumentList.Add("/c");
+            start.ArgumentList.Add(string.Join(' ', command.Select(Quote)) + " > " + Quote(log) + " 2>&1");
+            return start;
+        }
+
+        var sh = new ProcessStartInfo("/bin/sh") { UseShellExecute = false };
+        sh.ArgumentList.Add("-c");
+        sh.ArgumentList.Add("exec " + string.Join(' ', command.Select(Quote)) + " > " + Quote(log) + " 2>&1 < /dev/null");
+        return sh;
+    }
+
+    private static string Quote(string s) =>
+        OperatingSystem.IsWindows() ? "\"" + s.Replace("\"", "\\\"", StringComparison.Ordinal) + "\"" : "'" + s.Replace("'", "'\\''", StringComparison.Ordinal) + "'";
+}

@@ -7,3 +7,6 @@ All notable changes to this project are documented in this file. The format foll
 ### Added
 - `AppHost`: an HTML/CSS page in a window, drawn on the GPU, redrawn only on change.
 - `PageCapture`: PNG pixels of a page from OneRender's rasterizer or from the GPU path offscreen.
+- Harness: Debug builds listen for MCP on a local socket (`ONEAPP_HARNESS`) and answer verbs to query, click, type, press, wheel, focus, wait, resize, capture and read the accessibility tree through the window's real event queue. Release builds contain no listener. See `docs/harness.md`.
+- `oneapp` command line tool (`RecursiveAI.OneApp.Cli`): launches an app with the listener on and drives it; `oneapp mcp` bridges stdio to it.
+- `AppOptions.Harness`.

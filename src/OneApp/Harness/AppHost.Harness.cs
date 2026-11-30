@@ -9,7 +9,7 @@ public sealed partial class AppHost
 {
     // While a listener is up the loop wakes this often to run verbs that arrived on another thread; the platform layer has no
     // cross-thread wake yet. A host without a listener sleeps as long as before.
-    private const int HarnessPollMilliseconds = 20;
+    private const int HarnessPollMilliseconds = 50;
 
     private Harness.HarnessListener? _harness;
     private bool _harnessBusy;

@@ -18,6 +18,8 @@ host.Run();
 
 The display list drawer handles rectangles, borders and radii, gradients, shadows, images and SVG, glyph runs, paths, clips and masks, transforms, opacity groups, filters and backdrop effects. It was written for onegame's page screens and is shared with it.
 
+- **Harness.** A Debug build listens for MCP on a local socket when `ONEAPP_HARNESS` is set; tools and agents click, type, press keys, query, read the accessibility tree and capture, through the window's real event queue. Release builds contain no listener. The `oneapp` command line tool launches and drives apps. See [docs/harness.md](docs/harness.md).
+
 `samples/Hello` is a card with a heading, a counter button, a text field and an echo line.
 
 The project references OnePlatform through its sibling checkout (`../oneplatform-csharp`) until that package is published.

@@ -40,10 +40,14 @@ jobs:
       - name: Test
         # Tests that need a GPU or a display skip themselves, printing why.
         run: dotnet test -c Release --no-build
+      - name: Test the harness (Debug builds only)
+        run: dotnet test -c Debug
       - name: Native AOT toolchain
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends clang zlib1g-dev
       - name: Publish the sample with NativeAOT (warnings are errors)
         run: dotnet publish samples/Hello -c Release -r ${{ matrix.rid }} -o ${{ runner.temp }}/hello -warnaserror
+      - name: Publish the sample with the harness (Debug) with NativeAOT
+        run: dotnet publish samples/Hello -c Debug -r ${{ matrix.rid }} -o ${{ runner.temp }}/hello-debug -warnaserror
       - name: Run the sample's self-check
         run: '"$RUNNER_TEMP/hello/Hello" --self-check'
 

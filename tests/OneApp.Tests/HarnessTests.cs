@@ -117,6 +117,11 @@ public sealed class HarnessTests : IDisposable
             Assert.True(m.GetProperty("visible").GetBoolean());
             Assert.Equal("Hello, Ada!", (await s.Call("page_text", """{"selector":"#echo"}""")).Json.GetProperty("text").GetString());
 
+            var tree = (await s.Call("a11y")).Json.ToString();
+            Assert.Contains("Clicked 3 times", tree);
+            Assert.Contains("\"value\":\"Ada\"", tree);
+            Assert.Contains("Hello, Ada!", tree);
+
             var waited = await s.Call("wait", """{"selector":"#echo","text":"Hello, Ada!","timeoutMs":2000}""");
             Assert.False(waited.IsError);
 
@@ -262,6 +267,23 @@ public sealed class HarnessTests : IDisposable
 
         Assert.True(Finished(rejected), "a wrong token must not reach MCP");
         Assert.True(Drive(host, token, async s => (await s.Call("status")).Json.GetProperty("pid").GetInt32() > 0));
+    }
+}
+#else
+using OnePlatform;
+
+namespace OneApp.Tests;
+
+public sealed class NoHarnessInRelease
+{
+    [Fact]
+    public void ReleaseBuildHasNoListener()
+    {
+        Assert.Null(typeof(AppHost).Assembly.GetType("OneApp.Harness.HarnessListener"));
+        var socket = Path.Combine(Path.GetTempPath(), "oneapp-release-" + Guid.NewGuid().ToString("N") + ".sock");
+        using var host = AppHost.Create(new AppOptions("<p>x</p>") { Backend = PlatformBackendKind.Headless, UseGpu = false, Harness = "unix:" + socket });
+        host.Step(0);
+        Assert.False(File.Exists(socket));
     }
 }
 #endif

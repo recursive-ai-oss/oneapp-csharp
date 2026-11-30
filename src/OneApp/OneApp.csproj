@@ -17,7 +17,6 @@
   <ItemGroup>
     <PackageReference Include="RecursiveAI.OneHtml" />
     <PackageReference Include="RecursiveAI.OneHtml.Accessibility" />
-    <PackageReference Include="RecursiveAI.OneModelContext" />
     <PackageReference Include="RecursiveAI.OneRender" />
     <PackageReference Include="RecursiveAI.OneRender.Image" />
     <PackageReference Include="RecursiveAI.OneFont" />
@@ -35,6 +34,9 @@
   </PropertyGroup>
   <ItemGroup Condition="'$(Configuration)' != 'Debug'">
     <Compile Remove="Harness/**" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(Configuration)' == 'Debug'">
+    <PackageReference Include="RecursiveAI.OneModelContext" />
   </ItemGroup>
 
   <ItemGroup>

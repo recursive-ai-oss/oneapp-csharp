@@ -1,0 +1,170 @@
+using System.Diagnostics;
+using System.Text;
+using System.Text.Json;
+using RecursiveAI.OneModelContext;
+using RecursiveAI.OneModelContext.Protocol;
+
+namespace OneApp.Cli;
+
+internal static class Program
+{
+    private const string Usage = """
+        oneapp: launch a OneApp app with its development listener and drive it. Output is JSON.
+
+          oneapp run <project|dir> [--headless] [--detach] [--tcp] [--timeout SECONDS] [-- app args]
+          oneapp apps                      running apps and where they listen
+          oneapp tools                     the verbs the app offers
+          oneapp call <verb> [json]        any verb, with its arguments as a JSON object
+          oneapp query <selector> [--limit N]
+          oneapp click <selector> [--index N] [--button left|middle|right]      (or: click --at X,Y)
+          oneapp type <text> [--into <selector>] [--clear]
+          oneapp press <keys>              Tab, Enter, Shift+Tab, Ctrl+A ...
+          oneapp capture [--selector S] [--source auto|window|gpu|raster] [--out FILE]
+          oneapp wait <selector> [--until present|absent|visible|hidden|focused|enabled|disabled] [--text T] [--contains T] [--timeout MS]
+          oneapp wait --text T | --contains T | --ms N
+          oneapp mcp                       a stdio MCP bridge to the running app, for agent tools
+
+        Every command except run, apps and mcp --help takes --app <info file | unix:PATH | tcp:127.0.0.1:PORT>;
+        without it the app named by ONEAPP_HARNESS_INFO, or the only running app, is used.
+        Exit codes: 0 done, 1 the app reported an error, 2 bad usage, 3 no app or connection failed.
+        """;
+
+    public static async Task<int> Main(string[] argv)
+    {
+        try
+        {
+            var args = new CliArgs(argv);
+            if (args.Positional.Count == 0 || args.Flag("help"))
+            {
+                Console.Out.WriteLine(Usage);
+                return args.Positional.Count == 0 && !args.Flag("help") ? 2 : 0;
+            }
+
+            var command = args.Positional[0];
+            return command switch
+            {
+                "run" => await Launcher.RunAsync(args).ConfigureAwait(false),
+                "apps" => Apps(),
+                "mcp" => await Bridge(args).ConfigureAwait(false),
+                _ => await Drive(command, args).ConfigureAwait(false),
+            };
+        }
+        catch (CliException ex)
+        {
+            Console.Out.WriteLine(ErrorJson(ex.Code, ex.Message));
+            return ex.ExitCode;
+        }
+    }
+
+    internal static string ErrorJson(string code, string message)
+    {
+        using var ms = new MemoryStream();
+        using (var w = new Utf8JsonWriter(ms))
+        {
+            w.WriteStartObject();
+            w.WriteStartObject("error");
+            w.WriteString("code", code);
+            w.WriteString("message", message);
+            w.WriteEndObject();
+            w.WriteEndObject();
+        }
+
+        return Encoding.UTF8.GetString(ms.ToArray());
+    }
+
+    private static int Apps()
+    {
+        using var ms = new MemoryStream();
+        using (var w = new Utf8JsonWriter(ms))
+        {
+            w.WriteStartObject();
+            w.WriteStartArray("apps");
+            foreach (var a in AppEndpoint.Running())
+            {
+                w.WriteStartObject();
+                w.WriteNumber("pid", a.Pid);
+                w.WriteString("address", a.Address);
+                w.WriteString("info", a.InfoFile);
+                w.WriteEndObject();
+            }
+
+            w.WriteEndArray();
+            w.WriteEndObject();
+        }
+
+        Console.Out.WriteLine(Encoding.UTF8.GetString(ms.ToArray()));
+        return 0;
+    }
+
+    // Copies bytes both ways between stdio and the app's socket: the app already speaks MCP over newline-delimited JSON-RPC.
+    private static async Task<int> Bridge(CliArgs args)
+    {
+        var endpoint = AppEndpoint.Resolve(args.Option("app"));
+        await using var socket = await endpoint.ConnectAsync(CancellationToken.None).ConfigureAwait(false);
+        using var cts = new CancellationTokenSource();
+        var up = Task.Run(async () =>
+        {
+            await using var stdin = Console.OpenStandardInput();
+            await stdin.CopyToAsync(socket, cts.Token).ConfigureAwait(false);
+        });
+        var down = Task.Run(async () =>
+        {
+            await using var stdout = Console.OpenStandardOutput();
+            var buffer = new byte[16 * 1024];
+            int n;
+            while ((n = await socket.ReadAsync(buffer, cts.Token).ConfigureAwait(false)) > 0)
+            {
+                await stdout.WriteAsync(buffer.AsMemory(0, n), cts.Token).ConfigureAwait(false);
+                await stdout.FlushAsync(cts.Token).ConfigureAwait(false);
+            }
+        });
+        await Task.WhenAny(up, down).ConfigureAwait(false);
+        await cts.CancelAsync().ConfigureAwait(false);
+        return 0;
+    }
+
+    private static async Task<int> Drive(string command, CliArgs args)
+    {
+        var (verb, json) = Verbs.Translate(command, args);
+        var endpoint = AppEndpoint.Resolve(args.Option("app"));
+        var stream = await endpoint.ConnectAsync(CancellationToken.None).ConfigureAwait(false);
+        await using var client = await ContextClient.ConnectAsync(ContextTransport.Stream(stream)).ConfigureAwait(false);
+        if (verb == "tools")
+        {
+            var tools = await client.ListToolsAsync().ConfigureAwait(false);
+            using var ms = new MemoryStream();
+            using (var w = new Utf8JsonWriter(ms))
+            {
+                w.WriteStartObject();
+                w.WriteStartArray("tools");
+                foreach (var t in tools)
+                {
+                    w.WriteStartObject();
+                    w.WriteString("name", t.Name);
+                    w.WriteString("description", t.Description);
+                    w.WritePropertyName("inputSchema");
+                    t.InputSchema.WriteTo(w);
+                    w.WriteEndObject();
+                }
+
+                w.WriteEndArray();
+                w.WriteEndObject();
+            }
+
+            Console.Out.WriteLine(Encoding.UTF8.GetString(ms.ToArray()));
+            return 0;
+        }
+
+        using var doc = JsonDocument.Parse(json);
+        var result = await client.CallToolAsync(verb, doc.RootElement.Clone()).ConfigureAwait(false);
+        foreach (var block in result.Content)
+        {
+            if (block is TextContent text)
+            {
+                Console.Out.WriteLine(text.Text);
+            }
+        }
+
+        return result.IsError == true ? 1 : 0;
+    }
+}

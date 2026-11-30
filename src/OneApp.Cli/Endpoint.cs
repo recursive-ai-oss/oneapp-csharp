@@ -1,0 +1,150 @@
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
+using System.Text.Json;
+
+namespace OneApp.Cli;
+
+/// <summary>Where a running app listens, as its discovery file says.</summary>
+internal sealed record AppEndpoint(int Pid, string Address, string? Token, string? InfoFile)
+{
+    /// <summary>The private folder the listener writes sockets and discovery files to (the same name the app side uses).</summary>
+    public static string PrivateDirectory()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "oneapp-harness-" + Environment.UserName);
+        if (OperatingSystem.IsWindows())
+        {
+            Directory.CreateDirectory(dir);
+        }
+        else
+        {
+            Directory.CreateDirectory(dir, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+
+        return dir;
+    }
+
+    public static AppEndpoint ReadInfo(string file)
+    {
+        using var doc = JsonDocument.Parse(File.ReadAllText(file));
+        var root = doc.RootElement;
+        return new AppEndpoint(
+            root.GetProperty("pid").GetInt32(),
+            root.GetProperty("address").GetString()!,
+            root.TryGetProperty("token", out var t) ? t.GetString() : null,
+            file);
+    }
+
+    /// <summary>The apps that are running now: discovery files whose process is alive.</summary>
+    public static List<AppEndpoint> Running()
+    {
+        var found = new List<AppEndpoint>();
+        foreach (var file in Directory.GetFiles(PrivateDirectory(), "*.json"))
+        {
+            try
+            {
+                var e = ReadInfo(file);
+                if (IsAlive(e.Pid))
+                {
+                    found.Add(e);
+                }
+            }
+            catch (Exception ex) when (ex is IOException or JsonException or KeyNotFoundException or InvalidOperationException)
+            {
+                // A file that is being written or is not ours is skipped.
+            }
+        }
+
+        return found;
+    }
+
+    private static bool IsAlive(int pid)
+    {
+        try
+        {
+            using var p = System.Diagnostics.Process.GetProcessById(pid);
+            return !p.HasExited;
+        }
+        catch (ArgumentException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>Resolves <c>--app</c>: a discovery file, an address, or (when null) the environment, then the only running app.</summary>
+    public static AppEndpoint Resolve(string? app)
+    {
+        app ??= Environment.GetEnvironmentVariable("ONEAPP_HARNESS_INFO");
+        if (app is not null)
+        {
+            if (app.StartsWith("unix:", StringComparison.Ordinal) || app.StartsWith("tcp:", StringComparison.Ordinal))
+            {
+                return new AppEndpoint(0, app, Environment.GetEnvironmentVariable("ONEAPP_HARNESS_TOKEN"), null);
+            }
+
+            if (!File.Exists(app))
+            {
+                throw new CliException("no_app", $"'{app}' is neither a discovery file nor a unix:/tcp: address.");
+            }
+
+            return ReadInfo(app);
+        }
+
+        var running = Running();
+        return running.Count switch
+        {
+            1 => running[0],
+            0 => throw new CliException("no_app", "No OneApp app with a listener is running. Start one with 'oneapp run <project>'."),
+            _ => throw new CliException("ambiguous_app", "Several apps are running (" + string.Join(", ", running.Select(r => r.Pid)) + "); pass --app with one's info file: " + string.Join(", ", running.Select(r => r.InfoFile))),
+        };
+    }
+
+    /// <summary>Opens the connection and, for TCP, sends the token line that must come first.</summary>
+    public async Task<Stream> ConnectAsync(CancellationToken cancellationToken)
+    {
+        Socket socket;
+        try
+        {
+            if (Address.StartsWith("unix:", StringComparison.Ordinal))
+            {
+                socket = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
+                await socket.ConnectAsync(new UnixDomainSocketEndPoint(Address[5..]), cancellationToken).ConfigureAwait(false);
+            }
+            else if (Address.StartsWith("tcp:", StringComparison.Ordinal))
+            {
+                var parts = Address.Split(':');
+                if (parts.Length != 3 || !IPAddress.TryParse(parts[1], out var ip) || !IPAddress.IsLoopback(ip) || !int.TryParse(parts[2], out var port))
+                {
+                    throw new CliException("bad_address", $"'{Address}' is not tcp:127.0.0.1:PORT (only loopback is allowed).");
+                }
+
+                socket = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
+                await socket.ConnectAsync(new IPEndPoint(ip, port), cancellationToken).ConfigureAwait(false);
+            }
+            else
+            {
+                throw new CliException("bad_address", $"'{Address}' is not unix:PATH or tcp:127.0.0.1:PORT.");
+            }
+        }
+        catch (SocketException ex)
+        {
+            throw new CliException("connect_failed", $"Cannot connect to {Address}: {ex.Message}. Is the app still running?");
+        }
+
+        var stream = new NetworkStream(socket, ownsSocket: true);
+        if (Token is not null)
+        {
+            await stream.WriteAsync(Encoding.UTF8.GetBytes(Token + "\n"), cancellationToken).ConfigureAwait(false);
+        }
+
+        return stream;
+    }
+}
+
+/// <summary>A failure the tool reports as JSON with a stable code, then exits.</summary>
+internal sealed class CliException(string code, string message, int exitCode = 3) : Exception(message)
+{
+    public string Code { get; } = code;
+
+    public int ExitCode { get; } = exitCode;
+}

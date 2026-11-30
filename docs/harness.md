@@ -1,0 +1,98 @@
+# The harness: driving a running app
+
+Every **Debug** build of a OneApp app can listen on a local socket for [MCP](https://modelcontextprotocol.io) and be driven the way a person uses it: click, type, press keys, wait, look at the accessibility tree, capture pixels. Tests, tools and agents use this instead of a window system they do not own. A **Release** build does not compile the listener at all (the `Harness/` sources are left out and the `RecursiveAI.OneModelContext` reference with them), so a shipped app has nothing to turn on.
+
+Input goes through `OnePlatform`'s input injector into the window's own event queue, so hover, focus, transitions and listeners run as for a device. Nothing calls a listener directly.
+
+## Turning it on
+
+| | |
+|---|---|
+| `ONEAPP_HARNESS=unix:auto` (or `1`) | Unix socket `<temp>/oneapp-harness-<user>/<pid>.sock` |
+| `ONEAPP_HARNESS=unix:PATH` | Unix socket at `PATH` |
+| `ONEAPP_HARNESS=tcp:PORT` | loopback TCP, `0` picks a port; needs the token below |
+| `ONEAPP_HARNESS_INFO=FILE` | where to write the discovery file (default `<private folder>/<pid>.json`) |
+| `ONEAPP_HARNESS_TOKEN=…` | the TCP token (default: random, written to the discovery file) |
+| `ONEAPP_BACKEND=headless` | run with no window system at all (any `PlatformBackendKind` name works) |
+| `AppOptions.Harness` | the same as `ONEAPP_HARNESS`, from code; the variable is read when this is null |
+
+`oneapp run` sets these for you. The discovery file is JSON: `{"pid":…,"address":"unix:…" | "tcp:127.0.0.1:PORT","token":"…"}` (the token only for TCP).
+
+## Transport and security
+
+- MCP over the stdio framing: one JSON-RPC message per line, UTF-8, at most 1 MiB per line.
+- **Unix socket** (default): in a folder created `0700` (an existing folder that is readable by others is refused), the socket and the discovery file `0600`. Only the same user can connect.
+- **TCP** binds `127.0.0.1` only, never another interface. The first line a client sends must be the token (compared in constant time, 5 s to send it, 256 bytes at most); otherwise the connection is dropped before MCP starts. The `oneapp` tool and `oneapp mcp` do this from the discovery file.
+- Every verb runs on the app's UI thread, between loop turns. While a listener is up the loop wakes every 50 ms to look for requests (the platform layer has no cross-thread wake yet); an app with no listener sleeps until input as before. Idle with a listener and no requests: no frames are drawn, about half a percent of one core.
+
+## Conventions
+
+- Coordinates and sizes in arguments and results are **CSS pixels** of the window's client area (device pixels divided by the window's scale). Captures are in device pixels.
+- Elements are picked with a CSS selector; `index` picks the nth match when several match (default 0).
+- Results are JSON text. A failing verb returns an MCP tool error whose text is `{"error":{"code":"…","message":"…"}}`. Codes: `invalid_argument` (the message says what was expected, including unknown argument names), `no_match`, `not_visible`, `obscured`, `no_focus`, `timeout`, `unavailable`, `no_window`, `internal_error`.
+- `tools/list` returns each verb's JSON Schema.
+
+## Verbs
+
+**Queries**
+
+| Verb | Arguments | Result |
+|---|---|---|
+| `query` | `selector`, `limit` (20, ≤200) | `{count, matches:[element…]}`; an *element* is `{tag, id, classes[], text, attributes{}, bounds{x,y,width,height}\|null, visible, hittable, focused, hovered, active, disabled, value?, checked?}`. `visible`: a non-empty box that meets the viewport. `hittable`: the element is the topmost thing at its own centre. `text`: a text control's value, else the text with whitespace collapsed. |
+| `page_text` | `selector?` | `{text}` of the body, or of the first match |
+| `windows` | | `{backend, windows:[{id,title,width,height,scale,focused,minimized,maximized,fullscreen,closed}]}` |
+| `status` | | `{pid, backend, gpu, gpuUnavailable?, presentedFrames, pageCreations, animating, viewport{width,height,scale}, focused}`. Call it twice with nothing between to see whether the app draws while idle. |
+| `a11y` | `selector?`, `includeIgnored` (false), `maxDepth` (64) | OneHtml's accessibility tree, nested: `{role, name, description?, element, focused?, tabbable?\|focusable?, states…, children[]}`; text nodes are `{role:"text", name}`. State fields appear only when set: `disabled required readOnly busy modal expanded selected checked pressed level invalid value valueText valueNow`. |
+
+**Input**
+
+| Verb | Arguments | What it does |
+|---|---|---|
+| `click`, `double_click` | `selector`+`index`, or `x`+`y`; `button` (left, middle, right) | Scrolls the element into view, moves the pointer to its centre, presses and releases. `obscured` when something else covers that point. Result `{at{x,y}, element?}`. |
+| `hover` | as `click` | Moves the pointer; `:hover` styles start. Follow with `wait {ms}` for a transition. |
+| `wheel` | as `click`, `dx`, `dy` (notches; positive `dy` scrolls down) | Turns the wheel at the point |
+| `focus` | `selector`, `index` | Script focus (`focus()`); use `click` or `press Tab` to focus as a person does |
+| `type` | `text`, `selector?`, `index`, `clear` | Types text into the focused element; with `selector` it is clicked first; `clear` presses Ctrl+A first. `no_focus` when nothing has focus. Result `{typed, focused}`. |
+| `press` | `keys`, `repeat` (1) | A key or chord: `Tab`, `Enter`, `Escape`, `ArrowDown`, `F5`, `a`, `Shift+Tab`, `Ctrl+A`. Modifiers `Ctrl Shift Alt Meta`; keys are `OnePlatform.Key` names (case-insensitive) with aliases `Esc Return Del Up Down Left Right PgUp PgDn`. Key events only, no text. Result `{focused}`. |
+
+**Captures**
+
+| Verb | Arguments | Result |
+|---|---|---|
+| `capture` | `source` (`auto`, `window`, `gpu`, `raster`), `selector?`+`index`, `path?`, `inline?` | PNG written to `path` (folders are created) and/or returned as an MCP image (inline is the default without a path). `window` is the frame the window shows, read from its back buffer; `gpu` is the same drawing offscreen; `raster` is OneRender's rasterizer and needs no GPU; `auto` tries them in that order. With `selector` the image is clipped to the element's box. Result `{source, width, height, bytes, path?}`; `source` says which drawing was used. |
+
+**Control**
+
+| Verb | Arguments | What it does |
+|---|---|---|
+| `wait` | `selector?`, `index`, `until` (present, absent, visible, hidden, focused, enabled, disabled), `text`, `textContains`, `ms`, `timeoutMs` (5000) | Runs the app until the condition holds. `text` must equal the element's text (the page text without a selector); `textContains` is a substring test. `ms` alone just lets the app run (transitions, timers). On timeout: `timeout`, with what was last seen. |
+| `resize` | `width`, `height`, `id?` | Resizes the window and runs the app until it has. The page is made again at the new size (see below). |
+| `close_window` | `id?` | Closes a window as its close button does |
+| `quit` | | Asks the app to quit; the reply is sent first |
+
+There is room for a `component` verb (component state, once the component model lands): add it to `Verbs.All`.
+
+## The `oneapp` tool
+
+```
+oneapp run <project|dir> [--headless] [--detach] [--tcp] [--timeout SECONDS] [-- app args]
+oneapp apps | tools
+oneapp call <verb> [json]
+oneapp query <selector> [--limit N]
+oneapp click <selector> [--index N] [--button b]      oneapp click --at X,Y      oneapp hover …
+oneapp type <text> [--into <selector>] [--clear]
+oneapp press <keys>
+oneapp capture [--selector S] [--source auto|window|gpu|raster] [--out FILE]
+oneapp wait <selector> [--until U] [--text T] [--contains T] [--timeout MS]     oneapp wait --ms N
+oneapp mcp                                    stdio MCP bridge for agent tools
+```
+
+`run` starts `dotnet run -c Debug` with the listener on and prints `{"pid","launcherPid","address","info"}` once it listens, then relays the app's output to stderr until it exits (`--detach` prints and returns; the app's output goes to the `log` file named in the result; stop it with `quit`). Other commands take `--app <info file | unix:PATH | tcp:127.0.0.1:PORT>`; without it they use `ONEAPP_HARNESS_INFO`, then the only running app. Output is the verb's JSON. Exit codes: 0 done, 1 the app reported an error (or the launched app failed), 2 bad usage, 3 no app or no connection. `capture` writes `./capture.png` unless `--out` is given. Agent tools that speak MCP over stdio run `oneapp mcp`.
+
+Run apps under a headless backend (`--headless`) or a session of your own; the tool does nothing to keep an app off the desktop it is started from.
+
+## Known limits
+
+- A page cannot be resized in place yet: `resize` (or the user resizing) makes the page again and runs `AppOptions.Setup` again, so what a person typed into a field and DOM-only state are lost; state kept in the app survives.
+- The page keeps text set by a listener (`SetTextContent`) beside its document. `query` and `page_text` read the current text; `a11y` patches names and text of elements that hold a single text node and text controls' values, and nothing else yet.
+- Selectors are OneHtml's: no `:hover` or `:focus` matching; use the `hovered` and `focused` fields.

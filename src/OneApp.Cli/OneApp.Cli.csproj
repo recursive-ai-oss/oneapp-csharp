@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <Description>The oneapp command line tool: launches a OneApp app with its development listener on, and queries, clicks, types, presses keys, captures and waits against it. Prints JSON.</Description>
+    <PackageTags>desktop;app;cli;mcp;testing;automation</PackageTags>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>OneApp.Cli</RootNamespace>
+    <AssemblyName>oneapp</AssemblyName>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>oneapp</ToolCommandName>
+    <IsAotCompatible>true</IsAotCompatible>
+    <IsTrimmable>true</IsTrimmable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="RecursiveAI.OneModelContext" />
+  </ItemGroup>
+
+</Project>

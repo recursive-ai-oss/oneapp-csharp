@@ -145,18 +145,18 @@ internal sealed partial class Verbs
             }
 
             using var o = new JsonOut();
-            WriteAx(o.Writer, start, page.FocusedElement, includeIgnored, 0, maxDepth);
+            WriteAx(o.Writer, start, page.FocusedElement, includeIgnored, 0, maxDepth, default);
             return new VerbResult(o.Finish());
         });
 
     // An ignored node is not shown itself, but what is under it still is, in its place.
-    private static void WriteAx(Utf8JsonWriter w, AxNode node, Node focused, bool includeIgnored, int depth, int maxDepth)
+    private void WriteAx(Utf8JsonWriter w, AxNode node, Node focused, bool includeIgnored, int depth, int maxDepth, Node parent)
     {
         if (node.IsIgnored && !includeIgnored)
         {
             foreach (var child in node.Children)
             {
-                WriteAx(w, child, focused, includeIgnored, depth, maxDepth);
+                WriteAx(w, child, focused, includeIgnored, depth, maxDepth, parent);
             }
 
             return;
@@ -164,7 +164,7 @@ internal sealed partial class Verbs
 
         w.WriteStartObject();
         w.WriteString("role", node.Kind == AxNodeKind.Text ? "text" : node.Role);
-        w.WriteString("name", node.Name.Value);
+        w.WriteString("name", NameNow(node, parent));
         if (!node.Description.IsEmpty)
         {
             w.WriteString("description", node.Description.Value);
@@ -192,7 +192,7 @@ internal sealed partial class Verbs
                 w.WriteBoolean("focusable", true);
             }
 
-            WriteAxStates(w, node.States);
+            WriteAxStates(w, node.States, IsTextControl(node.DomNode) ? Page.GetValue(node.DomNode) : null);
         }
 
         if (depth + 1 < maxDepth && node.Children.Count > 0)
@@ -200,7 +200,7 @@ internal sealed partial class Verbs
             w.WriteStartArray("children");
             foreach (var child in node.Children)
             {
-                WriteAx(w, child, focused, includeIgnored, depth + 1, maxDepth);
+                WriteAx(w, child, focused, includeIgnored, depth + 1, maxDepth, node.Kind == AxNodeKind.Element ? node.DomNode : parent);
             }
 
             w.WriteEndArray();
@@ -209,7 +209,23 @@ internal sealed partial class Verbs
         w.WriteEndObject();
     }
 
-    private static void WriteAxStates(Utf8JsonWriter w, AxStates s)
+    // The page keeps the text a listener set beside its document, so the tree built from the document still has the text the page was
+    // made with. Where an element holds one text node, the current text replaces it (and a name taken from that text).
+    private string NameNow(AxNode node, Node parent)
+    {
+        var name = node.Name.Value;
+        var el = node.Kind == AxNodeKind.Text ? parent : node.DomNode;
+        if (el.IsNull || IsTextControl(el) || el.FirstChild.IsNull || !el.FirstChild.NextSibling.IsNull)
+        {
+            return name;
+        }
+
+        var stale = Collapse(el.TextContent ?? string.Empty);
+        var live = Collapse(Page.GetTextContent(el));
+        return stale != live && (node.Kind == AxNodeKind.Text || name == stale) ? live : name;
+    }
+
+    private static void WriteAxStates(Utf8JsonWriter w, AxStates s, string? liveValue)
     {
         if (s.Disabled)
         {
@@ -266,9 +282,10 @@ internal sealed partial class Verbs
             w.WriteString("invalid", invalid);
         }
 
-        if (s.Value is { } value)
+        var current = liveValue ?? s.Value;
+        if (current is not null)
         {
-            w.WriteString("value", value);
+            w.WriteString("value", current);
         }
 
         if (s.ValueText is { } text)
