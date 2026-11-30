@@ -11,7 +11,7 @@ All notable changes to this project are documented in this file. The format foll
 - A pointer move during a press carries the held button, so dragging a scrollbar thumb works (it ended on the first move before).
 
 ### Changed
-- OneHtml and OneHtml.Accessibility 1.7.0-preview.3 (fixes an AccessViolation and memory corruption on Apple silicon and arm64 Linux).
+- OneHtml and OneHtml.Accessibility 1.7.0-preview.3 and OneRender 1.5.0-preview.5 (fix an AccessViolation and memory corruption on Apple silicon and arm64 Linux).
 - OneRender 1.5.0-preview.4: `ComponentHost` no longer holds a handler's changes until the page finishes dispatching an event; the page now keeps its event paths and default actions right across a commit made in a listener.
 - Scrollbars. Scroll containers that overflow, and the document, get classic scrollbars with their space (15 px), as Chrome lays out a page with classic scrollbars; `AppOptions.Scrollbars` and `AppWindowOptions.Scrollbars` (`ScrollbarMode`) choose `Hidden` instead. Pages that scroll lay out 15 px narrower than before. See docs/components.md.
 - `text-overflow` and `cursor` work in component stylesheets.
