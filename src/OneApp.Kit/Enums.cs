@@ -94,3 +94,39 @@ public enum ControlSize
     /// <summary>The large size: a 40 px avatar. A switch has no large size and treats it as the default.</summary>
     Lg,
 }
+
+/// <summary>The horizontal alignment of a table column's text, in a <see cref="TableHead"/> or <see cref="TableCell"/>.</summary>
+public enum CellAlign
+{
+    /// <summary>At the start of the line (left in left-to-right text). Table cells and headings start this way.</summary>
+    Start,
+
+    /// <summary>Centred.</summary>
+    Center,
+
+    /// <summary>At the end of the line (right in left-to-right text), for numbers.</summary>
+    End,
+}
+
+/// <summary>What a <see cref="TableHead"/> labels.</summary>
+public enum TableScope
+{
+    /// <summary>The cells below it in its column.</summary>
+    Col,
+
+    /// <summary>The cells after it in its row.</summary>
+    Row,
+}
+
+/// <summary>Which directions a <see cref="ScrollArea"/> scrolls in.</summary>
+public enum ScrollDirection
+{
+    /// <summary>Up and down. Content wider than the area is clipped.</summary>
+    Vertical,
+
+    /// <summary>Left and right. Content taller than the area is clipped.</summary>
+    Horizontal,
+
+    /// <summary>Both ways.</summary>
+    Both,
+}

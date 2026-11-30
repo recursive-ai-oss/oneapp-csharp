@@ -149,6 +149,43 @@ function that runs an action on the UI thread). Without a scheduler a tooltip sh
 **Placement.** The layer sits where its `Side` and `Align` say, by CSS. `Placement.Resolve` computes the flip and shift for a host that can measure the anchor, the layer and the viewport (a flip to the opposite side
 when the preferred side lacks room and the other has more, then a shift along the edge, with padding); the components do not call it yet because a component cannot measure elements.
 
+## Data
+
+`Table` and `ScrollArea` are the data components. They add no data-grid behaviour (sorting, paging, virtual rows, column resizing); the app owns the data and says which rows are selected.
+
+```html
+<Table>
+  <TableCaption>A list of your recent invoices.</TableCaption>
+  <TableHeader>
+    <TableRow><TableHead Width="100px">Invoice</TableHead><TableHead>Status</TableHead><TableHead Align="{CellAlign.End}">Amount</TableHead></TableRow>
+  </TableHeader>
+  <TableBody>
+    <template each="{Invoices}" item="inv" key="{inv.Id}">
+      <TableRow Selected="{inv.Id == Picked}">
+        <TableCell Medium="true">{inv.Id}</TableCell><TableCell>{inv.Status}</TableCell><TableCell Align="{CellAlign.End}">{inv.Amount}</TableCell>
+      </TableRow>
+    </template>
+  </TableBody>
+  <TableFooter><TableRow><TableCell ColSpan="2">Total</TableCell><TableCell Align="{CellAlign.End}">{Total}</TableCell></TableRow></TableFooter>
+</Table>
+
+<ScrollArea Width="12rem" Height="18rem" Bordered="true" AriaLabel="Release tags">...long content...</ScrollArea>
+```
+
+| Component | Parameters | Notes |
+|---|---|---|
+| `Table` | `AriaLabel`, `AriaDescribedBy` | A `div` that scrolls sideways around a `table`. The parts are the HTML table elements one to one, so row and column semantics are the platform's. |
+| `TableHeader`, `TableBody`, `TableFooter` | none | `thead`, `tbody`, `tfoot`. The last body row and the last footer row have no rule under them; the footer is a 50 % `--muted` band with a rule above it and medium text. |
+| `TableRow` | `Selected` | `tr` with a `--border` rule under it. The pointer tints it `--muted` at 50 %; a selected row is `--muted` (also under the pointer) with `data-state="selected"` and `aria-selected="true"`. An unselected row carries neither attribute. |
+| `TableHead` | `Align` (`CellAlign.Start`, `Center`, `End`), `Scope` (`TableScope.Col`, `Row`), `Width`, `ColSpan` | `th`, 40 px high, medium weight, one line. `Scope` is `col` unless set. `Width` is a CSS length that includes the 8 px side padding. |
+| `TableCell` | `Align`, `Medium`, `ColSpan` | `td`, 8 px padding, one line. |
+| `TableCaption` | none | `caption`, muted, 16 px below the rows; it names the table. |
+| `ScrollArea` | `Direction` (`ScrollDirection.Vertical`, `Horizontal`, `Both`), `Width`, `Height`, `Bordered`, `AriaLabel` | A box that scrolls its content. `Width` and `Height` are CSS lengths; a vertical area needs a height (its own or its container's) to have anything to scroll. `Bordered` adds the 1 px `--border` and the `--radius-md` corners. |
+
+**Scrolling** is the platform's: the wheel, touch, Page Up and Down, Home and End and the arrow keys act on the viewport as they do on any scrolling surface. The viewport is focusable (`tabindex="0"`), so a keyboard user can reach it; focus shows the 3 px `--ring` ring at 50 %. With `AriaLabel` it is a `region` of that name; without one it has no role. A scrollable area that holds focusable controls adds one Tab stop in front of them.
+
+The table container (`overflow-x: auto`) scrolls a table that is wider than its space; as in shadcn/ui, cells do not wrap.
+
 ## Differences from shadcn/ui
 
 - Checkboxes and the icon buttons of the core components still use drawn marks and glyphs; the overlay icons (close, check, chevron, status icons) are inline SVG with `currentColor`.
@@ -163,4 +200,10 @@ when the preferred side lacks room and the other has more, then a shift along th
 - A toast is a plain card: no swipe to dismiss, no stacking animation, no pause on hover.
 - `SelectBox` is the shadcn/ui `Select` (`Select` is a Visual Basic keyword). Its list is built with the page and hidden, so the trigger can show the chosen text. A list taller than 24 rem scrolls but is not scrolled to the chosen option, and opens below the trigger.
 - A `Tooltip`, `Popover` and `DropdownMenu` cannot set `aria-expanded`, `aria-controls` or `aria-describedby` on the trigger you pass, because the kit does not own that element: set them on the trigger `Button` (`AriaHasPopup`, `AriaExpanded`, `AriaControls`, `AriaDescribedBy`).
-- Data components (table, scroll area) are a separate part of the kit.
+- **`ScrollArea` has no custom scrollbar.** shadcn/ui hides the platform scrollbar and draws a slim 8 px thumb (`--border`, fully rounded) from scroll geometry. A component stylesheet cannot do either yet: `scrollbar-width` and `scrollbar-color` are not properties the markup compiler accepts (`OUI0101`), nor are `::-webkit-scrollbar` (`OUI0103`), and a component cannot read `scrollTop`, `scrollHeight` or `clientHeight` (a `scroll` event carries no payload) to size and place a thumb itself. The viewport therefore scrolls with `overflow: auto` and shows what the host draws. In a browser that is the platform scrollbar (classic ones take 15 px of the viewport width, so content is narrower than in shadcn/ui; overlay scrollbars do not); onerender draws no scrollbar yet. The scroll positions, content sizes and focus ring match shadcn/ui exactly.
+- `ScrollArea`'s viewport is `overflow: auto` on the scrolling axes only and clips the other; shadcn/ui's is `overflow: scroll` on both with the native scrollbar hidden.
+- The comparison images show shadcn/ui's thumb (a pale bar at the right of the vertical example) and, in the horizontal example, real photographs where the gallery draws a grey placeholder; boxes and scroll sizes are equal.
+- In the comparison the text of rows that hold an icon `Button` sits within 1 px of where it is in shadcn/ui (the boxes are equal); every other table capture is pixel-identical in both themes.
+- Row hover and selection change colour at once; shadcn/ui eases the background over 150 ms.
+- A `TableRow` is not interactive: it has no click or keyboard handler and takes no focus. Put a `Button`, `Checkbox` or link in a cell for that. `aria-selected` on a row only means something to assistive technology in a selectable grid, so set `Selected` only in tables that select.
+- There are no sortable headings, no pagination, no row virtualisation and no column resizing; the data-table recipe on the shadcn/ui site is built from these parts and the app's own state.

@@ -15,8 +15,8 @@
 
   <ItemGroup>
     <!-- The gallery page is the fixture for the structural tests. -->
-    <Compile Include="../../samples/KitGallery/KitGallery.cs;../../samples/KitGallery/OverlayGallery.cs" Link="Gallery/%(Filename)%(Extension)" />
-    <AdditionalFiles Include="../../samples/KitGallery/KitGallery.html;../../samples/KitGallery/KitGallery.css;../../samples/KitGallery/OverlayGallery.html;../../samples/KitGallery/OverlayGallery.css" Link="Gallery/%(Filename)%(Extension)" />
+    <Compile Include="../../samples/KitGallery/KitGallery.cs;../../samples/KitGallery/OverlayGallery.cs;../../samples/KitGallery/DataGallery.cs" Link="Gallery/%(Filename)%(Extension)" />
+    <AdditionalFiles Include="../../samples/KitGallery/KitGallery.html;../../samples/KitGallery/KitGallery.css;../../samples/KitGallery/OverlayGallery.html;../../samples/KitGallery/OverlayGallery.css;../../samples/KitGallery/DataGallery.html;../../samples/KitGallery/DataGallery.css" Link="Gallery/%(Filename)%(Extension)" />
   </ItemGroup>
 
 </Project>

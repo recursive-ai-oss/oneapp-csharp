@@ -1,0 +1,2 @@
+.table-footer { border-top: 1px solid var(--border); background-color: color-mix(in oklab, var(--muted) 50%, transparent); font-weight: 500; }
+:global(.table-footer > .table-row:last-child) { border-bottom-width: 0; }

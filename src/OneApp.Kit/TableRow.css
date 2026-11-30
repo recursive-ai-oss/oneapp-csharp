@@ -1,0 +1,4 @@
+.table-row { border-bottom: 1px solid var(--border); }
+.table-row:hover { background-color: color-mix(in oklab, var(--muted) 50%, transparent); }
+/* A selected row keeps its colour under the pointer. */
+.table-row.selected, .table-row.selected:hover { background-color: var(--muted); }

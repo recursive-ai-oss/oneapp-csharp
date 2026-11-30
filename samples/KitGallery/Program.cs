@@ -15,6 +15,11 @@ if (show is null)
 {
     ctx.Mount(new KitGallery { Dark = dark });
 }
+else if (show.StartsWith("table", StringComparison.Ordinal) || show.StartsWith("scroll-area", StringComparison.Ordinal))
+{
+    // One data demo on its own page.
+    ctx.Mount(new DataPage { Dark = dark, Show = show });
+}
 else
 {
     // One overlay, already open, on its own page.

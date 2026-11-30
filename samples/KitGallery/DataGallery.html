@@ -1,0 +1,127 @@
+<div class="data">
+  <template if="{Shows("table")}">
+    <div class="demo wide" data-demo="table">
+      <Table>
+        <TableCaption>A list of your recent invoices.</TableCaption>
+        <TableHeader>
+          <TableRow>
+            <TableHead Width="100px">Invoice</TableHead><TableHead>Status</TableHead><TableHead>Method</TableHead><TableHead Align="{CellAlign.End}">Amount</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          <template each="{Invoices}" item="inv" key="{inv.Id}">
+            <TableRow>
+              <TableCell Medium="true">{inv.Id}</TableCell><TableCell>{inv.Status}</TableCell><TableCell>{inv.Method}</TableCell><TableCell Align="{CellAlign.End}">{inv.Amount}</TableCell>
+            </TableRow>
+          </template>
+        </TableBody>
+        <TableFooter>
+          <TableRow><TableCell ColSpan="3">Total</TableCell><TableCell Align="{CellAlign.End}">$2,500.00</TableCell></TableRow>
+        </TableFooter>
+      </Table>
+    </div>
+  </template>
+
+  <template if="{Shows("table-footer")}">
+    <div class="demo wide" data-demo="table-footer">
+      <Table>
+        <TableCaption>A list of your recent invoices.</TableCaption>
+        <TableHeader>
+          <TableRow>
+            <TableHead Width="100px">Invoice</TableHead><TableHead>Status</TableHead><TableHead>Method</TableHead><TableHead Align="{CellAlign.End}">Amount</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          <template each="{FirstInvoices}" item="inv" key="{inv.Id}">
+            <TableRow>
+              <TableCell Medium="true">{inv.Id}</TableCell><TableCell>{inv.Status}</TableCell><TableCell>{inv.Method}</TableCell><TableCell Align="{CellAlign.End}">{inv.Amount}</TableCell>
+            </TableRow>
+          </template>
+        </TableBody>
+        <TableFooter>
+          <TableRow><TableCell ColSpan="3">Total</TableCell><TableCell Align="{CellAlign.End}">$2,500.00</TableCell></TableRow>
+        </TableFooter>
+      </Table>
+    </div>
+  </template>
+
+  <template if="{Shows("table-actions")}">
+    <div class="demo wide" data-demo="table-actions">
+      <Table>
+        <TableHeader>
+          <TableRow><TableHead>Product</TableHead><TableHead>Price</TableHead><TableHead Align="{CellAlign.End}">Actions</TableHead></TableRow>
+        </TableHeader>
+        <TableBody>
+          <TableRow>
+            <TableCell Medium="true">Wireless Mouse</TableCell><TableCell>$29.99</TableCell>
+            <TableCell Align="{CellAlign.End}"><Button Variant="{ButtonVariant.Ghost}" Size="{ButtonSize.Icon}" AriaLabel="Open menu" AriaHasPopup="menu" AriaExpanded="false"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /><circle cx="5" cy="12" r="1" /></svg></Button></TableCell>
+          </TableRow>
+          <TableRow>
+            <TableCell Medium="true">Mechanical Keyboard</TableCell><TableCell>$129.99</TableCell>
+            <TableCell Align="{CellAlign.End}"><Button Variant="{ButtonVariant.Ghost}" Size="{ButtonSize.Icon}" AriaLabel="Open menu" AriaHasPopup="menu" AriaExpanded="false"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /><circle cx="5" cy="12" r="1" /></svg></Button></TableCell>
+          </TableRow>
+          <TableRow>
+            <TableCell Medium="true">USB-C Hub</TableCell><TableCell>$49.99</TableCell>
+            <TableCell Align="{CellAlign.End}"><Button Variant="{ButtonVariant.Ghost}" Size="{ButtonSize.Icon}" AriaLabel="Open menu" AriaHasPopup="menu" AriaExpanded="false"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /><circle cx="5" cy="12" r="1" /></svg></Button></TableCell>
+          </TableRow>
+        </TableBody>
+      </Table>
+    </div>
+  </template>
+
+  <template if="{Shows("table-selected")}">
+    <div class="demo wide" data-demo="table-selected">
+      <Table AriaLabel="Invoices">
+        <TableHeader>
+          <TableRow><TableHead Width="100px">Invoice</TableHead><TableHead>Status</TableHead><TableHead>Method</TableHead><TableHead Align="{CellAlign.End}">Amount</TableHead></TableRow>
+        </TableHeader>
+        <TableBody>
+          <template each="{FirstInvoices}" item="inv" key="{inv.Id}">
+            <TableRow Selected="{inv.Id == SelectedId}">
+              <TableCell Medium="true">{inv.Id}</TableCell><TableCell>{inv.Status}</TableCell><TableCell>{inv.Method}</TableCell><TableCell Align="{CellAlign.End}">{inv.Amount}</TableCell>
+            </TableRow>
+          </template>
+        </TableBody>
+      </Table>
+    </div>
+  </template>
+
+  <template if="{Shows("scroll-area")}">
+    <div class="demo" data-demo="scroll-area">
+      <ScrollArea Width="12rem" Height="18rem" Bordered="true">
+        <div class="tags">
+          <h4 class="tags-title">Tags</h4>
+          <template each="{Tags}" item="tag" key="{tag}">
+            <div class="tag">{tag}</div>
+            <Separator Decorative="true" />
+          </template>
+        </div>
+      </ScrollArea>
+    </div>
+  </template>
+
+  <template if="{Shows("scroll-area-horizontal")}">
+    <div class="demo" data-demo="scroll-area-horizontal">
+      <ScrollArea Direction="{ScrollDirection.Horizontal}" Width="24rem" Bordered="true">
+        <div class="strip">
+          <template each="{Photographers}" item="who" key="{who}">
+            <figure class="figure">
+              <div class="art"><img class="photo" src="{Picture}" alt="" /></div>
+              <figcaption class="credit">Photo by <span class="who">{who}</span></figcaption>
+            </figure>
+          </template>
+        </div>
+      </ScrollArea>
+    </div>
+  </template>
+
+  <template if="{Shows("scroll-area-both")}">
+    <div class="demo" data-demo="scroll-area-both">
+      <ScrollArea Direction="{ScrollDirection.Both}" Width="16rem" Height="12rem" Bordered="true" AriaLabel="Long rows">
+        <div class="rows">
+          <template each="{Lines}" item="line" key="{line}"><div class="row-line">{line}</div></template>
+        </div>
+      </ScrollArea>
+    </div>
+  </template>
+</div>

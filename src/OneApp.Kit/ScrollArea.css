@@ -1,0 +1,8 @@
+.scroll-area { position: relative; box-sizing: border-box; max-width: 100%; }
+.scroll-area.bordered { border: 1px solid var(--border); border-radius: var(--radius-md); }
+
+/* The viewport fills the area and scrolls natively; keys and the wheel are the platform's. */
+.viewport { width: 100%; height: 100%; border-radius: inherit; outline: none; overflow: auto; font-family: var(--font-sans); }
+.viewport.vertical { overflow-x: hidden; overflow-y: auto; }
+.viewport.horizontal { overflow-x: auto; overflow-y: hidden; }
+.viewport:focus-visible { box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent); }
