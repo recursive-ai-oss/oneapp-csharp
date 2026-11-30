@@ -33,6 +33,10 @@ public partial class Input
     [Param]
     public partial string? AriaLabel { get; set; }
 
+    /// <summary>The <c>id</c> of the element that describes the field (a hint or an error message); null for none.</summary>
+    [Param]
+    public partial string? AriaDescribedBy { get; set; }
+
     /// <summary>Whether the field is dimmed and takes no input.</summary>
     [Param]
     public partial bool Disabled { get; set; }

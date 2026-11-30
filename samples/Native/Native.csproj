@@ -30,6 +30,11 @@
   <Import Project="../../../oneui-csharp/src/OneUI/build/RecursiveAI.OneUI.targets" />
 
   <ItemGroup>
+    <!-- The page the screen-reader checks run against. -->
+    <AdditionalFiles Include="AccessDemo.html;AccessDemo.css" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- The todo list and the roving tabs are the browser sample's components, compiled again for the native window. -->
     <Compile Include="../Todo.Browser/TodoApp.cs;../Todo.Browser/TodoRow.cs;../Todo.Browser/RovingTabs.cs" LinkBase="Shared" />
     <AdditionalFiles Include="../Todo.Browser/TodoApp.html;../Todo.Browser/TodoApp.css;../Todo.Browser/TodoRow.html;../Todo.Browser/TodoRow.css;../Todo.Browser/RovingTabs.html;../Todo.Browser/RovingTabs.css" LinkBase="Shared" />

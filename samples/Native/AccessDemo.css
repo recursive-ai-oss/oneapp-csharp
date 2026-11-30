@@ -1,0 +1,6 @@
+.page { display: grid; gap: 12px; padding: 16px; max-width: 520px; font-size: 14px; }
+.title { margin: 0; font-size: 20px; font-weight: 600; }
+.intro, .hint { margin: 0; line-height: 20px; }
+.hint { color: var(--muted-foreground); }
+.row { display: flex; gap: 12px; align-items: center; }
+.logo { background: var(--muted); border-radius: 4px; }

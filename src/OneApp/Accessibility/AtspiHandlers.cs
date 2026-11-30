@@ -90,7 +90,8 @@ internal sealed class AccessibleHandler(AtspiBridge bridge, int id) : AtspiHandl
             case "GetIndexInParent":
                 return [Int(n.IndexInParent)];
             case "GetRelationSet":
-                return [DBusValue.FromArray("(ua(so))", [])];
+                return [DBusValue.FromArray("(ua(so))", n.Relations.OrderBy(r => r.Key).Select(r =>
+                    DBusValue.FromStruct(DBusValue.FromUInt32(r.Key), DBusValue.FromArray("(so)", r.Value.Select(Bridge.Ref)))))];
             case "GetRole":
                 return [DBusValue.FromUInt32(n.Role)];
             case "GetRoleName" or "GetLocalizedRoleName":
@@ -140,7 +141,21 @@ internal sealed class AccessibleHandler(AtspiBridge bridge, int id) : AtspiHandl
         {
             yield return Atspi.IValue;
         }
+
+        foreach (var (flag, name) in StructureInterfaces)
+        {
+            if ((n.Interfaces & flag) != 0)
+            {
+                yield return name;
+            }
+        }
     }
+
+    private static readonly (AtspiInterfaces Flag, string Name)[] StructureInterfaces =
+    [
+        (AtspiInterfaces.Selection, Atspi.ISelection), (AtspiInterfaces.Table, Atspi.ITable), (AtspiInterfaces.TableCell, Atspi.ITableCell),
+        (AtspiInterfaces.Hypertext, Atspi.IHypertext), (AtspiInterfaces.Hyperlink, Atspi.IHyperlink), (AtspiInterfaces.Image, Atspi.IImage),
+    ];
 
     private static DBusValue Attributes(AtspiNode n)
     {
@@ -169,6 +184,40 @@ internal sealed class AccessibleHandler(AtspiBridge bridge, int id) : AtspiHandl
             if (n.Level > 0)
             {
                 Add("level", n.Level.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            }
+
+            if (n.PosInSet > 0)
+            {
+                Add("posinset", n.PosInSet.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            }
+
+            if (n.SetSize > 0)
+            {
+                Add("setsize", n.SetSize.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            }
+
+            // Core-AAM: a live region says so itself, and everything inside it says which region it is in.
+            if (n.Live > 0)
+            {
+                Add("live", n.Live == 2 ? "assertive" : "polite");
+                Add("atomic", n.Atomic ? "true" : "false");
+                Add("relevant", n.Relevant);
+            }
+
+            for (var r = n; r is not null; r = r.Parent)
+            {
+                if (r.Live > 0)
+                {
+                    Add("container-live", r.Live == 2 ? "assertive" : "polite");
+                    Add("container-atomic", r.Atomic ? "true" : "false");
+                    Add("container-relevant", r.Relevant);
+                    if (r.LiveBusy)
+                    {
+                        Add("container-busy", "true");
+                    }
+
+                    break;
+                }
             }
         }
 
@@ -236,10 +285,10 @@ internal sealed class ComponentHandler(AtspiBridge bridge, int id) : AtspiHandle
             case "GetPosition":
                 Expect(m, "u");
                 var p = AtspiBridge.Extents(n, m.Body[0].GetUInt32());
-                return [DBusValue.FromStruct(Int(p.X), Int(p.Y))];
+                return [Int(p.X), Int(p.Y)];
             case "GetSize":
                 var e = AtspiBridge.Extents(n, 0);
-                return [DBusValue.FromStruct(Int(e.W), Int(e.H))];
+                return [Int(e.W), Int(e.H)];
             case "GetLayer":
                 return [DBusValue.FromUInt32(n.IsFrame ? 7u : 3u)];
             case "GetMDIZOrder":
@@ -363,26 +412,51 @@ internal sealed class TextHandler(AtspiBridge bridge, int id) : AtspiHandler(Ats
                 return [Bool(m.Body[0].GetInt32() == 0 && Bridge.SetSelection(n, n.Caret, n.Caret))];
             case "GetCharacterExtents":
                 Expect(m, "iu");
-                return [Rect(AtspiBridge.Extents(n, m.Body[1].GetUInt32()))];
+                return Four(AtspiBridge.Extents(n, m.Body[1].GetUInt32()));
             case "GetRangeExtents":
                 Expect(m, "iiu");
-                return [Rect(AtspiBridge.Extents(n, m.Body[2].GetUInt32()))];
+                return Four(AtspiBridge.Extents(n, m.Body[2].GetUInt32()));
             case "GetOffsetAtPoint":
                 Expect(m, "iiu");
                 return [Int(-1)];
             case "GetBoundedRanges":
                 return [DBusValue.FromArray("(iisv)", [])];
-            case "GetAttributes" or "GetAttributeRun":
-                return [DBusValue.FromDictionary("s", "s", []), Int(0), Int(t.Length)];
+            case "GetAttributes":
+                Expect(m, "i");
+                return Run(n, m.Body[0].GetInt32(), t.Length);
+            case "GetAttributeRun":
+                // Every run carries its complete set of attributes, so the defaults add nothing to it.
+                Expect(m, "ib");
+                return Run(n, m.Body[0].GetInt32(), t.Length);
             case "GetDefaultAttributes" or "GetDefaultAttributeSet":
-                return [DBusValue.FromDictionary("s", "s", [])];
+                return [Dict(n.DefaultAttributes)];
             case "GetAttributeValue":
-                return [Str("")];
+                Expect(m, "is");
+                _ = Run(n, m.Body[0].GetInt32(), t.Length);
+                return [Str(RunAt(n, m.Body[0].GetInt32())?.Attributes.GetValueOrDefault(m.Body[1].GetString()) ?? "")];
             case "ScrollSubstringTo" or "ScrollSubstringToPoint":
                 return [Bool(false)];
             default:
                 return null;
         }
+    }
+
+    // The text interface answers extents as four separate results (x, y, width, height), unlike the component's one rectangle.
+    private static DBusValue[] Four((int X, int Y, int W, int H) r) => [Int(r.X), Int(r.Y), Int(r.W), Int(r.H)];
+
+    private static AtspiTextRun? RunAt(AtspiNode n, int offset) => n.Runs.FirstOrDefault(r => offset >= r.Start && offset < r.End);
+
+    private static DBusValue Dict(IReadOnlyDictionary<string, string> a) =>
+        DBusValue.FromDictionary("s", "s", a.OrderBy(e => e.Key, StringComparer.Ordinal).Select(e => new KeyValuePair<DBusValue, DBusValue>(Str(e.Key), Str(e.Value))));
+
+    private static DBusValue[] Run(AtspiNode n, int offset, int length)
+    {
+        if (offset < 0 || offset > length)
+        {
+            throw StructureErrors.BadIndex("offset", offset);
+        }
+
+        return RunAt(n, offset) is { } r ? [Dict(r.Attributes), Int(r.Start), Int(r.End)] : [Dict(new Dictionary<string, string>()), Int(offset), Int(offset)];
     }
 
     private static DBusValue[] Piece((string Text, int Start, int End) r, bool empty = false) =>

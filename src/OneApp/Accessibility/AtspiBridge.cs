@@ -402,6 +402,23 @@ internal sealed class AtspiBridge : IDisposable
             bus.Export(path, new ValueHandler(this, n.Id));
         }
 
+        (AtspiInterfaces Flag, Func<AtspiBridge, int, DBusInterfaceHandler> Make)[] more =
+        [
+            (AtspiInterfaces.Selection, (b, id) => new SelectionHandler(b, id)),
+            (AtspiInterfaces.Table, (b, id) => new TableHandler(b, id)),
+            (AtspiInterfaces.TableCell, (b, id) => new TableCellHandler(b, id)),
+            (AtspiInterfaces.Hypertext, (b, id) => new HypertextHandler(b, id)),
+            (AtspiInterfaces.Hyperlink, (b, id) => new HyperlinkHandler(b, id)),
+            (AtspiInterfaces.Image, (b, id) => new ImageHandler(b, id)),
+        ];
+        foreach (var (flag, make) in more)
+        {
+            if ((i & flag) != 0)
+            {
+                bus.Export(path, make(this, n.Id));
+            }
+        }
+
         _exported[n.Id] = i;
     }
 
@@ -498,7 +515,14 @@ internal sealed class AtspiBridge : IDisposable
             {
                 TextEvents(bus, n, old);
             }
+
+            if ((n.Interfaces & old.Interfaces & AtspiInterfaces.Selection) != 0 && SelectedIds(n) != SelectedIds(old))
+            {
+                ObjectEvent(bus, n, "SelectionChanged", "", 0, 0, zero);
+            }
         }
+
+        LiveRegions(bus, prev, next);
 
         // An object that appears already focused (a dialog's button, a field the page focused) is announced as focused.
         foreach (var n in next.ById.Values)
@@ -514,6 +538,79 @@ internal sealed class AtspiBridge : IDisposable
                 Event(bus, n, Atspi.IEventWindow, "Activate", "", 0, 0, zero);
             }
         }
+    }
+
+    private static string SelectedIds(AtspiNode container) =>
+        string.Join(',', AtspiSnapshot.SelectionItems(container).Where(i => AtspiSnapshot.IsSelected(container, i)).Select(i => i.Id));
+
+    // WAI-ARIA live regions. What a region says is announced when it changes: the whole of it for an atomic one, otherwise what was added
+    // (aria-relevant "additions" or "text", which is the default). A region that appears already holding content is announced only when it
+    // is an alert, as browsers do. The announcement is AT-SPI's Announcement event, which carries the text and its politeness, so a reader
+    // speaks it without having to work out what changed from child and text events.
+    private static void LiveRegions(DBusConnection bus, AtspiSnapshot prev, AtspiSnapshot next)
+    {
+        foreach (var r in next.ById.Values.OrderBy(n => n.Id))
+        {
+            if (r.Live == 0 || r.LiveBusy || HasLiveAncestor(r))
+            {
+                continue;
+            }
+
+            string say;
+            if (prev.ById.TryGetValue(r.Id, out var old))
+            {
+                if (old.Live == 0 || old.Spoken == r.Spoken)
+                {
+                    continue;
+                }
+
+                say = r.Atomic ? r.Spoken : Added(old.Spoken, r.Spoken, r.Relevant);
+            }
+            else
+            {
+                say = r.Live == 2 || r.AriaRole == "alert" ? r.Spoken : "";
+            }
+
+            if (!string.IsNullOrWhiteSpace(say))
+            {
+                Event(bus, r, Atspi.IEventObject, "Announcement", "", r.Live, 0, DBusValue.FromString(say.Trim()));
+            }
+        }
+    }
+
+    private static bool HasLiveAncestor(AtspiNode n)
+    {
+        for (var p = n.Parent; p is not null; p = p.Parent)
+        {
+            if (p.Live > 0)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static string Added(string a, string b, string relevant)
+    {
+        if (!relevant.Contains("additions", StringComparison.Ordinal) && !relevant.Contains("text", StringComparison.Ordinal) && !relevant.Contains("all", StringComparison.Ordinal))
+        {
+            return "";
+        }
+
+        var p = 0;
+        while (p < a.Length && p < b.Length && a[p] == b[p])
+        {
+            p++;
+        }
+
+        var s = 0;
+        while (s < a.Length - p && s < b.Length - p && a[a.Length - 1 - s] == b[b.Length - 1 - s])
+        {
+            s++;
+        }
+
+        return b[p..(b.Length - s)];
     }
 
     private static void TextEvents(DBusConnection bus, AtspiNode n, AtspiNode old)

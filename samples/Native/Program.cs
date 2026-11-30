@@ -12,6 +12,7 @@ using TodoSample;
 //
 // todo     the browser sample's todo list, compiled again for this window (--seed N starts it with N rows)
 // tabs     the roving-focus tab strip with an inline SVG icon
+// access   tabs, a menu, a table, a link, a labelled field and a toast, for checking a screen reader against
 // gallery  every kit component (the kit's Tabs take arrow keys)
 // overlays the kit's overlays; --show NAME starts one open (dialog, alert-dialog, popover, dropdown-menu, dropdown-menu-radio, select, ...)
 // edges    overlay triggers pinned against the window's edges, to see layers flip and shift
@@ -27,8 +28,9 @@ Component root = which switch
     "edges" => new EdgeDemo { Dark = dark },
     "overlays" => new OverlayPage { Dark = dark, Show = ArgValue("--show") },
     "tabs" => new RovingTabs(),
+    "access" => new AccessDemo(),
     "todo" => Todo(),
-    _ => throw new ArgumentException($"Unknown view '{which}'; use todo, tabs, gallery, overlays or edges."),
+    _ => throw new ArgumentException($"Unknown view '{which}'; use todo, tabs, access, gallery, overlays or edges."),
 };
 
 TodoApp Todo()

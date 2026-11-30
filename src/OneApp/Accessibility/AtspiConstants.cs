@@ -16,9 +16,19 @@ internal static class Atspi
     public const string IText = "org.a11y.atspi.Text";
     public const string IEditableText = "org.a11y.atspi.EditableText";
     public const string IValue = "org.a11y.atspi.Value";
+    public const string ISelection = "org.a11y.atspi.Selection";
+    public const string ITable = "org.a11y.atspi.Table";
+    public const string ITableCell = "org.a11y.atspi.TableCell";
+    public const string IHypertext = "org.a11y.atspi.Hypertext";
+    public const string IHyperlink = "org.a11y.atspi.Hyperlink";
+    public const string IImage = "org.a11y.atspi.Image";
     public const string IEventObject = "org.a11y.atspi.Event.Object";
     public const string IEventWindow = "org.a11y.atspi.Event.Window";
     public const string IEventFocus = "org.a11y.atspi.Event.Focus";
+
+    // Relation types (RelationType).
+    public const uint LabelFor = 1, LabelledBy = 2, ControllerFor = 3, ControlledBy = 4, FlowsTo = 10, FlowsFrom = 11, DescriptionFor = 17,
+        DescribedBy = 18, Details = 19, DetailsFor = 20, ErrorMessage = 21, ErrorFor = 22;
 
     // Roles.
     public const uint Alert = 2, CheckBox = 7, CheckMenuItem = 8, ColumnHeader = 10, ComboBox = 11, Dialog = 16, Frame = 23, Image = 27, Label = 29,

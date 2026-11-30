@@ -9,7 +9,7 @@ namespace OneApp.Accessibility;
 
 /// <summary>Which AT-SPI interfaces an object serves besides Accessible.</summary>
 [Flags]
-internal enum AtspiInterfaces : byte
+internal enum AtspiInterfaces : ushort
 {
     None = 0,
     Component = 1,
@@ -17,6 +17,24 @@ internal enum AtspiInterfaces : byte
     Text = 4,
     EditableText = 8,
     Value = 16,
+    Selection = 32,
+    Table = 64,
+    TableCell = 128,
+    Hypertext = 256,
+    Hyperlink = 512,
+    Image = 1024,
+}
+
+/// <summary>One stretch of a text with the same text attributes (AT-SPI names and values).</summary>
+internal sealed record AtspiTextRun(int Start, int End, IReadOnlyDictionary<string, string> Attributes);
+
+/// <summary>The cells of a table or grid placed on rows and columns, spans included.</summary>
+internal sealed class AtspiGrid
+{
+    public int Rows;
+    public int Columns;
+    public AtspiNode?[,] Cells = new AtspiNode?[0, 0];
+    public readonly List<AtspiNode> RowNodes = [];
 }
 
 /// <summary>One object of the accessibility bus: the application, a window, a page's document or an element or text of it.</summary>
@@ -48,6 +66,37 @@ internal sealed class AtspiNode
     public string? ActionName;
     public int Level;
     public bool IsTextControl;
+    public int PosInSet;
+    public int SetSize;
+
+    /// <summary>Relations by AT-SPI relation type, to the objects they name.</summary>
+    public readonly Dictionary<uint, List<AtspiNode>> Relations = [];
+
+    /// <summary>For a table or grid: its cells on a grid. For a cell: its table's.</summary>
+    public AtspiGrid? Grid;
+    public AtspiNode? TableNode;
+    public int Row;
+    public int Column;
+    public int RowSpan = 1;
+    public int ColumnSpan = 1;
+    public AtspiNode? Caption;
+
+    /// <summary>For a container text with links: the links, in text order. For a link: where its placeholder sits in the container's text.</summary>
+    public readonly List<AtspiNode> Links = [];
+    public int LinkStart;
+    public string? Url;
+
+    /// <summary>0 not a live region, 1 polite, 2 assertive (WAI-ARIA <c>aria-live</c> and the roles that imply it).</summary>
+    public int Live;
+    public bool Atomic;
+    public bool LiveBusy;
+    public string Relevant = "additions text";
+
+    /// <summary>What the object says when read as a whole (static text and the names of what has none), for announcing a live region's changes.</summary>
+    public string Spoken = "";
+
+    public IReadOnlyList<AtspiTextRun> Runs = [];
+    public IReadOnlyDictionary<string, string> DefaultAttributes = new Dictionary<string, string>();
 
     public string Path => Id == 0 ? Atspi.RootPath : Atspi.PathPrefix + Id.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
@@ -61,11 +110,14 @@ internal sealed class AtspiNode
 /// immutable picture; the bridge compares two of them to know what to announce. Objects keep their number across builds (the bridge hands out
 /// the numbers by <see cref="AtspiNode.Key"/>), so a client's reference to a button stays good while the button exists.
 /// </summary>
-internal sealed class AtspiSnapshot
+internal sealed partial class AtspiSnapshot
 {
     private readonly Func<string, int> _idOf;
     private readonly AppHost _host;
     private readonly bool _anyWindowFocused;
+    private readonly Dictionary<(AppWindow, int), AtspiNode> _byDom = [];
+    private readonly List<(AtspiNode Node, AxNode Ax)> _related = [];
+    private readonly List<AtspiNode> _order = [];
 
     private AtspiSnapshot(AppHost host, Func<string, int> idOf)
     {
@@ -98,6 +150,7 @@ internal sealed class AtspiSnapshot
             }
         }
 
+        s.Finish();
         return s;
     }
 
@@ -106,6 +159,7 @@ internal sealed class AtspiSnapshot
         var n = new AtspiNode { Key = key, Id = _idOf(key), Parent = parent };
         parent?.Children.Add(n);
         ById[n.Id] = n;
+        _order.Add(n);
         return n;
     }
 
@@ -134,7 +188,8 @@ internal sealed class AtspiSnapshot
         }
 
         var doc = page.Page.Document;
-        var tree = AccessibilityTree.Build(doc, DocumentStyles.Create(doc));
+        var styles = DocumentStyles.Create(doc);
+        var tree = AccessibilityTree.Build(doc, styles);
         var d = Make(key + "/doc", frame);
         d.Window = w;
         d.Role = Atspi.DocumentWeb;
@@ -144,14 +199,14 @@ internal sealed class AtspiSnapshot
         d.Interfaces = AtspiInterfaces.Component;
         d.Box = frame.Box;
         d.States = frame.States & ~(Atspi.Bit(Atspi.Active) | Atspi.Bit(Atspi.Resizable)) | Atspi.Bit(Atspi.Focusable);
-        var ctx = new Context(w, page, scale, key, w.Window.IsFocused || !_anyWindowFocused);
+        var ctx = new Context(w, page, scale, key, w.Window.IsFocused || !_anyWindowFocused, styles);
         foreach (var child in tree.Root.Children)
         {
             AddAx(child, d, default, ctx);
         }
     }
 
-    private sealed record Context(AppWindow Window, InteractivePage Page, float Scale, string Key, bool FocusCounts);
+    private sealed record Context(AppWindow Window, InteractivePage Page, float Scale, string Key, bool FocusCounts, DocumentStyles Styles);
 
     private void AddAx(AxNode ax, AtspiNode parent, Node parentDom, Context c)
     {
@@ -186,6 +241,20 @@ internal sealed class AtspiSnapshot
         n.Description = ax.Description.Value;
         n.Interfaces = AtspiInterfaces.Component;
         n.Level = st.Level ?? 0;
+        n.PosInSet = st.PosInSet ?? 0;
+        n.SetSize = st.SetSize ?? 0;
+        n.Url = st.Url;
+        if (!dom.IsNull)
+        {
+            _byDom[(c.Window, dom.Index)] = n;
+        }
+
+        if (ax.Relations.Count > 0 || ax.Name.RelatedElements.Count > 0 || ax.Description.RelatedElements.Count > 0)
+        {
+            _related.Add((n, ax));
+        }
+
+        SetLive(n, ax, c);
 
         // The tree is computed from the document the page was made with; attribute edits and form state live in the page. Where a state is
         // a plain attribute or form state, the page's current value replaces the tree's.
@@ -304,6 +373,32 @@ internal sealed class AtspiSnapshot
             n.ValueMax = st.ValueMax ?? 100;
         }
 
+        if (n.Role == Atspi.Image)
+        {
+            n.Interfaces |= AtspiInterfaces.Image;
+        }
+
+        if (n.Role == Atspi.Link)
+        {
+            n.Interfaces |= AtspiInterfaces.Hyperlink;
+        }
+
+        if (role is "cell" or "gridcell" or "columnheader" or "rowheader")
+        {
+            n.ColumnSpan = Span(c.Page, dom, "colspan", "aria-colspan");
+            n.RowSpan = Span(c.Page, dom, "rowspan", "aria-rowspan");
+        }
+
+        if (!dom.IsNull && (textControl || ax.Kind == AxNodeKind.Element))
+        {
+            var a = Attributes(c, dom);
+            n.DefaultAttributes = a;
+            if (textControl)
+            {
+                n.Runs = [new AtspiTextRun(0, n.Text.Length, a)];
+            }
+        }
+
         if (!disabled && ActionOf(role, dom) is { } action)
         {
             n.Interfaces |= AtspiInterfaces.Action;
@@ -370,6 +465,11 @@ internal sealed class AtspiSnapshot
         n.Interfaces = AtspiInterfaces.Component | AtspiInterfaces.Text;
         n.States = Atspi.Bit(Atspi.Visible) | Atspi.Bit(Atspi.Showing) | Atspi.Bit(Atspi.Enabled) | Atspi.Bit(Atspi.Sensitive) | Atspi.Bit(Atspi.MultiLine);
         n.Box = parent.Box;
+        if (!parentDom.IsNull)
+        {
+            n.DefaultAttributes = Attributes(c, parentDom);
+            n.Runs = [new AtspiTextRun(0, text.Length, n.DefaultAttributes)];
+        }
     }
 
     // The page keeps the text a listener set beside its document, so a tree built from the document has the text the page was made with.

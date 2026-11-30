@@ -1,0 +1,40 @@
+<Theme Dark="{false}">
+  <main class="page">
+    <h1 class="title">Accessibility demo</h1>
+    <p class="intro">Read the <a href="https://example.org/guide" id="guide">user guide</a> before you start.</p>
+    <div class="row">
+      <Label For="who">Full name</Label>
+      <Input Id="who" Value="Ada" AriaDescribedBy="who-hint" />
+    </div>
+    <p id="who-hint" class="hint">Use your legal name</p>
+    <img class="logo" alt="Company logo" width="48" height="24">
+    <Tabs Model="{Tab}">
+      <TabsList Model="{Tab}">
+        <TabsTrigger Model="{Tab}" Value="overview">Overview</TabsTrigger>
+        <TabsTrigger Model="{Tab}" Value="reports">Reports</TabsTrigger>
+        <TabsTrigger Model="{Tab}" Value="settings">Settings</TabsTrigger>
+      </TabsList>
+      <TabsContent Model="{Tab}" Value="overview">Make changes to your account here.</TabsContent>
+      <TabsContent Model="{Tab}" Value="reports">Read your reports here.</TabsContent>
+      <TabsContent Model="{Tab}" Value="settings">Change your password here.</TabsContent>
+    </Tabs>
+    <div class="row">
+      <DropdownMenu Model="{Account}" Id="account-menu" Width="10rem">
+        <template slot="trigger"><Button Variant="{ButtonVariant.Outline}" AriaHasPopup="menu" AriaExpanded='{Account.Open ? "true" : "false"}' AriaControls="account-menu">Account</Button></template>
+        <DropdownMenuItem Model="{Account}" TextValue="Profile" OnSelect='{() => Last = "profile"}'>Profile</DropdownMenuItem>
+        <DropdownMenuItem Model="{Account}" TextValue="Billing" OnSelect='{() => Last = "billing"}'>Billing</DropdownMenuItem>
+      </DropdownMenu>
+      <Button Id="toast-button" OnClick="{ShowToast}">Show toast</Button>
+    </div>
+    <p class="hint" id="last">Last menu choice: {Last}</p>
+    <Table>
+      <TableCaption>Recent invoices</TableCaption>
+      <TableHeader><TableRow><TableHead>Invoice</TableHead><TableHead>Status</TableHead><TableHead>Amount</TableHead></TableRow></TableHeader>
+      <TableBody>
+        <TableRow><TableCell>INV001</TableCell><TableCell ColSpan="2">Paid in full</TableCell></TableRow>
+        <TableRow><TableCell>INV002</TableCell><TableCell>Pending</TableCell><TableCell>$150</TableCell></TableRow>
+      </TableBody>
+    </Table>
+    <Toaster Model="{Messages}" />
+  </main>
+</Theme>

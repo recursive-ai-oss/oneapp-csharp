@@ -7,7 +7,7 @@ namespace OneApp.Tests;
 
 // The AT-SPI bridge against a fake accessibility bus: a private daemon that stands for the session bus (with org.a11y.Bus on it), a second one
 // that stands for the accessibility bus (with the registry on it), and a client written from the AT-SPI interface definitions.
-public sealed class AccessibilityBridgeTests : IDisposable
+public sealed partial class AccessibilityBridgeTests : IDisposable
 {
     private const string Page = """
         <html><head><title>Bridge test</title></head><body style="margin:0;font-size:14px">

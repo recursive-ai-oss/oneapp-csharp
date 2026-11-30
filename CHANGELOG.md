@@ -5,6 +5,8 @@ All notable changes to this project are documented in this file. The format foll
 ## [Unreleased]
 
 ### Added
+- AT-SPI: relations (labelled-by, described-by, controller-for, details, error message, flows-to, with their reverses), the `Selection`, `Table`, `TableCell`, `Hypertext`, `Hyperlink` and `Image` interfaces, text attribute runs, `SelectionChanged`, and live regions (object attributes plus `Announcement` events, so a toast is spoken). `Native access` is a sample page for checking it with a screen reader. See `docs/accessibility.md`.
+- `Input.AriaDescribedBy`.
 - `oneapp install` on macOS signs every file of the bundle, then the bundle, and verifies it with `codesign --verify --deep --strict`, so `--no-aot` bundles seal and launch like NativeAOT ones. `--identity NAME` (or `ONEAPP_SIGN_IDENTITY`) signs with a certificate, with the hardened runtime and a timestamp, and signs the disk image; `--entitlements FILE` replaces the runtime entitlements a managed bundle gets under the hardened runtime. The result object has a `signed` field. See `docs/packaging.md`.
 - `Hotkey.Released`: a callback for the keys being let go (the GlobalShortcuts portal's `Deactivated`), for hold-to-talk keys. macOS reports presses only, so it never runs there.
 - `AppWindow.KeepAbove` and `CanKeepAbove`, `AppOptions.KeepAbove`, `AppWindowOptions.KeepAbove`, `AppWindow.KeepAboveFailed`/`KeepAboveFailure`: a keep-on-top toggle over the platform layer's `Window.SetKeepAbove`. Setting it before a Wayland window is shown is held until its first frame. The harness gets a `keep_above` verb (read, set, per `window`) and `windows` lists `keepAbove`; ShellDemo has a "Keep on top" toggle that dims itself with the reason where the window system cannot. See `docs/shell.md`.
@@ -12,6 +14,7 @@ All notable changes to this project are documented in this file. The format foll
 - Kit overlays use them: the popover, dropdown menu and tooltip flip and shift near the window's edge with `Placement.Resolve` (`data-side`, and the tooltip's arrow follows the side), `SelectBox` stays inside the window, Dialog, AlertDialog and Popover focus their first control on open, a dialog traps Tab with the document's tab order, and the tooltip delay and toast duration run on the host's clock. `KitTimers` stays as a fallback for hosts without a scheduler.
 
 ### Fixed
+- AT-SPI: `Component.GetPosition` and `GetSize` and the text interface's character and range extents answer as separate results, as the interface definition has them (a client library rejected the structure).
 - The harness chooses its socket folder by measuring the Unix socket address limit (103 bytes on macOS): `oneapp-harness-<user>` under the temp folder when `<pid>.sock` fits, under `/tmp` when it does not, the same code in the app and in `oneapp`. An explicit `unix:PATH` that is too long is refused with a message instead of failing inside the socket call. `oneapp apps` looks in both places.
 - The disk image is built with `ditto`, which keeps extended attributes, instead of `cp -R`.
 - Kit icons drawn natively take the muted token colour instead of black: the engine now paints inline SVG `currentColor` from `oklch()` and other modern colour functions (OneRender 1.5.0-preview.3). A `flex: 1` item in an auto-height column sizes to its content.

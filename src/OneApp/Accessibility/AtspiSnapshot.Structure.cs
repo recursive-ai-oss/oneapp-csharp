@@ -1,0 +1,427 @@
+using System.Globalization;
+using System.Text;
+using OneRender.Interaction;
+using RecursiveAI.OneHtml;
+using RecursiveAI.OneHtml.Accessibility;
+
+namespace OneApp.Accessibility;
+
+// The parts of the picture that relate objects to each other (relations, tables, selection containers, text with links) and describe them
+// (text attributes, live regions). They are worked out once the whole tree exists, because each one points at objects elsewhere in it.
+internal sealed partial class AtspiSnapshot
+{
+    private const int MaxSpan = 1000;
+    private const int MaxCells = 1_000_000;
+
+    // A cell's colspan or rowspan from the markup attribute, or the ARIA one; a missing, malformed or absurd value is a span of one.
+    private static int Span(InteractivePage page, Node dom, string attribute, string aria)
+    {
+        foreach (var name in new[] { attribute, aria })
+        {
+            if (!dom.IsNull && page.GetAttribute(dom, name) is { } v && int.TryParse(v, NumberStyles.None, CultureInfo.InvariantCulture, out var n) && n > 0)
+            {
+                return Math.Min(n, MaxSpan);
+            }
+        }
+
+        return 1;
+    }
+
+    // WAI-ARIA 1.2 live regions: aria-live, with the implicit values of alert (assertive) and status and log (polite); aria-atomic, whose
+    // default is true for alert and status; aria-relevant; aria-busy.
+    private static void SetLive(AtspiNode n, AxNode ax, Context c)
+    {
+        var dom = ax.DomNode;
+        var st = ax.States;
+        string? live = dom.IsNull ? st.Live : c.Page.GetAttribute(dom, "aria-live") ?? st.Live;
+        n.Live = live switch
+        {
+            "assertive" => 2,
+            "polite" => 1,
+            "off" => 0,
+            _ => ax.Role switch { "alert" => 2, "status" or "log" => 1, _ => 0 },
+        };
+        var atomic = dom.IsNull ? st.Atomic : c.Page.GetAttribute(dom, "aria-atomic") is { } a ? a == "true" : st.Atomic;
+        n.Atomic = atomic ?? ax.Role is "alert" or "status";
+        n.LiveBusy = st.Busy;
+        n.Relevant = (dom.IsNull ? st.Relevant : c.Page.GetAttribute(dom, "aria-relevant") ?? st.Relevant) is { Length: > 0 } r ? r : "additions text";
+    }
+
+    // The text attribute names and values of the AT-SPI text interface (family-name, size in points, weight, style, underline, strikethrough,
+    // fg-color and bg-color as "r,g,b" in 0-65535, justification, direction), from the element's computed style.
+    private static Dictionary<string, string> Attributes(Context c, Node el)
+    {
+        var style = c.Styles.GetStyle(el);
+        var a = new Dictionary<string, string>(StringComparer.Ordinal);
+        var family = style.GetComputedValue("font-family").Split(',')[0].Trim().Trim('"', '\'');
+        if (family.Length > 0)
+        {
+            a["family-name"] = family;
+        }
+
+        a["size"] = (style.FontSizePx * 0.75).ToString("0.##", CultureInfo.InvariantCulture);
+        a["weight"] = ((int)Math.Round(style.FontWeight)).ToString(CultureInfo.InvariantCulture);
+        var fs = style.GetComputedValue("font-style");
+        a["style"] = fs.StartsWith("italic", StringComparison.Ordinal) ? "italic" : fs.StartsWith("oblique", StringComparison.Ordinal) ? "oblique" : "normal";
+        var (under, strike) = Decorations(c, el);
+        a["underline"] = under ? "single" : "none";
+        a["strikethrough"] = strike ? "true" : "false";
+        a["fg-color"] = Color(style.Color);
+        var bg = style.BackgroundColor;
+        if (bg.ToSrgb().A > 0)
+        {
+            a["bg-color"] = Color(bg);
+        }
+
+        a["justification"] = style.GetComputedValue("text-align") switch
+        {
+            "right" or "end" => "right",
+            "center" => "center",
+            "justify" => "fill",
+            _ => "left",
+        };
+        a["direction"] = style.GetComputedValue("direction") == "rtl" ? "rtl" : "ltr";
+        return a;
+    }
+
+    // Text decoration is drawn across inline descendants, so an inline element inside an underlined one is underlined too.
+    private static (bool Underline, bool Strike) Decorations(Context c, Node el)
+    {
+        var (u, s) = (false, false);
+        for (var i = 0; i < 16 && !el.IsNull; i++)
+        {
+            var st = c.Styles.GetStyle(el);
+            var line = st.GetComputedValue("text-decoration-line");
+            u |= line.Contains("underline", StringComparison.Ordinal);
+            s |= line.Contains("line-through", StringComparison.Ordinal);
+            if (!st.GetComputedValue("display").StartsWith("inline", StringComparison.Ordinal))
+            {
+                break;
+            }
+
+            el = el.Parent;
+        }
+
+        return (u, s);
+    }
+
+    private static string Color(RecursiveAI.OneHtml.Css.CssColor color)
+    {
+        var (r, g, b, _) = color.ToRgba8();
+        return string.Create(CultureInfo.InvariantCulture, $"{r * 257},{g * 257},{b * 257}");
+    }
+
+    private void Finish()
+    {
+        BuildRelations();
+        foreach (var n in _order)
+        {
+            if (n.AriaRole is "table" or "grid" or "treegrid" && n.Role == Atspi.Table)
+            {
+                BuildGrid(n);
+            }
+        }
+
+        foreach (var n in _order)
+        {
+            if (SelectionItems(n).Count > 0)
+            {
+                n.Interfaces |= AtspiInterfaces.Selection;
+            }
+
+            ComposeLinks(n);
+        }
+
+        for (var i = _order.Count - 1; i >= 0; i--)
+        {
+            _order[i].Spoken = SpokenOf(_order[i]);
+        }
+    }
+
+    // ---- Relations (Core-AAM 1.2: aria-labelledby, aria-describedby, aria-controls, aria-details, aria-errormessage, aria-flowto) ----
+
+    private AtspiNode? Resolve(AtspiNode from, Node el)
+    {
+        // A target the tree leaves out (a hidden wrapper, a generic) is stood for by the nearest object that holds it.
+        for (var i = 0; i < 32 && !el.IsNull && from.Window is { } w; i++, el = el.Parent)
+        {
+            if (_byDom.TryGetValue((w, el.Index), out var n))
+            {
+                return n;
+            }
+        }
+
+        return null;
+    }
+
+    private static void Relate(AtspiNode n, uint type, AtspiNode target)
+    {
+        if (n == target)
+        {
+            return;
+        }
+
+        if (!n.Relations.TryGetValue(type, out var list))
+        {
+            n.Relations[type] = list = [];
+        }
+
+        if (!list.Contains(target))
+        {
+            list.Add(target);
+        }
+    }
+
+    private void BuildRelations()
+    {
+        foreach (var (n, ax) in _related)
+        {
+            var seen = new HashSet<AxRelationKind>();
+            foreach (var r in ax.Relations)
+            {
+                (uint Forward, uint Back)? pair = r.Kind switch
+                {
+                    AxRelationKind.LabelledBy => (Atspi.LabelledBy, Atspi.LabelFor),
+                    AxRelationKind.DescribedBy => (Atspi.DescribedBy, Atspi.DescriptionFor),
+                    AxRelationKind.Controls => (Atspi.ControllerFor, Atspi.ControlledBy),
+                    AxRelationKind.Details => (Atspi.Details, Atspi.DetailsFor),
+                    AxRelationKind.ErrorMessage => (Atspi.ErrorMessage, Atspi.ErrorFor),
+                    AxRelationKind.FlowTo => (Atspi.FlowsTo, Atspi.FlowsFrom),
+                    _ => null,
+                };
+                if (pair is not { } p)
+                {
+                    continue;
+                }
+
+                seen.Add(r.Kind);
+                foreach (var el in r.Elements)
+                {
+                    Link(n, p, el);
+                }
+            }
+
+            // A native label (<label for>, a wrapping label) and aria-labelledby both name the control by an element; say so even when the
+            // tree gives the name without listing a relation.
+            if (!seen.Contains(AxRelationKind.LabelledBy) && ax.Name.Source is AxTextSource.LabelledBy or AxTextSource.NativeLabelElement)
+            {
+                foreach (var el in ax.Name.RelatedElements)
+                {
+                    Link(n, (Atspi.LabelledBy, Atspi.LabelFor), el);
+                }
+            }
+
+            if (!seen.Contains(AxRelationKind.DescribedBy) && ax.Description.Source == AxTextSource.DescribedBy)
+            {
+                foreach (var el in ax.Description.RelatedElements)
+                {
+                    Link(n, (Atspi.DescribedBy, Atspi.DescriptionFor), el);
+                }
+            }
+        }
+    }
+
+    private void Link(AtspiNode n, (uint Forward, uint Back) pair, Node el)
+    {
+        if (Resolve(n, el) is { } target && target != n)
+        {
+            Relate(n, pair.Forward, target);
+            Relate(target, pair.Back, n);
+        }
+    }
+
+    // ---- Selection (Core-AAM: listbox, tablist, tree, grid and menu containers) ----
+
+    /// <summary>The children of a selection container that can be selected, in tree order; empty when the object is not such a container.</summary>
+    internal static List<AtspiNode> SelectionItems(AtspiNode container)
+    {
+        var items = new List<AtspiNode>();
+        var kinds = container.AriaRole switch
+        {
+            "listbox" => "option",
+            "tablist" => "tab",
+            "tree" => "treeitem",
+            "grid" or "treegrid" => "row",
+            "menu" or "menubar" => "menuitem menuitemcheckbox menuitemradio",
+            _ => null,
+        };
+        if (kinds is not null)
+        {
+            Collect(container, kinds, container.AriaRole is "tree", items, 0);
+        }
+
+        return items;
+    }
+
+    private static void Collect(AtspiNode from, string kinds, bool into, List<AtspiNode> items, int depth)
+    {
+        foreach (var c in from.Children)
+        {
+            var hit = Array.IndexOf(kinds.Split(' '), c.AriaRole) >= 0;
+            if (hit)
+            {
+                items.Add(c);
+            }
+
+            if ((!hit || into) && depth < 12 && c.AriaRole is not ("listbox" or "tablist" or "tree" or "grid" or "menu"))
+            {
+                Collect(c, kinds, into, items, depth + 1);
+            }
+        }
+    }
+
+    /// <summary>Whether an item of a container counts as selected: <c>aria-selected</c>, or for a menu the item that has focus.</summary>
+    internal static bool IsSelected(AtspiNode container, AtspiNode item) =>
+        container.AriaRole is "menu" or "menubar" ? item.Has(Atspi.Focused) : item.Has(Atspi.Selected);
+
+    // ---- Tables (HTML-AAM table, WAI-ARIA table, grid, treegrid) ----
+
+    private static bool IsCell(AtspiNode n) => n.AriaRole is "cell" or "gridcell" or "columnheader" or "rowheader";
+
+    private static void CollectRows(AtspiNode from, List<AtspiNode> rows, int depth)
+    {
+        foreach (var c in from.Children)
+        {
+            if (c.AriaRole == "row")
+            {
+                rows.Add(c);
+            }
+            else if (depth < 6 && !IsCell(c) && c.Role != Atspi.Table && c.Role != Atspi.Static)
+            {
+                CollectRows(c, rows, depth + 1);
+            }
+        }
+    }
+
+    private static void CollectCells(AtspiNode from, List<AtspiNode> cells, int depth)
+    {
+        foreach (var c in from.Children)
+        {
+            if (IsCell(c))
+            {
+                cells.Add(c);
+            }
+            else if (depth < 3 && c.Role == Atspi.Section)
+            {
+                CollectCells(c, cells, depth + 1);
+            }
+        }
+    }
+
+    private static void BuildGrid(AtspiNode table)
+    {
+        var rows = new List<AtspiNode>();
+        CollectRows(table, rows, 0);
+        var placed = new Dictionary<(int, int), AtspiNode>();
+        var columns = 0;
+        var total = 0L;
+        for (var r = 0; r < rows.Count; r++)
+        {
+            var cells = new List<AtspiNode>();
+            CollectCells(rows[r], cells, 0);
+            var col = 0;
+            foreach (var cell in cells)
+            {
+                while (placed.ContainsKey((r, col)))
+                {
+                    col++;
+                }
+
+                cell.RowSpan = Math.Min(cell.RowSpan, rows.Count - r);
+                total += (long)cell.RowSpan * cell.ColumnSpan;
+                if (total > MaxCells)
+                {
+                    return;
+                }
+
+                cell.Row = r;
+                cell.Column = col;
+                cell.TableNode = table;
+                cell.Interfaces |= AtspiInterfaces.TableCell;
+                for (var dr = 0; dr < cell.RowSpan; dr++)
+                {
+                    for (var dc = 0; dc < cell.ColumnSpan; dc++)
+                    {
+                        placed[(r + dr, col + dc)] = cell;
+                    }
+                }
+
+                col += cell.ColumnSpan;
+                columns = Math.Max(columns, col);
+            }
+        }
+
+        var grid = new AtspiGrid { Rows = rows.Count, Columns = columns, Cells = new AtspiNode?[rows.Count, columns] };
+        grid.RowNodes.AddRange(rows);
+        foreach (var ((r, c), cell) in placed)
+        {
+            if (r < rows.Count && c < columns)
+            {
+                grid.Cells[r, c] = cell;
+            }
+        }
+
+        table.Grid = grid;
+        table.Interfaces |= AtspiInterfaces.Table;
+        table.Caption = table.Children.FirstOrDefault(c => c.Role == Atspi.Caption);
+    }
+
+    // ---- Text with links (Hypertext): the text of a container is its pieces in order, a link standing as one U+FFFC placeholder ----
+
+    private static void ComposeLinks(AtspiNode n)
+    {
+        if (n.Role is Atspi.Link or Atspi.Static || n.IsTextControl || n.IsFrame || n.IsApplication || !n.Children.Any(c => c.Role == Atspi.Link)
+            || !n.Children.Any(c => c.Role == Atspi.Static))
+        {
+            return;
+        }
+
+        var sb = new StringBuilder();
+        var runs = new List<AtspiTextRun>();
+        foreach (var c in n.Children)
+        {
+            var start = sb.Length;
+            if (c.Role == Atspi.Static)
+            {
+                sb.Append(c.Text);
+            }
+            else
+            {
+                sb.Append('\uFFFC');
+                if (c.Role == Atspi.Link)
+                {
+                    c.LinkStart = start;
+                    n.Links.Add(c);
+                }
+            }
+
+            runs.Add(new AtspiTextRun(start, sb.Length, c.DefaultAttributes));
+        }
+
+        n.Text = sb.ToString();
+        n.Runs = runs;
+        n.Interfaces |= AtspiInterfaces.Text | AtspiInterfaces.Hypertext;
+    }
+
+    // What a screen reader would say for this object's content: static text, and the names of objects that have no text inside.
+    private static string SpokenOf(AtspiNode n)
+    {
+        if (n.Role == Atspi.Static)
+        {
+            return n.Text;
+        }
+
+        if (n.IsTextControl)
+        {
+            return "";
+        }
+
+        var parts = n.Children.Select(c => c.Spoken).Where(s => s.Length > 0).ToList();
+        if (parts.Count == 0 && n.Role != Atspi.Section && !n.IsApplication && !n.IsFrame)
+        {
+            return n.Name;
+        }
+
+        return string.Join(' ', parts);
+    }
+}
