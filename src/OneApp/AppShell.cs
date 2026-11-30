@@ -112,6 +112,15 @@ public sealed class Hotkey
 /// <remarks>
 /// Methods are called on the UI thread, and their tasks and callbacks complete on it, as long as the app keeps stepping its
 /// <see cref="AppHost"/>. Reach it through <see cref="AppHost.Shell"/>.
+/// <para>
+/// Every <c>…Async</c> method takes a <see cref="CancellationToken"/> as its last parameter. Cancelling it completes the returned task as
+/// canceled (<see cref="OperationCanceledException"/>) on the UI thread, and where the service allows it the request itself is withdrawn:
+/// the portal requests (file dialogs, screenshot, shortcut binding) are closed through the portal's <c>Request.Close</c>, so the dialog goes away.
+/// Where the operating system offers no way to stop the work (AppKit's and Windows' own file dialogs and region picker, notifications already handed to
+/// the notification service, a tray item already created, a hotkey registration already made) the operation is not undone: the dialog stays until the user
+/// closes it and its answer is dropped, a notification stays shown (use <see cref="CloseNotificationAsync"/>), and a tray item that was created after the
+/// cancellation is removed again. A token that is already canceled throws before anything starts.
+/// </para>
 /// </remarks>
 public sealed class AppShell : IDisposable
 {
@@ -129,11 +138,8 @@ public sealed class AppShell : IDisposable
 
     internal AppShell(AppHost host) => _host = host;
 
-    /// <summary>The tray icon made by <see cref="ShowTrayAsync"/> on a desktop with a StatusNotifier tray (Linux), or null.</summary>
-    public TrayIcon? Tray { get; private set; }
-
-    /// <summary>The tray item made by <see cref="ShowTrayAsync"/> on any desktop, or null. Dispose it to remove the item.</summary>
-    public IDisposable? TrayHandle { get; private set; }
+    /// <summary>The tray item made by the last <see cref="ShowTrayAsync"/> and not yet disposed, or null. Dispose it to remove the item.</summary>
+    public TrayHandle? Tray { get; private set; }
 
     /// <summary>True where the desktop has a menu bar the app fills (macOS, and Windows, where it sits at the top of the window); false elsewhere, where <see cref="SetMenuBar"/> throws.</summary>
     public static bool HasMenuBar => OperatingSystem.IsMacOS() || OperatingSystem.IsWindows();
@@ -198,15 +204,17 @@ public sealed class AppShell : IDisposable
 
     /// <summary>Shows a notification.</summary>
     /// <param name="notification">What to show.</param>
+    /// <param name="cancellationToken">Stops waiting for the service. A notification the service already accepted stays shown.</param>
     /// <returns>A task that completes once the notification service has accepted it.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="notification"/> is null.</exception>
     /// <exception cref="DBusServiceUnavailableException">Neither the notification portal nor a notification server is on the session bus.</exception>
     /// <exception cref="DBusException">The session bus is missing or the service refused.</exception>
     /// <exception cref="OnePlatform.Shell.NotificationsDisabledException">On Windows, notifications are turned off for this packaged app; <c>Setting</c> says which switch.</exception>
-    public Task NotifyAsync(AppNotification notification)
+    /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was canceled.</exception>
+    public Task NotifyAsync(AppNotification notification, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(notification);
-        return OnUi<int>(async () =>
+        return OnUi<int>(async _ =>
         {
             var id = notification.Id ?? "n" + (++_nextNotification).ToString(System.Globalization.CultureInfo.InvariantCulture);
             var buttons = new List<NotificationButton>();
@@ -250,17 +258,19 @@ public sealed class AppShell : IDisposable
             }
 
             return 0;
-        });
+        }, cancellationToken);
     }
 
     /// <summary>Closes a notification shown with <see cref="AppNotification.Id"/> set.</summary>
     /// <param name="id">The notification's id.</param>
+    /// <param name="cancellationToken">Stops waiting for the service; a close request already sent is not taken back.</param>
     /// <returns>A task that completes when it is closed.</returns>
     /// <exception cref="DBusServiceUnavailableException">No notification service is on the session bus.</exception>
-    public Task CloseNotificationAsync(string id)
+    /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was canceled.</exception>
+    public Task CloseNotificationAsync(string id, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(id);
-        return OnUi<int>(async () =>
+        return OnUi<int>(async _ =>
         {
             if (OnMac)
             {
@@ -277,67 +287,81 @@ public sealed class AppShell : IDisposable
             var service = await EnsureNotificationsAsync().ConfigureAwait(false);
             await service.CloseAsync(id).ConfigureAwait(false);
             return 0;
-        });
+        }, cancellationToken);
     }
 
     /// <summary>Asks the user to pick one or more files.</summary>
     /// <param name="options">The dialog's starting point; null for the defaults.</param>
+    /// <param name="cancellationToken">Closes the dialog where the portal can (Linux); AppKit's and Windows' own dialogs stay until the user closes them, and their answer is dropped.</param>
     /// <returns>The chosen paths, or an empty list when the user cancelled.</returns>
     /// <exception cref="DBusServiceUnavailableException">The FileChooser portal is not on the session bus.</exception>
-    public Task<IReadOnlyList<string>> OpenFilesAsync(FileDialogOptions? options = null) =>
-        OnUi<IReadOnlyList<string>>(async () => OnMac ? Paths(await Mac.OpenFileAsync(Chooser(options)).ConfigureAwait(false))
+    /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was canceled. A user who closes the dialog is not an error: see the return value.</exception>
+    public Task<IReadOnlyList<string>> OpenFilesAsync(FileDialogOptions? options = null, CancellationToken cancellationToken = default) =>
+        OnUi<IReadOnlyList<string>>(async ct => OnMac ? Paths(await Mac.OpenFileAsync(Chooser(options)).ConfigureAwait(false))
             : OnWindows ? Paths(await Windows.OpenFileAsync(Chooser(options)).ConfigureAwait(false))
-            : Paths(await new FileChooserPortal(_host.Bus).OpenFileAsync(Chooser(options)).ConfigureAwait(false)));
+            : Paths(await new FileChooserPortal(_host.Bus).OpenFileAsync(Chooser(options), ct).ConfigureAwait(false)), cancellationToken);
 
     /// <summary>Asks the user to pick a folder.</summary>
     /// <param name="options">The dialog's starting point; null for the defaults.</param>
+    /// <param name="cancellationToken">Closes the dialog where the portal can (Linux); AppKit's and Windows' own dialogs stay until the user closes them, and their answer is dropped.</param>
     /// <returns>The chosen path, or null when the user cancelled.</returns>
     /// <exception cref="DBusServiceUnavailableException">The FileChooser portal is not on the session bus.</exception>
-    public Task<string?> OpenFolderAsync(FileDialogOptions? options = null) =>
-        OnUi<string?>(async () => (OnMac ? Paths(await Mac.OpenFolderAsync(Chooser(options)).ConfigureAwait(false))
+    /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was canceled. A user who closes the dialog is not an error: see the return value.</exception>
+    public Task<string?> OpenFolderAsync(FileDialogOptions? options = null, CancellationToken cancellationToken = default) =>
+        OnUi<string?>(async ct => (OnMac ? Paths(await Mac.OpenFolderAsync(Chooser(options)).ConfigureAwait(false))
             : OnWindows ? Paths(await Windows.OpenFolderAsync(Chooser(options)).ConfigureAwait(false))
-            : Paths(await new FileChooserPortal(_host.Bus).OpenFolderAsync(Chooser(options)).ConfigureAwait(false))).FirstOrDefault());
+            : Paths(await new FileChooserPortal(_host.Bus).OpenFolderAsync(Chooser(options), ct).ConfigureAwait(false))).FirstOrDefault(), cancellationToken);
 
     /// <summary>Asks the user where to save a file.</summary>
     /// <param name="options">The dialog's starting point; null for the defaults.</param>
+    /// <param name="cancellationToken">Closes the dialog where the portal can (Linux); AppKit's and Windows' own dialogs stay until the user closes them, and their answer is dropped.</param>
     /// <returns>The chosen path, or null when the user cancelled.</returns>
     /// <exception cref="DBusServiceUnavailableException">The FileChooser portal is not on the session bus.</exception>
-    public Task<string?> SaveFileAsync(FileDialogOptions? options = null) =>
-        OnUi<string?>(async () => (OnMac ? Paths(await Mac.SaveFileAsync(Chooser(options)).ConfigureAwait(false))
+    /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was canceled. A user who closes the dialog is not an error: see the return value.</exception>
+    public Task<string?> SaveFileAsync(FileDialogOptions? options = null, CancellationToken cancellationToken = default) =>
+        OnUi<string?>(async ct => (OnMac ? Paths(await Mac.SaveFileAsync(Chooser(options)).ConfigureAwait(false))
             : OnWindows ? Paths(await Windows.SaveFileAsync(Chooser(options)).ConfigureAwait(false))
-            : Paths(await new FileChooserPortal(_host.Bus).SaveFileAsync(Chooser(options)).ConfigureAwait(false))).FirstOrDefault());
+            : Paths(await new FileChooserPortal(_host.Bus).SaveFileAsync(Chooser(options), ct).ConfigureAwait(false))).FirstOrDefault(), cancellationToken);
 
-    /// <summary>Puts an icon with a menu in the system tray. Picking an item runs its callback on the UI thread.</summary>
+    /// <summary>Puts an icon with a menu in the system tray. Picking an item runs its callback on the UI thread. An icon shown before is removed first.</summary>
     /// <param name="title">The tooltip title.</param>
-    /// <param name="iconName">A themed icon name from the icon theme; on macOS a path to an image file, a name <c>NSImage</c> knows, or else the app's own icon.</param>
+    /// <param name="iconName">A themed icon name from the icon theme; on macOS a path to an image file, a name <c>NSImage</c> knows, or else the app's own icon; on Windows a path to an .ico or .png file, or else the app's own icon.</param>
     /// <param name="menu">The menu shown when the icon is clicked.</param>
-    /// <returns>The item, also available as <see cref="TrayHandle"/>; dispose it to remove it. On Linux it is the <see cref="TrayIcon"/>, also in <see cref="Tray"/>.</returns>
+    /// <param name="cancellationToken">Stops waiting. An item created after the cancellation is removed again.</param>
+    /// <returns>The item, also available as <see cref="Tray"/>. Keep it to change the menu or icon, and dispose it to remove the item.</returns>
     /// <exception cref="DBusServiceUnavailableException">No StatusNotifierWatcher (a tray) is on the session bus.</exception>
-    public Task<IDisposable> ShowTrayAsync(string title, string iconName, IReadOnlyList<TrayMenuItem> menu)
+    /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was canceled.</exception>
+    public Task<TrayHandle> ShowTrayAsync(string title, string iconName, IReadOnlyList<TrayMenuItem> menu, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(title);
         ArgumentNullException.ThrowIfNull(iconName);
         ArgumentNullException.ThrowIfNull(menu);
-        return OnUi<IDisposable>(async () =>
-        {
-            TrayHandle?.Dispose();
-            Tray = null;
-            if (OnMac)
+        return OnUi<TrayHandle>(
+            async _ =>
             {
-                return TrayHandle = Mac.ShowStatusItem(title, iconName, menu);
-            }
+                Tray?.Dispose();
+                Tray = null;
+                TrayHandle handle;
+                if (OnMac)
+                {
+                    handle = new TrayHandle(this, (t, i, m) => Mac.ShowStatusItem(t, i, m), null, title, iconName, menu);
+                }
+                else if (OnWindows)
+                {
+                    // The shell wants an .ico or .png file; any other name means the application's own icon.
+                    handle = new TrayHandle(this, (t, i, m) => Windows.ShowTrayIcon(t, File.Exists(i) ? i : null, m), null, title, iconName, menu);
+                }
+                else
+                {
+                    var icon = await TrayIcon.CreateAsync(_host.Bus, _host.Options.AppId, title, iconName).ConfigureAwait(false);
+                    icon.SetMenu(menu);
+                    handle = new TrayHandle(this, null, icon, title, iconName, menu);
+                }
 
-            if (OnWindows)
-            {
-                // The shell wants an .ico or .png file; any other name means the application's own icon.
-                return TrayHandle = Windows.ShowTrayIcon(title, File.Exists(iconName) ? iconName : null, menu);
-            }
-
-            var icon = await TrayIcon.CreateAsync(_host.Bus, _host.Options.AppId, title, iconName).ConfigureAwait(false);
-            icon.SetMenu(menu);
-            Tray = icon;
-            return TrayHandle = icon;
-        });
+                return Tray = handle;
+            },
+            cancellationToken,
+            discard: h => h.Dispose());
     }
 
     /// <summary>
@@ -345,12 +369,14 @@ public sealed class AppShell : IDisposable
     /// others; the returned shortcuts say what is bound.
     /// </summary>
     /// <param name="hotkeys">The shortcuts.</param>
+    /// <param name="cancellationToken">Closes the portal's confirmation where it can (Linux). A binding the system already made stays until the app exits.</param>
     /// <returns>The shortcuts as the system bound them, with <see cref="GlobalShortcut.TriggerDescription"/> set.</returns>
     /// <exception cref="DBusServiceUnavailableException">The GlobalShortcuts portal is not on the session bus.</exception>
-    public Task<IReadOnlyList<GlobalShortcut>> BindHotkeysAsync(IReadOnlyList<Hotkey> hotkeys)
+    /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was canceled.</exception>
+    public Task<IReadOnlyList<GlobalShortcut>> BindHotkeysAsync(IReadOnlyList<Hotkey> hotkeys, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(hotkeys);
-        return OnUi<IReadOnlyList<GlobalShortcut>>(async () =>
+        return OnUi<IReadOnlyList<GlobalShortcut>>(async ct =>
         {
             var request = new List<GlobalShortcut>();
             foreach (var h in hotkeys)
@@ -380,22 +406,24 @@ public sealed class AppShell : IDisposable
 
             if (_shortcuts is null)
             {
-                var session = await GlobalShortcutsSession.CreateAsync(_host.Bus).ConfigureAwait(false);
+                var session = await GlobalShortcutsSession.CreateAsync(_host.Bus, ct).ConfigureAwait(false);
                 session.Activated += RunHotkey;
                 session.Deactivated += RunRelease;
                 _shortcuts = session;
             }
 
-            return await _shortcuts.BindAsync(request).ConfigureAwait(false);
-        });
+            return await _shortcuts.BindAsync(request, "", ct).ConfigureAwait(false);
+        }, cancellationToken);
     }
 
     /// <summary>Takes a screenshot of the desktop through the Screenshot portal. On Windows there is no such portal: the interactive form lets the user drag a region, and the other captures only the app's own main window.</summary>
     /// <param name="interactive">True lets the user choose the area; false captures at once.</param>
+    /// <param name="cancellationToken">Closes the portal's request (Linux). Windows' region picker stays until the user finishes it and its image is dropped.</param>
     /// <returns>The image's local path, or null when the user cancelled.</returns>
     /// <exception cref="DBusServiceUnavailableException">The Screenshot portal is not on the session bus.</exception>
-    public Task<string?> TakeScreenshotAsync(bool interactive = false) =>
-        OnUi<string?>(async () =>
+    /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was canceled.</exception>
+    public Task<string?> TakeScreenshotAsync(bool interactive = false, CancellationToken cancellationToken = default) =>
+        OnUi<string?>(async ct =>
         {
             if (OnMac)
             {
@@ -415,13 +443,13 @@ public sealed class AppShell : IDisposable
                 }
 
                 var file = Path.Combine(Path.GetTempPath(), "screenshot-" + DateTime.UtcNow.ToString("yyyyMMdd-HHmmss-fff", System.Globalization.CultureInfo.InvariantCulture) + ".png");
-                await File.WriteAllBytesAsync(file, image.ToPng()).ConfigureAwait(false);
+                await File.WriteAllBytesAsync(file, image.ToPng(), ct).ConfigureAwait(false);
                 return file;
             }
 
-            var uri = await new ScreenshotPortal(_host.Bus).TakeAsync(interactive).ConfigureAwait(false);
+            var uri = await new ScreenshotPortal(_host.Bus).TakeAsync(interactive, "", ct).ConfigureAwait(false);
             return uri is null ? null : new Uri(uri).LocalPath;
-        });
+        }, cancellationToken);
 
     /// <summary>
     /// Sets the application's menus in the menu bar, after the application menu the system keeps (About, Hide, Quit). Items run their callbacks
@@ -447,6 +475,14 @@ public sealed class AppShell : IDisposable
         }
 
         Mac.SetMenuBar(native);
+    }
+
+    internal void Forget(TrayHandle handle)
+    {
+        if (ReferenceEquals(Tray, handle))
+        {
+            Tray = null;
+        }
     }
 
     internal MacDesktop? MacOrNull => OnMac ? Mac : null;
@@ -479,7 +515,7 @@ public sealed class AppShell : IDisposable
         }
 
         _disposed = true;
-        TrayHandle?.Dispose();
+        Tray?.Dispose();
         _mac?.Dispose();
         _win?.Dispose();
         _shortcuts?.Dispose();
@@ -527,14 +563,19 @@ public sealed class AppShell : IDisposable
     }
 
     // Runs the service call and hands the result back on the UI thread, whatever thread the bus completed it on, so callers can await it
-    // and go on touching windows.
-    private Task<T> OnUi<T>(Func<Task<T>> call)
+    // and go on touching windows. Cancelling completes the task at once; `discard` undoes a result that arrives after that.
+    private Task<T> OnUi<T>(Func<CancellationToken, Task<T>> call, CancellationToken cancellationToken, Action<T>? discard = null)
     {
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return Task.FromCanceled<T>(cancellationToken);
+        }
+
         var done = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
         Task<T> task;
         try
         {
-            task = call();
+            task = call(cancellationToken);
         }
         catch (Exception ex)
         {
@@ -542,23 +583,115 @@ public sealed class AppShell : IDisposable
             return done.Task;
         }
 
+        var registration = cancellationToken.CanBeCanceled
+            ? cancellationToken.Register(() => _host.Post(() => done.TrySetCanceled(cancellationToken)))
+            : default;
         task.ContinueWith(
             t => _host.Post(() =>
             {
+                registration.Dispose();
                 if (t.IsFaulted)
                 {
-                    done.SetException(t.Exception!.InnerExceptions);
+                    done.TrySetException(t.Exception!.InnerExceptions);
                 }
                 else if (t.IsCanceled)
                 {
-                    done.SetCanceled();
+                    done.TrySetCanceled(cancellationToken);
                 }
-                else
+                else if (!done.TrySetResult(t.Result))
                 {
-                    done.SetResult(t.Result);
+                    discard?.Invoke(t.Result);
                 }
             }),
             TaskScheduler.Default);
         return done.Task;
+    }
+}
+
+/// <summary>
+/// A tray item the app made with <see cref="AppShell.ShowTrayAsync"/>. Keep it to change the item's menu or icon, and dispose it to remove the
+/// item from the tray. Call its members on the UI thread.
+/// </summary>
+public sealed class TrayHandle : IDisposable
+{
+    private readonly AppShell _shell;
+    private readonly Func<string, string, IReadOnlyList<TrayMenuItem>, IDisposable>? _show;
+    private IDisposable? _native;
+    private readonly string _title;
+    private string _iconName;
+    private IReadOnlyList<TrayMenuItem> _menu;
+    private bool _disposed;
+
+    internal TrayHandle(AppShell shell, Func<string, string, IReadOnlyList<TrayMenuItem>, IDisposable>? show, TrayIcon? icon, string title, string iconName, IReadOnlyList<TrayMenuItem> menu)
+    {
+        _shell = shell;
+        _show = show;
+        Icon = icon;
+        _title = title;
+        _iconName = iconName;
+        _menu = menu;
+        _native = show?.Invoke(title, iconName, menu);
+    }
+
+    /// <summary>The StatusNotifier item behind this handle on Linux, for its click events and tooltip; null on other desktops.</summary>
+    public TrayIcon? Icon { get; }
+
+    /// <summary>True once <see cref="Dispose"/> has removed the item.</summary>
+    public bool IsDisposed => _disposed;
+
+    /// <summary>Replaces the menu shown when the icon is clicked. On macOS and Windows the item is removed and shown again with the new menu.</summary>
+    /// <param name="menu">The new menu.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="menu"/> is null.</exception>
+    /// <exception cref="ObjectDisposedException">The item was removed.</exception>
+    public void SetMenu(IReadOnlyList<TrayMenuItem> menu)
+    {
+        ArgumentNullException.ThrowIfNull(menu);
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        _menu = menu;
+        if (Icon is { } icon)
+        {
+            icon.SetMenu(menu);
+            return;
+        }
+
+        Reshow();
+    }
+
+    /// <summary>Replaces the icon. The name means what it means for <see cref="AppShell.ShowTrayAsync"/>. On macOS and Windows the item is removed and shown again.</summary>
+    /// <param name="iconName">The new icon.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="iconName"/> is null.</exception>
+    /// <exception cref="ObjectDisposedException">The item was removed.</exception>
+    public void SetIcon(string iconName)
+    {
+        ArgumentNullException.ThrowIfNull(iconName);
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        _iconName = iconName;
+        if (Icon is { } icon)
+        {
+            icon.SetIcon(iconName);
+            return;
+        }
+
+        Reshow();
+    }
+
+    /// <summary>Removes the item from the tray. Safe to call more than once.</summary>
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        (_native ?? Icon)?.Dispose();
+        _native = null;
+        _shell.Forget(this);
+    }
+
+    private void Reshow()
+    {
+        _native?.Dispose();
+        _native = _show!(_title, _iconName, _menu);
     }
 }

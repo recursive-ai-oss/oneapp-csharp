@@ -38,7 +38,7 @@ public sealed class HotkeyTests : IDisposable
         [
             new Hotkey("talk", "Hold to talk", () => events.Add("down")) { PreferredTrigger = "CTRL+ALT+t", Released = () => events.Add("up") },
             new Hotkey("tap", "Tap only", () => events.Add("tap")),
-        ]);
+        ], TestContext.Current.CancellationToken);
         Pump(host, () => task.IsCompleted, "the bind did not finish");
         Assert.Equal(2, (await task).Count);
 

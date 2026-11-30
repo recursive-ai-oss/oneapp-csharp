@@ -4,6 +4,11 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+### Changed (API, before 1.0)
+- Every `AppShell` async method takes a trailing `CancellationToken cancellationToken = default`: `NotifyAsync(notification, ct)`, `CloseNotificationAsync(id, ct)`, `OpenFilesAsync`/`OpenFolderAsync`/`SaveFileAsync(options, ct)`, `ShowTrayAsync(title, icon, menu, ct)`, `BindHotkeysAsync(hotkeys, ct)`, `TakeScreenshotAsync(interactive, ct)`. Cancelling completes the task as canceled and closes the portal request where the platform has one (Linux file dialogs, screenshot, shortcuts); OS dialogs on macOS and Windows stay until the user closes them and their answer is dropped. A tray item created after cancellation is removed again.
+- `AppShell.ShowTrayAsync` returns the new `TrayHandle` (was `Task<IDisposable>`), with `SetMenu`, `SetIcon`, `Dispose`, `IsDisposed` and, on Linux, `Icon` (the `TrayIcon`). `AppShell.Tray` is now the `TrayHandle?`; `AppShell.TrayHandle` is removed.
+- `new AppOptions(html)` and `new AppWindowOptions(html)` throw `ArgumentException` (parameter `html`) for empty or white-space HTML. With the component constructor, a page and a root can never both be set, and one of them always is.
+
 ### Added
 - `AppWindow.Presenter`, `AppHost.Presenter` (`PresenterStatus`, `PresenterKind`, `PresenterReason`): how a window is presented and why it is not on the GPU; the harness `status` verb reports `presenter`, `presenterReason` and `presenterDetail`. `ONEAPP_PRESENTER=cpu` forces the CPU path (as `AppOptions.UseGpu = false` does from code).
 - A window whose GPU swapchain, drawing or presenting fails moves to the CPU path once, with a log line. On Wayland a first GPU frame the compositor refuses (a fatal protocol error) stops the app with `PresenterUnavailableException`. Where the window cannot show CPU pixels, `PresenterUnavailableException` says what was expected instead of an unhandled `PlatformException` or a window that never draws.

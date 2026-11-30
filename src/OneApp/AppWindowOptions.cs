@@ -14,9 +14,15 @@ public sealed class AppWindowOptions
     /// <summary>Creates options for a page.</summary>
     /// <param name="html">The document: HTML with inline <c>&lt;style&gt;</c> and style attributes.</param>
     /// <exception cref="ArgumentNullException"><paramref name="html"/> is null.</exception>
+    /// <exception cref="ArgumentException"><paramref name="html"/> is empty or white space: there would be no page to show. Pass a component through the other constructor to show one.</exception>
     public AppWindowOptions(string html)
     {
         ArgumentNullException.ThrowIfNull(html);
+        if (string.IsNullOrWhiteSpace(html))
+        {
+            throw new ArgumentException("The page's HTML is empty; pass a document, or a component root through the constructor that takes one.", nameof(html));
+        }
+
         Html = html;
     }
 
@@ -30,7 +36,7 @@ public sealed class AppWindowOptions
         Html = "";
     }
 
-    /// <summary>The document to show; empty when the window shows a component (<see cref="Root"/>).</summary>
+    /// <summary>The document to show; empty exactly when the window shows a component (<see cref="Root"/>). The constructors make the two sources exclusive: one of them is always set, never both.</summary>
     public string Html { get; private init; }
 
     /// <summary>The top-level component the window shows, or null for an HTML window.</summary>

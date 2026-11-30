@@ -18,7 +18,7 @@ public sealed class MenuBarTests
         using var host = Headless();
         var ex = Assert.Throws<ShellUnavailableException>(() => host.Shell.SetMenuBar([new MenuBarMenu("File", new Menu([]))]));
         Assert.Equal("Menu bar", ex.Service);
-        Assert.Null(host.Shell.TrayHandle);
+        Assert.Null(host.Shell.Tray);
     }
 
     [Fact]

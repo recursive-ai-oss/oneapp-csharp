@@ -173,7 +173,7 @@ public sealed class ShellTests(ITestOutputHelper output)
         try
         {
             using var host = Host();
-            var task = host.Shell.NotifyAsync(new AppNotification("x"));
+            var task = host.Shell.NotifyAsync(new AppNotification("x"), TestContext.Current.CancellationToken);
             for (var i = 0; i < 100 && !task.IsCompleted; i++)
             {
                 host.Step(5);
@@ -186,6 +186,30 @@ public sealed class ShellTests(ITestOutputHelper output)
         {
             Environment.SetEnvironmentVariable("DBUS_SESSION_BUS_ADDRESS", saved);
         }
+    }
+
+    [Fact]
+    public void ACanceledTokenStopsEveryShellCallBeforeItStarts()
+    {
+        using var host = Host();
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+        var t = cts.Token;
+        Assert.True(host.Shell.NotifyAsync(new AppNotification("x"), t).IsCanceled);
+        Assert.True(host.Shell.CloseNotificationAsync("x", t).IsCanceled);
+        Assert.True(host.Shell.OpenFilesAsync(null, t).IsCanceled);
+        Assert.True(host.Shell.OpenFolderAsync(null, t).IsCanceled);
+        Assert.True(host.Shell.SaveFileAsync(null, t).IsCanceled);
+        Assert.True(host.Shell.ShowTrayAsync("t", "i", [], t).IsCanceled);
+        Assert.True(host.Shell.BindHotkeysAsync([], t).IsCanceled);
+        Assert.True(host.Shell.TakeScreenshotAsync(false, t).IsCanceled);
+    }
+
+    [Fact]
+    public void AnEmptyPageIsRefusedAndNamesTheParameter()
+    {
+        Assert.Equal("html", Assert.Throws<ArgumentException>(() => new AppOptions(" ")).ParamName);
+        Assert.Equal("html", Assert.Throws<ArgumentException>(() => new AppWindowOptions("")).ParamName);
     }
 
     // The loop blocks in the operating system; Post from another thread has to end the wait. A wait that polled would show as steps while
