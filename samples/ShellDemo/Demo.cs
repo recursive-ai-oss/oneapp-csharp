@@ -111,7 +111,7 @@ internal sealed class Demo
         _ = Hotkey();
     }
 
-    // The menu bar exists on macOS; elsewhere the page's own buttons and the context menu do the same.
+    // The menu bar exists on macOS and Windows; elsewhere the page's own buttons and the context menu do the same.
     private void MenuBar()
     {
         if (!AppShell.HasMenuBar)
@@ -298,11 +298,12 @@ internal sealed class Demo
                 Body = $"Notification number {n}",
                 Icon = AppId,
                 Clicked = () => Set("notice", "Notification: clicked"),
-                Buttons = [("Reply", () => Set("notice", "Notification: Reply"))],
+                // A Windows toast from an app without a package identity can only be clicked as a whole.
+                Buttons = AppShell.NotificationButtons ? [("Reply", () => Set("notice", "Notification: Reply"))] : [],
             });
             Set("notice", $"Notification: sent {n}");
         }
-        catch (Exception ex) when (ex is DBusException or ShellUnavailableException)
+        catch (Exception ex)
         {
             Set("notice", "Notification unavailable: " + ex.Message);
         }
@@ -315,7 +316,7 @@ internal sealed class Demo
             var files = await _host!.Shell.OpenFilesAsync(new FileDialogOptions { Title = "Open a file" });
             Set("file", files.Count == 0 ? "File: cancelled" : "File: " + files[0]);
         }
-        catch (Exception ex) when (ex is DBusException or ShellUnavailableException)
+        catch (Exception ex)
         {
             Set("file", "File dialog unavailable: " + ex.Message);
         }
@@ -328,7 +329,7 @@ internal sealed class Demo
             var path = await _host!.Shell.TakeScreenshotAsync();
             Set("shot", path is null ? "Screenshot: cancelled" : "Screenshot: " + path);
         }
-        catch (Exception ex) when (ex is DBusException or ShellUnavailableException)
+        catch (Exception ex)
         {
             Set("shot", "Screenshot unavailable: " + ex.Message);
         }
@@ -347,7 +348,7 @@ internal sealed class Demo
             ]);
             Set("tray", "Tray: shown");
         }
-        catch (Exception ex) when (ex is DBusException or ShellUnavailableException)
+        catch (Exception ex)
         {
             Set("tray", "Tray unavailable: " + ex.Message);
         }
@@ -368,7 +369,7 @@ internal sealed class Demo
             ]);
             Set("hotkey", "Hotkey: bound to " + (bound.Count > 0 ? bound[0].TriggerDescription ?? "?" : "nothing"));
         }
-        catch (Exception ex) when (ex is DBusException or ShellUnavailableException)
+        catch (Exception ex)
         {
             Set("hotkey", "Hotkey unavailable: " + ex.Message);
         }

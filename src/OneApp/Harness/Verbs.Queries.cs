@@ -103,6 +103,7 @@ internal sealed partial class Verbs
             w.WriteNumber("pid", Environment.ProcessId);
             w.WriteString("backend", _host.Platform.Backend.ToString());
             w.WriteBoolean("gpu", _host.GpuUnavailable is null);
+            w.WriteString("presenter", _host.Device is not null ? "gpu" : _host.Window.CanPresentPixels ? "cpu" : "none");
             if (_host.GpuUnavailable is not null)
             {
                 w.WriteString("gpuUnavailable", _host.GpuUnavailable);

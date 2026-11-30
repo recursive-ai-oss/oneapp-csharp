@@ -42,17 +42,24 @@ internal static class Packager
         ["libxkbcommon-x11.so.0"] = "libxkbcommon-x11-0",
     };
 
+    internal static readonly string[] MsixProperties = ["OneAppPublisher", "OneAppPublisherName"];
+
     public static async Task<int> PackageAsync(CliArgs args)
     {
+        if (args.Option("format") == "msix")
+        {
+            return await PackageMsixAsync(args).ConfigureAwait(false);
+        }
+
         if (!OperatingSystem.IsLinux())
         {
             throw new CliException("unsupported", "oneapp package builds Linux packages and runs on Linux.", 2);
         }
 
-        var format = args.Option("format") ?? throw new CliException("usage", "Missing --format appimage|deb.", 2);
+        var format = args.Option("format") ?? throw new CliException("usage", "Missing --format appimage|deb|msix.", 2);
         if (format is not ("appimage" or "deb"))
         {
-            throw new CliException("usage", $"Unknown --format '{format}': use appimage or deb.", 2);
+            throw new CliException("usage", $"Unknown --format '{format}': use appimage, deb or msix.", 2);
         }
 
         var project = Installer.FindProject(args.Word(1, "project file or folder"));
@@ -317,4 +324,86 @@ internal static class Packager
     }
 
     private static byte[] Utf8(string s) => new UTF8Encoding(false).GetBytes(s);
+
+    // An MSIX is a zip of the published folder plus a manifest. The program is published for Windows: with NativeAOT when this runs on
+    // Windows (which can link it), and as a self-contained build elsewhere, where the linker for Windows is not available.
+    private static async Task<int> PackageMsixAsync(CliArgs args)
+    {
+        var project = Installer.FindProject(args.Word(1, "project file or folder"));
+        var projectDir = Path.GetDirectoryName(project)!;
+        var p = await Installer.ReadProperties(project, [.. ExtraProperties, .. MsixProperties]).ConfigureAwait(false);
+        var appId = Installer.RequireAppId(p, project);
+        MsixPackage.CheckIdentityName(appId);
+        var rid = args.Option("rid") ?? "win-" + (System.Runtime.InteropServices.RuntimeInformation.OSArchitecture == System.Runtime.InteropServices.Architecture.Arm64 ? "arm64" : "x64");
+        if (rid is not ("win-x64" or "win-arm64"))
+        {
+            throw new CliException("usage", $"Unknown --rid '{rid}': use win-x64 or win-arm64.", 2);
+        }
+
+        var publisher = args.Option("publisher") ?? p.GetValueOrDefault("OneAppPublisher");
+        if (string.IsNullOrWhiteSpace(publisher) || !publisher.Contains('=', StringComparison.Ordinal))
+        {
+            throw new CliException("no_publisher", "An MSIX names its publisher, which must equal the subject of the certificate that signs it. Pass --publisher \"CN=Your Name\" or set <OneAppPublisher> in the project.", 2);
+        }
+
+        var name = p.GetValueOrDefault("AssemblyName") is { Length: > 0 } an ? an : Path.GetFileNameWithoutExtension(project);
+        var version = MsixPackage.FourPartVersion(p.GetValueOrDefault("OneAppVersion") is { Length: > 0 } v ? v : "1.0.0");
+        var displayName = p.GetValueOrDefault("OneAppName") is { Length: > 0 } dn ? dn : appId;
+        var publisherName = p.GetValueOrDefault("OneAppPublisherName") is { Length: > 0 } pn ? pn : publisher[(publisher.IndexOf('=', StringComparison.Ordinal) + 1)..].Split(',')[0].Trim();
+        var iconPath = p.GetValueOrDefault("OneAppIcon") is { Length: > 0 } ip ? Path.GetFullPath(Path.Combine(projectDir, ip)) : null;
+        if (iconPath is null || !File.Exists(iconPath))
+        {
+            throw new CliException("no_icon", "An MSIX needs a logo: set <OneAppIcon> to a PNG path relative to the project.", 2);
+        }
+
+        var logo = await File.ReadAllBytesAsync(iconPath).ConfigureAwait(false);
+        if (Installer.PngSize(logo) is null)
+        {
+            throw new CliException("icon_invalid", $"'{iconPath}' is not a PNG image.", 2);
+        }
+
+        var output = Path.GetFullPath(args.Option("output") ?? Directory.GetCurrentDirectory());
+        var stage = Path.Combine(Path.GetTempPath(), "oneapp-package-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var publish = new List<string> { "publish", project, "-c", args.Option("configuration") ?? "Release", "-r", rid, "-o", stage, "--nologo", "-v", "quiet", "-clp:NoSummary" };
+            if (args.Flag("no-aot") || !OperatingSystem.IsWindows())
+            {
+                publish.AddRange(["-p:PublishAot=false", "--self-contained"]);
+            }
+
+            var code = await Installer.RunAsync("dotnet", publish).ConfigureAwait(false);
+            if (code != 0)
+            {
+                throw new CliException("publish_failed", $"dotnet publish failed with exit code {code}.", 1);
+            }
+
+            var exe = name + ".exe";
+            if (!File.Exists(Path.Combine(stage, exe)))
+            {
+                throw new CliException("publish_failed", $"The publish folder has no '{exe}' program.", 1);
+            }
+
+            Directory.CreateDirectory(output);
+            var files = Directory.EnumerateFiles(stage, "*", SearchOption.AllDirectories)
+                .Where(f => !f.EndsWith(".pdb", StringComparison.OrdinalIgnoreCase))
+                .Select(f => (Path.GetRelativePath(stage, f).Replace('\\', '/'), f))
+                .ToList();
+            var arch = rid == "win-arm64" ? "arm64" : "x64";
+            var logoPart = "Assets/Logo.png";
+            var manifest = new MsixManifest(appId, publisher, version, arch, displayName, publisherName, p.GetValueOrDefault("OneAppComment") is { Length: > 0 } c ? c : displayName, exe, logoPart);
+            var file = Path.Combine(output, $"{appId}_{version}_{arch}.msix");
+            var time = long.TryParse(Environment.GetEnvironmentVariable("SOURCE_DATE_EPOCH"), out var sde) ? DateTimeOffset.FromUnixTimeSeconds(sde).UtcDateTime : DateTime.UtcNow;
+            MsixPackage.Write(file, manifest, files, logo, time);
+            Console.Out.WriteLine(Installer.Json(("format", "msix"), ("file", file), ("size", new FileInfo(file).Length.ToString(CultureInfo.InvariantCulture)), ("package", appId), ("version", version), ("publisher", publisher), ("signed", "false")));
+            return 0;
+        }
+        finally
+        {
+            if (Directory.Exists(stage))
+            {
+                Directory.Delete(stage, recursive: true);
+            }
+        }
+    }
 }

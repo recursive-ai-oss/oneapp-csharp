@@ -6,7 +6,7 @@ using TodoSample;
 
 // OneUI components in a native window.
 //
-//   Native [todo|tabs|gallery|edges] [--dark] [--seed N] [--headless]
+//   Native [overlays|gallery|todo|tabs|edges]  (no view: the kit overlays page, which is what an installed copy shows) [--dark] [--seed N] [--headless]
 //   Native <view> --export DIR     headless: draw once, write DIR/native.png (OneRender's rasterizer) and DIR/page.html (the document as the
 //                                  components built it), for a look at the same page in a browser
 //
@@ -17,7 +17,7 @@ using TodoSample;
 // overlays the kit's overlays; --show NAME starts one open (dialog, alert-dialog, popover, dropdown-menu, dropdown-menu-radio, select, ...)
 // edges    overlay triggers pinned against the window's edges, to see layers flip and shift
 // --headless runs without a display or GPU; the app can then only be driven through its harness (ONEAPP_HARNESS)
-string which = args.FirstOrDefault(a => !a.StartsWith("--", StringComparison.Ordinal) && !int.TryParse(a, out _) && a != ArgValue("--export") && a != ArgValue("--show")) ?? "todo";
+string which = args.FirstOrDefault(a => !a.StartsWith("--", StringComparison.Ordinal) && !int.TryParse(a, out _) && a != ArgValue("--export") && a != ArgValue("--show")) ?? "overlays";
 bool dark = args.Contains("--dark");
 string? export = ArgValue("--export");
 bool headless = args.Contains("--headless") || export is not null;

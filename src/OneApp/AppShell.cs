@@ -93,7 +93,7 @@ public sealed class Hotkey
 
     /// <summary>
     /// Runs on the UI thread when the keys are let go, for a key held down (push to talk). The GlobalShortcuts portal reports it as
-    /// <c>Deactivated</c>. macOS reports presses only, so there it never runs. Null for none.
+    /// <c>Deactivated</c>. Windows reports presses only, so the platform polls the main key and calls this within about 15 ms of the release. macOS reports presses only and does not poll, so there it never runs. Null for none.
     /// </summary>
     public Action? Released { get; init; }
 
@@ -106,7 +106,7 @@ public sealed class Hotkey
 
 /// <summary>
 /// The desktop services an app uses beyond its windows: notifications, file and folder dialogs, a tray icon, global hotkeys, screenshots. They
-/// ride on the session bus and the desktop portals. Every method that needs a service the session does not have throws
+/// ride on the session bus and the desktop portals on Linux, AppKit on macOS and the Win32 shell on Windows. Every method that needs a service the session does not have throws
 /// <see cref="DBusServiceUnavailableException"/> (through the returned task) naming the service; nothing is skipped silently.
 /// </summary>
 /// <remarks>
@@ -120,6 +120,8 @@ public sealed class AppShell : IDisposable
     private readonly Dictionary<string, Action> _hotkeys = new(StringComparer.Ordinal);
     private readonly Dictionary<string, Action> _releases = new(StringComparer.Ordinal);
     private MacDesktop? _mac;
+    private WindowsDesktop? _win;
+    private IReadOnlyList<MenuBarMenu> _menuBar = [];
     private NotificationService? _notifications;
     private GlobalShortcutsSession? _shortcuts;
     private int _nextNotification;
@@ -133,10 +135,31 @@ public sealed class AppShell : IDisposable
     /// <summary>The tray item made by <see cref="ShowTrayAsync"/> on any desktop, or null. Dispose it to remove the item.</summary>
     public IDisposable? TrayHandle { get; private set; }
 
-    /// <summary>True where the desktop has a menu bar the app fills (macOS); false elsewhere, where <see cref="SetMenuBar"/> throws.</summary>
-    public static bool HasMenuBar => OperatingSystem.IsMacOS();
+    /// <summary>True where the desktop has a menu bar the app fills (macOS, and Windows, where it sits at the top of the window); false elsewhere, where <see cref="SetMenuBar"/> throws.</summary>
+    public static bool HasMenuBar => OperatingSystem.IsMacOS() || OperatingSystem.IsWindows();
+
+    /// <summary>
+    /// True where a notification can carry buttons (Linux and macOS). Windows shows a balloon toast that can only be clicked as a whole, so a
+    /// notification with <see cref="AppNotification.Buttons"/> fails there with <see cref="ShellUnavailableException"/>; use
+    /// <see cref="AppNotification.Clicked"/> instead.
+    /// </summary>
+    public static bool NotificationButtons => !OperatingSystem.IsWindows();
 
     private static bool OnMac => OperatingSystem.IsMacOS();
+
+    private static bool OnWindows => OperatingSystem.IsWindows();
+
+    private WindowsDesktop Windows => _win ??= CreateWindows();
+
+    // The Win32 shell reports through Post as well, so every callback here runs on the UI thread.
+    private WindowsDesktop CreateWindows()
+    {
+        var win = new WindowsDesktop(_host.Post);
+        win.ActionInvoked += RunNotificationAction;
+        win.Activated += RunHotkey;
+        win.Deactivated += RunRelease;
+        return win;
+    }
 
     private MacDesktop Mac => _mac ??= CreateMac();
 
@@ -216,6 +239,10 @@ public sealed class AppShell : IDisposable
             {
                 await Mac.ShowAsync(shown).ConfigureAwait(false);
             }
+            else if (OnWindows)
+            {
+                await Windows.ShowAsync(shown).ConfigureAwait(false);
+            }
             else
             {
                 await (await EnsureNotificationsAsync().ConfigureAwait(false)).ShowAsync(shown).ConfigureAwait(false);
@@ -240,6 +267,12 @@ public sealed class AppShell : IDisposable
                 return 0;
             }
 
+            if (OnWindows)
+            {
+                await Windows.CloseAsync(id).ConfigureAwait(false);
+                return 0;
+            }
+
             var service = await EnsureNotificationsAsync().ConfigureAwait(false);
             await service.CloseAsync(id).ConfigureAwait(false);
             return 0;
@@ -251,21 +284,27 @@ public sealed class AppShell : IDisposable
     /// <returns>The chosen paths, or an empty list when the user cancelled.</returns>
     /// <exception cref="DBusServiceUnavailableException">The FileChooser portal is not on the session bus.</exception>
     public Task<IReadOnlyList<string>> OpenFilesAsync(FileDialogOptions? options = null) =>
-        OnUi<IReadOnlyList<string>>(async () => OnMac ? Paths(await Mac.OpenFileAsync(Chooser(options)).ConfigureAwait(false)) : Paths(await new FileChooserPortal(_host.Bus).OpenFileAsync(Chooser(options)).ConfigureAwait(false)));
+        OnUi<IReadOnlyList<string>>(async () => OnMac ? Paths(await Mac.OpenFileAsync(Chooser(options)).ConfigureAwait(false))
+            : OnWindows ? Paths(await Windows.OpenFileAsync(Chooser(options)).ConfigureAwait(false))
+            : Paths(await new FileChooserPortal(_host.Bus).OpenFileAsync(Chooser(options)).ConfigureAwait(false)));
 
     /// <summary>Asks the user to pick a folder.</summary>
     /// <param name="options">The dialog's starting point; null for the defaults.</param>
     /// <returns>The chosen path, or null when the user cancelled.</returns>
     /// <exception cref="DBusServiceUnavailableException">The FileChooser portal is not on the session bus.</exception>
     public Task<string?> OpenFolderAsync(FileDialogOptions? options = null) =>
-        OnUi<string?>(async () => (OnMac ? Paths(await Mac.OpenFolderAsync(Chooser(options)).ConfigureAwait(false)) : Paths(await new FileChooserPortal(_host.Bus).OpenFolderAsync(Chooser(options)).ConfigureAwait(false))).FirstOrDefault());
+        OnUi<string?>(async () => (OnMac ? Paths(await Mac.OpenFolderAsync(Chooser(options)).ConfigureAwait(false))
+            : OnWindows ? Paths(await Windows.OpenFolderAsync(Chooser(options)).ConfigureAwait(false))
+            : Paths(await new FileChooserPortal(_host.Bus).OpenFolderAsync(Chooser(options)).ConfigureAwait(false))).FirstOrDefault());
 
     /// <summary>Asks the user where to save a file.</summary>
     /// <param name="options">The dialog's starting point; null for the defaults.</param>
     /// <returns>The chosen path, or null when the user cancelled.</returns>
     /// <exception cref="DBusServiceUnavailableException">The FileChooser portal is not on the session bus.</exception>
     public Task<string?> SaveFileAsync(FileDialogOptions? options = null) =>
-        OnUi<string?>(async () => (OnMac ? Paths(await Mac.SaveFileAsync(Chooser(options)).ConfigureAwait(false)) : Paths(await new FileChooserPortal(_host.Bus).SaveFileAsync(Chooser(options)).ConfigureAwait(false))).FirstOrDefault());
+        OnUi<string?>(async () => (OnMac ? Paths(await Mac.SaveFileAsync(Chooser(options)).ConfigureAwait(false))
+            : OnWindows ? Paths(await Windows.SaveFileAsync(Chooser(options)).ConfigureAwait(false))
+            : Paths(await new FileChooserPortal(_host.Bus).SaveFileAsync(Chooser(options)).ConfigureAwait(false))).FirstOrDefault());
 
     /// <summary>Puts an icon with a menu in the system tray. Picking an item runs its callback on the UI thread.</summary>
     /// <param name="title">The tooltip title.</param>
@@ -285,6 +324,12 @@ public sealed class AppShell : IDisposable
             if (OnMac)
             {
                 return TrayHandle = Mac.ShowStatusItem(title, iconName, menu);
+            }
+
+            if (OnWindows)
+            {
+                // The shell wants an .ico or .png file; any other name means the application's own icon.
+                return TrayHandle = Windows.ShowTrayIcon(title, File.Exists(iconName) ? iconName : null, menu);
             }
 
             var icon = await TrayIcon.CreateAsync(_host.Bus, _host.Options.AppId, title, iconName).ConfigureAwait(false);
@@ -327,6 +372,11 @@ public sealed class AppShell : IDisposable
                 return await Mac.BindAsync(request).ConfigureAwait(false);
             }
 
+            if (OnWindows)
+            {
+                return await Windows.BindAsync(request).ConfigureAwait(false);
+            }
+
             if (_shortcuts is null)
             {
                 var session = await GlobalShortcutsSession.CreateAsync(_host.Bus).ConfigureAwait(false);
@@ -339,7 +389,7 @@ public sealed class AppShell : IDisposable
         });
     }
 
-    /// <summary>Takes a screenshot of the desktop through the Screenshot portal.</summary>
+    /// <summary>Takes a screenshot of the desktop through the Screenshot portal. On Windows there is no such portal: the interactive form lets the user drag a region, and the other captures only the app's own main window.</summary>
     /// <param name="interactive">True lets the user choose the area; false captures at once.</param>
     /// <returns>The image's local path, or null when the user cancelled.</returns>
     /// <exception cref="DBusServiceUnavailableException">The Screenshot portal is not on the session bus.</exception>
@@ -349,6 +399,23 @@ public sealed class AppShell : IDisposable
             if (OnMac)
             {
                 throw new ShellUnavailableException("Screenshots", "macOS lets an app capture the screen only with the user's Screen Recording permission (System Settings, Privacy & Security), which the app cannot grant itself");
+            }
+
+            if (OnWindows)
+            {
+                // Windows has no portal that hands over the desktop. The user's own region pick copies pixels only after they choose it, and
+                // the unattended form captures only this app's own main window, so no other program's pixels are ever read.
+                var image = interactive
+                    ? await Windows.CaptureRegionAsync().ConfigureAwait(false)
+                    : Windows.CaptureWindow(_host.MainWindow.Window);
+                if (image is null)
+                {
+                    return null;
+                }
+
+                var file = Path.Combine(Path.GetTempPath(), "screenshot-" + DateTime.UtcNow.ToString("yyyyMMdd-HHmmss-fff", System.Globalization.CultureInfo.InvariantCulture) + ".png");
+                await File.WriteAllBytesAsync(file, image.ToPng()).ConfigureAwait(false);
+                return file;
             }
 
             var uri = await new ScreenshotPortal(_host.Bus).TakeAsync(interactive).ConfigureAwait(false);
@@ -365,15 +432,39 @@ public sealed class AppShell : IDisposable
     public void SetMenuBar(IReadOnlyList<MenuBarMenu> menus)
     {
         ArgumentNullException.ThrowIfNull(menus);
-        if (!OnMac)
+        if (!OnMac && !OnWindows)
         {
             throw new ShellUnavailableException("Menu bar", "this desktop has no application menu bar; use AppHost.ShowMenu for menus inside the window");
         }
 
-        Mac.SetMenuBar([.. menus.Select(m => new OnePlatform.Shell.NativeMenu(m.Title, [.. m.Menu.Items.Select(Native)]))]);
+        _menuBar = [.. menus];
+        var native = menus.Select(m => new OnePlatform.Shell.NativeMenu(m.Title, [.. m.Menu.Items.Select(Native)])).ToList();
+        if (OnWindows)
+        {
+            Windows.SetMenuBar(_host.MainWindow.Window, native);
+            return;
+        }
+
+        Mac.SetMenuBar(native);
     }
 
     internal MacDesktop? MacOrNull => OnMac ? Mac : null;
+
+    internal WindowsDesktop? WindowsOrNull => OnWindows ? Windows : null;
+
+    // The menus last given to SetMenuBar and the hotkeys last bound, for the harness.
+    internal IReadOnlyList<MenuBarMenu> MenuBarModel => _menuBar;
+
+    internal bool PressHotkeyById(string id)
+    {
+        if (!_hotkeys.TryGetValue(id, out var pressed))
+        {
+            return false;
+        }
+
+        pressed();
+        return true;
+    }
 
     private static TrayMenuItem Native(MenuItem i) =>
         new() { Label = i.Label, Enabled = i.Enabled, Checked = i.Checked, Shortcut = i.Shortcut, Click = i.Click, IsSeparator = i.IsSeparator };
@@ -389,6 +480,7 @@ public sealed class AppShell : IDisposable
         _disposed = true;
         TrayHandle?.Dispose();
         _mac?.Dispose();
+        _win?.Dispose();
         _shortcuts?.Dispose();
         _notifications?.Dispose();
     }
@@ -429,6 +521,7 @@ public sealed class AppShell : IDisposable
             CurrentFolder = o.Folder,
             CurrentName = o.SuggestedName,
             Filters = filters,
+            ParentWindow = OperatingSystem.IsWindows() && o.Parent is { IsClosed: false } parent ? "win32:" + parent.Window.NativeHandle.Window.ToString("x", System.Globalization.CultureInfo.InvariantCulture) : "",
         };
     }
 

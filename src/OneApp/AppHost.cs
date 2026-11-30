@@ -41,6 +41,7 @@ public sealed partial class AppHost : IDisposable
     private bool _registered;
     private bool _quit;
     private bool _disposed;
+    private HostSynchronizationContext? _context;
 
     private AppHost(AppOptions options, DBusConnection? bus, SingleInstance? single)
     {
@@ -50,6 +51,13 @@ public sealed partial class AppHost : IDisposable
         var backend = options.Backend;
         OverrideBackend(ref backend);
         _app = PlatformApp.Create(new PlatformOptions { Backend = backend, DisplayName = options.DisplayName, EnableGamepadDevices = false });
+        if (SynchronizationContext.Current is null)
+        {
+            // Awaits begun on this thread come back to it (see HostSynchronizationContext).
+            _context = new HostSynchronizationContext(this);
+            SynchronizationContext.SetSynchronizationContext(_context);
+        }
+
         try
         {
             if (options.UseGpu)
@@ -58,8 +66,9 @@ public sealed partial class AppHost : IDisposable
                 {
                     _device = GpuBackends.CreateDevice(new GpuDeviceOptions { ApplicationName = options.Title });
                 }
-                catch (GpuException ex)
+                catch (Exception ex) when (ex is GpuException or DllNotFoundException or EntryPointNotFoundException)
                 {
+                    // No driver (a virtual machine, a remote session): windows that can show CPU pixels draw with the rasterizer instead.
                     GpuUnavailable = ex.Message;
                 }
             }
@@ -139,7 +148,7 @@ public sealed partial class AppHost : IDisposable
             return new AppHost(options, null, null);
         }
 
-        if (OperatingSystem.IsMacOS())
+        if (OperatingSystem.IsMacOS() || OperatingSystem.IsWindows())
         {
             return CreateOrActivateLocal(options, arguments);
         }
@@ -193,7 +202,6 @@ public sealed partial class AppHost : IDisposable
     }
 
     // Without a session bus (macOS) the running copy listens on a private Unix socket; a later launch's arguments arrive there.
-    [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
     private static AppHost? CreateOrActivateLocal(AppOptions options, IReadOnlyList<string> arguments)
     {
         var pending = new ConcurrentQueue<IReadOnlyList<string>>();
@@ -502,6 +510,11 @@ public sealed partial class AppHost : IDisposable
         }
 
         _disposed = true;
+        if (_context is not null && ReferenceEquals(SynchronizationContext.Current, _context))
+        {
+            SynchronizationContext.SetSynchronizationContext(null);
+        }
+
         DetachHarness();
         _menu = null;
         _a11y?.Dispose();

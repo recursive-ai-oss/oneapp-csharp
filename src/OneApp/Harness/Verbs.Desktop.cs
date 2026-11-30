@@ -16,6 +16,11 @@ internal sealed partial class Verbs
         Schema(Prop("path", "string", "Titles from the bar down to the item, joined by ' > '.")), true,
         a =>
         {
+            if (OperatingSystem.IsWindows())
+            {
+                return WindowsMenuBar(a.String("path"));
+            }
+
             var mac = NativeShell();
             using var o = new JsonOut();
             o.Writer.WriteStartObject();
@@ -78,6 +83,23 @@ internal sealed partial class Verbs
         Schema(Prop("id", "string", "The Hotkey id."), "\"id\""), true,
         a =>
         {
+            if (OperatingSystem.IsWindows())
+            {
+                var hid = a.RequiredString("id");
+                if (!_host.Shell.PressHotkeyById(hid))
+                {
+                    throw new HarnessException("no_match", $"No hotkey '{hid}' is bound.");
+                }
+
+                _host.Step(50);
+                Settle();
+                using var w = new JsonOut();
+                w.Writer.WriteStartObject();
+                w.Writer.WriteBoolean("pressed", true);
+                w.Writer.WriteEndObject();
+                return new VerbResult(w.Finish());
+            }
+
             var mac = NativeShell();
             var id = a.RequiredString("id");
             if (!mac.PressHotkey(id))
@@ -93,4 +115,62 @@ internal sealed partial class Verbs
             o.Writer.WriteEndObject();
             return new VerbResult(o.Finish());
         });
+
+    // Windows keeps the real menu bar in the window; the harness answers from the menus the app set and runs an item's callback the way a
+    // click on it would (the hotkey verb likewise calls the app's handler: the system's own registration is exercised by real key presses).
+    private VerbResult WindowsMenuBar(string? path)
+    {
+        using var o = new JsonOut();
+        var w = o.Writer;
+        w.WriteStartObject();
+        if (path is not null)
+        {
+            var parts = path.Split(" > ", StringSplitOptions.TrimEntries);
+            var menu = _host.Shell.MenuBarModel.FirstOrDefault(m => Label(m.Title) == parts[0]);
+            var item = parts.Length == 2 ? menu?.Menu.Items.FirstOrDefault(i => Label(i.Label) == parts[1]) : null;
+            if (item is null || !item.Enabled || item.Click is null)
+            {
+                throw new HarnessException("no_match", $"No enabled menu item at '{path}'.");
+            }
+
+            item.Click();
+            _host.Step(50);
+            Settle();
+            w.WriteString("chosen", path);
+        }
+        else
+        {
+            w.WriteStartArray("menus");
+            foreach (var m in _host.Shell.MenuBarModel)
+            {
+                w.WriteStartObject();
+                w.WriteString("title", Label(m.Title));
+                w.WriteStartArray("items");
+                foreach (var i in m.Menu.Items)
+                {
+                    w.WriteStartObject();
+                    w.WriteString("title", Label(i.Label));
+                    w.WriteBoolean("enabled", i.Enabled && i.Click is not null);
+                    w.WriteBoolean("checked", i.Checked == true);
+                    if (i.Shortcut is { } key)
+                    {
+                        w.WriteString("key", key);
+                    }
+
+                    w.WriteEndObject();
+                }
+
+                w.WriteEndArray();
+                w.WriteEndObject();
+            }
+
+            w.WriteEndArray();
+        }
+
+        w.WriteEndObject();
+        return new VerbResult(o.Finish());
+    }
+
+    // Titles are matched without the & that marks a mnemonic letter.
+    private static string Label(string text) => text.Replace("&&", "\0", StringComparison.Ordinal).Replace("&", "", StringComparison.Ordinal).Replace("\0", "&", StringComparison.Ordinal);
 }

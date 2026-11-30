@@ -428,6 +428,12 @@ public sealed class AppWindow
     internal void Present(Action<CapturedFrame>? grab)
     {
         var device = _host.Device;
+        if (device is null && !Window.IsClosed && !Window.IsMinimized && Window.CanPresentPixels)
+        {
+            PresentRasterized(grab);
+            return;
+        }
+
         if (device is null || Window.IsClosed || Window.NativeHandle.Kind == NativeWindowKind.None || Window.IsMinimized)
         {
             // Nothing to show it on: the change stays recorded as drawn, since the next window or capture draws the page afresh.
@@ -472,6 +478,38 @@ public sealed class AppWindow
             // The system took the surface before its event reached us; the event follows and a new surface gets a new swapchain.
             DropSwapchain();
         }
+    }
+
+    // No GPU device (a virtual machine, a remote session): OneRender's rasterizer paints the same display list on the CPU and the window shows the
+    // pixels. Only called when the page changed, and the window repaints from its own copy when the system uncovers it, so idle costs nothing.
+    private void PresentRasterized(Action<CapturedFrame>? grab)
+    {
+        var (w, h, scale) = _screen.Size;
+        if (w <= 0 || h <= 0)
+        {
+            // Nothing to draw at this size; a resize marks the page changed again. Staying pending would spin the loop.
+            DrawPending = false;
+            return;
+        }
+
+        var frame = PageDrawer.Rasterize(_screen, w, h, scale);
+        var rgba = frame.Rgba;
+        var bgra = new byte[rgba.Length];
+        for (var i = 0; i + 3 < rgba.Length; i += 4)
+        {
+            bgra[i] = rgba[i + 2];
+            bgra[i + 1] = rgba[i + 1];
+            bgra[i + 2] = rgba[i];
+            bgra[i + 3] = 255;
+        }
+
+        Window.OnPresenting();
+        Window.PresentPixels(bgra, w, h);
+        grab?.Invoke(new CapturedFrame(w, h, rgba.ToArray(), "window: cpu rasterizer"));
+        PresentedFrames++;
+        DrawPending = false;
+        _throttled = false;
+        SyncTextInput();
     }
 
     internal void ReleaseGpu() => DropSwapchain(redraw: false);

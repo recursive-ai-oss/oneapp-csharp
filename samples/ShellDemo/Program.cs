@@ -9,6 +9,9 @@ using OnePlatform.Shell;
 //   ShellDemo        run the app
 //   ShellDemo --keep-above   run the app with its window asked to stay on top from the start (held until the window is shown on Wayland)
 //   ShellDemo --self-check   headless: open the windows and the menu without a display, exit non-zero on a wrong answer
+// Where an unhandled error ends up on a desktop app without a console.
+AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+    File.WriteAllText(Path.Combine(Path.GetTempPath(), "shelldemo-crash.txt"), e.ExceptionObject.ToString());
 var demo = new Demo();
 
 AppOptions Options(bool headless) => new(Demo.MainHtml)
