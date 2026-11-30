@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using static OneApp.VulkanDrivers;
 
 namespace OneApp.Tests;
@@ -108,6 +109,33 @@ public sealed class VulkanDriversTests
         {
             Environment.SetEnvironmentVariable(Names, before);
             Directory.Delete(dir, true);
+        }
+    }
+
+    [DllImport("libc", EntryPoint = "getenv")]
+    private static extern IntPtr GetEnv([MarshalAs(UnmanagedType.LPUTF8Str)] string name);
+
+    [Fact]
+    public void AnEglVendorValueTheUserSetSurvivesTheCall()
+    {
+        if (!OperatingSystem.IsLinux())
+        {
+            return;
+        }
+
+        const string Name = "__EGL_VENDOR_LIBRARY_FILENAMES";
+        OnePlatform.NativeEnvironment.Set(Name, "/user-choice.json");
+        try
+        {
+            string? inside = null;
+            Run(() => inside = Marshal.PtrToStringUTF8(GetEnv(Name)), ["/usr/share/vulkan/icd.d/nvidia_icd.json"], null);
+            Assert.Equal("/user-choice.json", inside);
+            Assert.Equal("/user-choice.json", Marshal.PtrToStringUTF8(GetEnv(Name)));
+            Assert.Null(Marshal.PtrToStringUTF8(GetEnv("VK_DRIVER_FILES")));
+        }
+        finally
+        {
+            OnePlatform.NativeEnvironment.Set(Name, null);
         }
     }
 }

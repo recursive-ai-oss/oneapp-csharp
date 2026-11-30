@@ -46,11 +46,20 @@ internal static class VulkanDrivers
             return create();
         }
 
+        return Run(create, files, EglVendorFile(files));
+    }
+
+    // Sets the loader variables (and the EGL vendor one only when a file was chosen, so a value the user set is never touched), runs, and removes what it set.
+    internal static T Run<T>(Func<T> create, string[] files, string? eglVendorFile)
+    {
         var list = string.Join(':', files);
-        var egl = EglVendorFile(files);
         NativeEnvironment.Set("VK_DRIVER_FILES", list);
         NativeEnvironment.Set("VK_ICD_FILENAMES", list);
-        NativeEnvironment.Set("__EGL_VENDOR_LIBRARY_FILENAMES", egl);
+        if (eglVendorFile is not null)
+        {
+            NativeEnvironment.Set("__EGL_VENDOR_LIBRARY_FILENAMES", eglVendorFile);
+        }
+
         try
         {
             return create();
@@ -59,7 +68,10 @@ internal static class VulkanDrivers
         {
             NativeEnvironment.Set("VK_DRIVER_FILES", null);
             NativeEnvironment.Set("VK_ICD_FILENAMES", null);
-            NativeEnvironment.Set("__EGL_VENDOR_LIBRARY_FILENAMES", null);
+            if (eglVendorFile is not null)
+            {
+                NativeEnvironment.Set("__EGL_VENDOR_LIBRARY_FILENAMES", null);
+            }
         }
     }
 
