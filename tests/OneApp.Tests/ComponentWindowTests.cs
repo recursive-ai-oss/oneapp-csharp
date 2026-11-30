@@ -308,4 +308,23 @@ public sealed class ComponentWindowTests
         Assert.True(red > 40, $"the icon should be drawn in the stylesheet's red (red {red}, dark {dark})");
         Assert.Equal(0, dark);
     }
+
+    [Fact]
+    public void HoveringAKitTooltipOpensItAndLeavingClosesItAgain()
+    {
+        using var host = Open(new TipHost());
+        host.Step(0);
+        var injector = host.Platform.Injector;
+        var window = host.Window.Id;
+        var b = host.BoundsOf("anchor")!.Value;
+        for (var round = 0; round < 3; round++)
+        {
+            injector.PointerMove(window, b.X + (b.W / 2), b.Y + (b.H / 2));
+            host.Step(0);
+            Assert.Contains("role=\"tooltip\"", Html(host));
+            injector.PointerMove(window, b.X + b.W + 200, b.Y + b.H + 200);
+            host.Step(0);
+            Assert.DoesNotContain("role=\"tooltip\"", Html(host));
+        }
+    }
 }

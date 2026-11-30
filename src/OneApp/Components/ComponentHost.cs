@@ -426,6 +426,9 @@ internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries
         _page.Events.AddEventListener(EventTarget.Window, type, OnPageEvent, new EventListenerOptions { Capture = true });
     }
 
+    private static bool IsBoundaryEvent(string type) =>
+        type is "mouseenter" or "mouseleave" or "mouseover" or "mouseout" or "pointerenter" or "pointerleave" or "pointerover" or "pointerout";
+
     private void OnPageEvent(OneRender.Interaction.DomEvent e)
     {
         if (_page is null)
@@ -486,8 +489,11 @@ internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries
             return;
         }
 
-        if (_applying > 0)
+        if (_applying > 0 || IsBoundaryEvent(e.Type))
         {
+            // A boundary event is one of a run the page fires over a list of nodes it took before the first handler ran. A handler that changes
+            // the page's structure (opening a tooltip on mouseenter) would leave the rest of the run on nodes from a snapshot the page has left, and
+            // the page throws. These events cannot be cancelled in a way that matters to the page, so they are delivered once the run is over.
             _held.Enqueue(([.. path], ui));
             return;
         }

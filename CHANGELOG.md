@@ -9,6 +9,7 @@ All notable changes to this project are documented in this file. The format foll
 - A window whose GPU swapchain, drawing or presenting fails moves to the CPU path once, with a log line. On Wayland a first GPU frame the compositor refuses (a fatal protocol error) stops the app with `PresenterUnavailableException`. Where the window cannot show CPU pixels, `PresenterUnavailableException` says what was expected instead of an unhandled `PlatformException` or a window that never draws.
 
 ### Fixed
+- Hovering a kit tooltip's trigger (or any element whose `mouseenter` handler changes the page's structure) with a real pointer threw "The target belongs to another document" and ended the app. Boundary events (`mouseenter`, `mouseleave`, `mouseover`, `mouseout` and the pointer ones) now reach component handlers once the page has finished its hover bookkeeping.
 - Text: the command, shift and other key symbols, arrows and stars that no text family has draw from the symbol face of the fonts package (and from any opt-in fonts package the app references) instead of as empty boxes.
 - A translucent sheet over part of the window that no page content reaches (a dialog's dimming sheet over a page shorter than the window) is the same grey as over content. The page now starts on an opaque canvas, and a backdrop filter covers its whole box.
 - `<img src>` and `url()` accept `data:` URLs (SVG and raster images) without the app registering them.
