@@ -16,8 +16,7 @@ namespace OneApp;
 /// changed. An app nobody touches uses no CPU.
 /// </summary>
 /// <remarks>
-/// All members must be called on the thread that created the host (the UI thread), except <see cref="Post"/>. A page cannot be resized in place yet,
-/// so a size or scale change makes that window's page again and runs its setup callback again.
+/// All members must be called on the thread that created the host (the UI thread), except <see cref="Post"/>. 
 /// </remarks>
 public sealed partial class AppHost : IDisposable
 {
@@ -66,17 +65,7 @@ public sealed partial class AppHost : IDisposable
             }
 
             _drawer = new PageDrawer(_device, options.Fonts);
-            _first = OpenWindow(new AppWindowOptions(options.Html)
-            {
-                Title = options.Title,
-                Width = options.Width,
-                Height = options.Height,
-                MinWidth = options.MinWidth,
-                MinHeight = options.MinHeight,
-                Decorations = options.Decorations,
-                Setup = options.Setup,
-                IsMain = true,
-            });
+            _first = OpenWindow(FirstWindow(options));
             AttachHarness(options);
             _a11y = Accessibility.AtspiBridge.Start(this, options.Accessibility, options.DisplayName ?? options.Title, options.SessionBusAddress);
             _a11y.StatusChanged += s => AccessibilityStatusChanged?.Invoke(s);
@@ -93,6 +82,12 @@ public sealed partial class AppHost : IDisposable
             _app.Dispose();
             throw;
         }
+    }
+
+    private static AppWindowOptions FirstWindow(AppOptions options)
+    {
+        var first = options.Root is { } root ? new AppWindowOptions(root) : new AppWindowOptions(options.Html);
+        return first.With(options);
     }
 
     /// <summary>Opens the app's first window.</summary>
@@ -239,7 +234,7 @@ public sealed partial class AppHost : IDisposable
     /// <summary>The open windows, oldest first. Menu popups are included while they are open.</summary>
     public IReadOnlyList<AppWindow> Windows => _windows;
 
-    /// <summary>The first window's page, or null until the first <see cref="Step"/> (or capture) has laid it out. It is replaced when the window's size or scale changes.</summary>
+    /// <summary>The first window's page, or null until the first <see cref="Step"/> (or capture) has laid it out.</summary>
     public OneRender.Interaction.InteractivePage? Page => _first!.Page;
 
     /// <summary>Why the GPU is not used (no device could be made), or null.</summary>
@@ -334,7 +329,8 @@ public sealed partial class AppHost : IDisposable
             Parent = options.Parent?.Window,
             Overlay = options.Overlay,
         });
-        return Register(window, options.Html, options.Setup, options.IsMain ?? (options.Parent is null && options.Overlay is null), options.Parent);
+        var screen = options.Root is { } root ? _drawer.CreateScreen(new Components.ComponentHost(root), options.Setup) : _drawer.CreateScreen(options.Html, options.Setup);
+        return Register(window, screen, options.IsMain ?? (options.Parent is null && options.Overlay is null), options.Parent);
     }
 
     /// <summary>
@@ -441,6 +437,14 @@ public sealed partial class AppHost : IDisposable
             Route(e);
         }
 
+        foreach (var w in _windows.ToArray())
+        {
+            w.FlushHeldKey();
+        }
+
+        // Work the input posted (a handler's follow-up) shows in this frame instead of the next.
+        RunPosted();
+
         Reap();
         foreach (var w in _windows.ToArray())
         {
@@ -542,7 +546,7 @@ public sealed partial class AppHost : IDisposable
 
     internal AppWindow OpenPopup(AppWindow parent, PopupOptions options, string html, Action<OneRender.Interaction.InteractivePage>? setup)
     {
-        var popup = Register(_app.CreatePopup(parent.Window, options), html, setup, isMain: false, parent);
+        var popup = Register(_app.CreatePopup(parent.Window, options), _drawer.CreateScreen(html, setup), isMain: false, parent);
         popup.IsPopup = true;
         return popup;
     }
@@ -620,9 +624,9 @@ public sealed partial class AppHost : IDisposable
         LaunchedAgain?.Invoke(arguments);
     }
 
-    private AppWindow Register(Window window, string html, Action<OneRender.Interaction.InteractivePage>? setup, bool isMain, AppWindow? parent)
+    private AppWindow Register(Window window, Rendering.PageScreen screen, bool isMain, AppWindow? parent)
     {
-        var aw = new AppWindow(this, window, _drawer.CreateScreen(html, setup), isMain, parent);
+        var aw = new AppWindow(this, window, screen, isMain, parent);
         _windows.Add(aw);
         _byId[window.Id] = aw;
         NoteAccessibilityChange();

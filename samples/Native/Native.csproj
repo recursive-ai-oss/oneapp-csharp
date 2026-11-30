@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>NativeSample</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <PublishAot>true</PublishAot>
+    <IsAotCompatible>true</IsAotCompatible>
+    <!-- The generated members of the shared components carry no XML docs. -->
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <!-- The components are shared with the other samples as source: their markup files are listed below, not globbed. -->
+    <OneUIMarkupGlob>false</OneUIMarkupGlob>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/OneApp/OneApp.csproj" />
+    <ProjectReference Include="../../src/OneApp.Kit/OneApp.Kit.csproj" />
+    <!-- TODO(release): reference the RecursiveAI.OneUI package instead of its sibling checkout. -->
+    <ProjectReference Include="../../../oneui-csharp/src/OneUI/OneUI.csproj" />
+    <!-- TODO(release): comes with the RecursiveAI.OneUI package. -->
+    <ProjectReference Include="../../../oneui-csharp/src/OneUI.Generators/OneUI.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+  <Import Project="../../../oneui-csharp/src/OneUI/build/RecursiveAI.OneUI.targets" />
+
+  <ItemGroup>
+    <!-- The todo list and the roving tabs are the browser sample's components, compiled again for the native window. -->
+    <Compile Include="../Todo.Browser/TodoApp.cs;../Todo.Browser/TodoRow.cs;../Todo.Browser/RovingTabs.cs" LinkBase="Shared" />
+    <AdditionalFiles Include="../Todo.Browser/TodoApp.html;../Todo.Browser/TodoApp.css;../Todo.Browser/TodoRow.html;../Todo.Browser/TodoRow.css;../Todo.Browser/RovingTabs.html;../Todo.Browser/RovingTabs.css" LinkBase="Shared" />
+    <!-- The kit gallery page is the kit sample's component. -->
+    <Compile Include="../KitGallery/KitGallery.cs" LinkBase="Shared" />
+    <AdditionalFiles Include="../KitGallery/KitGallery.html;../KitGallery/KitGallery.css" LinkBase="Shared" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,70 @@
+using OneApp;
+using OneApp.Kit.Gallery;
+using OnePlatform;
+using OneUI.Components;
+using TodoSample;
+
+// OneUI components in a native window.
+//
+//   Native [todo|tabs|gallery] [--dark] [--seed N] [--headless]
+//   Native <view> --export DIR     headless: draw once, write DIR/native.png (OneRender's rasterizer) and DIR/page.html (the document as the
+//                                  components built it), for a look at the same page in a browser
+//
+// todo     the browser sample's todo list, compiled again for this window (--seed N starts it with N rows)
+// tabs     the roving-focus tab strip with an inline SVG icon
+// gallery  every kit component (the kit's Tabs take arrow keys)
+// --headless runs without a display or GPU; the app can then only be driven through its harness (ONEAPP_HARNESS)
+string which = args.FirstOrDefault(a => !a.StartsWith("--", StringComparison.Ordinal) && !int.TryParse(a, out _) && a != ArgValue("--export")) ?? "todo";
+bool dark = args.Contains("--dark");
+string? export = ArgValue("--export");
+bool headless = args.Contains("--headless") || export is not null;
+
+Component root = which switch
+{
+    "gallery" => new KitGallery { Dark = dark },
+    "tabs" => new RovingTabs(),
+    "todo" => Todo(),
+    _ => throw new ArgumentException($"Unknown view '{which}'; use todo, tabs or gallery."),
+};
+
+TodoApp Todo()
+{
+    var todo = new TodoApp();
+    if (ArgValue("--seed") is { } n && int.TryParse(n, out var count))
+    {
+        todo.Seed(count);
+    }
+
+    return todo;
+}
+
+using var host = AppHost.Create(new AppOptions(root)
+{
+    Title = $"OneApp components: {which}",
+    AppId = "dev.oneapp.native",
+    Width = which == "gallery" ? 1100 : 520,
+    Height = which == "gallery" ? 800 : 480,
+    Backend = headless ? PlatformBackendKind.Headless : PlatformBackendKind.Auto,
+    UseGpu = !headless,
+});
+
+if (export is not null)
+{
+    host.Step(0);
+    host.Step(0);
+    Directory.CreateDirectory(export);
+    host.CaptureRasterized().SavePng(Path.Combine(export, "native.png"));
+    var doc = host.Page!.MutableDocument!;
+    File.WriteAllText(Path.Combine(export, "page.html"), "<!DOCTYPE html>" + doc.SerializeNode(doc.DocumentElement));
+    Console.WriteLine($"wrote {export}/native.png and page.html");
+    return 0;
+}
+
+host.Run();
+return 0;
+
+string? ArgValue(string name)
+{
+    var i = Array.IndexOf(args, name);
+    return i >= 0 && i + 1 < args.Length ? args[i + 1] : null;
+}

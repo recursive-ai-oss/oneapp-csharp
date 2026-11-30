@@ -61,6 +61,13 @@ internal sealed class PageDrawer : IDisposable
             Setup = setup is null ? null : s => setup(s.Interactive!),
         });
 
+    public PageScreen CreateScreen(OneApp.Components.ComponentHost components, Action<InteractivePage>? setup) =>
+        PageScreen.FromComponents(components, new PageOptions(Fonts)
+        {
+            Images = Images,
+            Setup = setup is null ? null : s => setup(s.Interactive!),
+        });
+
     /// <summary>Draws the screen onto a render-target texture over white, in the texture's own size.</summary>
     public void Draw(PageScreen screen, GpuTexture target, float scale)
     {

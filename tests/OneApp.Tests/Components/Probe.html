@@ -1,0 +1,13 @@
+<div id="outer" on:click="OuterClick">
+  <input id="name" type="text" ref="{Field}" bind:value="Name" on:keydown="OnKey" on:focus='{Note("focus")}' on:blur='{Note("blur")}' />
+  <input id="agree" type="checkbox" bind:checked="Agree" />
+  <button id="inc" on:click="Inc">Clicked {Count}</button>
+  <button id="stop" on:click="Stop">Stop</button>
+  <button id="other" on:click='{Note("other")}'>Other</button>
+  <p id="echo">{Name}</p>
+  <ul id="list">
+    <template each="{Items}" item="n" key="{n}">
+      <li class="item">{n}</li>
+    </template>
+  </ul>
+</div>

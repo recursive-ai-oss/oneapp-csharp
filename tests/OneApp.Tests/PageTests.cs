@@ -72,6 +72,70 @@ public sealed class PageTests
     }
 
     [Fact]
+    public void KeyThenTextFromOneKeystrokeTypesOnce()
+    {
+        // Wayland, X11 and Win32 report a printable keystroke as a key event and as the text it produced.
+        using var host = Headless("<input id=f>");
+        host.Step(0);
+        var b = host.BoundsOf("f")!.Value;
+        var injector = host.Platform.Injector;
+        var id = host.Window.Id;
+        injector.PointerMove(id, b.X + 5, b.Y + 5);
+        injector.PointerButton(id, MouseButton.Left, true);
+        injector.PointerButton(id, MouseButton.Left, false);
+        injector.Key(id, Key.A, true);
+        injector.Text(id, "a");
+        injector.Key(id, Key.A, false);
+        host.Step(0);
+        Assert.Equal("a", host.TextOf("f"));
+    }
+
+    [Fact]
+    public void AKeyWithNoTextStillTypes()
+    {
+        // The harness presses keys without text: the key is the only source of the character.
+        using var host = Headless("<input id=f>");
+        host.Step(0);
+        var b = host.BoundsOf("f")!.Value;
+        var injector = host.Platform.Injector;
+        var id = host.Window.Id;
+        injector.PointerMove(id, b.X + 5, b.Y + 5);
+        injector.PointerButton(id, MouseButton.Left, true);
+        injector.PointerButton(id, MouseButton.Left, false);
+        injector.KeyPress(id, Key.B);
+        host.Step(0);
+        Assert.Equal("b", host.TextOf("f"));
+    }
+
+    [Fact]
+    public void ResizeKeepsWhatWasTypedAndTheListeners()
+    {
+        var clicks = 0;
+        using var host = Headless("<input id=f><button id=b>b</button>", page =>
+            page.Events.AddEventListener(EventTarget.Of(page.FindElement("b")), "click", _ => clicks++));
+        host.Step(0);
+        var f = host.BoundsOf("f")!.Value;
+        var injector = host.Platform.Injector;
+        var id = host.Window.Id;
+        injector.PointerMove(id, f.X + 5, f.Y + 5);
+        injector.PointerButton(id, MouseButton.Left, true);
+        injector.PointerButton(id, MouseButton.Left, false);
+        injector.Text(id, "Ada");
+        host.Step(0);
+        host.Window.RequestSize(500, 400);
+        host.Step(0);
+        host.Step(0);
+        Assert.Equal(1, host.PageCreations);
+        Assert.Equal("Ada", host.TextOf("f"));
+        var b = host.BoundsOf("b")!.Value;
+        injector.PointerMove(id, b.X + 3, b.Y + 3);
+        injector.PointerButton(id, MouseButton.Left, true);
+        injector.PointerButton(id, MouseButton.Left, false);
+        host.Step(0);
+        Assert.Equal(1, clicks);
+    }
+
+    [Fact]
     public void IdlePageDoesNotDraw()
     {
         using var host = Headless("<p>still</p>");

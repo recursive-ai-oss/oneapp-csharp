@@ -6,12 +6,18 @@ All notable changes to this project are documented in this file. The format foll
 
 ### Changed
 - The macOS desktop services moved to OnePlatform (`OnePlatform.Shell.MacDesktop`); `AppShell` drives them the way it drives the Linux ones, and OneApp itself has no native interop left. `ShellUnavailableException` is now OnePlatform's type (`OnePlatform.Shell`, a `PlatformException`): code that named `OneApp.ShellUnavailableException` needs `using OnePlatform.Shell;`. An app that imports both namespaces must qualify `MenuBarMenu`, which both define. Behaviour is unchanged.
+- The engine pins are OneHtml 1.7.0-preview.1 and OneRender 1.5.0-preview.1 (OneRender.Image stays 1.4.0 until the matching Fonts and Image previews are on nuget.org).
+- A window resize or scale change lays the page out in place (`InteractivePage.SetViewport`): typed values, focus, listeners and scroll positions stay, and `AppOptions.Setup` runs once.
 - `AppShell.ShowTrayAsync` returns `IDisposable` (the `TrayIcon` on Linux, also in `Tray`); `Shell.TrayHandle` holds it on every desktop.
 - `OneApp.Browser` speaks OneUI change-set protocol 2: inline SVG elements (`CreateElementNS`) and focus from code (`Focus`, applied after the commit; the events it raises are delivered after the commit has applied). Protocol 1 commits still apply; versions above 2 are refused.
 - The app loop blocks in the operating system and is woken by `PlatformApp.Wake` from `AppHost.Post`, bus replies and harness requests; the 50 ms poll and the harness listener's 100 ms accept poll are gone.
 
+### Fixed
+- Typing on a real keyboard entered every character twice (the key and the text it produced both typed); the harness `wheel` verb scrolled the wrong way.
+
 ### Added
 - `RecursiveAI.OneApp.Kit` overlays: `Dialog`, `AlertDialog`, `Popover`, `DropdownMenu` (items, checkbox and radio items, labels, separators, shortcuts), `Tooltip`, `Toaster` with `Toast.Show`, and `SelectBox`, following the WAI-ARIA patterns for focus and keys; `Placement.Resolve` for flip and shift; `KitTimers`. The kit and its tests now reference `OneApp.Kit` instead of compiling its files (`KitSources.props` is gone).
+- OneUI components in native windows: `AppOptions(Component)`, `AppWindowOptions(Component)`, `AppWindow.Root`/`Components`. The change-set sink edits a OneHtml mutable document that OneRender follows; events, focus from code and SVG round-trip. Harness verb `component`. `samples/Native`. See `docs/components.md`.
 - `RecursiveAI.OneApp.Kit`: shadcn/ui-style kit (button, input, textarea, label, checkbox, switch, card, badge, separator, avatar, tabs), light and dark tokens, `samples/KitGallery`.
 - Linux accessibility: the app's windows are exported as AT-SPI2 objects on the accessibility bus (application, frames, the page's accessibility tree with roles, names, states, `Component`, `Action`, `Text`, `EditableText`, `Value`, `Cache`) and the events screen readers need (focus, state, name, children, text, caret, windows) are announced. `AppOptions.Accessibility` (`AccessibilityMode` `Auto`, `On`, `Off`), `AppHost.AccessibilityStatus` and `AccessibilityStatusChanged` (`AccessibilityStatus`, `AccessibilityState`, `AccessibilityReason`); the harness `status` verb reports it. See `docs/accessibility.md`.
 - macOS (Apple silicon): `AppHost` renders through Metal into Cocoa windows; `AppShell` maps to AppKit: `SetMenuBar` (`MenuBarMenu`, `AppShell.HasMenuBar`), `NSStatusItem` tray, `NSOpenPanel`/`NSSavePanel`, `UNUserNotificationCenter` notifications, Carbon global hotkeys, single instance over a private Unix socket. A service macOS will not give the app throws `ShellUnavailableException`. See `docs/shell.md`.

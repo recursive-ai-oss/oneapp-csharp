@@ -1,3 +1,4 @@
+using OneApp.Components;
 using OneRender;
 using OneRender.Interaction;
 using OneRender.Layout;
@@ -26,8 +27,8 @@ internal sealed class PageOptions
     public PageImages? Images { get; init; }
 
     /// <summary>
-    /// Runs every time the page is (re)created, which happens when the window size or UI scale changes (a OneRender HTML page cannot resize).
-    /// Register DOM listeners here so they survive: <c>s.Interactive!.Events.AddEventListener(...)</c>.
+    /// Runs when the page is created: once at the start, and again after <see cref="PageScreen.Refresh"/>. A size or scale change resizes the
+    /// page in place, so listeners, focus, typed values and scroll positions stay. Register DOM listeners here: <c>s.Interactive!.Events.AddEventListener(...)</c>.
     /// </summary>
     public Action<PageScreen>? Setup { get; init; }
 }
@@ -52,6 +53,7 @@ internal sealed class PageScreen
 {
     private readonly string? _html;
     private readonly StyledTree? _tree;
+    private readonly ComponentHost? _components;
     private readonly PageOptions _options;
     private readonly Painter _painter = new();
     private readonly RetainedDisplayList _list = new();
@@ -63,12 +65,28 @@ internal sealed class PageScreen
     private int _generation = -1;
     private bool _changed = true;
 
-    private PageScreen(string? html, StyledTree? tree, PageOptions options)
+    private PageScreen(string? html, StyledTree? tree, PageOptions options, ComponentHost? components = null)
     {
         _html = html;
         _tree = tree;
         _options = options;
+        _components = components;
     }
+
+    /// <summary>A screen that shows a OneUI component tree: the page follows the components' document and takes their commits as they come.</summary>
+    /// <param name="components">The host that applies the components' commits.</param>
+    /// <param name="options">Fonts, images and setup.</param>
+    internal static PageScreen FromComponents(ComponentHost components, PageOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(components);
+        ArgumentNullException.ThrowIfNull(options);
+        var screen = new PageScreen(null, null, options, components);
+        components.Changed += () => screen._changed = true;
+        return screen;
+    }
+
+    /// <summary>The component host of a component screen; null for the others.</summary>
+    internal ComponentHost? Components => _components;
 
     /// <summary>A screen from HTML and CSS (inline <c>&lt;style&gt;</c> and style attributes).</summary>
     /// <param name="html">The document.</param>
@@ -160,10 +178,17 @@ internal sealed class PageScreen
 
     internal double Now => _now;
 
-    /// <summary>Makes sure the page exists at this size, creating it again when the size or scale changed.</summary>
+    /// <summary>Makes sure the page exists at this size: creates it the first time and resizes it in place after that.</summary>
     internal void Prepare(int width, int height, float scale, double nowMs)
     {
-        if (Draw is not null && (_html is null && _tree is null || width == _width && height == _height && scale == _scale))
+        var page = _html is not null || _components is not null;
+        if (Draw is not null && !page && _tree is null)
+        {
+            // A hand-built display list: nothing to lay out.
+            return;
+        }
+
+        if (Draw is not null && width == _width && height == _height && scale == _scale)
         {
             return;
         }
@@ -173,20 +198,35 @@ internal sealed class PageScreen
         _scale = scale;
         var w = Math.Max(1.0, width / (double)scale);
         var h = Math.Max(1.0, height / (double)scale);
-        _list.ClearDamage();
-        if (_html is not null)
+        if (page && Interactive is { } existing && Draw is not null)
         {
-            var page = InteractivePage.Create(_html, new HtmlPageOptions(_options.Fonts.Provider)
+            // Same page, new size: listeners, focus, typed values, scroll positions and running transitions carry over.
+            var outcome = existing.SetViewport(w, h, scale);
+            _paint = new PaintOptions(w, h) { Scroll = existing.Page.Scroll, Images = _options.Images, Fonts = _options.Fonts.Provider, DevicePixelRatio = scale };
+            Apply(outcome | InputOutcome.Relaid);
+            _changed = true;
+            return;
+        }
+
+        _list.ClearDamage();
+        if (page)
+        {
+            var hp = new HtmlPageOptions(_options.Fonts.Provider)
             {
                 ViewportWidth = w,
                 ViewportHeight = h,
                 Images = _options.Images,
                 DevicePixelRatio = scale,
-            }, new InteractionOptions { AnimationStartTime = nowMs });
-            Interactive = page;
+            };
+            var interaction = new InteractionOptions { AnimationStartTime = nowMs };
+            var made = _components is not null
+                ? InteractivePage.Create(_components.Document, hp, interaction)
+                : InteractivePage.Create(_html!, hp, interaction);
+            Interactive = made;
             _now = nowMs;
-            _paint = new PaintOptions(w, h) { Scroll = page.Page.Scroll, Images = _options.Images, Fonts = _options.Fonts.Provider, DevicePixelRatio = scale };
-            _painter.Paint(page.Page.Fragments, _list, _paint);
+            _paint = new PaintOptions(w, h) { Scroll = made.Page.Scroll, Images = _options.Images, Fonts = _options.Fonts.Provider, DevicePixelRatio = scale };
+            _painter.Paint(made.Page.Fragments, _list, _paint);
+            _components?.Attach(this, made);
         }
         else
         {
@@ -206,17 +246,22 @@ internal sealed class PageScreen
         Creations++;
         _changed = true;
         _generation = Interactive?.Generation ?? -1;
-        Draw = new PageDraw(_html is not null ? _list.Current : Live!.Display.Current, _options.Images);
+        Draw = new PageDraw(page ? _list.Current : Live!.Display.Current, _options.Images);
         if (_options.Setup is { } setup)
         {
             setup(this);
-            if (Interactive is { } made)
+            if (Interactive is { } setUp)
             {
                 // Setup may have set control values or focus; paint them now, so the first frame shows what it made.
-                made.Repaint(_painter, _list, _paint);
+                setUp.Repaint(_painter, _list, _paint);
                 _list.ClearDamage();
                 Draw = new PageDraw(_list.Current, _options.Images);
             }
+        }
+
+        if (_components is { HasWork: true })
+        {
+            Apply(InputOutcome.None);
         }
     }
 
@@ -226,7 +271,7 @@ internal sealed class PageScreen
     /// </summary>
     public void Refresh()
     {
-        if (_html is not null)
+        if (_html is not null || _components is not null)
         {
             Draw = null;
             Interactive = null;
@@ -261,6 +306,12 @@ internal sealed class PageScreen
     private void Apply(InputOutcome outcome)
     {
         var page = Interactive!;
+        if (_components is not null)
+        {
+            // Edits the components made (in a listener, a timer, a posted action) show now, with the focus and hover changes they cause.
+            outcome |= page.Flush();
+        }
+
         // A listener that edits the page (SetTextContent and the like) lays it out again inside the dispatch; the generation shows it
         // even when the input's own outcome does not.
         if (page.Generation != _generation)
@@ -290,6 +341,15 @@ internal sealed class PageScreen
 
         _list.ClearDamage();
         Draw = new PageDraw(_list.Current, _options.Images);
+        if (_components is { HasWork: true })
+        {
+            // Events held while a commit was applied, focus requests and freed nodes: run them, then show what they changed.
+            _components.Settle();
+            if (page.HasPendingChanges || page.Generation != _generation)
+            {
+                Apply(InputOutcome.None);
+            }
+        }
     }
 
     /// <summary>Whether an element with this name exists (an <c>id</c> or a form control's <c>name</c> in HTML; <c>SetName</c> in a builder tree).</summary>
@@ -470,8 +530,11 @@ internal sealed class PageScreen
         return covers;
     }
 
-    /// <summary>Sends a key. True when a page element has focus (so the key is the page's).</summary>
-    internal bool Key(string key, string? code, bool down, KeyModifiers modifiers)
+    /// <summary>
+    /// Sends a key. True when a page element has focus (so the key is the page's). <paramref name="textFollows"/> says the host sends the
+    /// character this key types as text next: listeners still see the key, but it does not edit the field itself.
+    /// </summary>
+    internal bool Key(string key, string? code, bool down, KeyModifiers modifiers, bool textFollows = false)
     {
         if (Interactive is not { } p)
         {
@@ -479,7 +542,7 @@ internal sealed class PageScreen
         }
 
         var hadFocus = !p.FocusedElement.IsNull;
-        var outcome = p.HandleKey(new KeyInput { Down = down, Key = key, Code = code, Modifiers = modifiers, Time = _now });
+        var outcome = p.HandleKey(new KeyInput { Down = down, Key = key, Code = code, Modifiers = modifiers, IsComposing = textFollows, Time = _now });
         Apply(outcome);
         return hadFocus || !p.FocusedElement.IsNull;
     }

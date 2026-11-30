@@ -20,8 +20,21 @@ public sealed class AppWindowOptions
         Html = html;
     }
 
-    /// <summary>The document to show.</summary>
-    public string Html { get; }
+    /// <summary>Creates options for a OneUI component tree.</summary>
+    /// <param name="root">The top-level component, not mounted anywhere. The window mounts it and shows what it renders; its markup's styles apply to the whole window.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="root"/> is null.</exception>
+    public AppWindowOptions(OneUI.Components.Component root)
+    {
+        ArgumentNullException.ThrowIfNull(root);
+        Root = root;
+        Html = "";
+    }
+
+    /// <summary>The document to show; empty when the window shows a component (<see cref="Root"/>).</summary>
+    public string Html { get; private init; }
+
+    /// <summary>The top-level component the window shows, or null for an HTML window.</summary>
+    public OneUI.Components.Component? Root { get; private init; }
 
     /// <summary>The window's title. Default is the app's title.</summary>
     public string? Title { get; init; }
@@ -59,6 +72,25 @@ public sealed class AppWindowOptions
     /// <summary>Whether closing this window counts toward ending the app. Default: true for ordinary windows, false for dialogs and overlays.</summary>
     public bool? IsMain { get; init; }
 
-    /// <summary>Runs on the UI thread every time this window's page is made (see <see cref="AppOptions.Setup"/>).</summary>
+    /// <summary>Runs on the UI thread when this window's page is made (see <see cref="AppOptions.Setup"/>).</summary>
     public Action<InteractivePage>? Setup { get; init; }
+
+    // The main window's settings from the app's options.
+    internal AppWindowOptions With(AppOptions app) => new(this)
+    {
+        Title = app.Title,
+        Width = app.Width,
+        Height = app.Height,
+        MinWidth = app.MinWidth,
+        MinHeight = app.MinHeight,
+        Decorations = app.Decorations,
+        Setup = app.Setup,
+        IsMain = true,
+    };
+
+    private AppWindowOptions(AppWindowOptions from)
+    {
+        Html = from.Html;
+        Root = from.Root;
+    }
 }

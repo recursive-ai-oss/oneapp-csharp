@@ -7,11 +7,15 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <!-- Every backend gets its shader form: SPIR-V (Vulkan), MSL (Metal), WGSL (browser). -->
     <OneShaderTargets>SpirV;Msl;Wgsl</OneShaderTargets>
+    <!-- Packing a stable version while OneHtml and OneRender are prerelease would warn (NU5104); that is intended until their stable releases. -->
+    <NoWarn>$(NoWarn);NU5104</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>
     <!-- TODO(release): reference the RecursiveAI.OnePlatform package instead of its sibling checkout. -->
     <ProjectReference Include="../../../oneplatform-csharp/src/OnePlatform/OnePlatform.csproj" />
+    <!-- TODO(release): reference the RecursiveAI.OneUI package instead of its sibling checkout. -->
+    <ProjectReference Include="../../../oneui-csharp/src/OneUI/OneUI.csproj" />
   </ItemGroup>
 
   <ItemGroup>

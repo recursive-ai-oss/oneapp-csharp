@@ -22,6 +22,7 @@ public sealed class AppWindow
     private GpuSwapchain? _swapchain;
     private bool _throttled;
     private bool _textInputWanted;
+    private PlatformEvent? _heldKey;
     private (int X, int Y, int W, int H) _textInputArea;
 
     internal AppWindow(AppHost host, Window window, PageScreen screen, bool isMain, AppWindow? parent)
@@ -32,6 +33,11 @@ public sealed class AppWindow
         IsMain = isMain;
         Parent = parent;
         DrawPending = true;
+        if (screen.Components is { } components)
+        {
+            // A commit made outside input handling (a posted action, a timer) wakes the loop to draw it.
+            components.Changed += () => DrawPending = true;
+        }
     }
 
     /// <summary>The operating-system window: size, scale, focus, decorations, title.</summary>
@@ -46,8 +52,27 @@ public sealed class AppWindow
     /// </summary>
     public bool IsMain { get; }
 
-    /// <summary>The page, or null until the first <see cref="AppHost.Step"/> has laid it out. It is replaced when the window's size or scale changes.</summary>
-    public InteractivePage? Page => _screen.Interactive;
+    /// <summary>The page, or null until the first <see cref="AppHost.Step"/> has laid it out. </summary>
+    public InteractivePage? Page
+    {
+        get
+        {
+            var page = _screen.Interactive;
+            if (_screen.Components is not null)
+            {
+                // A component page shows its edits at the next flush; whoever reads the page sees them now.
+                page?.Flush();
+            }
+
+            return page;
+        }
+    }
+
+    /// <summary>The component context of a window that shows a OneUI component tree (batch state changes, read state by path); null for an HTML window.</summary>
+    public OneUI.Components.UiContext? Components => _screen.Components?.Context;
+
+    /// <summary>The top-level component of a window that shows a OneUI component tree; null for an HTML window.</summary>
+    public OneUI.Components.Component? Root => _screen.Components?.Root;
 
     /// <summary>True once the window was closed, by the program, the user or the window system.</summary>
     public bool IsClosed => Window.IsClosed;
@@ -165,6 +190,13 @@ public sealed class AppWindow
 
     internal void Handle(in PlatformEvent e)
     {
+        if (_heldKey is { } held && e.Kind != EventKind.TextInput)
+        {
+            // No text came with the key (a synthetic key press, a layout with no text for it): the key is all there is.
+            _heldKey = null;
+            KeyEvent(held, textFollows: false);
+        }
+
         switch (e.Kind)
         {
             case EventKind.WindowCloseRequested:
@@ -204,10 +236,21 @@ public sealed class AppWindow
                 // Wheel steps are lines; the page scrolls by CSS pixels, and DOM wheel deltas grow downwards.
                 _screen.Wheel(e.X, e.Y, -e.DeltaX * 48f, -e.DeltaY * 48f);
                 break;
+            case EventKind.KeyDown when IsTypedCharacter(e):
+                _heldKey = e;
+                break;
             case EventKind.KeyDown or EventKind.KeyUp:
-                KeyEvent(e);
+                KeyEvent(e, textFollows: false);
                 break;
             case EventKind.TextInput when !string.IsNullOrEmpty(e.Text):
+                if (_heldKey is { } key)
+                {
+                    // A keystroke that types a character arrives as a key and as the text it produced. The page gets the key for its
+                    // listeners and the text for the field, and the key does not type a second copy.
+                    _heldKey = null;
+                    KeyEvent(key, textFollows: true);
+                }
+
                 _screen.Text(e.Text);
                 break;
             case EventKind.TextComposition:
@@ -230,7 +273,27 @@ public sealed class AppWindow
     }
 
     /// <summary>Feeds a key to the page.</summary>
-    internal void KeyEvent(in PlatformEvent e)
+    // A plain printable key pressed while a text field has focus: the character comes in a text event right after it.
+    private bool IsTypedCharacter(in PlatformEvent e) =>
+        (e.Modifiers & (OnePlatform.KeyModifiers.Control | OnePlatform.KeyModifiers.Alt | OnePlatform.KeyModifiers.Meta)) == 0
+        && KeyNames.ToDomKey(e.Key, (e.Modifiers & OnePlatform.KeyModifiers.Shift) != 0).Length == 1
+        && _screen.TextCaretArea() is not null;
+
+    /// <summary>Gives the page a key that was held back to see whether text followed it.</summary>
+    internal void FlushHeldKey()
+    {
+        if (_heldKey is { } held)
+        {
+            _heldKey = null;
+            KeyEvent(held, textFollows: false);
+            if (_screen.TakeChanged())
+            {
+                DrawPending = true;
+            }
+        }
+    }
+
+    internal void KeyEvent(in PlatformEvent e, bool textFollows)
     {
         var shift = (e.Modifiers & OnePlatform.KeyModifiers.Shift) != 0;
         var modifiers = DomModifiers.None;
@@ -254,7 +317,7 @@ public sealed class AppWindow
             modifiers |= DomModifiers.Meta;
         }
 
-        _screen.Key(KeyNames.ToDomKey(e.Key, shift), null, e.Kind == EventKind.KeyDown, modifiers);
+        _screen.Key(KeyNames.ToDomKey(e.Key, shift), null, e.Kind == EventKind.KeyDown, modifiers, textFollows);
     }
 
     // Draws the page to the window, and hands the presented pixels to grab when asked.

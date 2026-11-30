@@ -68,14 +68,14 @@ Input goes through `OnePlatform`'s input injector into the window's own event qu
 | Verb | Arguments | What it does |
 |---|---|---|
 | `wait` | `selector?`, `index`, `until` (present, absent, visible, hidden, focused, enabled, disabled), `text`, `textContains`, `ms`, `timeoutMs` (5000) | Runs the app until the condition holds. `text` must equal the element's text (the page text without a selector); `textContains` is a substring test. `ms` alone just lets the app run (transitions, timers). On timeout: `timeout`, with what was last seen. |
-| `resize` | `width`, `height`, `id?` | Resizes the window and runs the app until it has. The page is made again at the new size (see below). |
+| `resize` | `width`, `height`, `id?` | Resizes the window and runs the app until it has. The page lays out again in place. |
 | `close_window` | `id?` | Closes a window as its close button does |
 | `quit` | | Asks the app to quit; the reply is sent first |
 | `menu_bar` | `path?` (titles joined by ` > `) | macOS. No `path`: every menu and item as JSON (`title`, `enabled`, `key`, `checked`, `items`), and `tray` (`visible`, window `frame`, `items`) when the app has a tray item. With `path` (`Shell Demo > Quit Shell Demo`, `tray > Open dialog`): chooses that item as a click would. An item that quits the app ends the connection before it replies (the CLI prints `{"closed":true}`) |
 | `native_dialog` | `action` (`status`, `cancel`, `accept`) | macOS. Whether a native file dialog is open, and presses its Cancel or Open/Save button |
 | `press_hotkey` | `id` | macOS. Sends the system's own "hotkey pressed" event for a hotkey the app bound, so the registration and handler run without a keyboard |
 
-There is room for a `component` verb (component state, once the component model lands): add it to `Verbs.All`.
+| `component` | `path?`, `window?` | A window that shows OneUI components (see `components.md`): the mounted tree with each component's state, or one state value by path (`TodoApp/Items`). |
 
 ## The `oneapp` tool
 
@@ -98,6 +98,6 @@ Run apps under a headless backend (`--headless`) or a session of your own; the t
 
 ## Known limits
 
-- A page cannot be resized in place yet (OneRender 1.4.0 has no in-place viewport change): `resize` (or the user resizing) makes the page again and runs `AppOptions.Setup` again, so what a person typed into a field and DOM-only state are lost; state kept in the app survives.
+- Resizing lays the page out again in place: typed values, focus, listeners and scroll positions stay.
 - The page keeps text set by a listener (`SetTextContent`) beside its document. `query` and `page_text` read the current text; `a11y` patches names and text of elements that hold a single text node and text controls' values, and nothing else yet.
 - Selectors are OneHtml's: no `:hover` or `:focus` matching; use the `hovered` and `focused` fields.

@@ -14,6 +14,20 @@
     <EmbeddedResource Include="../../samples/Hello/Page.html" LogicalName="Page.html" />
     <Compile Include="../../samples/Hello/HelloApp.cs" Link="HelloApp.cs" />
     <PackageReference Include="RecursiveAI.OneModelContext" />
+    <!-- TODO(release): reference the RecursiveAI.OneUI package instead of its sibling checkout. -->
+    <ProjectReference Include="../../../oneui-csharp/src/OneUI/OneUI.csproj" />
+    <!-- TODO(release): comes with the RecursiveAI.OneUI package. -->
+    <ProjectReference Include="../../../oneui-csharp/src/OneUI.Generators/OneUI.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+  <!-- The component tests' templates sit in Components/; the page tests' HTML does not compile as markup. -->
+  <PropertyGroup>
+    <OneUIMarkupGlob>false</OneUIMarkupGlob>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+  <Import Project="../../../oneui-csharp/src/OneUI/build/RecursiveAI.OneUI.targets" />
+  <ItemGroup>
+    <AdditionalFiles Include="Components/*.html;Components/*.css" />
   </ItemGroup>
 
 </Project>

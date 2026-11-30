@@ -1,5 +1,3 @@
-using System.Text.Json.Serialization;
-using OneApp.Browser;
 using OneUI.Components;
 
 namespace TodoSample;
@@ -36,20 +34,6 @@ public partial class TodoApp
         Items = [];
     }
 
-    /// <summary>Asks the page's host for <paramref name="url"/> (a swarm description is JSON with a <c>uri</c>) and shows what came back.</summary>
-    public async Task PingAsync(string url)
-    {
-        try
-        {
-            Reply reply = await BrowserHost.GetJsonAsync(url, ReplyJson.Default.Reply);
-            Note = $"host answered: {reply.Uri}";
-        }
-        catch (HostFetchException e)
-        {
-            Note = $"host failed: {e.Message}";
-        }
-    }
-
     /// <summary>How many items are not done yet. Read from the template; it recomputes after any state change.</summary>
     public int Remaining => Items.Count(t => !t.Done);
 
@@ -80,13 +64,4 @@ public partial class TodoApp
     private void Toggle(int id) => Items = [.. Items.Select(t => t.Id == id ? t with { Done = !t.Done } : t)];
 
     private void Remove(int id) => Items = [.. Items.Where(t => t.Id != id)];
-}
-
-/// <summary>The part of a swarm description the sample reads.</summary>
-public sealed record Reply(string Uri);
-
-[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
-[JsonSerializable(typeof(Reply))]
-internal sealed partial class ReplyJson : JsonSerializerContext
-{
 }

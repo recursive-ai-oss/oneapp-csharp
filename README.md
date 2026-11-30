@@ -18,6 +18,7 @@ host.Run();
 
 The display list drawer handles rectangles, borders and radii, gradients, shadows, images and SVG, glyph runs, paths, clips and masks, transforms, opacity groups, filters and backdrop effects. It was written for onegame's page screens and is shared with it.
 
+- **Components.** An app window can show a OneUI component tree (markup + C#) instead of an HTML page: `new AppOptions(new TodoApp())`. Commits from the component model edit a OneHtml mutable document that OneRender follows, so only what changed is laid out and drawn. See [docs/components.md](docs/components.md); `samples/Native`.
 - **Harness.** A Debug build listens for MCP on a local socket when `ONEAPP_HARNESS` is set; tools and agents click, type, press keys, query, read the accessibility tree and capture, through the window's real event queue. Release builds contain no listener. The `oneapp` command line tool launches and drives apps. See [docs/harness.md](docs/harness.md).
 
 - **Accessibility.** On Linux an app's windows appear to Orca and other assistive technology on the AT-SPI bus, from OneHtml's accessibility tree, and their actions go through the page's own input. Off by default until the desktop asks for it. See [docs/accessibility.md](docs/accessibility.md).

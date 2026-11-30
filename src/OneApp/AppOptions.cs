@@ -15,8 +15,21 @@ public sealed class AppOptions
         Html = html;
     }
 
-    /// <summary>The document to show.</summary>
+    /// <summary>Creates options for a OneUI component tree in the main window.</summary>
+    /// <param name="root">The top-level component, not mounted anywhere. The app mounts it and shows what it renders.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="root"/> is null.</exception>
+    public AppOptions(OneUI.Components.Component root)
+    {
+        ArgumentNullException.ThrowIfNull(root);
+        Root = root;
+        Html = "";
+    }
+
+    /// <summary>The document to show; empty when the app shows a component (<see cref="Root"/>).</summary>
     public string Html { get; }
+
+    /// <summary>The top-level component the main window shows, or null for an HTML page.</summary>
+    public OneUI.Components.Component? Root { get; }
 
     /// <summary>The window's title. Default <c>"OneApp"</c>.</summary>
     public string Title { get; init; } = "OneApp";
@@ -47,8 +60,8 @@ public sealed class AppOptions
     public bool UseGpu { get; init; } = true;
 
     /// <summary>
-    /// Runs on the UI thread every time the page is created: once at the start and again after each size or scale change, because a page cannot yet
-    /// be resized in place. Register DOM listeners and set control values here so they survive.
+    /// Runs on the UI thread when the page is created, before the first frame. A size or scale change resizes the page in place, so listeners,
+    /// focus, typed values and scroll positions stay without being set again.
     /// </summary>
     public Action<InteractivePage>? Setup { get; init; }
 

@@ -4,10 +4,12 @@
   </PropertyGroup>
   <ItemGroup>
     <!-- The engine, from nuget.org. -->
-    <PackageVersion Include="RecursiveAI.OneHtml" Version="1.6.0" />
-    <PackageVersion Include="RecursiveAI.OneHtml.Accessibility" Version="1.6.0" />
-    <PackageVersion Include="RecursiveAI.OneRender" Version="1.4.0" />
+    <PackageVersion Include="RecursiveAI.OneHtml" Version="1.7.0-preview.1" />
+    <PackageVersion Include="RecursiveAI.OneHtml.Accessibility" Version="1.7.0-preview.1" />
+    <PackageVersion Include="RecursiveAI.OneRender" Version="1.5.0-preview.1" />
     <PackageVersion Include="RecursiveAI.OneRender.Fonts" Version="1.4.0" />
+    <!-- OneRender.Image 1.5.0-preview.1 depends on RecursiveAI.OneRender.Fonts 1.5.0-preview.1, which is not on nuget.org. 1.4.0 accepts
+         any OneRender from 1.4.0 up, so it runs on the 1.5.0 preview until the matching Fonts and Image previews are published. -->
     <PackageVersion Include="RecursiveAI.OneRender.Image" Version="1.4.0" />
     <PackageVersion Include="RecursiveAI.OneFont" Version="1.4.0" />
     <PackageVersion Include="RecursiveAI.OneImage" Version="1.11.2" />

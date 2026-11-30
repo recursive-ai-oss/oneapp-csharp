@@ -1,0 +1,596 @@
+using OneApp.Rendering;
+using OneRender.Interaction;
+using OneUI.Components;
+using RecursiveAI.OneHtml;
+using RecursiveAI.OneHtml.Mutation;
+using UiEvent = OneUI.Components.DomEvent;
+
+namespace OneApp.Components;
+
+/// <summary>
+/// Shows a OneUI component tree in a OneRender page. It is the native change-set sink: each commit of the component model edits a
+/// <see cref="MutableDocument"/> that an <see cref="InteractivePage"/> follows, and DOM events the page raises go back to the
+/// components' handlers.
+/// </summary>
+/// <remarks>
+/// <para>
+/// Events: one capturing listener per event type on the page's window sees every event, finds the nodes on its path that have a
+/// component listener and delivers the event to each in turn, so <c>StopPropagation</c> and <c>PreventDefault</c> in a handler act on
+/// the page's event as they do in a browser. An event that the page raises while a commit is being applied (focus moving because
+/// an element was removed) waits and is delivered when the commit is done, because the component model is not re-entered.
+/// </para>
+/// <para>
+/// Focus: a <c>Focus</c> change runs the HTML focusing steps once the whole commit is applied.
+/// Everything here runs on the UI thread.
+/// </para>
+/// </remarks>
+internal sealed class ComponentHost : IChangeSink
+{
+    private readonly MutableDocument _document;
+    private readonly MutableNode _body;
+    private readonly MutableNode _head;
+    private readonly List<MutableNode> _nodes = [default, default];
+    private readonly Dictionary<ulong, int> _ids = [];
+    private readonly Dictionary<int, HashSet<string>> _listening = [];
+    private readonly HashSet<string> _sheets = [];
+    private readonly HashSet<string> _registered = [];
+    private readonly Queue<(int[] Path, UiEvent Event)> _held = new();
+    private readonly Queue<MutableNode> _focus = new();
+    private readonly List<MutableNode> _staleNodes = [];
+    private readonly List<MutableNode> _staleRoots = [];
+    private PageScreen? _screen;
+    private InteractivePage? _page;
+    private int _applying;
+    private bool _settling;
+
+    /// <summary>Creates a host with an empty document and mounts <paramref name="root"/> into its body.</summary>
+    /// <param name="root">The top-level component.</param>
+    public ComponentHost(Component root)
+    {
+        ArgumentNullException.ThrowIfNull(root);
+        Root = root;
+        // The body is the container the component model calls node 1. Windows have no body margin: the app's own styles decide the spacing.
+        _document = MutableDocument.Parse("<!DOCTYPE html><html><head><style>html,body{margin:0}</style></head><body></body></html>");
+        _head = _document.DocumentElement.FirstChild;
+        _body = _document.DocumentElement.LastChild;
+        _nodes[ChangeSetProtocol.RootNode] = _body;
+        _ids[_body.Key] = ChangeSetProtocol.RootNode;
+        Context = new UiContext(this);
+        Context.Mount(root);
+    }
+
+    /// <summary>The component context: the place to batch state changes and to read state by path.</summary>
+    public UiContext Context { get; }
+
+    /// <summary>The top-level component.</summary>
+    public Component Root { get; }
+
+    /// <summary>The document the components edit.</summary>
+    public MutableDocument Document => _document;
+
+    /// <summary>Raised after each commit is applied, so the window can draw it.</summary>
+    public event Action? Changed;
+
+    /// <summary>True when events or focus changes are waiting for <see cref="Settle"/>.</summary>
+    public bool HasWork => _held.Count > 0 || _focus.Count > 0 || _staleRoots.Count > 0;
+
+    /// <summary>Connects a (new) page: registers the event listeners the components asked for so far.</summary>
+    public void Attach(PageScreen screen, InteractivePage page)
+    {
+        _screen = screen;
+        _page = page;
+        _registered.Clear();
+        foreach (var set in _listening.Values)
+        {
+            foreach (var type in set)
+            {
+                Register(type);
+            }
+        }
+    }
+
+    /// <inheritdoc/>
+    public void Apply(ChangeSet changes)
+    {
+        ArgumentNullException.ThrowIfNull(changes);
+        if (changes.Version is < 1 or > ChangeSetProtocol.Version)
+        {
+            throw new ChangeSetException($"Change-set protocol {changes.Version} is not supported (1 to {ChangeSetProtocol.Version}).");
+        }
+
+        _applying++;
+        try
+        {
+            List<Change>? late = null;
+            foreach (var c in changes.Changes)
+            {
+                try
+                {
+                    if (c.Kind is ChangeKind.SetProperty or ChangeKind.Focus)
+                    {
+                        (late ??= []).Add(c);
+                    }
+                    else
+                    {
+                        ApplyOne(c);
+                    }
+                }
+                catch (DomException ex)
+                {
+                    throw new ChangeSetException($"{c.Kind} on node {c.Node}: {ex.Message}");
+                }
+            }
+
+            if (late is not null)
+            {
+                foreach (var c in late)
+                {
+                    if (c.Kind == ChangeKind.Focus)
+                    {
+                        _focus.Enqueue(Get(c.Node));
+                    }
+                    else
+                    {
+                        SetProperty(c);
+                    }
+                }
+            }
+        }
+        finally
+        {
+            _applying--;
+        }
+
+        Changed?.Invoke();
+    }
+
+    /// <summary>
+    /// Does what had to wait until the commit was applied and the page's own input handling was done: delivers held events, moves focus,
+    /// and frees removed subtrees. Runs again for what those steps cause.
+    /// </summary>
+    public void Settle()
+    {
+        if (_settling || _applying > 0)
+        {
+            return;
+        }
+
+        _settling = true;
+        try
+        {
+            for (var guard = 0; guard < 10_000; guard++)
+            {
+                if (_held.Count > 0)
+                {
+                    var (path, e) = _held.Dequeue();
+                    Deliver(path, e);
+                }
+                else if (_focus.Count > 0)
+                {
+                    var m = _focus.Dequeue();
+                    if (!m.IsStale && _screen is not null && _page is not null)
+                    {
+                        var n = _page.NodeOf(m);
+                        if (!n.IsNull)
+                        {
+                            _screen.FocusNode(n);
+                        }
+                    }
+                }
+                else
+                {
+                    break;
+                }
+            }
+
+            FreeRemoved();
+        }
+        finally
+        {
+            _settling = false;
+        }
+    }
+
+    private void ApplyOne(in Change c)
+    {
+        switch (c.Kind)
+        {
+            case ChangeKind.CreateElement:
+                Add(c.Node, _document.CreateElement(c.Name!));
+                break;
+            case ChangeKind.CreateElementNS:
+                if (c.Value != ChangeSetProtocol.SvgNamespace)
+                {
+                    throw new ChangeSetException($"Namespace '{c.Value}' is not supported; only SVG is.");
+                }
+
+                Add(c.Node, _document.CreateElement(c.Name!, ElementNamespace.Svg));
+                break;
+            case ChangeKind.CreateText:
+                Add(c.Node, _document.CreateTextNode(c.Value ?? ""));
+                break;
+            case ChangeKind.Insert:
+            case ChangeKind.Move:
+                {
+                    var parent = Get(c.Node);
+                    var child = Get(c.Other);
+                    parent.InsertBefore(child, c.Before == 0 ? default : Get(c.Before));
+                    break;
+                }
+
+            case ChangeKind.Remove:
+                Remove(Get(c.Node), c.Node);
+                break;
+            case ChangeKind.SetAttribute:
+                Get(c.Node).SetAttribute(c.Name!, c.Value ?? "");
+                break;
+            case ChangeKind.RemoveAttribute:
+                Get(c.Node).RemoveAttribute(c.Name!);
+                break;
+            case ChangeKind.SetText:
+                {
+                    var n = Get(c.Node);
+                    if (n.Kind != NodeKind.Text)
+                    {
+                        throw new ChangeSetException($"SetText on node {c.Node}, which is not a text node.");
+                    }
+
+                    n.SetData(c.Value ?? "");
+                    break;
+                }
+
+            case ChangeKind.AddClass:
+                Get(c.Node).AddClass(c.Name!);
+                break;
+            case ChangeKind.RemoveClass:
+                Get(c.Node).RemoveClass(c.Name!);
+                break;
+            case ChangeKind.SetStyle:
+                Get(c.Node).SetStyleProperty(c.Name!, c.Value ?? "");
+                break;
+            case ChangeKind.RemoveStyle:
+                Get(c.Node).RemoveStyleProperty(c.Name!);
+                break;
+            case ChangeKind.AddListener:
+                {
+                    Get(c.Node);
+                    if (!_listening.TryGetValue(c.Node, out var set))
+                    {
+                        _listening[c.Node] = set = [];
+                    }
+
+                    set.Add(c.Name!);
+                    Register(c.Name!);
+                    break;
+                }
+
+            case ChangeKind.RemoveListener:
+                if (_listening.TryGetValue(c.Node, out var types))
+                {
+                    types.Remove(c.Name!);
+                }
+
+                break;
+            case ChangeKind.AddStyleSheet:
+                if (_sheets.Add(c.Name!))
+                {
+                    var style = _document.CreateElement("style");
+                    style.AppendChild(_document.CreateTextNode(c.Value ?? ""));
+                    _head.AppendChild(style);
+                }
+
+                break;
+            default:
+                throw new ChangeSetException($"Change kind {c.Kind} is not known.");
+        }
+    }
+
+    private MutableNode Get(int id)
+    {
+        if (id <= 0 || id >= _nodes.Count || _nodes[id].IsNull)
+        {
+            throw new ChangeSetException($"Node {id} does not exist.");
+        }
+
+        return _nodes[id];
+    }
+
+    private void Add(int id, MutableNode node)
+    {
+        if (id != _nodes.Count)
+        {
+            // Ids are handed out in order and never reused, so a gap or a repeat is a producer fault.
+            if (id < _nodes.Count && id > 0 && _nodes[id].IsNull)
+            {
+                throw new ChangeSetException($"Node {id} was already used and removed; ids are never reused.");
+            }
+
+            throw new ChangeSetException($"Node {id} was created out of order (expected {_nodes.Count}).");
+        }
+
+        _nodes.Add(node);
+        _ids[node.Key] = id;
+    }
+
+    // The component model destroys the subtree; forget its ids now and free the document's nodes once the page has shown the removal.
+    private void Remove(MutableNode node, int id)
+    {
+        if (id == ChangeSetProtocol.RootNode)
+        {
+            throw new ChangeSetException("The root container cannot be removed.");
+        }
+
+        node.Remove();
+        var stack = new Stack<MutableNode>();
+        stack.Push(node);
+        while (stack.Count > 0)
+        {
+            var n = stack.Pop();
+            if (_ids.Remove(n.Key, out var nid))
+            {
+                _nodes[nid] = default;
+                _listening.Remove(nid);
+            }
+
+            _staleNodes.Add(n);
+            for (var ch = n.FirstChild; !ch.IsNull; ch = ch.NextSibling)
+            {
+                stack.Push(ch);
+            }
+        }
+
+        _staleRoots.Add(node);
+    }
+
+    private void FreeRemoved()
+    {
+        if (_staleRoots.Count == 0 || _page is null)
+        {
+            return;
+        }
+
+        // The page has to show the removal first: releasing a node it still has in its tree makes it build the page again.
+        _page.Flush();
+        foreach (var n in _staleNodes)
+        {
+            _page.ReleaseState(n);
+        }
+
+        foreach (var r in _staleRoots)
+        {
+            _document.Release(r);
+        }
+
+        _staleNodes.Clear();
+        _staleRoots.Clear();
+    }
+
+    // A script's value and checked: the live state of a control, which the attribute no longer reflects once the user has edited it.
+    private void SetProperty(in Change c)
+    {
+        var node = Get(c.Node);
+        var value = c.Value ?? "";
+        if (c.Name is not ("value" or "checked"))
+        {
+            throw new ChangeSetException($"Property '{c.Name}' is not supported (value and checked are).");
+        }
+
+        var isChecked = c.Name == "checked" && value == "true";
+        if (_page is null)
+        {
+            // Nothing is shown yet: the attribute is the control's initial state.
+            if (c.Name == "value")
+            {
+                node.SetAttribute("value", value);
+            }
+            else if (isChecked)
+            {
+                node.SetAttribute("checked", "");
+            }
+            else
+            {
+                node.RemoveAttribute("checked");
+            }
+
+            return;
+        }
+
+        var n = _page.NodeOf(node);
+        if (n.IsNull)
+        {
+            return;
+        }
+
+        if (c.Name == "value")
+        {
+            // Setting the same value would move the caret and drop the undo history.
+            if (_page.GetValue(n) != value)
+            {
+                _page.SetValue(n, value);
+            }
+        }
+        else if (_page.IsChecked(n) != isChecked)
+        {
+            _page.SetChecked(n, isChecked);
+        }
+    }
+
+    private void Register(string type)
+    {
+        if (_page is null || !_registered.Add(type))
+        {
+            return;
+        }
+
+        _page.Events.AddEventListener(EventTarget.Window, type, OnPageEvent, new EventListenerOptions { Capture = true });
+    }
+
+    private void OnPageEvent(OneRender.Interaction.DomEvent e)
+    {
+        if (_page is null)
+        {
+            return;
+        }
+
+        List<int> path = [];
+        int target = 0;
+        try
+        {
+            var first = true;
+            var phasePath = e.ComposedPath();
+            // The path runs from the target outwards; stop at the target alone for events that do not bubble.
+            foreach (var t in phasePath)
+            {
+                if (!t.IsElement)
+                {
+                    continue;
+                }
+
+                if (!_ids.TryGetValue(_page.MutableNodeOf(t.Node).Key, out var id))
+                {
+                    continue;
+                }
+
+                if (first)
+                {
+                    target = id;
+                    first = false;
+                }
+
+                if (_listening.TryGetValue(id, out var set) && set.Contains(e.Type))
+                {
+                    path.Add(id);
+                }
+
+                if (!e.Bubbles)
+                {
+                    break;
+                }
+            }
+        }
+        catch (ArgumentException)
+        {
+            // A node from a snapshot the page has left behind: nothing to deliver to.
+            return;
+        }
+
+        if (path.Count == 0 || target == 0)
+        {
+            return;
+        }
+
+        var ui = Convert(e, target);
+        if (ui is null)
+        {
+            return;
+        }
+
+        if (_applying > 0)
+        {
+            _held.Enqueue(([.. path], ui));
+            return;
+        }
+
+        Deliver([.. path], ui);
+        if (ui.DefaultPrevented)
+        {
+            e.PreventDefault();
+        }
+    }
+
+    private void Deliver(int[] path, UiEvent ui)
+    {
+        foreach (var id in path)
+        {
+            if (!_listening.TryGetValue(id, out var set) || !set.Contains(ui.Type))
+            {
+                continue;
+            }
+
+            Context.Dispatch(id, ui);
+            if (ui.PropagationStopped)
+            {
+                break;
+            }
+        }
+    }
+
+    private UiEvent? Convert(OneRender.Interaction.DomEvent e, int target)
+    {
+        var type = e.Type;
+        var payload = OneUI.Components.DomEvents.PayloadOf(type);
+        if (payload == typeof(OneUI.Components.MouseEvent) && e is OneRender.Interaction.MouseEvent m)
+        {
+            var dx = 0.0;
+            var dy = 0.0;
+            if (e is WheelEvent w)
+            {
+                dx = w.DeltaX;
+                dy = w.DeltaY;
+            }
+
+            return new OneUI.Components.MouseEvent(type) { Target = target, Button = m.Button, ClientX = m.ClientX, ClientY = m.ClientY, DeltaX = dx, DeltaY = dy, Modifiers = Mods(m.Modifiers) };
+        }
+
+        if (payload == typeof(OneUI.Components.KeyboardEvent) && e is OneRender.Interaction.KeyboardEvent k)
+        {
+            return new OneUI.Components.KeyboardEvent(type) { Target = target, Key = k.Key, Code = k.Code, Repeat = k.Repeat, Modifiers = Mods(k.Modifiers) };
+        }
+
+        if (payload == typeof(OneUI.Components.InputEvent))
+        {
+            var value = "";
+            var isChecked = false;
+            var node = e.Target.Node;
+            if (!node.IsNull)
+            {
+                if (node.LocalName is "input" or "textarea")
+                {
+                    value = _page!.GetValue(node);
+                    isChecked = _page.IsChecked(node);
+                }
+            }
+
+            return new OneUI.Components.InputEvent(type) { Target = target, Value = value, Checked = isChecked };
+        }
+
+        if (payload == typeof(OneUI.Components.FocusEvent))
+        {
+            var related = 0;
+            if (e is OneRender.Interaction.FocusEvent f && f.RelatedTarget.IsElement && _ids.TryGetValue(_page!.MutableNodeOf(f.RelatedTarget.Node).Key, out var rid))
+            {
+                related = rid;
+            }
+
+            return new OneUI.Components.FocusEvent(type) { Target = target, RelatedTarget = related };
+        }
+
+        return payload is null ? null : new UiEvent(type) { Target = target };
+    }
+
+    private static EventModifiers Mods(KeyModifiers m)
+    {
+        var r = EventModifiers.None;
+        if ((m & KeyModifiers.Shift) != 0)
+        {
+            r |= EventModifiers.Shift;
+        }
+
+        if ((m & KeyModifiers.Control) != 0)
+        {
+            r |= EventModifiers.Control;
+        }
+
+        if ((m & KeyModifiers.Alt) != 0)
+        {
+            r |= EventModifiers.Alt;
+        }
+
+        if ((m & KeyModifiers.Meta) != 0)
+        {
+            r |= EventModifiers.Meta;
+        }
+
+        return r;
+    }
+}
