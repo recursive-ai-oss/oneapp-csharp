@@ -16,6 +16,8 @@ All notable changes to this project are documented in this file. The format foll
 - `Native overlays [--show NAME]` opens the kit's overlay page, optionally with one overlay already open.
 
 ### Changed
+
+- The harness now ships in the `RecursiveAI.OneApp` package and the consuming app's build switches it: the `OneAppHarness` MSBuild property (default true in Debug, false otherwise) sets the feature switch `OneApp.Harness.Enabled`. An app built from the package listens in Debug, and a Release (trimmed or NativeAOT) app contains no harness code and cannot be made to listen. `RecursiveAI.OneModelContext` is now a dependency of the package. See `docs/harness.md`.
 - A dialog no longer has focus sentinels or a focus anchor; its first control takes focus when it opens.
 - The macOS desktop services moved to OnePlatform (`OnePlatform.Shell.MacDesktop`); `AppShell` drives them the way it drives the Linux ones, and OneApp itself has no native interop left. `ShellUnavailableException` is now OnePlatform's type (`OnePlatform.Shell`, a `PlatformException`): code that named `OneApp.ShellUnavailableException` needs `using OnePlatform.Shell;`. An app that imports both namespaces must qualify `MenuBarMenu`, which both define. Behaviour is unchanged.
 - The engine pins are OneHtml 1.7.0-preview.1 and OneRender 1.5.0-preview.1 (OneRender.Image stays 1.4.0 until the matching Fonts and Image previews are on nuget.org).

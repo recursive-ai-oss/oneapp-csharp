@@ -502,7 +502,7 @@ public sealed partial class AppHost : IDisposable
         _app.Dispose();
     }
 
-    // Hooks for the development harness (Harness/AppHost.Harness.cs). A Release build has no implementation, so the calls are removed.
+    // Hooks for the development harness (Harness/AppHost.Harness.cs). They do nothing when the app's build has the harness switched off.
     static partial void OverrideBackend(ref PlatformBackendKind backend);
 
     partial void AttachHarness(AppOptions options);

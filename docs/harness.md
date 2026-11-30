@@ -1,8 +1,19 @@
 # The harness: driving a running app
 
-Every **Debug** build of a OneApp app can listen on a local socket for [MCP](https://modelcontextprotocol.io) and be driven the way a person uses it: click, type, press keys, wait, look at the accessibility tree, capture pixels. Tests, tools and agents use this instead of a window system they do not own. A **Release** build does not compile the listener at all (the `Harness/` sources are left out and the `RecursiveAI.OneModelContext` reference with them), so a shipped app has nothing to turn on.
+Every **Debug** build of an app built on the `RecursiveAI.OneApp` package can listen on a local socket for [MCP](https://modelcontextprotocol.io) and be driven the way a person uses it: click, type, press keys, wait, look at the accessibility tree, capture pixels. Tests, tools and agents use this instead of a window system they do not own. A **Release** build carries no listener: the harness ships in the package, and the app's build decides whether it is in the app (see the next section), so a shipped app has nothing to turn on.
 
 Input goes through `OnePlatform`'s input injector into the window's own event queue, so hover, focus, transitions and listeners run as for a device. Nothing calls a listener directly.
+
+## Building with or without the harness
+
+The package's build targets set the MSBuild property `OneAppHarness` and pass it to the app as the runtime feature switch `OneApp.Harness.Enabled`:
+
+| `OneAppHarness` | When |
+|---|---|
+| `true` | the default when `Configuration` is `Debug` |
+| `false` | the default for every other configuration |
+
+Set it in the project file (or with `-p:OneAppHarness=true`) to override the default either way. With `false` the switch is a build-time constant: the trimmer and NativeAOT remove the listener, every verb and the `RecursiveAI.OneModelContext` assembly from the app, and neither `ONEAPP_HARNESS` nor `AppOptions.Harness` can start it. The same applies to `ONEAPP_BACKEND`. Check a shipped binary with `strings` for `HarnessListener`: there should be no hit. A framework-dependent (untrimmed) app still carries the code but never runs it while the switch is `false`.
 
 ## Turning it on
 

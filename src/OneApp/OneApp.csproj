@@ -31,16 +31,11 @@
     <PackageReference Include="RecursiveAI.OneShader.Build" PrivateAssets="all" />
   </ItemGroup>
 
-  <!-- The harness (a local MCP listener that tests and tools drive the app through) is part of development builds only: a Release
-       build does not compile it, so a shipped app has no listener to turn on. -->
-  <PropertyGroup Condition="'$(Configuration)' == 'Debug'">
-    <DefineConstants>$(DefineConstants);ONEAPP_HARNESS</DefineConstants>
-  </PropertyGroup>
-  <ItemGroup Condition="'$(Configuration)' != 'Debug'">
-    <Compile Remove="Harness/**" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(Configuration)' == 'Debug'">
+  <!-- The harness (a local MCP listener that tests and tools drive the app through) is always compiled; the consuming app's build switches it
+       on or off (OneAppHarness, see build/). Off, the trimmer removes it and its OneModelContext reference. -->
+  <ItemGroup>
     <PackageReference Include="RecursiveAI.OneModelContext" />
+    <None Include="build/RecursiveAI.OneApp.targets" Pack="true" PackagePath="buildTransitive/" />
   </ItemGroup>
 
   <ItemGroup>

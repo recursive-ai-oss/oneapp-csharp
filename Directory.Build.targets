@@ -1,0 +1,6 @@
+<Project>
+
+  <!-- Samples, tests and tools in this repository get the same harness switch an app gets from the package. -->
+  <Import Project="$(MSBuildThisFileDirectory)src/OneApp/build/RecursiveAI.OneApp.targets" Condition="!$(MSBuildProjectDirectory.StartsWith('$(MSBuildThisFileDirectory)src'))" />
+
+</Project>

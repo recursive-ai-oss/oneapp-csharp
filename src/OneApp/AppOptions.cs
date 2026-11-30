@@ -68,8 +68,8 @@ public sealed class AppOptions
     /// <summary>
     /// Where a development build listens for tools and agents driving the app over MCP (see <c>docs/harness.md</c>): <c>unix:PATH</c>,
     /// <c>unix:auto</c> (a socket in a private per-user folder), or <c>tcp:PORT</c> (loopback only, with a token; port 0 picks one).
-    /// Null reads the <c>ONEAPP_HARNESS</c> environment variable, and with neither set nothing listens. Release builds ignore the setting and
-    /// never listen.
+    /// Null reads the <c>ONEAPP_HARNESS</c> environment variable, and with neither set nothing listens. A build with the harness switched off (the default
+    /// for Release; the <c>OneAppHarness</c> MSBuild property) ignores the setting and never listens.
     /// </summary>
     public string? Harness { get; init; }
 

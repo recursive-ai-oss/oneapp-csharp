@@ -1,0 +1,14 @@
+<Project>
+
+  <!-- Decides whether the app listens for the development harness. OneAppHarness is true in Debug and false otherwise unless the app sets it
+       (in the project file, or with -p:OneAppHarness=true). False removes the harness code from a trimmed or NativeAOT app, and nothing at
+       run time, ONEAPP_HARNESS included, can turn it back on. -->
+  <PropertyGroup>
+    <OneAppHarness Condition="'$(OneAppHarness)' == '' and '$(Configuration)' == 'Debug'">true</OneAppHarness>
+    <OneAppHarness Condition="'$(OneAppHarness)' == ''">false</OneAppHarness>
+  </PropertyGroup>
+  <ItemGroup>
+    <RuntimeHostConfigurationOption Include="OneApp.Harness.Enabled" Value="$(OneAppHarness)" Trim="true" />
+  </ItemGroup>
+
+</Project>
