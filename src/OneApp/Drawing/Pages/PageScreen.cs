@@ -388,6 +388,48 @@ internal sealed class PageScreen
         return true;
     }
 
+    /// <summary>Clicks an element the way <c>element.click()</c> does (events and activation, no hit test).</summary>
+    internal void ClickNode(Node element)
+    {
+        if (Interactive is { } p)
+        {
+            Apply(p.Click(element, _now));
+        }
+    }
+
+    /// <summary>Gives an element keyboard focus the way a script's <c>focus()</c> does. True when it has focus afterwards.</summary>
+    internal bool FocusNode(Node element)
+    {
+        if (Interactive is not { } p)
+        {
+            return false;
+        }
+
+        Apply(p.Focus(element, FocusReason.Script));
+        return p.FocusedElement == element;
+    }
+
+    /// <summary>Selects all the text of the focused text field.</summary>
+    internal void SelectAll()
+    {
+        if (Interactive is { } p)
+        {
+            Apply(p.SelectAll());
+        }
+    }
+
+    /// <summary>Sets the selection (or, when both ends are equal, the caret) of a text field. True when the field exists.</summary>
+    internal bool SetSelection(Node control, int start, int end)
+    {
+        if (Interactive is not { } p)
+        {
+            return false;
+        }
+
+        Apply(p.SetSelection(control, start, end));
+        return true;
+    }
+
     /// <summary>Whether a pointer at this device position is over something of the page other than the empty background.</summary>
     public bool Covers(float x, float y)
     {

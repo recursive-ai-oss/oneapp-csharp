@@ -32,6 +32,7 @@ public sealed partial class AppHost : IDisposable
     private readonly List<AppWindow> _windows = [];
     private readonly Dictionary<int, AppWindow> _byId = [];
     private readonly SingleInstance? _single;
+    private Accessibility.AtspiBridge? _a11y;
     private GpuDevice? _device;
     private DBusConnection? _bus;
     private AppShell? _shell;
@@ -76,6 +77,8 @@ public sealed partial class AppHost : IDisposable
                 IsMain = true,
             });
             AttachHarness(options);
+            _a11y = Accessibility.AtspiBridge.Start(this, options.Accessibility, options.DisplayName ?? options.Title, options.SessionBusAddress);
+            _a11y.StatusChanged += s => AccessibilityStatusChanged?.Invoke(s);
         }
         catch
         {
@@ -218,6 +221,16 @@ public sealed partial class AppHost : IDisposable
 
     /// <summary>The reason the last second launch could not raise the main window, or null when it could (or none has happened).</summary>
     public PlatformException? LastActivationFailure { get; private set; }
+
+    /// <summary>
+    /// Whether the app's windows are visible to assistive technology (screen readers) on the desktop, and when they are not, why. With
+    /// <see cref="AccessibilityMode.Auto"/> it moves from <see cref="AccessibilityState.Waiting"/> to <see cref="AccessibilityState.Active"/> when the
+    /// desktop asks for assistive technology.
+    /// </summary>
+    public AccessibilityStatus AccessibilityStatus => _a11y?.Status ?? new AccessibilityStatus(AccessibilityState.Off, AccessibilityReason.Disabled, "");
+
+    /// <summary>Raised on the UI thread when <see cref="AccessibilityStatus"/> changes. It is also raised once while the host is created, before this event can be subscribed to; read the property for that first value.</summary>
+    public event Action<AccessibilityStatus>? AccessibilityStatusChanged;
 
     /// <summary>The desktop services: notifications, file dialogs, tray, global hotkeys, screenshots. Created on first use.</summary>
     public AppShell Shell => _shell ??= new AppShell(this);
@@ -381,6 +394,7 @@ public sealed partial class AppHost : IDisposable
             }
         }
 
+        _a11y?.Flush();
         return !IsClosed;
     }
 
@@ -409,6 +423,7 @@ public sealed partial class AppHost : IDisposable
         _disposed = true;
         DetachHarness();
         _menu = null;
+        _a11y?.Dispose();
         _shell?.Dispose();
         _single?.Dispose();
         _bus?.Dispose();
@@ -436,6 +451,12 @@ public sealed partial class AppHost : IDisposable
 
     internal AppOptions Options => _options;
 
+    // Something a page shows or a window's focus changed: the accessibility bridge, when it is running, looks again at the next turn.
+    // How many times the bridge has looked at the pages again (for tests: an idle app must not).
+    internal int AccessibilityLooks => _a11y?.Looks ?? 0;
+
+    internal void NoteAccessibilityChange() => _a11y?.MarkDirty();
+
     // The window a harness verb acts on when it names none: the first main window that is still open.
     internal AppWindow DefaultWindow => _windows.Find(w => w.IsMain && !w.IsClosed) ?? _windows.Find(w => !w.IsClosed) ?? _first!;
 
@@ -462,8 +483,12 @@ public sealed partial class AppHost : IDisposable
         }
     }
 
-    internal AppWindow OpenPopup(AppWindow parent, PopupOptions options, string html, Action<OneRender.Interaction.InteractivePage>? setup) =>
-        Register(_app.CreatePopup(parent.Window, options), html, setup, isMain: false, parent);
+    internal AppWindow OpenPopup(AppWindow parent, PopupOptions options, string html, Action<OneRender.Interaction.InteractivePage>? setup)
+    {
+        var popup = Register(_app.CreatePopup(parent.Window, options), html, setup, isMain: false, parent);
+        popup.IsPopup = true;
+        return popup;
+    }
 
     // Removes windows that are gone (closed by the program, the user, or the window system) and tells their owners.
     internal void Reap()
@@ -480,6 +505,7 @@ public sealed partial class AppHost : IDisposable
             _byId.Remove(w.Window.Id);
             w.ReleaseGpu();
             w.RaiseClosed();
+            NoteAccessibilityChange();
         }
 
         if (_menu is { IsOpen: false })
@@ -532,6 +558,7 @@ public sealed partial class AppHost : IDisposable
         var aw = new AppWindow(this, window, _drawer.CreateScreen(html, setup), isMain, parent);
         _windows.Add(aw);
         _byId[window.Id] = aw;
+        NoteAccessibilityChange();
         return aw;
     }
 

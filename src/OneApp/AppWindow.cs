@@ -83,6 +83,7 @@ public sealed class AppWindow
     {
         _screen.Sync();
         DrawPending = true;
+        _host.NoteAccessibilityChange();
     }
 
     /// <summary>Closes the window. Closing a window leaves the others open. Does nothing when it is already closed.</summary>
@@ -131,6 +132,9 @@ public sealed class AppWindow
 
     internal PageScreen Screen => _screen;
 
+    /// <summary>True for a menu popup (a window the host made for <see cref="AppHost.ShowMenu"/>).</summary>
+    internal bool IsPopup { get; set; }
+
     internal bool DrawPending { get; set; }
 
     internal int PageCreations => _screen.Creations;
@@ -153,6 +157,7 @@ public sealed class AppWindow
         if (_screen.TakeChanged())
         {
             DrawPending = true;
+            _host.NoteAccessibilityChange();
         }
     }
 
@@ -210,9 +215,17 @@ public sealed class AppWindow
                 break;
         }
 
-        if (_screen.TakeChanged())
+        var changed = _screen.TakeChanged();
+        if (changed)
         {
             DrawPending = true;
+        }
+
+        // Pointer moves and wheel steps that change nothing the page shows cannot change what assistive technology sees.
+        if (changed || e.Kind is EventKind.KeyDown or EventKind.KeyUp or EventKind.TextInput or EventKind.TextComposition
+            or EventKind.PointerButtonDown or EventKind.PointerButtonUp or EventKind.WindowFocusChanged)
+        {
+            _host.NoteAccessibilityChange();
         }
     }
 

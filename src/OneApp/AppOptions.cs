@@ -90,6 +90,15 @@ public sealed class AppOptions
     /// and decide in the handler. Default true.
     /// </summary>
     public bool ActivateOnSecondLaunch { get; init; } = true;
+
+    /// <summary>
+    /// Whether the app's windows are offered to assistive technology such as screen readers (on Linux, through the AT-SPI accessibility bus).
+    /// The default, <see cref="AccessibilityMode.Auto"/>, does it when the desktop asks for assistive technology and costs nothing otherwise.
+    /// </summary>
+    public AccessibilityMode Accessibility { get; init; } = AccessibilityMode.Auto;
+
+    // For tests: the session bus to find the accessibility bus on, instead of the one the environment names.
+    internal string? SessionBusAddress { get; init; }
 }
 
 /// <summary>When an <see cref="AppHost"/> ends.</summary>
