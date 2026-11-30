@@ -2,16 +2,13 @@
 <template if="{Open}">
   <div class="overlay" data-slot="dialog-overlay" on:click="OutsideClicked"></div>
   <div class="dialog-content" data-slot="dialog-content" role="{Role}" aria-modal="true" aria-label="{AriaLabel}" aria-labelledby="{LabelledBy}" aria-describedby="{DescribedBy}"
-    tabindex="-1" class:alert="{Alert}" style:max-width="{MaxWidth}" on:keydown="Keys">
-    <span class="sentinel" ref="{StartSentinel}" tabindex="0" aria-hidden="true" on:focus="ReachedStart"></span>
-    <span class="sentinel" ref="{Anchor}" tabindex="-1" aria-hidden="true"></span>
+    tabindex="-1" ref="{Content}" class:alert="{Alert}" style:max-width="{MaxWidth}" on:keydown="Keys">
     <slot />
     <template if="{ShowCloseButton}">
-      <button class="close" ref="{CloseButton}" type="button" data-slot="dialog-close" aria-label="Close" on:click="Close">
+      <button class="close" type="button" data-slot="dialog-close" aria-label="Close" on:click="Close">
         <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg>
       </button>
     </template>
-    <span class="sentinel" ref="{EndSentinel}" tabindex="0" aria-hidden="true" on:focus="ReachedEnd"></span>
     <FocusScope OnEnter="{FocusIn}" OnExit="{FocusOut}" />
   </div>
 </template>

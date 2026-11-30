@@ -7,8 +7,8 @@ namespace OneApp.Kit;
 /// content (<see cref="DialogHeader"/>, <see cref="DialogTitle"/>, <see cref="DialogDescription"/>, a body, <see cref="DialogFooter"/>).
 /// </summary>
 /// <remarks>
-/// Follows the WAI-ARIA modal dialog pattern. Opening moves focus into the dialog (to <see cref="InitialFocus"/> when it is set, else to the
-/// dialog itself, so the first Tab reaches its first control); Tab and Shift+Tab stay inside it, wrapping through the close button; Escape
+/// Follows the WAI-ARIA modal dialog pattern. Opening moves focus into the dialog (to <see cref="InitialFocus"/> when it is set, else to its first control that Tab reaches, else to the
+/// dialog itself); Tab and Shift+Tab stay inside it, wrapping from the last control to the first and back (this needs a host that answers layout and focus queries, as the native host and the browser bridge do); Escape
 /// and a click on the backdrop close it; closing returns focus to the control inside the trigger that had it last. The element is
 /// <c>role="dialog"</c> with <c>aria-modal="true"</c>, named by the <see cref="DialogTitle"/> and described by the <see cref="DialogDescription"/>
 /// that carry the same <see cref="Id"/>. The backdrop covers the page and takes its clicks, which keeps the page behind from being used;
@@ -58,13 +58,7 @@ public partial class Dialog
     [Param]
     public partial ElementRef? InitialFocus { get; set; }
 
-    private ElementRef Anchor { get; } = new();
-
-    private ElementRef StartSentinel { get; } = new();
-
-    private ElementRef EndSentinel { get; } = new();
-
-    private ElementRef CloseButton { get; } = new();
+    private ElementRef Content { get; } = new();
 
     /// <summary>Creates a closed dialog with a close button.</summary>
     public Dialog()
@@ -116,35 +110,40 @@ public partial class Dialog
             e.StopPropagation();
             SetOpen(false);
         }
+        else if (e.Key == "Tab")
+        {
+            TrapTab(e);
+        }
     }
 
-    // Tab stays inside because two focusable sentinels bracket the controls: reaching one means focus was about to leave. The anchor, which
-    // takes focus when the dialog opens, is not in the Tab order, so a Tab from it goes straight to the first control.
-    private void ReachedStart(FocusEvent e)
+    // Tab stays inside: at the last control it wraps to the first and Shift+Tab at the first wraps to the last, using the document's own tab
+    // order, so controls that are disabled, hidden or inert are skipped as they are for the person. Anywhere else the browser or window moves focus.
+    private void TrapTab(KeyboardEvent e)
     {
-        // Shift+Tab off the first control (or off the anchor): wrap to the last control, the close button when there is one.
-        if (e.RelatedTarget == EndSentinel.Node)
+        if (!Content.IsBound || !Context.HasQueries)
         {
             return;
         }
 
-        if (ShowCloseButton && CloseButton.IsBound)
+        IReadOnlyList<int> order = Content.GetTabbableNodes();
+        if (order.Count == 0)
         {
-            CloseButton.Focus();
+            e.PreventDefault();
+            return;
         }
-        else
-        {
-            EndSentinel.Focus();
-        }
-    }
 
-    private void ReachedEnd(FocusEvent e)
-    {
-        // Tab off the last control wraps to the anchor, so the next Tab reaches the first control. Arriving here from the start sentinel
-        // is the backward wrap above: stay, so the next Shift+Tab reaches the last control.
-        if (e.RelatedTarget != StartSentinel.Node)
+        int active = Context.GetActiveElement();
+        bool back = (e.Modifiers & EventModifiers.Shift) != 0;
+        bool inside = active != 0 && Content.Contains(active);
+        if (back && (!inside || active == order[0] || active == Content.Node))
         {
-            Anchor.Focus();
+            e.PreventDefault();
+            Context.Focus(order[^1]);
+        }
+        else if (!back && (!inside || active == order[^1]))
+        {
+            e.PreventDefault();
+            Context.Focus(order[0]);
         }
     }
 
@@ -154,9 +153,9 @@ public partial class Dialog
         {
             InitialFocus.Focus();
         }
-        else if (Anchor.IsBound)
+        else if (Content.IsBound && !(Context.HasQueries && Content.FocusFirstTabbable()))
         {
-            Anchor.Focus();
+            Content.Focus();
         }
     }
 

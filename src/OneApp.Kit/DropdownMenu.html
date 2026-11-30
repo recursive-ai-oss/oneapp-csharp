@@ -1,8 +1,8 @@
-<span class="menu">
+<span class="menu" ref="{Wrapper}">
   <span class="trigger" data-state='{Open ? "open" : "closed"}' on:click="TriggerClicked" on:keydown="TriggerKeys" on:focusin="TriggerFocused"><slot name="trigger" /></span>
   <template if="{Open}">
     <div class="catcher" on:click="Dismiss"></div>
-    <Anchored Side="{Side}" Align="{Align}" Offset="{SideOffset}">
+    <Anchored Side="{Side}" Align="{Align}" Offset="{SideOffset}" Anchor="{Wrapper}">
       <div class="content" ref="{Menu}" id="{Id}" data-slot="dropdown-menu-content" role="menu" aria-orientation="vertical" aria-label="{AriaLabel}" tabindex="-1" style:width="{Width}" on:keydown="Keys">
         <slot />
         <FocusScope OnEnter="{FocusIn}" OnExit="{FocusOut}" />

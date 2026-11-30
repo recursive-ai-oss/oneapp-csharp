@@ -90,7 +90,69 @@ public partial class SelectBox
     private bool Aligned => Position == SelectPosition.ItemAligned && Model.Metrics().Total <= 384;
 
     // Puts the chosen option's row over the trigger's text: the trigger is 32 px (or 28) high and a row 28.
-    private string LayerTop => Aligned ? AlignedTop : "calc(100% + 4px)";
+    private string LayerTop => PlacedTop ?? (Aligned ? AlignedTop : "calc(100% + 4px)");
+
+    private ElementRef Wrapper { get; } = new();
+
+    private ElementRef Layer { get; } = new();
+
+    /// <summary>Where the layer was moved to because the first choice would leave the window; null for the first choice.</summary>
+    [State]
+    private partial string? PlacedTop { get; set; }
+
+    private bool _wasOpen;
+
+    // Once the list is showing it is measured. The aligned list slides up or down until it is inside the window; a list that opens
+    // below the trigger flips above it when that has more room (the same rule as the other overlays).
+    private void PlaceLayer()
+    {
+        if (!Model.Open || !Context.HasQueries || !Layer.IsBound || !Wrapper.IsBound)
+        {
+            return;
+        }
+
+        if (Layer.GetBoundingClientRect() is not { } layer || Wrapper.GetBoundingClientRect() is not { } trigger)
+        {
+            return;
+        }
+
+        DomSize view = Context.GetViewportSize();
+        const double Margin = 8;
+        double top;
+        if (Aligned)
+        {
+            double shift = 0;
+            if (layer.Bottom > view.Height - Margin)
+            {
+                shift = -Math.Min(layer.Bottom - (view.Height - Margin), layer.Y - Margin);
+            }
+
+            if (layer.Y + shift < Margin)
+            {
+                shift = Margin - layer.Y;
+            }
+
+            if (Math.Abs(shift) < 0.5)
+            {
+                return;
+            }
+
+            top = double.Parse(AlignedTop.AsSpan(0, AlignedTop.Length - 2), System.Globalization.CultureInfo.InvariantCulture) + shift;
+        }
+        else
+        {
+            PlacedOverlay at = Placement.Resolve(
+                new OverlayRect(trigger.X, trigger.Y, trigger.Width, trigger.Height), layer.Width, layer.Height, new OverlayRect(0, 0, view.Width, view.Height), OverlaySide.Bottom, OverlayAlign.Start, 4, Margin);
+            if (at.Side == OverlaySide.Bottom)
+            {
+                return;
+            }
+
+            top = -(layer.Height + 4);
+        }
+
+        PlacedTop = top.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + "px";
+    }
 
     private string AlignedTop
     {
@@ -106,7 +168,21 @@ public partial class SelectBox
     protected override void OnMounted()
     {
         _subscribed = Model;
-        _changed = () => Revision++;
+        _changed = () =>
+        {
+            if (Model.Open && !_wasOpen)
+            {
+                Context.AfterCommit(PlaceLayer);
+            }
+            else if (!Model.Open)
+            {
+                PlacedTop = null;
+            }
+
+            Revision++;
+
+            _wasOpen = Model.Open;
+        };
         _subscribed.Changed += _changed;
         // The options register as they mount, after this component was built: show the chosen option's text now.
         Revision++;

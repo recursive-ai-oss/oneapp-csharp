@@ -1,4 +1,4 @@
-<span class="select">
+<span class="select" ref="{Wrapper}">
   <button class="trigger" type="button" id="{TriggerId}" role="combobox" aria-haspopup="listbox" aria-expanded='{Open ? "true" : "false"}' aria-controls="{Id}" aria-label="{AriaLabel}"
     aria-activedescendant="{ActiveId}" aria-invalid='{Invalid ? "true" : null}' disabled="{Disabled}" data-slot="select-trigger" style:width="{Width}"
     class:size-sm="{Size == ControlSize.Sm}" class:placeholder="{!HasValue}" on:click="TriggerClicked" on:keydown="Keys">
@@ -6,7 +6,7 @@
     <svg class="chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
   </button>
   <div class="catcher" hidden="{!Open}" on:click="Dismiss"></div>
-  <div class="layer" hidden="{!Open}" style:top="{LayerTop}">
+  <div class="layer" ref="{Layer}" hidden="{!Open}" style:top="{LayerTop}">
     <div class="content" id="{Id}" role="listbox" data-slot="select-content" tabindex="-1" aria-label="{AriaLabel}" on:mousedown="KeepFocus"><slot /></div>
   </div>
 </span>

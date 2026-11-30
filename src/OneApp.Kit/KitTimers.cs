@@ -1,10 +1,11 @@
 namespace OneApp.Kit;
 
 /// <summary>
-/// The clock the kit's timed behaviour uses: a tooltip's open delay and a toast's auto-dismiss. A component has no timer of its own, so the
-/// app host supplies one. Without a scheduler a tooltip opens at once and a toast stays until it is dismissed.
+/// A fallback clock for the kit's timed behaviour (a tooltip's open delay, a toast's auto-dismiss) in a host that gives its
+/// <see cref="OneUI.Components.UiContext"/> no <see cref="OneUI.Components.UiContext.Scheduler"/>. The OneApp native host and the browser bridge
+/// set one, so apps there never need this; a tooltip then opens at once and a toast stays only when neither exists.
 /// </summary>
-/// <remarks>Set <see cref="Scheduler"/> once at start-up on the UI thread. The scheduler's callbacks must run on the UI thread.</remarks>
+/// <remarks>Set <see cref="Scheduler"/> once at start-up on the UI thread. The scheduler's callbacks must run on the UI thread. The context's scheduler wins when both exist.</remarks>
 public static class KitTimers
 {
     /// <summary>

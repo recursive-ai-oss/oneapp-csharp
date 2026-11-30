@@ -55,6 +55,8 @@ public partial class DropdownMenu
 
     private ElementRef Menu { get; } = new();
 
+    private ElementRef Wrapper { get; } = new();
+
     private bool Open => Model.Open;
 
     /// <summary>Creates a menu with a placeholder model; the parent's <c>Model</c> argument replaces it before the first build.</summary>

@@ -48,8 +48,10 @@ public class PopoverTests
     public void TabMovesThroughTheContentWithoutClosing()
     {
         var page = Open();
-        page.Dom.Press("Tab");
+        // Opening focused the first control Tab reaches; Tab goes on to the next one and the panel stays open.
         Assert.Equal("pw", page.Dom.ActiveElement!.GetAttribute("id"));
+        page.Dom.Press("Tab");
+        Assert.Equal("pm", page.Dom.ActiveElement!.GetAttribute("id"));
         Assert.NotNull(page.Dom.Query("[data-slot=popover-content]"));
     }
 

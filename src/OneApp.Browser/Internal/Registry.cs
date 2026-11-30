@@ -17,7 +17,7 @@ internal sealed class Definition<T>(Func<ElementHost, T> create, ElementOptions<
     public override Instance Create(int host)
     {
         var sink = new BrowserSink(host);
-        var context = new UiContext(sink) { Diagnostics = static message => Console.Error.WriteLine("OneApp.Browser: " + message) };
+        var context = new UiContext(sink) { Scheduler = BrowserScheduler.Instance, Diagnostics = static message => Console.Error.WriteLine("OneApp.Browser: " + message) };
         T component = create(new ElementHost(host));
         var setters = options.Params;
         return new Instance(context, component, (name, value) =>

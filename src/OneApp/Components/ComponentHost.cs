@@ -24,7 +24,7 @@ namespace OneApp.Components;
 /// Everything here runs on the UI thread.
 /// </para>
 /// </remarks>
-internal sealed class ComponentHost : IChangeSink
+internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries
 {
     private readonly MutableDocument _document;
     private readonly MutableNode _body;
@@ -45,7 +45,8 @@ internal sealed class ComponentHost : IChangeSink
 
     /// <summary>Creates a host with an empty document and mounts <paramref name="root"/> into its body.</summary>
     /// <param name="root">The top-level component.</param>
-    public ComponentHost(Component root)
+    /// <param name="scheduler">The clock the components' timers use; null when the host has none.</param>
+    public ComponentHost(Component root, IUiScheduler? scheduler = null)
     {
         ArgumentNullException.ThrowIfNull(root);
         Root = root;
@@ -55,7 +56,7 @@ internal sealed class ComponentHost : IChangeSink
         _body = _document.DocumentElement.LastChild;
         _nodes[ChangeSetProtocol.RootNode] = _body;
         _ids[_body.Key] = ChangeSetProtocol.RootNode;
-        Context = new UiContext(this);
+        Context = new UiContext(this) { Scheduler = scheduler };
         Context.Mount(root);
     }
 

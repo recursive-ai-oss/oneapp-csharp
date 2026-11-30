@@ -8,8 +8,8 @@ namespace OneApp.Kit;
 /// </summary>
 /// <remarks>
 /// The hint is <c>role="tooltip"</c>. Give the element inside <c>AriaDescribedBy</c> set to <see cref="Id"/> so assistive technology reads it; the kit
-/// cannot set that on an element it does not own. A positive <see cref="DelayMs"/> needs a scheduler (see <see cref="KitTimers"/>); without
-/// one the hint appears at once. All members are for the UI thread.
+/// cannot set that on an element it does not own. A positive <see cref="DelayMs"/> runs on the host's scheduler (<see cref="UiContext.Scheduler"/>, set by the app host and the browser
+/// bridge, or <see cref="KitTimers"/> as a fallback); without either the hint appears at once. All members are for the UI thread.
 /// </remarks>
 public partial class Tooltip
 {
@@ -45,6 +45,15 @@ public partial class Tooltip
     [State]
     private partial bool Dismissed { get; set; }
 
+    [State]
+    private partial OverlaySide? PlacedSide { get; set; }
+
+    private ElementRef Wrapper { get; } = new();
+
+    private OverlaySide ArrowSide => PlacedSide ?? Side;
+
+    private void Placed(OverlaySide side) => PlacedSide = side;
+
     private bool Hovered { get; set; }
 
     private bool Focused { get; set; }
@@ -66,11 +75,13 @@ public partial class Tooltip
         _timer = null;
         if (DelayMs > 0)
         {
-            _timer = KitTimers.After(TimeSpan.FromMilliseconds(DelayMs), () =>
+            void Show()
             {
                 _timer = null;
                 Refresh();
-            });
+            }
+
+            _timer = Context.HasScheduler ? SetTimeout(TimeSpan.FromMilliseconds(DelayMs), Show) : KitTimers.After(TimeSpan.FromMilliseconds(DelayMs), Show);
             if (_timer is not null)
             {
                 return;

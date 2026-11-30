@@ -10,15 +10,21 @@ namespace OneApp.Kit;
 public sealed record ToastMessage(int Id, string Title, string? Description, ToastVariant Variant, string? ActionLabel, Action? OnAction);
 
 /// <summary>The messages a <see cref="Toaster"/> shows. The app can keep its own model or use <see cref="Default"/>, which <see cref="Toast"/> writes to.</summary>
-/// <remarks>Not thread-safe; use it on the UI thread. Messages disappear after their duration only when <see cref="KitTimers.Scheduler"/> is set.</remarks>
+/// <remarks>Not thread-safe; use it on the UI thread. Messages disappear after their duration when a <see cref="Toaster"/> showing the model is mounted in a host with a scheduler (the native host and the browser bridge have one), or <see cref="KitTimers.Scheduler"/> is set.</remarks>
 public sealed class ToastModel
 {
     private readonly List<ToastMessage> _items = [];
     private readonly Dictionary<int, IDisposable> _timers = [];
     private int _next;
+    private OneUI.Components.IUiScheduler? _scheduler;
 
     /// <summary>How long a message stays by default: four seconds.</summary>
     public static readonly TimeSpan DefaultDuration = TimeSpan.FromSeconds(4);
+
+    /// <summary>Set by a mounted <see cref="Toaster"/>, so durations run on its host's clock.</summary>
+    internal void UseScheduler(OneUI.Components.IUiScheduler? scheduler) => _scheduler = scheduler;
+
+    private IDisposable? After(TimeSpan delay, Action action) => _scheduler?.Schedule(delay, action) ?? KitTimers.After(delay, action);
 
     /// <summary>The model <see cref="Toast.Show"/> uses and a <see cref="Toaster"/> without a <c>Model</c> shows.</summary>
     public static ToastModel Default { get; } = new();
@@ -47,7 +53,7 @@ public sealed class ToastModel
         int id = ++_next;
         _items.Add(new ToastMessage(id, title, description, variant, actionLabel, onAction));
         TimeSpan stay = duration ?? DefaultDuration;
-        if (stay > TimeSpan.Zero && stay != Timeout.InfiniteTimeSpan && KitTimers.After(stay, () => Dismiss(id)) is { } timer)
+        if (stay > TimeSpan.Zero && stay != Timeout.InfiniteTimeSpan && After(stay, () => Dismiss(id)) is { } timer)
         {
             _timers[id] = timer;
         }

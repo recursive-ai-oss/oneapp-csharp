@@ -283,6 +283,95 @@ function apply(hostId, view) {
   if (onCommit !== null) onCommit({ host: hostId, sequence, ops: opCount, bytes: r.b.length, ms: performance.now() - started });
 }
 
+// ---- Queries: .NET asks the real DOM about layout and focus (UiContext.GetBoundingClientRect and friends). Every function answers with
+// plain numbers; an unknown node, or one with no layout box, gets an empty array / 0 / false. Pending commits were applied before the call.
+
+function elementOf(hostId, id) {
+  const n = hosts.get(hostId)?.nodes.get(id);
+  return n !== undefined && n.nodeType === 1 ? n : null;
+}
+
+/** Whether an element takes part in layout: attached and not display:none (getClientRects is empty otherwise). */
+function hasBox(el) {
+  return el !== null && el.isConnected && el.getClientRects().length > 0;
+}
+
+function queryRect(hostId, id) {
+  const el = elementOf(hostId, id);
+  if (!hasBox(el)) return [];
+  const r = el.getBoundingClientRect();
+  return [r.x, r.y, r.width, r.height];
+}
+
+function queryViewport() {
+  const e = document.documentElement;
+  return [e.clientWidth, e.clientHeight];
+}
+
+function queryScroll(hostId, id) {
+  const el = elementOf(hostId, id);
+  if (!hasBox(el)) return [];
+  return [el.scrollLeft, el.scrollTop, el.scrollWidth, el.scrollHeight, el.clientWidth, el.clientHeight];
+}
+
+/** True when the element or an ancestor, also across shadow roots, has the inert attribute. */
+function isInert(el) {
+  for (let n = el; n; n = n.parentNode ?? n.host ?? null) {
+    if (n.nodeType === 1 && n.hasAttribute('inert')) return true;
+  }
+  return false;
+}
+
+/** Whether Tab can reach the element: HTML sequential focus navigation without tabindex < 0, disabled, hidden or inert elements. */
+function tabbable(el) {
+  if (el.tabIndex < 0) return false;
+  if (el.matches(':disabled') || (el.localName === 'input' && el.type === 'hidden')) return false;
+  if (isInert(el)) return false;
+  return typeof el.checkVisibility === 'function' ? el.checkVisibility({ visibilityProperty: true }) : hasBox(el);
+}
+
+function queryTabbable(hostId, id) {
+  const host = hosts.get(hostId);
+  const root = elementOf(hostId, id);
+  if (host === undefined || root === null) return [];
+  const found = [];
+  for (const el of root.querySelectorAll('*')) {
+    const nid = host.ids.get(el);
+    if (nid !== undefined && tabbable(el)) found.push([nid, el.tabIndex, found.length]);
+  }
+  // Positive tabindex values first in ascending order, then the rest in tree order.
+  found.sort((a, b) => (a[1] > 0 ? a[1] : Infinity) - (b[1] > 0 ? b[1] : Infinity) || a[2] - b[2]);
+  return found.map((f) => f[0]);
+}
+
+function queryActive(hostId) {
+  const host = hosts.get(hostId);
+  if (host === undefined) return 0;
+  const active = host.shadow ? host.root.activeElement : (host.element.contains(document.activeElement) ? document.activeElement : null);
+  return active ? host.idOf(active) : 0;
+}
+
+function queryContains(hostId, ancestor, id) {
+  const host = hosts.get(hostId);
+  const a = host?.nodes.get(ancestor), n = host?.nodes.get(id);
+  return a !== undefined && n !== undefined && a.contains(n);
+}
+
+function queryInert(hostId, id) {
+  const el = elementOf(hostId, id);
+  return el !== null && isInert(el);
+}
+
+// ---- Timers for UiContext.Scheduler: setTimeout calls back into .NET, which runs the component's callback as one batch.
+const timers = new Map();
+function startTimer(timer, ms) {
+  timers.set(timer, setTimeout(() => { timers.delete(timer); dotnet.Fire(timer); }, ms));
+}
+function stopTimer(timer) {
+  clearTimeout(timers.get(timer));
+  timers.delete(timer);
+}
+
 function emit(hostId, type, detail) {
   hosts.get(hostId)?.element.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, composed: true }));
 }
@@ -425,7 +514,9 @@ export async function boot(options = {}) {
   const url = options.runtime ?? new URL('./_framework/dotnet.js', import.meta.url).href;
   const { dotnet: loader } = await import(url);
   const runtime = await loader.create();
-  runtime.setModuleImports('oneui-bridge', { define, apply, emit, emitJson, hostFetch });
+  runtime.setModuleImports('oneui-bridge', {
+    define, apply, emit, emitJson, hostFetch, queryRect, queryViewport, queryScroll, queryTabbable, queryActive, queryContains, queryInert, startTimer, stopTimer,
+  });
   const exports = await runtime.getAssemblyExports('OneApp.Browser.dll');
   dotnet = exports.OneApp.Browser.Internal.Exports;
   await runtime.runMain();

@@ -18,6 +18,46 @@ internal static partial class Interop
     [JSImport("apply", Module)]
     internal static partial void Apply(int host, [JSMarshalAs<JSType.MemoryView>] Span<byte> packed);
 
+    /// <summary>The border box (x, y, width, height) of an element, as <c>getBoundingClientRect</c> gives it; an empty array when it has no box.</summary>
+    [JSImport("queryRect", Module)]
+    [return: JSMarshalAs<JSType.Array<JSType.Number>>]
+    internal static partial double[] QueryRect(int host, int node);
+
+    /// <summary>The viewport's width and height.</summary>
+    [JSImport("queryViewport", Module)]
+    [return: JSMarshalAs<JSType.Array<JSType.Number>>]
+    internal static partial double[] QueryViewport(int host);
+
+    /// <summary>The scroll left and top, scroll width and height and client width and height of an element; empty when it has no box.</summary>
+    [JSImport("queryScroll", Module)]
+    [return: JSMarshalAs<JSType.Array<JSType.Number>>]
+    internal static partial double[] QueryScroll(int host, int node);
+
+    /// <summary>The ids of the elements inside a node that Tab reaches, in order.</summary>
+    [JSImport("queryTabbable", Module)]
+    [return: JSMarshalAs<JSType.Array<JSType.Number>>]
+    internal static partial double[] QueryTabbable(int host, int node);
+
+    /// <summary>The id of the element that has focus in the element's tree, or 0.</summary>
+    [JSImport("queryActive", Module)]
+    internal static partial int QueryActive(int host);
+
+    /// <summary>Whether a node is another node or inside it.</summary>
+    [JSImport("queryContains", Module)]
+    internal static partial bool QueryContains(int host, int ancestor, int node);
+
+    /// <summary>Whether an element or an ancestor has the <c>inert</c> attribute.</summary>
+    [JSImport("queryInert", Module)]
+    internal static partial bool QueryInert(int host, int node);
+
+    /// <summary>Calls <c>setTimeout</c>; the bridge calls <see cref="Exports.Fire"/> with <paramref name="timer"/> when it expires.</summary>
+    [JSImport("startTimer", Module)]
+    internal static partial void StartTimer(int timer, int milliseconds);
+
+    /// <summary>Calls <c>clearTimeout</c> for a timer that was started and has not fired.</summary>
+    [JSImport("stopTimer", Module)]
+    internal static partial void StopTimer(int timer);
+
     /// <summary>Dispatches a <c>CustomEvent</c> on an element.</summary>
     [JSImport("emit", Module)]
     internal static partial void Emit(int host, string type, string? detail);
@@ -62,6 +102,10 @@ internal static partial class Exports
             i.Context.Unmount(i.Component);
         }
     }
+
+    /// <summary>Runs a timer the bridge started with <c>setTimeout</c>.</summary>
+    [JSExport]
+    internal static void Fire(int timer) => BrowserScheduler.Fire(timer);
 
     /// <summary>Forgets an element for good. It must be unmounted first.</summary>
     [JSExport]

@@ -30,7 +30,6 @@
   outline: none;
 }
 
-.sentinel { position: absolute; width: 0; height: 0; overflow: hidden; outline: none; }
 
 .close {
   box-sizing: border-box;

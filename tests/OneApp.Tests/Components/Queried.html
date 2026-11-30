@@ -1,0 +1,13 @@
+<div id="wrap" ref="{Wrap}" style="position:relative;padding:20px">
+  <button id="a" ref="{A}" style="width:80px;height:30px">A</button>
+  <div id="box" ref="{Box}" style="width:100px;height:50px;margin-left:30px">box</div>
+  <div id="scroller" ref="{Scroller}" style="width:100px;height:40px;overflow:auto"><div style="height:200px">tall</div></div>
+  <button id="skip" ref="{Skip}" tabindex="-1">skip</button>
+  <button id="off" ref="{Off}" disabled>off</button>
+  <div id="gone" ref="{Gone}" style="display:none"><button id="hid" ref="{Hid}">hidden</button></div>
+  <div id="quiet" ref="{Quiet}" inert><button id="ib" ref="{Ib}">inert</button></div>
+  <input id="field" ref="{Field}" tabindex="3" />
+  <input id="early" ref="{Early}" tabindex="1" />
+  <template if="{Late}"><div id="late" ref="{LateBox}" style="width:60px;height:20px">late</div></template>
+</div>
+<p id="status">{Status}</p>

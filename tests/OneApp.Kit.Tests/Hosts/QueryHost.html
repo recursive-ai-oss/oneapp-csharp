@@ -1,0 +1,12 @@
+<div class="host">
+  <Popover Side="{Side}" Align="{Align}" Width="200px"><template slot="trigger"><Button Id="pop-trigger">Open</Button></template><Input Id="pop-input" /></Popover>
+  <Dialog Id="dlg" ShowCloseButton="{false}">
+    <template slot="trigger"><Button Id="dlg-trigger">Dialog</Button></template>
+    <Input Id="d-off" Disabled="{true}" />
+    <Input Id="d-first" />
+    <div inert><Button Id="d-inert">Inert</Button></div>
+    <Button Id="d-last">Last</Button>
+  </Dialog>
+  <Tooltip Text="Tip" Id="tip" DelayMs="500"><Button Id="tip-anchor">Hover</Button></Tooltip>
+  <Toaster Model="{Messages}" />
+</div>

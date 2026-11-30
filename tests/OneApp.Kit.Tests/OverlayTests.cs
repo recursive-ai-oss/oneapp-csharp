@@ -53,7 +53,7 @@ public class DialogTests
     {
         var page = Open();
         DomNode dialog = page.Q("[data-slot=dialog-content]");
-        var seen = new List<string>();
+        var seen = new List<string> { page.Dom.ActiveElement!.GetAttribute("id")! };
         for (int i = 0; i < 12; i++)
         {
             page.Dom.Press("Tab");
@@ -63,7 +63,7 @@ public class DialogTests
             seen.Add(a.GetAttribute("id") ?? a.GetAttribute("data-slot") ?? a.Tag!);
         }
 
-        // The controls in order (name, username, Cancel, Save, close), then back to the first after the wrap.
+        // Opening focused the first control; Tab visits the rest in order (username, Cancel, Save, close), then wraps back to the first.
         Assert.Equal("dlg-name", seen[0]);
         Assert.Equal("dlg-user", seen[1]);
         Assert.Contains("dialog-close", seen);
@@ -144,7 +144,7 @@ public class DialogTests
     {
         var page = Open("alert-dialog");
         DomNode d = page.Q("[data-slot=dialog-content]");
-        var seen = new List<string>();
+        var seen = new List<string> { page.Dom.ActiveElement!.TextContent };
         for (int i = 0; i < 6; i++)
         {
             page.Dom.Press("Tab");

@@ -8,7 +8,7 @@ namespace OneApp.Kit;
 /// </summary>
 /// <remarks>
 /// The region is <c>role="region"</c> with <c>aria-live="polite"</c>, so a screen reader announces a new message without interrupting. Each message has a close
-/// button and, when asked, an action button. Messages leave after their duration when <see cref="KitTimers.Scheduler"/> is set. All members are for the UI thread.
+/// button and, when asked, an action button. Messages leave after their duration on the host's scheduler (<see cref="UiContext.Scheduler"/>) or <see cref="KitTimers"/>. All members are for the UI thread.
 /// </remarks>
 public partial class Toaster
 {
@@ -36,6 +36,7 @@ public partial class Toaster
     protected override void OnMounted()
     {
         _subscribed = Model ?? ToastModel.Default;
+        _subscribed.UseScheduler(Context.Scheduler);
         _changed = () => Revision++;
         _subscribed.Changed += _changed;
         Revision++;

@@ -54,6 +54,8 @@ public partial class Popover
 
     private ElementRef Panel { get; } = new();
 
+    private ElementRef Wrapper { get; } = new();
+
     /// <summary>Creates a closed popover below its trigger.</summary>
     public Popover()
     {
@@ -97,7 +99,7 @@ public partial class Popover
         {
             InitialFocus.Focus();
         }
-        else if (Panel.IsBound)
+        else if (Panel.IsBound && !(Context.HasQueries && Panel.FocusFirstTabbable()))
         {
             Panel.Focus();
         }
