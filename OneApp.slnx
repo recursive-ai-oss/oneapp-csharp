@@ -4,6 +4,7 @@
     <Project Path="src/OneApp.Cli/OneApp.Cli.csproj" />
     <Project Path="src/OneApp.Browser/OneApp.Browser.csproj" />
     <Project Path="src/OneApp.Kit/OneApp.Kit.csproj" />
+    <Project Path="src/OneApp.Templates/OneApp.Templates.csproj" />
   </Folder>
   <Folder Name="/samples/">
     <Project Path="samples/Hello/Hello.csproj" />

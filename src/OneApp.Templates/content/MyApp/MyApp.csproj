@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <PublishAot>true</PublishAot>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- What `oneapp install` and `oneapp package` use for the launcher entry. -->
+    <OneAppId>dev.example.myapp</OneAppId>
+    <OneAppName>MyApp</OneAppName>
+    <OneAppVersion>1.0.0</OneAppVersion>
+    <OneAppIcon>icon.png</OneAppIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="RecursiveAI.OneApp" Version="0.0.0-oneapp" />
+    <PackageReference Include="RecursiveAI.OneApp.Kit" Version="0.0.0-oneapp" />
+    <!-- The markup compiler comes with the OneUI package. The two packages above bring it in, but its build targets (every .html and its
+         .css neighbour is a component template) apply only to a direct reference. -->
+    <PackageReference Include="RecursiveAI.OneUI" Version="0.0.0-oneapp" />
+  </ItemGroup>
+
+</Project>

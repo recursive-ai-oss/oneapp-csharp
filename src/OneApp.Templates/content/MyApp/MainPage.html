@@ -1,0 +1,19 @@
+<Theme>
+  <main class="page">
+    <Card>
+      <CardHeader>
+        <CardTitle>Hello, {Name}</CardTitle>
+        <CardDescription>Edit MainPage.html and MainPage.cs to change this window.</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <div class="field">
+          <Label For="name">Your name</Label>
+          <Input Id="name" Value="{Name}" OnValueChange="{v => Name = v}" Placeholder="World" />
+        </div>
+      </CardContent>
+      <CardFooter>
+        <Button Id="count" OnClick="{() => Clicks++}">Clicked {Clicks} times</Button>
+      </CardFooter>
+    </Card>
+  </main>
+</Theme>

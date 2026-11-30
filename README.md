@@ -1,6 +1,6 @@
 # OneApp
 
-A framework for desktop apps in .NET whose UI is HTML and CSS, drawn natively with no web view. It is four packages built from this repository:
+A framework for desktop apps in .NET whose UI is HTML and CSS, drawn natively with no web view. It is five packages built from this repository:
 
 | Package | What it is |
 |---|---|
@@ -8,6 +8,17 @@ A framework for desktop apps in .NET whose UI is HTML and CSS, drawn natively wi
 | `RecursiveAI.OneApp.Kit` | A component kit with a shadcn/ui-style look, as OneUI markup components |
 | `RecursiveAI.OneApp.Browser` | Runs the same components in the browser as custom elements on `browser-wasm` |
 | `RecursiveAI.OneApp.Cli` | The `oneapp` tool: run, drive, install and package apps |
+| `RecursiveAI.OneApp.Templates` | The `dotnet new oneapp` template |
+
+## Start an app
+
+```
+dotnet new install RecursiveAI.OneApp.Templates
+dotnet new oneapp -n MyApp
+cd MyApp && dotnet tool restore && dotnet run
+```
+
+The new app has one kit-based markup component, the app host, an app id and icon, and the `oneapp` tool. [docs/templates.md](docs/templates.md)
 
 ## A minimal app
 
@@ -67,6 +78,8 @@ Native apps are NativeAOT- and trim-compatible. `AppHost` with HTML pages is nat
 - **Components in a native window.** [docs/components.md](docs/components.md)
 - **Kit.** Tokens, components and parameters; the look follows shadcn/ui's published design and is not affiliated with it. [docs/kit.md](docs/kit.md)
 - **Browser.** [docs/browser.md](docs/browser.md)
+- **Template.** . [docs/templates.md](docs/templates.md)
+- **Template.** `dotnet new oneapp`. [docs/templates.md](docs/templates.md)
 - **Packaging.** `.deb`, AppImage, `.app` and `.dmg`. [docs/packaging.md](docs/packaging.md)
 
 ## Building from source

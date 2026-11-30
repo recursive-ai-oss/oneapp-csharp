@@ -1,0 +1,38 @@
+{
+  "$schema": "http://json.schemastore.org/template",
+  "author": "Recursive AI, LLC",
+  "classifications": [ "Desktop", "OneApp" ],
+  "identity": "RecursiveAI.OneApp.Templates.App",
+  "name": "OneApp desktop app",
+  "shortName": "oneapp",
+  "description": "A desktop app made of markup components: one kit-based component, the app host, an app id and icon, and the oneapp tool.",
+  "tags": { "language": "C#", "type": "project" },
+  "sourceName": "MyApp",
+  "preferNameDirectory": true,
+  "defaultName": "MyApp",
+  "primaryOutputs": [ { "path": "MyApp.csproj" } ],
+  "symbols": {
+    "appId": {
+      "type": "parameter",
+      "datatype": "text",
+      "description": "The reverse-DNS application id (desktop entry, bundle identifier).",
+      "defaultValue": "dev.example.myapp",
+      "replaces": "dev.example.myapp"
+    },
+    "oneappVersion": {
+      "type": "parameter",
+      "datatype": "text",
+      "description": "The RecursiveAI.OneApp package version to reference.",
+      "defaultValue": "0.1.0",
+      "replaces": "0.0.0-oneapp"
+    }
+  },
+  "postActions": [
+    {
+      "description": "Restore the oneapp tool and the packages.",
+      "actionId": "210D431B-A78B-4D2F-B762-4ED3E3EA9025",
+      "continueOnError": true,
+      "manualInstructions": [ { "text": "Run 'dotnet tool restore && dotnet restore'" } ]
+    }
+  ]
+}

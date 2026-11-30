@@ -4,6 +4,9 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+### Added
+- `RecursiveAI.OneApp.Templates`: `dotnet new oneapp` makes an app with a kit-based markup component, the app host, an app id and icon, and the `oneapp` tool as a local tool.
+
 ### Changed (API)
 - `HostFetchException` is sealed.
 - The generated shader bindings (`OneApp.Shaders.*`, about forty types) are internal; they were public by default.
