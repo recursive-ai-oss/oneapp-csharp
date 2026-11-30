@@ -47,8 +47,10 @@ internal static class VulkanDrivers
         }
 
         var list = string.Join(':', files);
+        var egl = EglVendorFile(files);
         NativeEnvironment.Set("VK_DRIVER_FILES", list);
         NativeEnvironment.Set("VK_ICD_FILENAMES", list);
+        NativeEnvironment.Set("__EGL_VENDOR_LIBRARY_FILENAMES", egl);
         try
         {
             return create();
@@ -57,7 +59,46 @@ internal static class VulkanDrivers
         {
             NativeEnvironment.Set("VK_DRIVER_FILES", null);
             NativeEnvironment.Set("VK_ICD_FILENAMES", null);
+            NativeEnvironment.Set("__EGL_VENDOR_LIBRARY_FILENAMES", null);
         }
+    }
+
+    /// <summary>
+    /// The NVIDIA driver, when no X display answers, opens the EGL dispatch library while it starts, and that library loads every installed EGL
+    /// vendor, Mesa's among them, with the compiler runtime behind it (about 42 MB resident). When the chosen driver is NVIDIA's, this returns the
+    /// path of NVIDIA's own EGL vendor file so only that one is loaded. Null (change nothing) for other drivers, when the user already chose
+    /// EGL vendors, or when no such file is installed.
+    /// </summary>
+    /// <param name="chosen">The driver manifests chosen for the Vulkan loader.</param>
+    internal static string? EglVendorFile(IEnumerable<string> chosen) =>
+        EglVendorFile(chosen, ["/etc/glvnd/egl_vendor.d", "/usr/share/glvnd/egl_vendor.d", "/usr/local/share/glvnd/egl_vendor.d"]);
+
+    internal static string? EglVendorFile(IEnumerable<string> chosen, IEnumerable<string> folders)
+    {
+        if (!chosen.Any(f => System.IO.Path.GetFileName(f).Contains("nvidia", StringComparison.OrdinalIgnoreCase))
+            || !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("__EGL_VENDOR_LIBRARY_FILENAMES"))
+            || !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("__EGL_VENDOR_LIBRARY_DIRS")))
+        {
+            return null;
+        }
+
+        foreach (var dir in folders)
+        {
+            if (!Directory.Exists(dir))
+            {
+                continue;
+            }
+
+            foreach (var file in Directory.EnumerateFiles(dir, "*.json").Order(StringComparer.Ordinal))
+            {
+                if (System.IO.Path.GetFileName(file).Contains("nvidia", StringComparison.OrdinalIgnoreCase))
+                {
+                    return file;
+                }
+            }
+        }
+
+        return null;
     }
 
     /// <summary>

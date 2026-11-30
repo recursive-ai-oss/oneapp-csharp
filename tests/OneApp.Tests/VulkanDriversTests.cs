@@ -84,4 +84,30 @@ public sealed class VulkanDriversTests
             }
         }
     }
+
+    [Fact]
+    public void OnlyNvidiasEglVendorIsGivenWhenNvidiaIsChosen()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "egl-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        const string Names = "__EGL_VENDOR_LIBRARY_FILENAMES";
+        var before = Environment.GetEnvironmentVariable(Names);
+        try
+        {
+            Environment.SetEnvironmentVariable(Names, null);
+            File.WriteAllText(Path.Combine(dir, "50_mesa.json"), "{}");
+            File.WriteAllText(Path.Combine(dir, "10_nvidia.json"), "{}");
+            var nvidia = new[] { "/usr/share/vulkan/icd.d/nvidia_icd.json" };
+            Assert.Equal(Path.Combine(dir, "10_nvidia.json"), EglVendorFile(nvidia, [dir]));
+            Assert.Null(EglVendorFile(["/usr/share/vulkan/icd.d/radeon_icd.json"], [dir]));
+            Assert.Null(EglVendorFile(nvidia, [Path.Combine(dir, "missing")]));
+            Environment.SetEnvironmentVariable(Names, "/x.json");
+            Assert.Null(EglVendorFile(nvidia, [dir]));
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(Names, before);
+            Directory.Delete(dir, true);
+        }
+    }
 }
