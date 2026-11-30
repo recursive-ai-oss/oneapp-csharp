@@ -29,8 +29,8 @@
     <Compile Include="../Todo.Browser/TodoApp.cs;../Todo.Browser/TodoRow.cs;../Todo.Browser/RovingTabs.cs" LinkBase="Shared" />
     <AdditionalFiles Include="../Todo.Browser/TodoApp.html;../Todo.Browser/TodoApp.css;../Todo.Browser/TodoRow.html;../Todo.Browser/TodoRow.css;../Todo.Browser/RovingTabs.html;../Todo.Browser/RovingTabs.css" LinkBase="Shared" />
     <!-- The kit gallery page is the kit sample's component. -->
-    <Compile Include="../KitGallery/KitGallery.cs;../KitGallery/OverlayGallery.cs" LinkBase="Shared" />
-    <AdditionalFiles Include="../KitGallery/KitGallery.html;../KitGallery/KitGallery.css;../KitGallery/OverlayGallery.html;../KitGallery/OverlayGallery.css" LinkBase="Shared" />
+    <Compile Include="../KitGallery/KitGallery.cs;../KitGallery/OverlayGallery.cs;../KitGallery/DataGallery.cs" LinkBase="Shared" />
+    <AdditionalFiles Include="../KitGallery/KitGallery.html;../KitGallery/KitGallery.css;../KitGallery/OverlayGallery.html;../KitGallery/OverlayGallery.css;../KitGallery/DataGallery.html;../KitGallery/DataGallery.css" LinkBase="Shared" />
   </ItemGroup>
 
 </Project>
