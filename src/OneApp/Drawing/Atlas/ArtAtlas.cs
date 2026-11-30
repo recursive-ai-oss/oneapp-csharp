@@ -216,7 +216,7 @@ internal sealed class ArtLimits
 /// changes; a raster image is decoded at its own size. Pages are <see cref="AtlasFormat.Rgba8Premultiplied"/>.
 /// </summary>
 /// <example>
-/// Register art in <c>GameDefinition.DefineArt</c>, then show it by id:
+/// Register art once at startup, then show it by id:
 /// <code>
 /// public override void DefineArt(ArtAtlas art) =&gt;
 ///     art.AddSvg("icons/save", File.ReadAllBytes("art/save.svg"));

@@ -6,8 +6,8 @@ namespace OneApp.Rendering;
 internal sealed record PageImageEntry(string ArtId, bool IsSvg, int Width, int Height);
 
 /// <summary>
-/// The images a page can show. Pages name images by address (<c>&lt;img src="coin.png"&gt;</c>, <c>background-image: url(coin.png)</c>); the game registers
-/// the bytes under that address and the images live in the game's <see cref="ArtAtlas"/> next to the UI's art. OneRender never sees pixels, only the
+/// The images a page can show. Pages name images by address (<c>&lt;img src="coin.png"&gt;</c>, <c>background-image: url(coin.png)</c>); the app registers
+/// the bytes under that address and the images live in the app's <see cref="ArtAtlas"/> next to the UI's art. OneRender never sees pixels, only the
 /// handle and size this class hands back.
 /// </summary>
 internal sealed class PageImages : IImageSource
@@ -21,7 +21,7 @@ internal sealed class PageImages : IImageSource
     private readonly List<string> _addresses = [];
     private readonly HashSet<string> _failed = new(StringComparer.Ordinal);
 
-    /// <summary>Creates an empty set over the game's art atlas.</summary>
+    /// <summary>Creates an empty set over the app's art atlas.</summary>
     /// <param name="art">The atlas the images are registered in.</param>
     public PageImages(ArtAtlas art)
     {

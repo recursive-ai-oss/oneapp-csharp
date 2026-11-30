@@ -11,6 +11,8 @@ All notable changes to this project are documented in this file. The format foll
 - A pointer move during a press carries the held button, so dragging a scrollbar thumb works (it ended on the first move before).
 
 ### Changed
+- Windows: the notifications section of `docs/shell.md` says why a packaged app's toast can be invisible although `NotifyAsync` completed (notifications switched off for the app in Windows settings, which an uninstall does not reset).
+- The documentation comments of the drawing code describe an app, not a game.
 - OneHtml and OneHtml.Accessibility 1.7.0-preview.3 and OneRender 1.5.0-preview.5 (fix an AccessViolation and memory corruption on Apple silicon and arm64 Linux).
 - OneRender 1.5.0-preview.4: `ComponentHost` no longer holds a handler's changes until the page finishes dispatching an event; the page now keeps its event paths and default actions right across a commit made in a listener.
 - Scrollbars. Scroll containers that overflow, and the document, get classic scrollbars with their space (15 px), as Chrome lays out a page with classic scrollbars; `AppOptions.Scrollbars` and `AppWindowOptions.Scrollbars` (`ScrollbarMode`) choose `Hidden` instead. Pages that scroll lay out 15 px narrower than before. See docs/components.md.

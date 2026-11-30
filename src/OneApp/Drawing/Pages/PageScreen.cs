@@ -47,12 +47,12 @@ internal sealed class PageOptions
 /// <example>
 /// Show an HTML page from a screen builder, with a handler that sends a command:
 /// <code>
-/// var fonts = new PageFonts(game.Fonts);
+/// var fonts = new PageFonts(app.Fonts);
 /// fonts.Add(File.ReadAllBytes("fonts/Body.ttf"), "Body");
-/// game.Pages.Show("menu", PageScreen.FromHtml("&lt;button id=\"start\"&gt;Start&lt;/button&gt;", new PageOptions(fonts)
+/// app.Pages.Show("menu", PageScreen.FromHtml("&lt;button id=\"start\"&gt;Start&lt;/button&gt;", new PageOptions(fonts)
 /// {
 ///     Setup = s =&gt; s.Interactive!.Events.AddEventListener(
-///         EventTarget.Of(s.Interactive.FindElement("start")), "click", _ =&gt; Meter.Of(game.World).Send.Add(1)),
+///         EventTarget.Of(s.Interactive.FindElement("start")), "click", _ =&gt; Meter.Of(app.World).Send.Add(1)),
 /// }));
 /// </code>
 /// </example>

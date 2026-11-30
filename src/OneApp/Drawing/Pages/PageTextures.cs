@@ -3,7 +3,7 @@ using RecursiveAI.OneGpu;
 namespace OneApp.Rendering;
 
 /// <summary>
-/// The textures behind the game's glyph and art atlases, in the formats a page layer wants: art pages as <c>Rgba8Unorm</c> (the atlas stores
+/// The textures behind the app's glyph and art atlases, in the formats a page layer wants: art pages as <c>Rgba8Unorm</c> (the atlas stores
 /// premultiplied sRGB-encoded bytes, which is the space pages blend in), glyph pages as <c>R8Unorm</c> coverage. They are copies of the pages the
 /// UI renderer keeps, uploaded when a page changes.
 /// </summary>

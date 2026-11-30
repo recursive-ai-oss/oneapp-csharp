@@ -147,7 +147,7 @@ internal sealed class PageGpu : IDisposable
         {
             if (_groups.Count + _nearestGroups.Count > 2048)
             {
-                // Pooled layer textures are stable in a steady frame, so this only happens when a game keeps making new textures.
+                // Pooled layer textures are stable in a steady frame, so this only happens when the app keeps making new textures.
                 Device.WaitIdle();
                 foreach (var g in _groups.Values.Concat(_nearestGroups.Values))
                 {

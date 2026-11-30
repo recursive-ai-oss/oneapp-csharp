@@ -4,7 +4,7 @@ using OneRender.Interaction;
 namespace OneApp.Rendering;
 
 /// <summary>
-/// The page screens of a game (<c>game.Pages</c>): which are shown, in what order, the clock they run on and the input routed to them. Pages are
+/// The page screens of an app (<c>app.Pages</c>): which are shown, in what order, the clock they run on and the input routed to them. Pages are
 /// view-only; nothing here is simulation state.
 /// </summary>
 internal sealed class PageSet

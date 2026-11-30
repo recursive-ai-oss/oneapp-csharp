@@ -58,8 +58,8 @@ internal sealed class PageRenderer : IDisposable
     /// <summary>Creates a renderer for targets of one format.</summary>
     /// <param name="device">The device.</param>
     /// <param name="targetFormat">The format of the targets pages are drawn onto; an sRGB format.</param>
-    /// <param name="glyphs">The game's glyph atlas; the renderer registers OneRender's font faces in it.</param>
-    /// <param name="art">The game's art atlas, which holds page images and SVG.</param>
+    /// <param name="glyphs">The app's glyph atlas; the renderer registers OneRender's font faces in it.</param>
+    /// <param name="art">The app's art atlas, which holds page images and SVG.</param>
     public static PageRenderer Create(GpuDevice device, GpuFormat targetFormat, GlyphAtlas glyphs, ArtAtlas art)
     {
         ArgumentNullException.ThrowIfNull(device);

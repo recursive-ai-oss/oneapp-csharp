@@ -60,11 +60,11 @@ internal sealed class FontStack
 }
 
 /// <summary>
-/// The fonts of a game: faces loaded from asset bytes, grouped by family, resolved per <c>font-family</c> list, weight and slant into a
+/// The fonts of an app: faces loaded from asset bytes, grouped by family, resolved per <c>font-family</c> list, weight and slant into a
 /// fallback chain. Not thread safe: use it from the thread that runs the UI.
 /// </summary>
 /// <example>
-/// Load fonts in <c>GameDefinition.DefineFonts</c>; the first family added is the default, and style rules name families with <c>font-family</c>:
+/// Load fonts once at startup; the first family added is the default, and style rules name families with <c>font-family</c>:
 /// <code>
 /// public override void DefineFonts(FontLibrary fonts)
 /// {
