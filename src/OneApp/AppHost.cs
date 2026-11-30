@@ -48,6 +48,7 @@ public sealed partial class AppHost : IDisposable
     private AppHost(AppOptions options, DBusConnection? bus, SingleInstance? single)
     {
         _options = options;
+        Icon = AppIcon.Load(options);
         _bus = bus;
         _single = single;
         var backend = options.Backend;
@@ -369,6 +370,12 @@ public sealed partial class AppHost : IDisposable
             Parent = options.Parent?.Window,
             Overlay = options.Overlay,
         });
+        if (Icon is { } icon)
+        {
+            // Wayland and X11 draw the app's own pictures; the name only helps where the theme really has it. Other backends keep what they have.
+            window.SetIcon(icon, AppIcon.IsInstalled(_options.AppId) ? _options.AppId : null);
+        }
+
         Components.ComponentHost? components = options.Root is { } root ? new Components.ComponentHost(root, new Components.HostScheduler(this)) : null;
         var screen = components is not null ? _drawer.CreateScreen(components, options.Setup, options.Scrollbars) : _drawer.CreateScreen(options.Html, options.Setup, options.Scrollbars);
         var opened = Register(window, screen, options.IsMain ?? (options.Parent is null && options.Overlay is null), options.Parent);
@@ -578,6 +585,9 @@ public sealed partial class AppHost : IDisposable
     partial void DetachHarness();
 
     internal AppOptions Options => _options;
+
+    // The app's icon pictures, or null when it has none.
+    internal IReadOnlyList<OnePlatform.IconImage>? Icon { get; }
 
     // Something a page shows or a window's focus changed: the accessibility bridge, when it is running, looks again at the next turn.
     // How many times the bridge has looked at the pages again (for tests: an idle app must not).

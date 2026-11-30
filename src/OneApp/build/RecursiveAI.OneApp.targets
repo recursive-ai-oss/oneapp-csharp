@@ -11,4 +11,10 @@
     <RuntimeHostConfigurationOption Include="OneApp.Harness.Enabled" Value="$(OneAppHarness)" Trim="true" />
   </ItemGroup>
 
+  <!-- The app's icon (OneAppIcon, a PNG or SVG path relative to the project) is embedded so the windows and the tray can show it when the app is run
+       from anywhere with nothing installed, an AppImage for one. -->
+  <ItemGroup Condition="'$(OneAppIcon)' != ''">
+    <EmbeddedResource Include="$(OneAppIcon)" LogicalName="OneApp.AppIcon" Link="OneApp.AppIcon" />
+  </ItemGroup>
+
 </Project>

@@ -37,6 +37,21 @@ public sealed class AppOptions
     /// <summary>The top-level component the main window shows, or null for an HTML page.</summary>
     public OneUI.Components.Component? Root { get; }
 
+    /// <summary>
+    /// The application's icon as the bytes of a PNG, JPEG, WebP or SVG file; null for the default. OneApp applies it to every window the app opens (the
+    /// title bar and taskbar on Wayland and X11) and to the tray item <see cref="AppShell.ShowTrayAsync"/> makes, with nothing installed in an icon theme.
+    /// Windows and macOS windows keep the icon of the executable or bundle. Without this and <see cref="IconFile"/> the app uses the picture named by
+    /// the project's <c>OneAppIcon</c> property, which the build embeds, so an app needs no code for an icon. A square picture of 256 pixels or more is best.
+    /// <see cref="AppHost.Create"/> throws <see cref="ArgumentException"/> when these bytes are not a picture.
+    /// </summary>
+    public byte[]? Icon { get; init; }
+
+    /// <summary>
+    /// The path of an icon file (PNG, JPEG, WebP or SVG), read when the host is created; the same as <see cref="Icon"/> but from disk. <see cref="Icon"/> wins when both are set.
+    /// <see cref="AppHost.Create"/> throws <see cref="ArgumentException"/> when it cannot be read or decoded.
+    /// </summary>
+    public string? IconFile { get; init; }
+
     /// <summary>The window's title. Default <c>"OneApp"</c>.</summary>
     public string Title { get; init; } = "OneApp";
 

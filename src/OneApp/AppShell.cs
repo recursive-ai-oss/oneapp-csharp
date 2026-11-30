@@ -325,7 +325,7 @@ public sealed class AppShell : IDisposable
 
     /// <summary>Puts an icon with a menu in the system tray. Picking an item runs its callback on the UI thread. An icon shown before is removed first.</summary>
     /// <param name="title">The tooltip title.</param>
-    /// <param name="iconName">A themed icon name from the icon theme; on macOS a path to an image file, a name <c>NSImage</c> knows, or else the app's own icon; on Windows a path to an .ico or .png file, or else the app's own icon.</param>
+    /// <param name="iconName">A themed icon name from the icon theme (on Linux, used only when the app has no icon of its own or the theme has the name: the app's icon from <see cref="AppOptions.Icon"/> or <c>OneAppIcon</c> is published as pixels); on macOS a path to an image file, a name <c>NSImage</c> knows, or else the app's own icon; on Windows a path to an .ico or .png file, or else the app's own icon.</param>
     /// <param name="menu">The menu shown when the icon is clicked.</param>
     /// <param name="cancellationToken">Stops waiting. An item created after the cancellation is removed again.</param>
     /// <returns>The item, also available as <see cref="Tray"/>. Keep it to change the menu or icon, and dispose it to remove the item.</returns>
@@ -353,7 +353,11 @@ public sealed class AppShell : IDisposable
                 }
                 else
                 {
-                    var icon = await TrayIcon.CreateAsync(_host.Bus, _host.Options.AppId, title, iconName).ConfigureAwait(false);
+                    // The app's own pictures are published as pixels; the themed name goes along only when the theme has it, because a host that
+                    // cannot find a name may draw nothing instead of falling back to the pixels.
+                    var icon = _host.Icon is { } pictures
+                        ? await TrayIcon.CreateAsync(_host.Bus, _host.Options.AppId, title, pictures, AppIcon.IsInstalled(iconName) ? iconName : null).ConfigureAwait(false)
+                        : await TrayIcon.CreateAsync(_host.Bus, _host.Options.AppId, title, iconName).ConfigureAwait(false);
                     icon.SetMenu(menu);
                     handle = new TrayHandle(this, null, icon, title, iconName, menu);
                 }

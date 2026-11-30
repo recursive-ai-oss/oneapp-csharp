@@ -98,6 +98,10 @@ The app names itself in its project file:
 <OneAppIcon>assets/icon.png</OneAppIcon>         <!-- PNG or SVG, relative to the project -->
 ```
 
+### The app's icon
+
+`<OneAppIcon>` is also the icon the running app shows. The build embeds the file in the app, and OneApp decodes it and gives it to every window the app opens (title bar, taskbar and task switcher, through `xdg-toplevel-icon` on Wayland and `_NET_WM_ICON` on X11) and to the tray item `ShowTrayAsync` makes (the StatusNotifierItem's `IconPixmap`). It works from an AppImage or a build folder with nothing installed in an icon theme, so no code is needed. To choose the icon in code, set `AppOptions.Icon` (the bytes of a PNG, JPEG, WebP or SVG) or `AppOptions.IconFile` (a path); these win over the embedded one and fail with `ArgumentException` when they cannot be decoded. A square picture of 256 pixels or more is best; smaller sizes are made from it. The themed name given to `ShowTrayAsync` is passed to the tray only when an icon theme folder holds a picture of that name, because a tray that cannot find a name may draw nothing instead of the pixels. Windows and macOS keep the icon of the executable or bundle for windows (their tray items use what they did before).
+
 `install` publishes the app (NativeAOT when the project sets `PublishAot`; `--no-aot` publishes a self-contained managed build) and writes, under `D` = `$XDG_DATA_HOME` (else `~/.local/share`):
 
 | Path | Content |

@@ -4,6 +4,9 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+### Added
+- The app's own icon. `AppOptions.Icon` (bytes) and `AppOptions.IconFile` (path) name a PNG, JPEG, WebP or SVG; without them the picture named by the project's `OneAppIcon` property, which the build now embeds, is used. OneApp gives it to every window on Wayland (`xdg-toplevel-icon`) and X11 (`_NET_WM_ICON`) and publishes it as the pixels of the tray item, so the title bar, taskbar and tray show it from an AppImage with nothing installed in an icon theme. `ShowTrayAsync` passes the themed icon name only when the icon theme has it. `ShellDemo` and the `dotnet new` template need no code for it.
+
 ### Changed (release preparation)
 - One switch for the sibling libraries: `OneAppSiblingSources` (default in `Directory.Build.props`) is `true` for project references to the sibling checkouts and `false` for package references to `RecursiveAI.OnePlatform` and `RecursiveAI.OneUI`, whose versions (`OnePlatformVersion`, `OneUIVersion`) sit with the engine pins in `Directory.Packages.props`. Both modes build with no warnings and pass the tests. In package mode OneUI's markup build also reaches projects that reference only OneApp, so `samples/Hello` (a plain HTML page) sets `OneUIMarkupGlob=false`.
 - `ci.yml` builds, tests and packs in package mode with actions pinned by commit; `release.yml` packs the solution's five packages (OneApp, Kit, Browser, Cli, Templates) in package mode.
