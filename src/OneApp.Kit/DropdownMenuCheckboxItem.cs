@@ -85,7 +85,13 @@ public partial class DropdownMenuCheckboxItem : IMenuEntry
 
     private void Choose()
     {
+        if (OnCheckedChange is { } changed)
+        {
+            // Controlled: the parent decides, and a value it accepts comes back through Checked.
+            changed(!Checked);
+            return;
+        }
+
         Checked = !Checked;
-        OnCheckedChange?.Invoke(Checked);
     }
 }

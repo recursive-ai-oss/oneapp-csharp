@@ -6,7 +6,7 @@ namespace OneApp.Tests;
 /// <summary>OneUI components in a native window: the page follows the components' commits, and events and focus come back to them.</summary>
 public sealed class ComponentWindowTests
 {
-    private static AppHost Open(Probe probe, int width = 400, int height = 300) =>
+    private static AppHost Open(Component probe, int width = 400, int height = 300) =>
         AppHost.Create(new AppOptions(probe) { Backend = PlatformBackendKind.Headless, UseGpu = false, Width = width, Height = height });
 
     private static void Click(AppHost host, string id)
@@ -24,6 +24,21 @@ public sealed class ComponentWindowTests
     {
         var doc = host.Page!.MutableDocument!;
         return doc.SerializeChildren(doc.DocumentElement.LastChild);
+    }
+
+    [Fact]
+    public void ARefusedKitCheckboxChangeStaysUncheckedInTheWindow()
+    {
+        var locked = new Locked();
+        using var host = Open(locked);
+        host.Step(0);
+        Click(host, "locked");
+        Click(host, "locked");
+        Assert.Equal(2, locked.Asked);
+        Assert.DoesNotContain("checked", Html(host).Split("id=\"locked\"")[1].Split('>')[0].Replace("aria-checked", ""));
+        Assert.Contains("aria-checked=\"false\"", Html(host));
+        Click(host, "free");
+        Assert.Contains("aria-checked=\"true\"", Html(host));
     }
 
     [Fact]

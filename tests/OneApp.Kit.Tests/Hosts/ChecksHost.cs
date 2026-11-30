@@ -12,4 +12,10 @@ public partial class ChecksHost
 
     [State]
     public partial int Fired { get; set; }
+
+    [State]
+    public partial bool Locked { get; set; }
+
+    [State]
+    public partial int Refused { get; set; }
 }

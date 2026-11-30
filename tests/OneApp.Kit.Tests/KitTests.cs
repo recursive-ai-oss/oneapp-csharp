@@ -122,6 +122,24 @@ public class ToggleTests
     }
 
     [Fact]
+    public void AParentThatRefusesTheChangeKeepsTheBoxAndSwitchAsTheyWere()
+    {
+        var page = new Page<ChecksHost>(new ChecksHost());
+        foreach (string id in new[] { "#locked", "#sw-locked" })
+        {
+            page.Dom.Click(id);
+            page.Key(id, " ");
+            Assert.Equal("false", page.Attr(id, "aria-checked"));
+            Assert.False(page.Has(id, "checked"));
+        }
+
+        Assert.Equal(4, page.Component.Refused);
+        Assert.Empty(page.Dom.QueryAll("#locked .mark"));
+        page.Component.Locked = true;
+        Assert.Equal("true", page.Attr("#locked", "aria-checked"));
+    }
+
+    [Fact]
     public void AParentCanSetTheCheckbox()
     {
         var page = new Page<ChecksHost>(new ChecksHost());

@@ -215,6 +215,7 @@ internal sealed class PageRenderer : IDisposable
             }
         });
         var text = markup.Replace("currentColor", hex, StringComparison.OrdinalIgnoreCase);
+        text = WithNamespace(text);
         var name = $"page-svg:{key:x16}:{packed:x8}";
         try
         {
@@ -232,6 +233,28 @@ internal sealed class PageRenderer : IDisposable
         id = name;
         _svgs[(key, packed)] = (name, width, height);
         return true;
+    }
+
+    /// <summary>
+    /// Adds the SVG namespace to the root tag when it has none. Inline SVG in HTML needs no <c>xmlns</c>, but the image decoder reads the
+    /// markup as a standalone XML document and refuses a root that is not in the SVG namespace.
+    /// </summary>
+    internal static string WithNamespace(string markup)
+    {
+        var open = markup.IndexOf("<svg", StringComparison.Ordinal);
+        if (open < 0 || open + 4 >= markup.Length || !(char.IsWhiteSpace(markup[open + 4]) || markup[open + 4] is '>' or '/'))
+        {
+            return markup;
+        }
+
+        var close = markup.IndexOf('>', open);
+        var tag = close < 0 ? markup.AsSpan(open) : markup.AsSpan(open, close - open);
+        if (tag.Contains("xmlns=", StringComparison.Ordinal))
+        {
+            return markup;
+        }
+
+        return markup.Insert(open + 4, " xmlns=\"http://www.w3.org/2000/svg\"");
     }
 
     /// <inheritdoc />

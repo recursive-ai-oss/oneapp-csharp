@@ -8,6 +8,13 @@ All notable changes to this project are documented in this file. The format foll
 - The native host and `OneApp.Browser` answer OneUI's layout and focus queries (`UiContext.GetBoundingClientRect`, `GetViewportSize`, `GetScrollMetrics`, `GetTabbableNodes`, `FocusFirstTabbable`, `GetActiveElement`, `Contains`, `IsInert`; native from onerender's CSSOM View queries and tab order, browser from the DOM through new bridge functions) and set `UiContext.Scheduler` (native: timers whose expiry is posted to the loop, which sleeps until then; browser: `setTimeout`).
 - Kit overlays use them: the popover, dropdown menu and tooltip flip and shift near the window's edge with `Placement.Resolve` (`data-side`, and the tooltip's arrow follows the side), `SelectBox` stays inside the window, Dialog, AlertDialog and Popover focus their first control on open, a dialog traps Tab with the document's tab order, and the tooltip delay and toast duration run on the host's clock. `KitTimers` stays as a fallback for hosts without a scheduler.
 
+### Fixed
+- Inline SVG (the kit's dialog close glyph, select chevron, radio dot and the like) draws in the GPU window. The page renderer handed the decoder SVG markup without the `xmlns` HTML doesn't need, and the decoder refused it ("root element is not an SVG"); the namespace is added before registering. A test compares the GPU frame with the rasterizer's.
+- `Checkbox`, `Switch` and `DropdownMenuCheckboxItem` are controlled when `OnCheckedChange` is set: they ask for the opposite value and show only `Checked`, so a parent that refuses the change leaves them as they were. Without a handler they keep their own state as before.
+
+### Added (samples)
+- `Native overlays [--show NAME]` opens the kit's overlay page, optionally with one overlay already open.
+
 ### Changed
 - A dialog no longer has focus sentinels or a focus anchor; its first control takes focus when it opens.
 - The macOS desktop services moved to OnePlatform (`OnePlatform.Shell.MacDesktop`); `AppShell` drives them the way it drives the Linux ones, and OneApp itself has no native interop left. `ShellUnavailableException` is now OnePlatform's type (`OnePlatform.Shell`, a `PlatformException`): code that named `OneApp.ShellUnavailableException` needs `using OnePlatform.Shell;`. An app that imports both namespaces must qualify `MenuBarMenu`, which both define. Behaviour is unchanged.

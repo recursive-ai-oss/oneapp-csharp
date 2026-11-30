@@ -11,6 +11,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../../src/OneApp/OneApp.csproj" />
+    <ProjectReference Include="../../src/OneApp.Kit/OneApp.Kit.csproj" />
     <EmbeddedResource Include="../../samples/Hello/Page.html" LogicalName="Page.html" />
     <Compile Include="../../samples/Hello/HelloApp.cs" Link="HelloApp.cs" />
     <PackageReference Include="RecursiveAI.OneModelContext" />

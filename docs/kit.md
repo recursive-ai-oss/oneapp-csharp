@@ -86,8 +86,8 @@ the Tab order. Focus is a 3 px ring of `--ring` at 50 % (`:focus-visible`). An i
 | `Input` | `Value`, `Type`, `Placeholder`, `Id`, `Name`, `AriaLabel`, `Disabled`, `ReadOnly`, `Required`, `Invalid`, `OnValueChange` | Two-way: pass `Value` and `OnValueChange`. |
 | `Textarea` | as `Input`, without `Type` | At least 64 px high. |
 | `Label` | `For` | A `label` element. |
-| `Checkbox` | `Checked`, `Disabled`, `Invalid`, `Id`, `AriaLabel`, `OnCheckedChange` | A `button` with `role="checkbox"`; click and Space flip it. Keeps its own state when the parent passes none. |
-| `Switch` | `Checked`, `Disabled`, `Size` (`Default`, `Sm`), `Id`, `AriaLabel`, `OnCheckedChange` | A `button` with `role="switch"`. |
+| `Checkbox` | `Checked`, `Disabled`, `Invalid`, `Id`, `AriaLabel`, `OnCheckedChange` | A `button` with `role="checkbox"`; click and Space request the opposite value. With `OnCheckedChange` set it is controlled (shows only `Checked`, so a parent can refuse); without one it keeps its own state. |
+| `Switch` | `Checked`, `Disabled`, `Size` (`Default`, `Sm`), `Id`, `AriaLabel`, `OnCheckedChange` | A `button` with `role="switch"`; controlled like `Checkbox`. |
 | `Card`, `CardHeader`, `CardTitle`, `CardDescription`, `CardAction`, `CardContent`, `CardFooter` | `Card.Size` (`Default`, `Sm`), `CardFooter.Vertical` | The footer runs to the card's edge. |
 | `Badge` | `Variant` (`Default`, `Secondary`, `Destructive`, `Outline`, `Ghost`, `Link`) | |
 | `Separator` | `Orientation`, `Decorative` | `role="separator"` with `aria-orientation`, or `role="none"` when decorative. |

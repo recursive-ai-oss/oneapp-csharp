@@ -5,5 +5,7 @@
   <Checkbox Id="off" Disabled="true" OnCheckedChange="{v => Fired++}" />
   <Switch Id="sw" Checked="{On}" OnCheckedChange="{v => On = v}" />
   <Switch Id="sw-off" Disabled="true" OnCheckedChange="{v => Fired++}" />
+  <Checkbox Id="locked" Checked="{Locked}" OnCheckedChange="{v => Refused++}" />
+  <Switch Id="sw-locked" Checked="{Locked}" OnCheckedChange="{v => Refused++}" />
   <p id="state">{Agree}/{On}/{Fired}</p>
 </div>

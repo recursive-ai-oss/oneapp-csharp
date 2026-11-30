@@ -13,9 +13,10 @@ using TodoSample;
 // todo     the browser sample's todo list, compiled again for this window (--seed N starts it with N rows)
 // tabs     the roving-focus tab strip with an inline SVG icon
 // gallery  every kit component (the kit's Tabs take arrow keys)
+// overlays the kit's overlays; --show NAME starts one open (dialog, alert-dialog, popover, dropdown-menu, dropdown-menu-radio, select, ...)
 // edges    overlay triggers pinned against the window's edges, to see layers flip and shift
 // --headless runs without a display or GPU; the app can then only be driven through its harness (ONEAPP_HARNESS)
-string which = args.FirstOrDefault(a => !a.StartsWith("--", StringComparison.Ordinal) && !int.TryParse(a, out _) && a != ArgValue("--export")) ?? "todo";
+string which = args.FirstOrDefault(a => !a.StartsWith("--", StringComparison.Ordinal) && !int.TryParse(a, out _) && a != ArgValue("--export") && a != ArgValue("--show")) ?? "todo";
 bool dark = args.Contains("--dark");
 string? export = ArgValue("--export");
 bool headless = args.Contains("--headless") || export is not null;
@@ -24,9 +25,10 @@ Component root = which switch
 {
     "gallery" => new KitGallery { Dark = dark },
     "edges" => new EdgeDemo { Dark = dark },
+    "overlays" => new OverlayPage { Dark = dark, Show = ArgValue("--show") },
     "tabs" => new RovingTabs(),
     "todo" => Todo(),
-    _ => throw new ArgumentException($"Unknown view '{which}'; use todo, tabs, gallery or edges."),
+    _ => throw new ArgumentException($"Unknown view '{which}'; use todo, tabs, gallery, overlays or edges."),
 };
 
 TodoApp Todo()

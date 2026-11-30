@@ -228,7 +228,7 @@ public sealed class AccessibilityBridgeTests : IDisposable
         _service.Enabled = false;
         Start(AccessibilityMode.On);
         Connected();
-        Assert.True(_host!.AccessibilityStatus.IsActive);
+        PumpUntil(() => _host!.AccessibilityStatus.IsActive, "the bridge did not become active after registering");
     }
 
     [Fact]

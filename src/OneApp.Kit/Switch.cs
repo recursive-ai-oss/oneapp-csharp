@@ -4,7 +4,7 @@ namespace OneApp.Kit;
 
 /// <summary>An on/off toggle.</summary>
 /// <remarks>
-/// Behaves like <see cref="Checkbox"/> (click or Space flips <see cref="Checked"/>, <see cref="OnCheckedChange"/> reports it) with
+/// Behaves like <see cref="Checkbox"/> (controlled when <see cref="OnCheckedChange"/> is set, otherwise it keeps its own state) with
 /// <c>role="switch"</c>. All members are for the UI thread.
 /// </remarks>
 public partial class Switch
@@ -40,7 +40,13 @@ public partial class Switch
             return;
         }
 
+        if (OnCheckedChange is { } changed)
+        {
+            // Controlled: the parent decides, and a value it accepts comes back through Checked.
+            changed(!Checked);
+            return;
+        }
+
         Checked = !Checked;
-        OnCheckedChange?.Invoke(Checked);
     }
 }

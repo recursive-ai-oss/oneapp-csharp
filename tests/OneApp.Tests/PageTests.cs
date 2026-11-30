@@ -151,6 +151,29 @@ public sealed class PageTests
     }
 
     [Fact]
+    public void InlineSvgDrawsOnTheGpuLikeTheRasterizer()
+    {
+        // Inline SVG has no xmlns (HTML parsing doesn't need one); the GPU path must still read it as an SVG document.
+        const string html = "<body style='margin:0;background:#fff'><svg width='48' height='48' viewBox='0 0 24 24' fill='currentColor' style='color:#d00'>"
+            + "<circle cx='12' cy='12' r='10'/></svg></body>";
+        CapturedFrame gpu;
+        try
+        {
+            gpu = PageCapture.RenderOnGpu(html, 64, 64);
+        }
+        catch (GpuException ex)
+        {
+            Console.WriteLine("skipped: no GPU device: " + ex.Message);
+            return;
+        }
+
+        var raster = PageCapture.Rasterize(html, 64, 64);
+        var d = CapturedFrame.Compare(gpu, raster, 8);
+        Console.WriteLine($"svg gpu {gpu.Source} vs rasterizer: max={d.Max} mean={d.Mean:F3} share>8={d.ShareAbove:P3}");
+        Assert.True(d.ShareAbove < 0.02, $"share above tolerance {d.ShareAbove}");
+    }
+
+    [Fact]
     public void GpuFrameMatchesRasterizer()
     {
         CapturedFrame gpu;
