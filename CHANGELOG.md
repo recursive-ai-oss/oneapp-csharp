@@ -5,6 +5,7 @@ All notable changes to this project are documented in this file. The format foll
 ## [Unreleased]
 
 ### Added
+- `AppWindow.KeepAbove` and `CanKeepAbove`, `AppOptions.KeepAbove`, `AppWindowOptions.KeepAbove`, `AppWindow.KeepAboveFailed`/`KeepAboveFailure`: a keep-on-top toggle over the platform layer's `Window.SetKeepAbove`. Setting it before a Wayland window is shown is held until its first frame. The harness gets a `keep_above` verb (read, set, per `window`) and `windows` lists `keepAbove`; ShellDemo has a "Keep on top" toggle that dims itself with the reason where the window system cannot. See `docs/shell.md`.
 - The native host and `OneApp.Browser` answer OneUI's layout and focus queries (`UiContext.GetBoundingClientRect`, `GetViewportSize`, `GetScrollMetrics`, `GetTabbableNodes`, `FocusFirstTabbable`, `GetActiveElement`, `Contains`, `IsInert`; native from onerender's CSSOM View queries and tab order, browser from the DOM through new bridge functions) and set `UiContext.Scheduler` (native: timers whose expiry is posted to the loop, which sleeps until then; browser: `setTimeout`).
 - Kit overlays use them: the popover, dropdown menu and tooltip flip and shift near the window's edge with `Placement.Resolve` (`data-side`, and the tooltip's arrow follows the side), `SelectBox` stays inside the window, Dialog, AlertDialog and Popover focus their first control on open, a dialog traps Tab with the document's tab order, and the tooltip delay and toast duration run on the host's clock. `KitTimers` stays as a fallback for hosts without a scheduler.
 

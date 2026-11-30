@@ -88,6 +88,9 @@ public sealed class AppOptions
     /// <summary>Smallest height in pixels the user can resize the main window to; 0 for no limit.</summary>
     public int MinHeight { get; init; }
 
+    /// <summary>Asks for the main window to be kept above ordinary windows once it is shown; see <see cref="AppWindow.KeepAbove"/>.</summary>
+    public bool KeepAbove { get; init; }
+
     /// <summary>When the app ends. Default: when its last main window closes.</summary>
     public ExitPolicy Exit { get; init; } = ExitPolicy.LastMainWindowClosed;
 

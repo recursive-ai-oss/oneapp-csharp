@@ -99,6 +99,105 @@ public sealed class AppWindow
     /// <returns>The box.</returns>
     public (float X, float Y, float W, float H)? BoundsOf(string id) => _screen.BoundsOf(id);
 
+    /// <summary>
+    /// Whether the window is kept above ordinary windows (a "keep on top" toggle); see <see cref="OnePlatform.Window.SetKeepAbove"/> for what
+    /// each window system does. Setting it before the window is shown works: on Wayland the compositor only knows a window after its first
+    /// frame, so the request is held and applied then (retried for a couple of seconds), and a failure is reported through
+    /// <see cref="KeepAboveFailed"/> and <see cref="KeepAboveFailure"/> instead of an exception. While a request is held the getter returns it.
+    /// </summary>
+    /// <remarks>
+    /// Under KWin on Wayland every window of the app's app id changes together, and a window opened later does not inherit the state: give it
+    /// <see cref="AppWindowOptions.KeepAbove"/> so it asks again when it is shown.
+    /// </remarks>
+    /// <exception cref="KeepAboveUnavailableException">Setting: the window system cannot do it for this window now (<see cref="CanKeepAbove"/> says so beforehand).</exception>
+    /// <exception cref="ObjectDisposedException">Setting: the window is closed.</exception>
+    public bool KeepAbove
+    {
+        get => _pendingKeepAbove ?? Window.KeepAbove;
+        set
+        {
+            ObjectDisposedException.ThrowIf(IsClosed, this);
+            if (_host.Platform.Backend == PlatformBackendKind.Wayland && PresentedFrames == 0)
+            {
+                _pendingKeepAbove = value;
+                _keepTries = 0;
+                _keepRetryAt = 0;
+                KeepAboveFailure = null;
+                return;
+            }
+
+            _pendingKeepAbove = null;
+            KeepAboveFailure = null;
+            Window.SetKeepAbove(value);
+        }
+    }
+
+    /// <summary>Whether <see cref="KeepAbove"/> can work for this window right now. On Wayland it asks the session bus, so don't poll it.</summary>
+    public bool CanKeepAbove => !IsClosed && Window.CanKeepAbove;
+
+    /// <summary>Raised when a <see cref="KeepAbove"/> request that had to wait for the window to be shown (or came from <see cref="AppWindowOptions.KeepAbove"/>) could not be applied.</summary>
+    public event Action<KeepAboveUnavailableException>? KeepAboveFailed;
+
+    /// <summary>Why the latest held <see cref="KeepAbove"/> request failed, or null.</summary>
+    public KeepAboveUnavailableException? KeepAboveFailure { get; private set; }
+
+    internal bool KeepAbovePending => _pendingKeepAbove is not null;
+
+    private bool? _pendingKeepAbove;
+    private double _keepRetryAt;
+    private int _keepTries;
+
+    // A request made for the window's options: it never throws, since there is no caller to catch it.
+    internal void RequestKeepAbove(bool value)
+    {
+        try
+        {
+            KeepAbove = value;
+        }
+        catch (KeepAboveUnavailableException ex)
+        {
+            KeepAboveFailure = ex;
+            KeepAboveFailed?.Invoke(ex);
+        }
+    }
+
+    // Applies a held request once the window has been shown. KWin learns of a window a moment after its first frame, so "no such window"
+    // is retried every 50 ms for two seconds; any other failure is final.
+    private void ApplyPendingKeepAbove(double now)
+    {
+        if (_pendingKeepAbove is not { } want)
+        {
+            return;
+        }
+
+        if (IsClosed)
+        {
+            _pendingKeepAbove = null;
+            return;
+        }
+
+        if (PresentedFrames == 0 || now < _keepRetryAt)
+        {
+            return;
+        }
+
+        try
+        {
+            Window.SetKeepAbove(want);
+            _pendingKeepAbove = null;
+        }
+        catch (KeepAboveUnavailableException ex) when (ex.Requirement == "KWin window" && ++_keepTries < 40)
+        {
+            _keepRetryAt = now + 50;
+        }
+        catch (KeepAboveUnavailableException ex)
+        {
+            _pendingKeepAbove = null;
+            KeepAboveFailure = ex;
+            KeepAboveFailed?.Invoke(ex);
+        }
+    }
+
     /// <summary>Sets the window's title.</summary>
     /// <param name="title">The new title.</param>
     public void SetTitle(string title) => Window.SetTitle(title);
@@ -174,10 +273,15 @@ public sealed class AppWindow
         }
     }
 
-    internal double NextWake(double now) => _screen.NextWake(now);
+    internal double NextWake(double now)
+    {
+        var next = _screen.NextWake(now);
+        return _pendingKeepAbove is null ? next : Math.Min(next, PresentedFrames == 0 ? now + 10 : Math.Max(_keepRetryAt, now + 1));
+    }
 
     internal void Advance(double now)
     {
+        ApplyPendingKeepAbove(now);
         _screen.Advance(now);
         if (_screen.TakeChanged())
         {

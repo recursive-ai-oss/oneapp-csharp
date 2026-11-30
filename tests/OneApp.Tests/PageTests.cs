@@ -200,3 +200,47 @@ public sealed class PageTests
         Assert.True(d.ShareAbove < 0.05, $"share above tolerance {d.ShareAbove}");
     }
 }
+
+/// <summary>The keep-on-top setting of a window, on the headless backend (the window system's own behaviour is tested in the platform layer).</summary>
+public sealed class KeepAboveWindowTests
+{
+    private static AppHost Open(AppOptions? options = null) =>
+        AppHost.Create(options ?? new AppOptions("<p>still</p>") { Backend = PlatformBackendKind.Headless, UseGpu = false });
+
+    [Fact]
+    public void TheSettingIsHeldAndReadBack()
+    {
+        using var host = Open();
+        host.Step(0);
+        var window = host.MainWindow;
+        Assert.True(window.CanKeepAbove);
+        Assert.False(window.KeepAbove);
+        window.KeepAbove = true;
+        Assert.True(window.KeepAbove);
+        Assert.True(window.Window.KeepAbove);
+        window.KeepAbove = false;
+        Assert.False(window.KeepAbove);
+    }
+
+    [Fact]
+    public void TheOptionAsksOnOpeningTheWindowAndOtherWindowsAreLeftAlone()
+    {
+        using var host = Open(new AppOptions("<p>main</p>") { Backend = PlatformBackendKind.Headless, UseGpu = false, KeepAbove = true });
+        var dialog = host.OpenWindow(new AppWindowOptions("<p>dialog</p>") { Parent = host.MainWindow });
+        var pinned = host.OpenWindow(new AppWindowOptions("<p>pinned</p>") { KeepAbove = true });
+        host.Step(0);
+        Assert.True(host.MainWindow.KeepAbove);
+        Assert.False(dialog.KeepAbove);
+        Assert.True(pinned.KeepAbove);
+    }
+
+    [Fact]
+    public void ASettingOnAClosedWindowThrows()
+    {
+        using var host = Open();
+        var other = host.OpenWindow(new AppWindowOptions("<p>other</p>"));
+        other.Close();
+        Assert.False(other.CanKeepAbove);
+        Assert.Throws<ObjectDisposedException>(() => other.KeepAbove = true);
+    }
+}

@@ -18,6 +18,16 @@ Closing a window leaves the others open. The app ends when its last *main* windo
 
 `host.Step()` draws every window whose page changed and sleeps in the operating system when none did. `host.Post(action)` queues work for the UI thread from any thread.
 
+## Keep on top
+
+`AppWindow.KeepAbove` (get, set) keeps an ordinary window above the others, for a "Keep on top" toggle; `AppWindow.CanKeepAbove` says whether the window system can do it (disable the control when it says no). It forwards to `Window.SetKeepAbove` in the platform layer (EWMH on X11, `HWND_TOPMOST` on Windows, the floating window level on macOS, a narrowly scoped KWin script on KWin Wayland; see the platform layer's window docs), and a failure is the platform's `KeepAboveUnavailableException`.
+
+- Setting it before the window is shown works. KWin only knows a window after its first frame, so on Wayland the request is held and applied after the first frame, retried every 50 ms for two seconds. A held request that finally fails is reported through `AppWindow.KeepAboveFailed` and `KeepAboveFailure` (the setter has no caller left to throw to). While a request is held the getter returns it, and the harness `keep_above` says `pending`.
+- `AppOptions.KeepAbove` and `AppWindowOptions.KeepAbove` ask for it when a window opens.
+- Under KWin every window with the app's app id changes together, and a window opened later does not inherit the state: give it `AppWindowOptions.KeepAbove` (a pop-up that should stay above, say) so it asks again when it is shown. Other Wayland compositors have no way; `CanKeepAbove` is false and the setter throws.
+- The toggle in `samples/ShellDemo` reads `CanKeepAbove`, dims itself with the reason when it is false, and catches the typed error.
+- Harness: `keep_above` reads and sets it per window; `windows` lists `keepAbove`.
+
 ## Menus
 
 `host.ShowMenu(window, new Menu(new MenuItem("Copy", () => ...) { Shortcut = "Ctrl+C" }, MenuItem.Separator(), ...), x, y)` opens a popup window next to a point of `window` (in its pixels), drawn by the page renderer. Items have a label, a callback, an optional shortcut hint, `Enabled` and `Checked`.

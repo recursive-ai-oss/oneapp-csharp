@@ -250,6 +250,40 @@ public sealed class HarnessTests : IDisposable
     }
 
     [Fact]
+    public void KeepAboveIsReadAndSetOverTheHarnessAndShownInWindows()
+    {
+        using var host = Start(html: "<button id=main>Main</button>");
+        var dialog = host.OpenWindow(new AppWindowOptions("<p>dialog</p>") { Parent = host.MainWindow });
+        host.Step(0);
+        var dialogId = dialog.Window.Id;
+        Drive(host, null, async s =>
+        {
+            var read = (await s.Call("keep_above")).Json;
+            Assert.False(read.GetProperty("keepAbove").GetBoolean());
+            Assert.True(read.GetProperty("canKeepAbove").GetBoolean());
+            Assert.False(read.GetProperty("pending").GetBoolean());
+
+            var on = await s.Call("keep_above", """{"value":true}""");
+            Assert.False(on.IsError, on.Json.ToString());
+            Assert.True(on.Json.GetProperty("keepAbove").GetBoolean());
+            var listed = (await s.Call("windows")).Json.GetProperty("windows");
+            Assert.True(listed[0].GetProperty("keepAbove").GetBoolean());
+            Assert.False(listed[1].GetProperty("keepAbove").GetBoolean());
+
+            // 'window' picks another window, and the first is left as it was.
+            var other = (await s.Call("keep_above", $$"""{"value":true,"window":{{dialogId}}}""")).Json;
+            Assert.True(other.GetProperty("keepAbove").GetBoolean());
+            var off = (await s.Call("keep_above", """{"value":false}""")).Json;
+            Assert.False(off.GetProperty("keepAbove").GetBoolean());
+            Assert.True((await s.Call("keep_above", $$"""{"window":{{dialogId}}}""")).Json.GetProperty("keepAbove").GetBoolean());
+            Assert.True((await s.Call("keep_above", """{"value":"yes"}""")).IsError);
+            return 0;
+        });
+        Assert.False(host.MainWindow.KeepAbove);
+        Assert.True(dialog.KeepAbove);
+    }
+
+    [Fact]
     public void WindowsResizeAndAccessibilityTree()
     {
         using var host = Start();

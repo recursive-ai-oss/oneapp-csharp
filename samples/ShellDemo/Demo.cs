@@ -22,12 +22,14 @@ internal sealed class Demo
         ["menu"] = "Menu: nothing picked",
         ["dialog"] = "Dialog: closed",
         ["overlay"] = "Overlay: off",
+        ["keep"] = "Keep on top: off",
         ["launches"] = "Second launches: 0",
     };
 
     private AppHost? _host;
     private AppWindow? _dialog;
     private AppWindow? _overlay;
+    private string? _keepUnavailable;
     private int _launches;
     private int _hotkeyPresses;
     private int _notices;
@@ -44,6 +46,7 @@ internal sealed class Demo
           <button id="notify">Notify</button>
           <button id="open-file">Open file…</button>
           <button id="screenshot">Screenshot</button>
+          <button id="keep-above">Keep on top</button>
         </div>
         <div class="status" id="s-dialog">&nbsp;</div>
         <div class="status" id="s-overlay">&nbsp;</div>
@@ -53,6 +56,7 @@ internal sealed class Demo
         <div class="status" id="s-shot">&nbsp;</div>
         <div class="status" id="s-tray">&nbsp;</div>
         <div class="status" id="s-hotkey">&nbsp;</div>
+        <div class="status" id="s-keep">&nbsp;</div>
         <div class="status" id="s-launches">&nbsp;</div>
         """);
 
@@ -95,6 +99,14 @@ internal sealed class Demo
             Set("launches", $"Second launches: {_launches}" + (host.LastActivationFailure is { } why ? " (could not raise the window: " + why.Message + ")" : ""));
         };
         MenuBar();
+        _keepUnavailable = host.MainWindow.CanKeepAbove ? null : "Keep on top: not available here (it needs KWin on Wayland, or a window manager on X11)";
+        host.MainWindow.KeepAboveFailed += ex => Set("keep", "Keep on top unavailable: " + ex.Message);
+        ShowKeepAbove();
+        if (_keepUnavailable is null && host.MainWindow.KeepAbove)
+        {
+            Set("keep", "Keep on top: on");
+        }
+
         _ = Tray();
         _ = Hotkey();
     }
@@ -136,6 +148,12 @@ internal sealed class Demo
         On(page, "notify", () => _ = Notify());
         On(page, "open-file", () => _ = OpenFile());
         On(page, "screenshot", () => _ = Screenshot());
+        On(page, "keep-above", ToggleKeepAbove);
+        if (_keepUnavailable is not null)
+        {
+            page.SetAttribute(page.FindElement("keep-above"), "disabled", "");
+            page.SetTextContent(page.FindElement("s-keep"), _keepUnavailable);
+        }
     }
 
     public int SelfCheck(AppOptions options)
@@ -149,7 +167,10 @@ internal sealed class Demo
         var windows = host.Windows.Count;
         _dialog!.Close();
         host.Step(0);
-        var ok = windows == 3 && host.Windows.Count == 2 && !host.IsClosed;
+        host.MainWindow.KeepAbove = true;
+        var kept = host.MainWindow.KeepAbove;
+        host.MainWindow.KeepAbove = false;
+        var ok = windows == 3 && host.Windows.Count == 2 && !host.IsClosed && kept && !host.MainWindow.KeepAbove;
         Console.WriteLine($"{(ok ? "ok" : "FAILED")}: windows {windows} then {host.Windows.Count}");
         return ok ? 0 : 1;
     }
@@ -168,6 +189,35 @@ internal sealed class Demo
                 page.SetTextContent(el, text);
                 _host.MainWindow.Invalidate();
             }
+        }
+    }
+
+    // The toggle is dimmed, with the reason on the status line, where the window system cannot keep a window on top.
+    private void ShowKeepAbove()
+    {
+        if (_host?.MainWindow is { IsClosed: false, Page: { } page } && _keepUnavailable is not null)
+        {
+            page.SetAttribute(page.FindElement("keep-above"), "disabled", "");
+            Set("keep", _keepUnavailable);
+        }
+    }
+
+    private void ToggleKeepAbove()
+    {
+        var main = _host!.MainWindow;
+        if (_keepUnavailable is not null)
+        {
+            return;
+        }
+
+        try
+        {
+            main.KeepAbove = !main.KeepAbove;
+            Set("keep", main.KeepAbove ? "Keep on top: on" : "Keep on top: off");
+        }
+        catch (KeepAboveUnavailableException ex)
+        {
+            Set("keep", "Keep on top unavailable: " + ex.Message);
         }
     }
 

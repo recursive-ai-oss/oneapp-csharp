@@ -7,6 +7,7 @@ using OnePlatform.Shell;
 // notification, a file dialog, a global hotkey. One copy runs per login session; starting it again tells the first.
 //
 //   ShellDemo        run the app
+//   ShellDemo --keep-above   run the app with its window asked to stay on top from the start (held until the window is shown on Wayland)
 //   ShellDemo --self-check   headless: open the windows and the menu without a display, exit non-zero on a wrong answer
 var demo = new Demo();
 
@@ -22,6 +23,7 @@ AppOptions Options(bool headless) => new(Demo.MainHtml)
     Backend = headless ? PlatformBackendKind.Headless : PlatformBackendKind.Auto,
     UseGpu = !headless,
     Setup = demo.Wire,
+    KeepAbove = args.Contains("--keep-above"),
 };
 
 if (args.Contains("--self-check"))

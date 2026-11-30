@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text.Json;
+using OnePlatform;
 using RecursiveAI.OneHtml;
 
 namespace OneApp.Harness;
@@ -295,6 +296,41 @@ internal sealed partial class Verbs
             o.Writer.WriteStartObject();
             o.Writer.WriteBoolean("closed", true);
             o.Writer.WriteBoolean("appClosed", _host.IsClosed);
+            o.Writer.WriteEndObject();
+            return new VerbResult(o.Finish());
+        });
+
+    private Verb KeepAbove => new("keep_above",
+        "Reads, and with 'value' sets, whether the window is kept above ordinary windows. Returns {keepAbove, canKeepAbove, pending}; 'pending' is true while "
+        + "a request waits for the window to be shown. Errors: unavailable (the window system cannot do it here).",
+        Schema(Prop("value", "boolean", "True to keep the window on top, false to stack it normally; omit to only read.")), true,
+        a =>
+        {
+            var window = W;
+            if (a.Bool("value") is { } wanted)
+            {
+                try
+                {
+                    window.KeepAbove = wanted;
+                }
+                catch (KeepAboveUnavailableException ex)
+                {
+                    throw new HarnessException("unavailable", ex.Message);
+                }
+
+                Settle();
+            }
+
+            using var o = new JsonOut();
+            o.Writer.WriteStartObject();
+            o.Writer.WriteBoolean("keepAbove", window.KeepAbove);
+            o.Writer.WriteBoolean("canKeepAbove", window.CanKeepAbove);
+            o.Writer.WriteBoolean("pending", window.KeepAbovePending);
+            if (window.KeepAboveFailure is { } failure)
+            {
+                o.Writer.WriteString("failure", failure.Message);
+            }
+
             o.Writer.WriteEndObject();
             return new VerbResult(o.Finish());
         });

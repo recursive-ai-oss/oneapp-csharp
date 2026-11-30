@@ -69,6 +69,9 @@ public sealed class AppWindowOptions
     /// <summary>Makes the window a keep-on-top overlay. Throws <see cref="OverlayUnavailableException"/> from <see cref="AppHost.OpenWindow"/> when the window system has none, unless <see cref="OverlayOptions.FallbackToToplevel"/> is set.</summary>
     public OverlayOptions? Overlay { get; init; }
 
+    /// <summary>Asks for the window to be kept above ordinary windows once it is shown; see <see cref="AppWindow.KeepAbove"/>. A failure is reported through <see cref="AppWindow.KeepAboveFailed"/>.</summary>
+    public bool KeepAbove { get; init; }
+
     /// <summary>Whether closing this window counts toward ending the app. Default: true for ordinary windows, false for dialogs and overlays.</summary>
     public bool? IsMain { get; init; }
 
@@ -84,6 +87,7 @@ public sealed class AppWindowOptions
         MinWidth = app.MinWidth,
         MinHeight = app.MinHeight,
         Decorations = app.Decorations,
+        KeepAbove = app.KeepAbove,
         Setup = app.Setup,
         IsMain = true,
     };

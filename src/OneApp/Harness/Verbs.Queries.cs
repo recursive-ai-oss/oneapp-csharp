@@ -67,7 +67,7 @@ internal sealed partial class Verbs
             return new VerbResult(o.Finish());
         });
 
-    private static void WriteWindow(Utf8JsonWriter w, OnePlatform.Window win)
+    private void WriteWindow(Utf8JsonWriter w, OnePlatform.Window win)
     {
         w.WriteStartObject();
         w.WriteNumber("id", win.Id);
@@ -80,6 +80,7 @@ internal sealed partial class Verbs
         w.WriteBoolean("maximized", win.IsMaximized);
         w.WriteBoolean("fullscreen", win.IsFullscreen);
         w.WriteBoolean("closed", win.IsClosed);
+        w.WriteBoolean("keepAbove", (_host.FindWindow(win.Id)?.KeepAbove) ?? win.KeepAbove);
         w.WriteString("role", win.Role.ToString().ToLowerInvariant());
         if (win.Parent is { } parent)
         {

@@ -30,7 +30,7 @@ internal sealed partial class Verbs
             OnWindow(Query), OnWindow(PageText), Windows, OnWindow(Status), OnWindow(Accessibility),
             OnWindow(Click), OnWindow(DoubleClick), OnWindow(Hover), OnWindow(TypeText), OnWindow(Press), OnWindow(Wheel), OnWindow(Focus),
             OnWindow(Capture), OnWindow(ComponentState),
-            OnWindow(Wait), Resize, CloseWindow, Quit, MenuBar, NativeDialog, PressHotkey,
+            OnWindow(Wait), Resize, CloseWindow, OnWindow(KeepAbove), Quit, MenuBar, NativeDialog, PressHotkey,
         ];
     }
 

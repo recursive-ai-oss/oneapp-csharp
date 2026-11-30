@@ -53,7 +53,7 @@ Set it in the project file (or with `-p:OneAppHarness=true`) to override the def
 |---|---|---|
 | `query` | `selector`, `limit` (20, ≤200) | `{count, matches:[element…]}`; an *element* is `{tag, id, classes[], text, attributes{}, bounds{x,y,width,height}\|null, visible, hittable, focused, hovered, active, disabled, value?, checked?}`. `visible`: a non-empty box that meets the viewport. `hittable`: the element is the topmost thing at its own centre. `text`: a text control's value, else the text with whitespace collapsed. |
 | `page_text` | `selector?` | `{text}` of the body, or of the first match |
-| `windows` | | `{backend, windows:[{id,title,width,height,scale,focused,minimized,maximized,fullscreen,closed,role,parent?}]}`; `role` is `toplevel`, `dialog`, `overlay` or `popup` |
+| `windows` | | `{backend, windows:[{id,title,width,height,scale,focused,minimized,maximized,fullscreen,closed,keepAbove,role,parent?}]}`; `role` is `toplevel`, `dialog`, `overlay` or `popup` |
 | `status` | | `{pid, backend, gpu, gpuUnavailable?, presentedFrames, pageCreations, accessibility{state, reason?, detail?}, animating, viewport{width,height,scale}, focused}`. Call it twice with nothing between to see whether the app draws while idle. |
 | `a11y` | `selector?`, `includeIgnored` (false), `maxDepth` (64) | OneHtml's accessibility tree, nested: `{role, name, description?, element, focused?, tabbable?\|focusable?, states…, children[]}`; text nodes are `{role:"text", name}`. State fields appear only when set: `disabled required readOnly busy modal expanded selected checked pressed level invalid value valueText valueNow`. |
 
@@ -81,6 +81,7 @@ Set it in the project file (or with `-p:OneAppHarness=true`) to override the def
 | `wait` | `selector?`, `index`, `until` (present, absent, visible, hidden, focused, enabled, disabled), `text`, `textContains`, `ms`, `timeoutMs` (5000) | Runs the app until the condition holds. `text` must equal the element's text (the page text without a selector); `textContains` is a substring test. `ms` alone just lets the app run (transitions, timers). On timeout: `timeout`, with what was last seen. |
 | `resize` | `width`, `height`, `id?` | Resizes the window and runs the app until it has. The page lays out again in place. |
 | `close_window` | `id?` | Closes a window as its close button does |
+| `keep_above` | `value?`, `window?` | Reads, or with `value` sets, whether the window is kept above ordinary windows. Result `{keepAbove, canKeepAbove, pending, failure?}`; `pending` while a request waits for the window to be shown. `unavailable` when the window system cannot do it. |
 | `quit` | | Asks the app to quit; the reply is sent first |
 | `menu_bar` | `path?` (titles joined by ` > `) | macOS. No `path`: every menu and item as JSON (`title`, `enabled`, `key`, `checked`, `items`), and `tray` (`visible`, window `frame`, `items`) when the app has a tray item. With `path` (`Shell Demo > Quit Shell Demo`, `tray > Open dialog`): chooses that item as a click would. An item that quits the app ends the connection before it replies (the CLI prints `{"closed":true}`) |
 | `native_dialog` | `action` (`status`, `cancel`, `accept`) | macOS. Whether a native file dialog is open, and presses its Cancel or Open/Save button |
