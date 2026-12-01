@@ -265,7 +265,7 @@ public sealed class MsixSigningTests : IDisposable
         var expected = new List<byte>(Encoding.ASCII.GetBytes("APPX"));
         void Add(string tag, byte[] hash) { expected.AddRange(Encoding.ASCII.GetBytes(tag)); expected.AddRange(hash); }
         Add("AXPC", SHA256.HashData(unsigned.AsSpan(0, cdStart)));
-        Add("AXCD", SHA256.HashData(unsigned.AsSpan(cdStart, (int)info.CentralSize)));
+        Add("AXCD", SHA256.HashData([.. unsigned.AsSpan(cdStart, (int)info.CentralSize).ToArray(), .. MsixSigner.Zip64Trailer(info.Count, info.CentralSize, info.CentralOffset)]));
         using var z = ZipFile.OpenRead(file);
         Add("AXCT", SHA256.HashData(Read(z, "[Content_Types].xml")));
         Add("AXBM", SHA256.HashData(Read(z, "AppxBlockMap.xml")));
@@ -318,6 +318,17 @@ public sealed class MsixSigningTests : IDisposable
         }
 
         Assert.True(ok);
+    }
+
+    [Fact]
+    public void TheDirectoryDigestUsesTheZip64EndRecordsWindowsRebuilds()
+    {
+        // Layout fixed by a package Windows signtool signed: 5 entries, directory of 304 bytes at 72352.
+        var t = MsixSigner.Zip64Trailer(5, 304, 72352);
+        Assert.Equal(98, t.Length);
+        Assert.Equal("504b06062c000000000000002d002d000000000000000000050000000000000005000000000000003001000000000000a0 1a010000000000".Replace(" ", ""), Convert.ToHexString(t.AsSpan(0, 56)).ToLowerInvariant());
+        Assert.Equal("504b0607" + "00000000" + "d0 1b010000000000".Replace(" ", "") + "01000000", Convert.ToHexString(t.AsSpan(56, 20)).ToLowerInvariant());
+        Assert.Equal("504b0506" + "0000" + "0000" + new string('f', 24) + "0000", Convert.ToHexString(t.AsSpan(76)).ToLowerInvariant());
     }
 
     [Fact]

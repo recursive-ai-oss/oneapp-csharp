@@ -185,12 +185,35 @@ internal static class MsixSigner
             Add("AXPC", sha.GetHashAndReset());
             fs.Position = info.CentralOffset;
             Feed(fs, sha, info.CentralSize);
+            // The directory is hashed together with its end records in the 64-bit form Windows rebuilds when it verifies, with the
+            // counts and offsets the package has without the signature part. Hashing the plain 32-bit end record fails verification.
+            sha.AppendData(Zip64Trailer(info.Count, info.CentralSize, info.CentralOffset));
             Add("AXCD", sha.GetHashAndReset());
         }
 
         Add("AXCT", SHA256.HashData(info.Read(fs, "[Content_Types].xml")));
         Add("AXBM", SHA256.HashData(info.Read(fs, "AppxBlockMap.xml")));
         return [.. blob];
+    }
+
+    /// <summary>The zip64 end-of-directory record, its locator and the end record whose fields are all "see zip64" values, for a directory at <paramref name="offset"/>.</summary>
+    internal static byte[] Zip64Trailer(int count, long size, long offset)
+    {
+        var b = new byte[56 + 20 + 22];
+        BinaryPrimitives.WriteUInt32LittleEndian(b, 0x06064b50);
+        BinaryPrimitives.WriteUInt64LittleEndian(b.AsSpan(4), 44);
+        BinaryPrimitives.WriteUInt16LittleEndian(b.AsSpan(12), 45);
+        BinaryPrimitives.WriteUInt16LittleEndian(b.AsSpan(14), 45);
+        BinaryPrimitives.WriteUInt64LittleEndian(b.AsSpan(24), (ulong)count);
+        BinaryPrimitives.WriteUInt64LittleEndian(b.AsSpan(32), (ulong)count);
+        BinaryPrimitives.WriteUInt64LittleEndian(b.AsSpan(40), (ulong)size);
+        BinaryPrimitives.WriteUInt64LittleEndian(b.AsSpan(48), (ulong)offset);
+        BinaryPrimitives.WriteUInt32LittleEndian(b.AsSpan(56), 0x07064b50);
+        BinaryPrimitives.WriteUInt64LittleEndian(b.AsSpan(64), (ulong)(offset + size));
+        BinaryPrimitives.WriteUInt32LittleEndian(b.AsSpan(72), 1);
+        BinaryPrimitives.WriteUInt32LittleEndian(b.AsSpan(76), 0x06054b50);
+        b.AsSpan(84, 12).Fill(0xFF);
+        return b;
     }
 
     private static void Feed(Stream s, IncrementalHash hash, long count)
@@ -518,6 +541,11 @@ internal static class MsixSigner
         var count = BinaryPrimitives.ReadUInt16LittleEndian(eocd.AsSpan(10));
         var size = BinaryPrimitives.ReadUInt32LittleEndian(eocd.AsSpan(12));
         var offset = BinaryPrimitives.ReadUInt32LittleEndian(eocd.AsSpan(16));
+        if (offset == uint.MaxValue)
+        {
+            throw new CliException("already_signed", $"'{file}' is already signed (or is a 64-bit zip, which package signing here does not handle).", 2);
+        }
+
         if (checked((long)offset + size) != fs.Length - 22)
         {
             throw new CliException("bad_package", $"'{file}' has an unexpected central directory.", 1);
@@ -564,26 +592,38 @@ internal static class MsixSigner
         var crc = StoredZip.Crc32(part);
         var localOffset = (uint)info.CentralOffset;
 
+        // The signature part is stored deflated: Windows rejects a package whose signature entry is stored.
+        byte[] packed;
+        using (var ms = new MemoryStream())
+        {
+            using (var deflate = new System.IO.Compression.DeflateStream(ms, System.IO.Compression.CompressionLevel.Optimal, leaveOpen: true))
+            {
+                deflate.Write(part);
+            }
+
+            packed = ms.ToArray();
+        }
+
         var local = new byte[30];
         // Same time stamp as the other entries.
         var time = cd.AsSpan(12, 4);
         BinaryPrimitives.WriteUInt32LittleEndian(local, 0x04034b50);
         BinaryPrimitives.WriteUInt16LittleEndian(local.AsSpan(4), 20);
-        BinaryPrimitives.WriteUInt16LittleEndian(local.AsSpan(6), 0x0800);
+        BinaryPrimitives.WriteUInt16LittleEndian(local.AsSpan(8), 8);
         time.CopyTo(local.AsSpan(10));
         BinaryPrimitives.WriteUInt32LittleEndian(local.AsSpan(14), crc);
-        BinaryPrimitives.WriteUInt32LittleEndian(local.AsSpan(18), (uint)part.Length);
+        BinaryPrimitives.WriteUInt32LittleEndian(local.AsSpan(18), (uint)packed.Length);
         BinaryPrimitives.WriteUInt32LittleEndian(local.AsSpan(22), (uint)part.Length);
         BinaryPrimitives.WriteUInt16LittleEndian(local.AsSpan(26), (ushort)nameBytes.Length);
 
         var record = new byte[46];
         BinaryPrimitives.WriteUInt32LittleEndian(record, 0x02014b50);
-        BinaryPrimitives.WriteUInt16LittleEndian(record.AsSpan(4), 20);
+        BinaryPrimitives.WriteUInt16LittleEndian(record.AsSpan(4), 45);
         BinaryPrimitives.WriteUInt16LittleEndian(record.AsSpan(6), 20);
-        BinaryPrimitives.WriteUInt16LittleEndian(record.AsSpan(8), 0x0800);
+        BinaryPrimitives.WriteUInt16LittleEndian(record.AsSpan(10), 8);
         time.CopyTo(record.AsSpan(12));
         BinaryPrimitives.WriteUInt32LittleEndian(record.AsSpan(16), crc);
-        BinaryPrimitives.WriteUInt32LittleEndian(record.AsSpan(20), (uint)part.Length);
+        BinaryPrimitives.WriteUInt32LittleEndian(record.AsSpan(20), (uint)packed.Length);
         BinaryPrimitives.WriteUInt32LittleEndian(record.AsSpan(24), (uint)part.Length);
         BinaryPrimitives.WriteUInt16LittleEndian(record.AsSpan(28), (ushort)nameBytes.Length);
         BinaryPrimitives.WriteUInt32LittleEndian(record.AsSpan(42), localOffset);
@@ -591,20 +631,14 @@ internal static class MsixSigner
         fs.Position = info.CentralOffset;
         fs.Write(local);
         fs.Write(nameBytes);
-        fs.Write(part);
+        fs.Write(packed);
         var newCdStart = (uint)fs.Position;
         fs.Write(cd);
         fs.Write(record);
         fs.Write(nameBytes);
         var newCdSize = (uint)fs.Position - newCdStart;
 
-        var end = new byte[22];
-        BinaryPrimitives.WriteUInt32LittleEndian(end, 0x06054b50);
-        BinaryPrimitives.WriteUInt16LittleEndian(end.AsSpan(8), (ushort)(info.Count + 1));
-        BinaryPrimitives.WriteUInt16LittleEndian(end.AsSpan(10), (ushort)(info.Count + 1));
-        BinaryPrimitives.WriteUInt32LittleEndian(end.AsSpan(12), newCdSize);
-        BinaryPrimitives.WriteUInt32LittleEndian(end.AsSpan(16), newCdStart);
-        fs.Write(end);
+        fs.Write(Zip64Trailer(info.Count + 1, newCdSize, newCdStart));
         fs.SetLength(fs.Position);
     }
 }

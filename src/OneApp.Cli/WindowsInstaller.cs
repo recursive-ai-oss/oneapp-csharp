@@ -43,10 +43,10 @@ internal static class WindowsInstaller
         {
             var r = await Packager.BuildMsixAsync(args, project, work).ConfigureAwait(false);
             var script = $"$ErrorActionPreference = 'Stop'; Add-AppxPackage -Path '{r.File.Replace("'", "''", StringComparison.Ordinal)}' -ForceUpdateFromAnyVersion; (Get-AppxPackage -Name '{appId}' | Select-Object -First 1).PackageFullName";
-            var (code, output) = await PowerShell(script).ConfigureAwait(false);
+            var (code, output, error) = await PowerShell(script).ConfigureAwait(false);
             if (code != 0)
             {
-                throw new CliException("msix_install_failed", "Add-AppxPackage failed: " + Short(output) + " If it says the certificate is not trusted, add the signing certificate to the computer's Trusted People store (a certificate from a certificate authority needs nothing); install from the user's own desktop session, not a remote shell.", 1);
+                throw new CliException("msix_install_failed", "Add-AppxPackage failed: " + Short(error + output) + " If it says the certificate is not trusted, add the signing certificate to the computer's Trusted People store (a certificate from a certificate authority needs nothing); install from the user's own desktop session, not a remote shell.", 1);
             }
 
             Console.Out.WriteLine(Installer.Json(("appId", appId), ("mode", "msix"), ("package", output.Trim()), ("signed", r.Signed ? "true" : "false"), ("timestamped", r.Timestamped ? "true" : "false")));
@@ -130,10 +130,10 @@ internal static class WindowsInstaller
         var shortcut = ShortcutPath(display);
         var uninstall = Path.Combine(dir, "uninstall.ps1");
         File.WriteAllText(uninstall, UninstallScript(appId, dir, shortcut), new UTF8Encoding(true));
-        var (shortcutCode, shortcutOutput) = await PowerShell(ShortcutScript(shortcut, exe, dir, icon ?? exe, p.GetValueOrDefault("OneAppComment") ?? "")).ConfigureAwait(false);
+        var (shortcutCode, shortcutOutput, shortcutError) = await PowerShell(ShortcutScript(shortcut, exe, dir, icon ?? exe, p.GetValueOrDefault("OneAppComment") ?? "")).ConfigureAwait(false);
         if (shortcutCode != 0)
         {
-            throw new CliException("install_failed", "The Start-menu shortcut could not be made: " + Short(shortcutOutput), 1);
+            throw new CliException("install_failed", "The Start-menu shortcut could not be made: " + Short(shortcutError + shortcutOutput), 1);
         }
 
         long bytes = Directory.EnumerateFiles(dir, "*", SearchOption.AllDirectories).Sum(f => new FileInfo(f).Length);
@@ -174,10 +174,10 @@ internal static class WindowsInstaller
     private static async Task<List<string>> RemoveAsync(string appId, string? display)
     {
         var removed = new List<string>();
-        var (code, output) = await PowerShell($"$p = Get-AppxPackage -Name '{appId}'; foreach ($x in $p) {{ Remove-AppxPackage -Package $x.PackageFullName -ErrorAction Stop; $x.PackageFullName }}").ConfigureAwait(false);
+        var (code, output, error) = await PowerShell($"$p = Get-AppxPackage -Name '{appId}'; foreach ($x in $p) {{ Remove-AppxPackage -Package $x.PackageFullName -ErrorAction Stop; $x.PackageFullName }}").ConfigureAwait(false);
         if (code != 0)
         {
-            throw new CliException("uninstall_failed", "Remove-AppxPackage failed: " + Short(output), 1);
+            throw new CliException("uninstall_failed", "Remove-AppxPackage failed: " + Short(error + output), 1);
         }
 
         removed.AddRange(output.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries));
@@ -303,8 +303,9 @@ internal static class WindowsInstaller
     }
 
     // The system's own Windows PowerShell runs a script; -EncodedCommand carries it without any quoting.
-    private static async Task<(int Code, string Output)> PowerShell(string script)
+    private static async Task<(int Code, string Output, string Error)> PowerShell(string script)
     {
+        script = "$ProgressPreference = 'SilentlyContinue'\n" + script;
         var start = new ProcessStartInfo("powershell.exe") { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true };
         foreach (var a in new[] { "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", Convert.ToBase64String(Encoding.Unicode.GetBytes(script)) })
         {
@@ -317,7 +318,7 @@ internal static class WindowsInstaller
             var error = process.StandardError.ReadToEndAsync();
             var output = process.StandardOutput.ReadToEndAsync();
             await process.WaitForExitAsync().ConfigureAwait(false);
-            return (process.ExitCode, (await output.ConfigureAwait(false) + await error.ConfigureAwait(false)).Replace("\r\n", "\n", StringComparison.Ordinal));
+            return (process.ExitCode, (await output.ConfigureAwait(false)).Replace("\r\n", "\n", StringComparison.Ordinal), (await error.ConfigureAwait(false)).Replace("\r\n", "\n", StringComparison.Ordinal));
         }
         catch (System.ComponentModel.Win32Exception ex)
         {
