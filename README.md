@@ -65,7 +65,7 @@ host.Run();
 |---|---|---|---|---|
 | Linux | Wayland (server-side decorations, layer-shell overlays) and X11; Vulkan | tray, notifications, file dialogs, global hotkeys, screenshots and single instance through the desktop portals and the session bus | AT-SPI | `.deb`, AppImage, desktop entry |
 | macOS (Apple silicon) | Cocoa; Metal | menu bar, status item, notifications, file dialogs, single instance | NSAccessibility | `.app` bundle, `.dmg` |
-| Windows | Win32; Vulkan where the driver has it, otherwise OneRender's CPU rasterizer shown through GDI | menu bar, tray icon, notifications, file dialogs, global hotkeys, screenshots, single instance | UI Automation | `.msix` (unsigned; sign it for your publisher) |
+| Windows | Win32; Vulkan where the driver has it, otherwise OneRender's CPU rasterizer shown through GDI | menu bar, tray icon, notifications, file dialogs, global hotkeys, screenshots, single instance | UI Automation | `.msix` (signed with your certificate, a store thumbprint or Microsoft's cloud signing; `oneapp install` adds a Start-menu entry) |
 | Browser | Components only, in `RecursiveAI.OneApp.Browser`: custom elements on `browser-wasm`, drawn by the browser | | the browser's | static folder |
 
 Native apps are NativeAOT- and trim-compatible. `AppHost` with HTML pages is native only.

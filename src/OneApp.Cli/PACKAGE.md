@@ -13,7 +13,7 @@ oneapp install <project|dir> --dmg                    macOS: an app bundle and a
 oneapp uninstall <app id|project|dir>
 ```
 
-`install` publishes the app, with NativeAOT when the project asks for it, and puts it in the user's launcher: a desktop entry and icon on Linux, a signed `.app` bundle in `~/Applications` on macOS (ad hoc by default; `--identity` takes a certificate). The app's identity, name, icon and version come from MSBuild properties (`OneAppId`, `OneAppName`, `OneAppIcon`, `OneAppVersion`). Signing with your own certificate and notarization stay with the account that owns them.
+`install` publishes the app, with NativeAOT when the project asks for it, and puts it in the user's launcher: a desktop entry and icon on Linux, a signed `.app` bundle in `~/Applications` on macOS (ad hoc by default; `--identity` takes a certificate, and notary settings add notarization and stapling), and on Windows a signed MSIX when a certificate is configured, otherwise the files in `%LOCALAPPDATA%\Programs` with a Start-menu shortcut and an Apps & features entry. The app's identity, name, icon and version come from MSBuild properties (`OneAppId`, `OneAppName`, `OneAppIcon`, `OneAppVersion`). Set signing up once, in the environment or a per-user file (`docs/packaging.md`, "Set up signing once"); certificates and Apple or Microsoft accounts are yours.
 
 See [packaging](https://github.com/recursive-ai-oss/oneapp-csharp/blob/main/docs/packaging.md) for the formats and properties and [harness](https://github.com/recursive-ai-oss/oneapp-csharp/blob/main/docs/harness.md) for the verbs.
 
