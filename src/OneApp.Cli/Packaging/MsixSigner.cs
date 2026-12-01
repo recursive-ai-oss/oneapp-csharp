@@ -51,7 +51,8 @@ internal static class MsixSigner
 
             try
             {
-                cert = X509CertificateLoader.LoadPkcs12FromFile(file, settings.Password, X509KeyStorageFlags.EphemeralKeySet);
+                // The key stays in memory where the system allows it; macOS has no ephemeral key sets, so its default storage is used.
+                cert = X509CertificateLoader.LoadPkcs12FromFile(file, settings.Password, OperatingSystem.IsMacOS() ? X509KeyStorageFlags.DefaultKeySet : X509KeyStorageFlags.EphemeralKeySet);
             }
             catch (CryptographicException ex)
             {
