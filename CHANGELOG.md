@@ -4,7 +4,17 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-01
+
+### Changed
+- Built on OneRender 1.5.0 and OneFont 1.5.0: variable fonts are drawn at the weight, width, style and optical size the CSS asks for, and a relative `url()` in a linked style sheet resolves against that sheet.
+
+### Added
+- Signing set up once for `oneapp package` and `oneapp install`. Settings come from a flag, an environment variable, a project property or the per-user `signing.json`, first found wins (`docs/packaging.md`). macOS: the bundle and disk image are signed with a Developer ID Application certificate, submitted with `notarytool` and stapled. Windows: the MSIX is signed by `oneapp` itself (Authenticode, RSA or ECDSA, optional RFC 3161 timestamp, so it also works when packaging on Linux or macOS) from a `.pfx` file or a certificate store thumbprint, or through Microsoft's cloud signing service with `signtool`. A missing or wrong setting is a typed error that names it.
+- `oneapp install` and `oneapp uninstall` on Windows. With a certificate it installs the signed MSIX; without one (or with `--unpackaged`) it installs the files for the current user with a Start-menu shortcut and an Apps & features entry that removes them.
+
 ### Fixed
+- On NVIDIA's proprietary driver with no X display answering (an app started from the menu on Wayland), the EGL vendor library list is limited to NVIDIA's while the GPU device is made, so Mesa's EGL and its compiler runtime are not loaded (about 50 MB less resident memory). A value the user set is kept.
 - Global shortcuts, notifications and the other desktop portals work for an app started directly. OneApp declares `AppOptions.AppId` and `Title` to the portal (not the default id `oneapp`, which is not a reverse-DNS id), and for an AppImage run without installation the platform layer writes a hidden desktop entry for the id if none exists, never overwriting one. Before, the portal answered "An app id is required".
 
 ### Added
