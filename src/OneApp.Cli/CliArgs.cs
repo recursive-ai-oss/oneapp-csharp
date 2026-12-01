@@ -3,7 +3,7 @@ namespace OneApp.Cli;
 /// <summary>Positional words and <c>--name value</c> options; the words after a bare <c>--</c> are kept for the app.</summary>
 internal sealed class CliArgs
 {
-    private static readonly HashSet<string> Flags = ["headless", "detach", "tcp", "clear", "help", "no-aot", "dmg"];
+    private static readonly HashSet<string> Flags = ["headless", "detach", "tcp", "clear", "help", "no-aot", "dmg", "no-notarize", "unpackaged"];
 
     private readonly Dictionary<string, string> _options = new(StringComparer.Ordinal);
     private readonly HashSet<string> _flags = new(StringComparer.Ordinal);

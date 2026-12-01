@@ -1,0 +1,327 @@
+using System.Buffers.Binary;
+using System.Diagnostics;
+using System.Globalization;
+using System.Runtime.Versioning;
+using System.Text;
+using OneApp.Cli.Packaging;
+
+namespace OneApp.Cli;
+
+/// <summary>
+/// <c>oneapp install</c> and <c>uninstall</c> on Windows, for the current user, with no administrator rights.
+/// </summary>
+/// <remarks>
+/// With a signing certificate configured the app is packaged as a signed MSIX and installed with <c>Add-AppxPackage</c>: Windows gives it a
+/// Start-menu entry, an Apps &amp; features entry and a clean removal, and it keeps its own identity. Windows installs only signed packages,
+/// and the certificate must be trusted on the machine (a certificate from a certificate authority is; a self-signed one has to be added to
+/// the computer's Trusted People store first).
+/// Without a certificate there is no package. The published app goes in <c>%LOCALAPPDATA%\Programs\ID</c>, a shortcut in the Start menu's
+/// Programs folder and an Uninstall entry under <c>HKCU</c>, which is what a classic per-user installer writes; Windows shows both in the
+/// Start menu and in Apps &amp; features. Nothing in that path needs a signature, so a developer can try the app straight away.
+/// </remarks>
+internal static class WindowsInstaller
+{
+    private const string UninstallRoot = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\";
+
+    [SupportedOSPlatform("windows")]
+    public static async Task<int> InstallAsync(CliArgs args)
+    {
+        var project = Installer.FindProject(args.Word(1, "project file or folder"));
+        var projectDir = Path.GetDirectoryName(project)!;
+        var p = await Installer.ReadProperties(project, [.. Packager.ExtraProperties, .. Packager.MsixProperties, .. SigningConfig.ProjectProperties]).ConfigureAwait(false);
+        var appId = Installer.RequireAppId(p, project);
+        var signing = SigningConfig.ForCommand(args, p, projectDir).Windows();
+        return signing is not null && !args.Flag("unpackaged")
+            ? await InstallPackageAsync(args, project, appId).ConfigureAwait(false)
+            : await InstallFilesAsync(args, project, projectDir, p, appId).ConfigureAwait(false);
+    }
+
+    private static async Task<int> InstallPackageAsync(CliArgs args, string project, string appId)
+    {
+        var work = Path.Combine(Path.GetTempPath(), "oneapp-install-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var r = await Packager.BuildMsixAsync(args, project, work).ConfigureAwait(false);
+            var script = $"$ErrorActionPreference = 'Stop'; Add-AppxPackage -Path '{r.File.Replace("'", "''", StringComparison.Ordinal)}' -ForceUpdateFromAnyVersion; (Get-AppxPackage -Name '{appId}' | Select-Object -First 1).PackageFullName";
+            var (code, output) = await PowerShell(script).ConfigureAwait(false);
+            if (code != 0)
+            {
+                throw new CliException("msix_install_failed", "Add-AppxPackage failed: " + Short(output) + " If it says the certificate is not trusted, add the signing certificate to the computer's Trusted People store (a certificate from a certificate authority needs nothing); install from the user's own desktop session, not a remote shell.", 1);
+            }
+
+            Console.Out.WriteLine(Installer.Json(("appId", appId), ("mode", "msix"), ("package", output.Trim()), ("signed", r.Signed ? "true" : "false"), ("timestamped", r.Timestamped ? "true" : "false")));
+            return 0;
+        }
+        finally
+        {
+            if (Directory.Exists(work))
+            {
+                Directory.Delete(work, recursive: true);
+            }
+        }
+    }
+
+    [SupportedOSPlatform("windows")]
+    private static async Task<int> InstallFilesAsync(CliArgs args, string project, string projectDir, Dictionary<string, string> p, string appId)
+    {
+        var name = p.GetValueOrDefault("AssemblyName") is { Length: > 0 } an ? an : Path.GetFileNameWithoutExtension(project);
+        var display = FileName(p.GetValueOrDefault("OneAppName") is { Length: > 0 } dn ? dn : appId[(appId.LastIndexOf('.') + 1)..]);
+        var version = p.GetValueOrDefault("OneAppVersion") is { Length: > 0 } v ? v : "1.0.0";
+        var rid = args.Option("rid") ?? "win-" + (System.Runtime.InteropServices.RuntimeInformation.OSArchitecture == System.Runtime.InteropServices.Architecture.Arm64 ? "arm64" : "x64");
+        var dir = InstallDirectory(appId);
+        var stage = Path.Combine(Path.GetTempPath(), "oneapp-stage-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var publish = new List<string> { "publish", project, "-c", args.Option("configuration") ?? "Release", "-r", rid, "-o", stage, "--nologo", "-v", "quiet", "-clp:NoSummary", "-p:DebugType=None" };
+            if (args.Flag("no-aot"))
+            {
+                publish.AddRange(["-p:PublishAot=false", "--self-contained"]);
+            }
+
+            var code = await Installer.RunAsync("dotnet", publish).ConfigureAwait(false);
+            if (code != 0)
+            {
+                throw new CliException("publish_failed", $"dotnet publish failed with exit code {code}.", 1);
+            }
+
+            var exeName = name + ".exe";
+            if (!File.Exists(Path.Combine(stage, exeName)))
+            {
+                throw new CliException("publish_failed", $"The publish folder has no '{exeName}' program.", 1);
+            }
+
+            await RemoveAsync(appId, display: null).ConfigureAwait(false);
+            Directory.CreateDirectory(Path.GetDirectoryName(dir)!);
+            try
+            {
+                Directory.Move(stage, dir);
+            }
+            catch (IOException ex)
+            {
+                throw new CliException("install_failed", $"'{dir}' could not be replaced ({ex.Message}); close the app and try again.", 1);
+            }
+        }
+        finally
+        {
+            if (Directory.Exists(stage))
+            {
+                Directory.Delete(stage, recursive: true);
+            }
+        }
+
+        var exe = Path.Combine(dir, name + ".exe");
+        string? icon = null;
+        if (p.GetValueOrDefault("OneAppIcon") is { Length: > 0 } iconProperty)
+        {
+            var source = Path.GetFullPath(Path.Combine(projectDir, iconProperty));
+            if (!File.Exists(source))
+            {
+                throw new CliException("icon_missing", $"OneAppIcon points at '{source}', which does not exist.", 2);
+            }
+
+            var ico = IcoFromPng(File.ReadAllBytes(source));
+            if (ico is not null)
+            {
+                icon = Path.Combine(dir, appId + ".ico");
+                File.WriteAllBytes(icon, ico);
+            }
+        }
+
+        var shortcut = ShortcutPath(display);
+        var uninstall = Path.Combine(dir, "uninstall.ps1");
+        File.WriteAllText(uninstall, UninstallScript(appId, dir, shortcut), new UTF8Encoding(true));
+        var (shortcutCode, shortcutOutput) = await PowerShell(ShortcutScript(shortcut, exe, dir, icon ?? exe, p.GetValueOrDefault("OneAppComment") ?? "")).ConfigureAwait(false);
+        if (shortcutCode != 0)
+        {
+            throw new CliException("install_failed", "The Start-menu shortcut could not be made: " + Short(shortcutOutput), 1);
+        }
+
+        long bytes = Directory.EnumerateFiles(dir, "*", SearchOption.AllDirectories).Sum(f => new FileInfo(f).Length);
+        using (var key = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(UninstallRoot + appId))
+        {
+            key.SetValue("DisplayName", display);
+            key.SetValue("DisplayVersion", version);
+            key.SetValue("Publisher", p.GetValueOrDefault("OneAppPublisherName") ?? "");
+            key.SetValue("InstallLocation", dir);
+            key.SetValue("DisplayIcon", icon ?? exe);
+            key.SetValue("UninstallString", UninstallCommand(uninstall));
+            key.SetValue("NoModify", 1, Microsoft.Win32.RegistryValueKind.DWord);
+            key.SetValue("NoRepair", 1, Microsoft.Win32.RegistryValueKind.DWord);
+            key.SetValue("EstimatedSize", (int)Math.Min(int.MaxValue, bytes / 1024), Microsoft.Win32.RegistryValueKind.DWord);
+        }
+
+        Console.Out.WriteLine(Installer.Json(("appId", appId), ("mode", "files"), ("dir", dir), ("exec", exe), ("shortcut", shortcut), ("uninstallKey", @"HKCU\" + UninstallRoot + appId), ("signed", "false")));
+        return 0;
+    }
+
+    public static async Task<int> UninstallAsync(CliArgs args)
+    {
+        var target = args.Word(1, "app id, project file or folder");
+        var appId = target;
+        if (File.Exists(target) || Directory.Exists(target))
+        {
+            var project = Installer.FindProject(target);
+            appId = Installer.RequireAppId(await Installer.ReadProperties(project).ConfigureAwait(false), project);
+        }
+
+        Installer.CheckAppId(appId);
+        var removed = await RemoveAsync(appId, display: null).ConfigureAwait(false);
+        Console.Out.WriteLine(Installer.Json(("appId", appId), ("removed", string.Join('\n', removed))));
+        return removed.Count > 0 ? 0 : 1;
+    }
+
+    // Removes what either install mode left: the MSIX package, and the folder, shortcut and Uninstall entry of the files mode.
+    private static async Task<List<string>> RemoveAsync(string appId, string? display)
+    {
+        var removed = new List<string>();
+        var (code, output) = await PowerShell($"$p = Get-AppxPackage -Name '{appId}'; foreach ($x in $p) {{ Remove-AppxPackage -Package $x.PackageFullName -ErrorAction Stop; $x.PackageFullName }}").ConfigureAwait(false);
+        if (code != 0)
+        {
+            throw new CliException("uninstall_failed", "Remove-AppxPackage failed: " + Short(output), 1);
+        }
+
+        removed.AddRange(output.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries));
+        if (!OperatingSystem.IsWindows())
+        {
+            return removed;
+        }
+
+        RemoveFiles(appId, display, removed);
+        return removed;
+    }
+
+    [SupportedOSPlatform("windows")]
+    private static void RemoveFiles(string appId, string? display, List<string> removed)
+    {
+        string? shortcutName = display;
+        using (var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(UninstallRoot + appId))
+        {
+            shortcutName ??= key?.GetValue("DisplayName") as string;
+        }
+
+        if (shortcutName is not null)
+        {
+            var shortcut = ShortcutPath(FileName(shortcutName));
+            if (File.Exists(shortcut))
+            {
+                File.Delete(shortcut);
+                removed.Add(shortcut);
+            }
+        }
+
+        var dir = InstallDirectory(appId);
+        if (Directory.Exists(dir))
+        {
+            try
+            {
+                Directory.Delete(dir, recursive: true);
+            }
+            catch (IOException ex)
+            {
+                throw new CliException("uninstall_failed", $"'{dir}' could not be removed ({ex.Message}); close the app and try again.", 1);
+            }
+
+            removed.Add(dir);
+        }
+
+        using var root = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(UninstallRoot.TrimEnd('\\'), writable: true);
+        if (root?.OpenSubKey(appId) is { } existing)
+        {
+            existing.Dispose();
+            root.DeleteSubKeyTree(appId);
+            removed.Add(@"HKCU\" + UninstallRoot + appId);
+        }
+    }
+
+    internal static string InstallDirectory(string appId) =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", appId);
+
+    internal static string ShortcutPath(string display) =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), display + ".lnk");
+
+    // A file name from a display name: what a path cannot hold is removed.
+    internal static string FileName(string name)
+    {
+        var clean = new string([.. name.Where(c => Array.IndexOf(Path.GetInvalidFileNameChars(), c) < 0)]).Trim();
+        return clean.Length > 0 ? clean : "App";
+    }
+
+    internal static string UninstallCommand(string script) =>
+        $"powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"{script}\"";
+
+    /// <summary>The script the Apps &amp; features Uninstall button runs: it removes the shortcut and the registry entry, then the folder once this script has exited.</summary>
+    internal static string UninstallScript(string appId, string dir, string shortcut) =>
+        $$"""
+        $ErrorActionPreference = 'SilentlyContinue'
+        Remove-Item -LiteralPath '{{Quote(shortcut)}}' -Force
+        Remove-Item -LiteralPath 'HKCU:\{{UninstallRoot}}{{appId}}' -Recurse -Force
+        # The folder holds this script, so it is removed by a process that starts after this one has ended.
+        Start-Process -WindowStyle Hidden -FilePath cmd.exe -ArgumentList '/c ping -n 3 127.0.0.1 >nul & rmdir /s /q "{{Quote(dir)}}"'
+
+        """;
+
+    /// <summary>The script that makes the Start-menu shortcut (a .lnk is a shell object the system's own scripting host writes).</summary>
+    internal static string ShortcutScript(string shortcut, string target, string workingDirectory, string icon, string description) =>
+        $$"""
+        $ErrorActionPreference = 'Stop'
+        New-Item -ItemType Directory -Force -Path (Split-Path -LiteralPath '{{Quote(shortcut)}}') | Out-Null
+        $s = (New-Object -ComObject WScript.Shell).CreateShortcut('{{Quote(shortcut)}}')
+        $s.TargetPath = '{{Quote(target)}}'
+        $s.WorkingDirectory = '{{Quote(workingDirectory)}}'
+        $s.IconLocation = '{{Quote(icon)}}'
+        $s.Description = '{{Quote(description)}}'
+        $s.Save()
+        """;
+
+    private static string Quote(string s) => s.Replace("'", "''", StringComparison.Ordinal);
+
+    /// <summary>An .ico holding the PNG as is (the format allows a PNG image from Windows Vista on), or null when the PNG is over 256 pixels or not a PNG.</summary>
+    internal static byte[]? IcoFromPng(byte[] png)
+    {
+        if (Installer.PngSize(png) is not { } size || size.Width > 256 || size.Height > 256)
+        {
+            return null;
+        }
+
+        var ico = new byte[22 + png.Length];
+        BinaryPrimitives.WriteUInt16LittleEndian(ico.AsSpan(2), 1); // type: icon
+        BinaryPrimitives.WriteUInt16LittleEndian(ico.AsSpan(4), 1); // one image
+        ico[6] = (byte)(size.Width == 256 ? 0 : size.Width);
+        ico[7] = (byte)(size.Height == 256 ? 0 : size.Height);
+        BinaryPrimitives.WriteUInt16LittleEndian(ico.AsSpan(10), 1); // planes
+        BinaryPrimitives.WriteUInt16LittleEndian(ico.AsSpan(12), 32); // bits per pixel
+        BinaryPrimitives.WriteUInt32LittleEndian(ico.AsSpan(14), (uint)png.Length);
+        BinaryPrimitives.WriteUInt32LittleEndian(ico.AsSpan(18), 22);
+        png.CopyTo(ico.AsSpan(22));
+        return ico;
+    }
+
+    private static string Short(string text)
+    {
+        var t = text.Trim();
+        return t.Length <= 800 ? t : t[..800] + "…";
+    }
+
+    // The system's own Windows PowerShell runs a script; -EncodedCommand carries it without any quoting.
+    private static async Task<(int Code, string Output)> PowerShell(string script)
+    {
+        var start = new ProcessStartInfo("powershell.exe") { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true };
+        foreach (var a in new[] { "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", Convert.ToBase64String(Encoding.Unicode.GetBytes(script)) })
+        {
+            start.ArgumentList.Add(a);
+        }
+
+        try
+        {
+            using var process = Process.Start(start) ?? throw new CliException("launch_failed", "powershell.exe could not be started.");
+            var error = process.StandardError.ReadToEndAsync();
+            var output = process.StandardOutput.ReadToEndAsync();
+            await process.WaitForExitAsync().ConfigureAwait(false);
+            return (process.ExitCode, (await output.ConfigureAwait(false) + await error.ConfigureAwait(false)).Replace("\r\n", "\n", StringComparison.Ordinal));
+        }
+        catch (System.ComponentModel.Win32Exception ex)
+        {
+            throw new CliException("launch_failed", $"powershell.exe could not be started ({ex.Message}); oneapp install uses Windows PowerShell for the Start-menu entry.", 1);
+        }
+    }
+}

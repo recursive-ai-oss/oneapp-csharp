@@ -19,13 +19,18 @@ internal static class Installer
 {
     private static readonly System.Buffers.SearchValues<char> Reserved = System.Buffers.SearchValues.Create(" \t\n\"'\\><~|&;$*?#()`");
 
-    private static readonly string[] Properties = ["OneAppId", "OneAppName", "OneAppComment", "OneAppCategories", "OneAppIcon", "OneAppVersion", "AssemblyName", "PublishAot"];
+    private static readonly string[] Properties = ["OneAppId", "OneAppName", "OneAppComment", "OneAppCategories", "OneAppIcon", "OneAppVersion", "OneAppPublisherName", "AssemblyName", "PublishAot"];
 
     public static async Task<int> InstallAsync(CliArgs args)
     {
         if (OperatingSystem.IsMacOS())
         {
             return await MacInstaller.InstallAsync(args).ConfigureAwait(false);
+        }
+
+        if (OperatingSystem.IsWindows())
+        {
+            return await WindowsInstaller.InstallAsync(args).ConfigureAwait(false);
         }
 
         EnsureLinux();
@@ -100,6 +105,11 @@ internal static class Installer
         if (OperatingSystem.IsMacOS())
         {
             return await MacInstaller.UninstallAsync(args).ConfigureAwait(false);
+        }
+
+        if (OperatingSystem.IsWindows())
+        {
+            return await WindowsInstaller.UninstallAsync(args).ConfigureAwait(false);
         }
 
         EnsureLinux();
@@ -301,7 +311,7 @@ internal static class Installer
     internal static async Task<Dictionary<string, string>> ReadProperties(string project, params string[] more)
     {
         var start = new ProcessStartInfo("dotnet") { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true };
-        foreach (var a in new[] { "msbuild", project, "-nologo", "-getProperty:" + string.Join(',', Properties.Concat(more)) })
+        foreach (var a in new[] { "msbuild", project, "-nologo", "-getProperty:" + string.Join(',', Properties.Concat(more).Distinct(StringComparer.Ordinal)) })
         {
             start.ArgumentList.Add(a);
         }
@@ -368,7 +378,7 @@ internal static class Installer
     {
         if (!OperatingSystem.IsLinux())
         {
-            throw new CliException("unsupported", "oneapp install writes freedesktop desktop entries, so it runs on Linux only for now.", 2);
+            throw new CliException("unsupported", "oneapp install writes freedesktop desktop entries, so it runs on Linux, macOS and Windows only.", 2);
         }
     }
 

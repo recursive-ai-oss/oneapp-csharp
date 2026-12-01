@@ -330,8 +330,31 @@ internal static class Packager
     private static async Task<int> PackageMsixAsync(CliArgs args)
     {
         var project = Installer.FindProject(args.Word(1, "project file or folder"));
+        var output = Path.GetFullPath(args.Option("output") ?? Directory.GetCurrentDirectory());
+        var r = await BuildMsixAsync(args, project, output).ConfigureAwait(false);
+        Console.Out.WriteLine(Installer.Json(("format", "msix"), ("file", r.File), ("size", new FileInfo(r.File).Length.ToString(CultureInfo.InvariantCulture)), ("package", r.AppId), ("version", r.Version), ("publisher", r.Publisher), ("signed", r.Signed ? "true" : "false"), ("timestamped", r.Timestamped ? "true" : "false"), ("note", r.Note)));
+        if (r.Note is not null)
+        {
+            Console.Error.WriteLine("oneapp: " + r.Note);
+        }
+
+        return 0;
+    }
+
+    /// <summary>The package <see cref="BuildMsixAsync"/> wrote.</summary>
+    internal sealed record MsixResult(string File, string AppId, string Version, string Publisher, bool Signed, bool Timestamped, string? Note);
+
+    /// <summary>
+    /// Publishes the app for Windows and writes its .msix into <paramref name="output"/>, signed when a certificate is configured
+    /// (<see cref="SigningConfig"/>). The publisher defaults to the certificate's subject and must equal it.
+    /// </summary>
+    internal static async Task<MsixResult> BuildMsixAsync(CliArgs args, string project, string output)
+    {
         var projectDir = Path.GetDirectoryName(project)!;
-        var p = await Installer.ReadProperties(project, [.. ExtraProperties, .. MsixProperties]).ConfigureAwait(false);
+        var p = await Installer.ReadProperties(project, [.. ExtraProperties, .. MsixProperties, .. SigningConfig.ProjectProperties]).ConfigureAwait(false);
+        var signing = SigningConfig.ForCommand(args, p, projectDir).Windows();
+        using var cert = signing is null || signing.Cloud is not null ? null : MsixSigner.LoadCertificate(signing);
+        var cloud = signing?.Cloud;
         var appId = Installer.RequireAppId(p, project);
         MsixPackage.CheckIdentityName(appId);
         var rid = args.Option("rid") ?? "win-" + (System.Runtime.InteropServices.RuntimeInformation.OSArchitecture == System.Runtime.InteropServices.Architecture.Arm64 ? "arm64" : "x64");
@@ -340,10 +363,20 @@ internal static class Packager
             throw new CliException("usage", $"Unknown --rid '{rid}': use win-x64 or win-arm64.", 2);
         }
 
-        var publisher = args.Option("publisher") ?? p.GetValueOrDefault("OneAppPublisher");
+        var publisher = args.Option("publisher") ?? (p.GetValueOrDefault("OneAppPublisher") is { Length: > 0 } pp ? pp : cert?.SubjectName.Name);
+        if (cloud is not null && string.IsNullOrWhiteSpace(publisher))
+        {
+            throw new CliException("no_publisher", "Cloud signing keeps the certificate in the service, so its subject is not known here. Pass --publisher with the certificate profile's subject, or set <OneAppPublisher> in the project.", 2);
+        }
+
         if (string.IsNullOrWhiteSpace(publisher) || !publisher.Contains('=', StringComparison.Ordinal))
         {
-            throw new CliException("no_publisher", "An MSIX names its publisher, which must equal the subject of the certificate that signs it. Pass --publisher \"CN=Your Name\" or set <OneAppPublisher> in the project.", 2);
+            throw new CliException("no_publisher", "An MSIX names its publisher, which must equal the subject of the certificate that signs it. Pass --publisher \"CN=Your Name\" or set <OneAppPublisher> in the project (or configure a certificate, whose subject is then used).", 2);
+        }
+
+        if (cert is not null)
+        {
+            MsixSigner.CheckPublisher(cert, publisher);
         }
 
         var name = p.GetValueOrDefault("AssemblyName") is { Length: > 0 } an ? an : Path.GetFileNameWithoutExtension(project);
@@ -362,7 +395,6 @@ internal static class Packager
             throw new CliException("icon_invalid", $"'{iconPath}' is not a PNG image.", 2);
         }
 
-        var output = Path.GetFullPath(args.Option("output") ?? Directory.GetCurrentDirectory());
         var stage = Path.Combine(Path.GetTempPath(), "oneapp-package-" + Guid.NewGuid().ToString("N"));
         try
         {
@@ -394,9 +426,26 @@ internal static class Packager
             var manifest = new MsixManifest(appId, publisher, version, arch, displayName, publisherName, p.GetValueOrDefault("OneAppComment") is { Length: > 0 } c ? c : displayName, exe, logoPart);
             var file = Path.Combine(output, $"{appId}_{version}_{arch}.msix");
             var time = long.TryParse(Environment.GetEnvironmentVariable("SOURCE_DATE_EPOCH"), out var sde) ? DateTimeOffset.FromUnixTimeSeconds(sde).UtcDateTime : DateTime.UtcNow;
-            MsixPackage.Write(file, manifest, files, logo, time);
-            Console.Out.WriteLine(Installer.Json(("format", "msix"), ("file", file), ("size", new FileInfo(file).Length.ToString(CultureInfo.InvariantCulture)), ("package", appId), ("version", version), ("publisher", publisher), ("signed", "false")));
-            return 0;
+            MsixPackage.Write(file, manifest, files, logo, time, reserveSignature: cert is not null);
+            string? note = null;
+            if (cloud is not null)
+            {
+                await CloudSigner.SignAsync(file, signing!).ConfigureAwait(false);
+            }
+            else if (cert is not null)
+            {
+                await MsixSigner.SignAsync(file, cert, signing!.TimestampUrl).ConfigureAwait(false);
+                if (signing.TimestampUrl is null)
+                {
+                    note = "signed without a timestamp: the signature stops being valid when the certificate expires. Set ONEAPP_TIMESTAMP_URL (for example http://timestamp.digicert.com).";
+                }
+            }
+            else
+            {
+                note = "not signed: Windows installs only signed packages. Configure a certificate once (ONEAPP_WINDOWS_CERT and ONEAPP_WINDOWS_CERT_PASSWORD, or the signing file; see docs/packaging.md).";
+            }
+
+            return new MsixResult(file, appId, version, publisher, cert is not null || cloud is not null, cloud is not null || (cert is not null && signing!.TimestampUrl is not null), note);
         }
         finally
         {

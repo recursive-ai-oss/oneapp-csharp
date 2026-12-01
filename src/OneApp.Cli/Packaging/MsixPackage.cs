@@ -21,7 +21,7 @@ internal sealed record MsixManifest(
 /// <summary>
 /// Writes an MSIX package (an Open Packaging Conventions zip) from a folder of files: the manifest, the block map that lists a SHA-256 for
 /// every 64 KiB of every file, and the content types. Files are stored uncompressed, which the format allows, so the block map needs no
-/// compressed sizes. The package is not signed here; Windows installs only signed packages, so signing is a separate step with a certificate
+/// compressed sizes. Windows installs only signed packages; <see cref="MsixSigner"/> adds the signature afterwards, with the certificate
 /// the person who ships the app owns.
 /// </summary>
 internal static class MsixPackage
@@ -85,7 +85,7 @@ internal static class MsixPackage
     }
 
     /// <summary>The content types part: every extension in the package, with the manifest and block map overridden.</summary>
-    internal static string ContentTypes(IEnumerable<string> names)
+    internal static string ContentTypes(IEnumerable<string> names, bool signature = false)
     {
         var known = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
@@ -103,6 +103,11 @@ internal static class MsixPackage
 
         sb.Append("  <Override PartName=\"/AppxManifest.xml\" ContentType=\"application/vnd.ms-appx.manifest+xml\" />\n");
         sb.Append("  <Override PartName=\"/AppxBlockMap.xml\" ContentType=\"application/vnd.ms-appx.blockmap+xml\" />\n");
+        if (signature)
+        {
+            sb.Append("  <Override PartName=\"/AppxSignature.p7x\" ContentType=\"application/vnd.ms-appx.signature\" />\n");
+        }
+
         sb.Append("</Types>\n");
         return sb.ToString();
     }
@@ -128,7 +133,7 @@ internal static class MsixPackage
     }
 
     /// <summary>Writes the package. <paramref name="files"/> are the app's files by path inside the package; the manifest is made from <paramref name="manifest"/>.</summary>
-    internal static void Write(string file, MsixManifest manifest, IReadOnlyList<(string Path, string Source)> files, byte[]? logo, DateTime time)
+    internal static void Write(string file, MsixManifest manifest, IReadOnlyList<(string Path, string Source)> files, byte[]? logo, DateTime time, bool reserveSignature = false)
     {
         var parts = new List<(string Name, Func<Stream> Open, long Length)>();
         foreach (var (path, source) in files.OrderBy(f => f.Path, StringComparer.Ordinal))
@@ -143,7 +148,7 @@ internal static class MsixPackage
         }
 
         var manifestBytes = new UTF8Encoding(false).GetBytes(Manifest(manifest));
-        var contentTypes = new UTF8Encoding(false).GetBytes(ContentTypes(parts.Select(p => p.Name).Append(ManifestName).Append(BlockMapName)));
+        var contentTypes = new UTF8Encoding(false).GetBytes(ContentTypes(parts.Select(p => p.Name).Append(ManifestName).Append(BlockMapName), reserveSignature));
         var blockMap = new UTF8Encoding(false).GetBytes(BlockMap(parts.Select(p => (p.Name, p.Open, p.Length)).Append((ManifestName, (Func<Stream>)(() => new MemoryStream(manifestBytes, false)), (long)manifestBytes.Length))));
 
         using var output = new FileStream(file, FileMode.Create, FileAccess.Write);
@@ -222,6 +227,18 @@ internal sealed class StoredZip
         var year = Math.Max(1980, t.Year);
         _dosTime = (ushort)((t.Hour << 11) | (t.Minute << 5) | (t.Second / 2));
         _dosDate = (ushort)(((year - 1980) << 9) | (t.Month << 5) | t.Day);
+    }
+
+    /// <summary>The CRC-32 a zip header carries.</summary>
+    internal static uint Crc32(ReadOnlySpan<byte> data)
+    {
+        var crc = 0xFFFFFFFF;
+        foreach (var b in data)
+        {
+            crc = Crc[(crc ^ b) & 0xFF] ^ (crc >> 8);
+        }
+
+        return crc ^ 0xFFFFFFFF;
     }
 
     internal static int LocalHeaderSize(string name) => 30 + Encoding.UTF8.GetByteCount(name);

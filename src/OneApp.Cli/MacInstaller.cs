@@ -23,7 +23,8 @@ internal static class MacInstaller
     {
         var project = Installer.FindProject(args.Word(1, "project file or folder"));
         var projectDir = Path.GetDirectoryName(project)!;
-        var p = await Installer.ReadProperties(project).ConfigureAwait(false);
+        var p = await Installer.ReadProperties(project, SigningConfig.ProjectProperties).ConfigureAwait(false);
+        var signing = SigningConfig.ForCommand(args, p, projectDir).Mac();
         var appId = Installer.RequireAppId(p, project);
         var name = BundleName(p.GetValueOrDefault("OneAppName") is { Length: > 0 } n ? n : appId[(appId.LastIndexOf('.') + 1)..]);
         var exeName = p.GetValueOrDefault("AssemblyName") is { Length: > 0 } an ? an : Path.GetFileNameWithoutExtension(project);
@@ -94,10 +95,11 @@ internal static class MacInstaller
 
             Directory.Move(building, bundle);
 
-            // Ad hoc unless --identity (or ONEAPP_SIGN_IDENTITY) names a certificate: ad hoc binds Info.plist to the program so the system knows
-            // the app by its bundle identifier (notifications and permissions are kept per identifier), and Apple silicon refuses unsigned code.
-            // A Developer ID identity replaces it and adds the hardened runtime; a managed build then also needs the runtime's entitlements.
-            var identity = args.Option("identity") ?? (Environment.GetEnvironmentVariable("ONEAPP_SIGN_IDENTITY") is { Length: > 0 } fromEnv ? fromEnv : MacSigning.AdHoc);
+            // Ad hoc unless an identity is configured (--identity, ONEAPP_SIGN_IDENTITY, <OneAppSignIdentity> or the per-user signing file): ad hoc
+            // binds Info.plist to the program so the system knows the app by its bundle identifier (notifications and permissions are kept per
+            // identifier), and Apple silicon refuses unsigned code. A Developer ID identity replaces it and adds the hardened runtime; a managed
+            // build then also needs the runtime's entitlements.
+            var identity = signing.Identity;
             var entitlements = args.Option("entitlements");
             if (entitlements is null && identity != MacSigning.AdHoc && args.Flag("no-aot"))
             {
@@ -118,7 +120,35 @@ internal static class MacInstaller
                 }
             }
 
-            Console.Out.WriteLine(Installer.Json(("appId", appId), ("bundle", bundle), ("exec", Path.Combine(bundle, "Contents", "MacOS", exeName)), ("dmg", dmg), ("signed", identity == MacSigning.AdHoc ? "ad-hoc" : identity)));
+            var notarized = "no: ad-hoc signed; set a Developer ID identity to notarize";
+            if (signing.Notary is { } notary)
+            {
+                // Apple's ticket for a disk image covers the app inside, so the image is the one submission when there is one.
+                var submission = dmg;
+                if (submission is null)
+                {
+                    submission = Path.Combine(work, name + ".zip");
+                    var zipped = await Installer.RunAsync("/usr/bin/ditto", ["-c", "-k", "--keepParent", bundle, submission]).ConfigureAwait(false);
+                    if (zipped != 0)
+                    {
+                        throw new CliException("notarize_failed", $"Zipping the bundle for the notary service failed with exit code {zipped}.", 1);
+                    }
+                }
+
+                await Notarization.RunAsync(submission, dmg is null ? [bundle] : [dmg, bundle], notary).ConfigureAwait(false);
+                notarized = "yes: accepted by Apple and stapled";
+            }
+            else if (identity != MacSigning.AdHoc)
+            {
+                notarized = "no: no notary settings; set ONEAPP_NOTARY_KEY, ONEAPP_NOTARY_KEY_ID and ONEAPP_NOTARY_ISSUER (see docs/packaging.md)";
+            }
+
+            if (!notarized.StartsWith("yes", StringComparison.Ordinal))
+            {
+                Console.Error.WriteLine("oneapp: not notarized (" + notarized[4..] + "). People who download this app will see Gatekeeper's warning.");
+            }
+
+            Console.Out.WriteLine(Installer.Json(("appId", appId), ("bundle", bundle), ("exec", Path.Combine(bundle, "Contents", "MacOS", exeName)), ("dmg", dmg), ("signed", identity == MacSigning.AdHoc ? "ad-hoc" : identity), ("notarized", notarized)));
             return 0;
         }
         finally
