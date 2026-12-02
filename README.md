@@ -78,7 +78,6 @@ Native apps are NativeAOT- and trim-compatible. `AppHost` with HTML pages is nat
 - **Components in a native window.** [docs/components.md](docs/components.md)
 - **Kit.** Tokens, components and parameters; the look follows shadcn/ui's published design and is not affiliated with it. [docs/kit.md](docs/kit.md)
 - **Browser.** [docs/browser.md](docs/browser.md)
-- **Template.** . [docs/templates.md](docs/templates.md)
 - **Template.** `dotnet new oneapp`. [docs/templates.md](docs/templates.md)
 - **Packaging.** `.deb`, AppImage, `.app` and `.dmg`. [docs/packaging.md](docs/packaging.md)
 

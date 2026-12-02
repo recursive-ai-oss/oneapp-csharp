@@ -120,10 +120,7 @@ Reply s = await BrowserHost.PostJsonAsync("/api/thing", request, AppJson.Default
   `BrowserHost.Fetch` to a fake.
 - The default implementation calls the bridge's `hostFetch`, which uses the function given to `boot({ fetch })`, else the browser's
   `fetch` with `credentials: 'include'`. A relative URL resolves against the page.
-- `aleraOsFetch`, exported by `oneui-browser.js`, is the function for pages served by Alera OS: it delegates to the page's
-  `alera-os--sdk` `authedFetch` when that module resolves, and otherwise sends the same credentials itself (`X-Alera-Auth` from
-  `WebappCore.getToken()` or localStorage `webapp-core-auth-token`, `X-App-Name` from `<meta name="webapp-core-app">`,
-  `X-Account-Id`, `credentials: 'include'`). Boot with `await boot({ fetch: aleraOsFetch })`.
+- To add a host's own credentials or headers, pass a function with `fetch`'s signature: `await boot({ fetch: myFetch })`.
 - `ElementHost.EmitJson(type, json)` is `Emit` with the detail parsed from JSON. `OsWindowEvents` uses it for the events a shell that
   shows the element in a window listens for: `SetTitle` (`os-window-title`), `SetActivity` (`os-window-activity`), `SaveState`
   (`os-window-state`) and `BindDesktop` (`os-desktop-bind`). Another page ignores them.

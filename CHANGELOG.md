@@ -4,6 +4,9 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+### Removed
+- `oneui-browser.js` no longer exports its host-specific fetch helper, which served one host only; pass that host's own fetch function to `boot({ fetch })` instead.
+
 ## [1.0.0] - 2026-12-01
 
 ### Changed
