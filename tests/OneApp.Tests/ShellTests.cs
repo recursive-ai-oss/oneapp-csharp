@@ -174,7 +174,9 @@ public sealed class ShellTests(ITestOutputHelper output)
         {
             using var host = Host();
             var task = host.Shell.NotifyAsync(new AppNotification("x"), TestContext.Current.CancellationToken);
-            for (var i = 0; i < 100 && !task.IsCompleted; i++)
+            // Bounded by time rather than a step count: a busy machine can take longer than a few hundred milliseconds to fail the connection and post the result back.
+            var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(10);
+            while (!task.IsCompleted && DateTime.UtcNow < deadline)
             {
                 host.Step(5);
             }
