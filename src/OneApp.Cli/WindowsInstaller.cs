@@ -42,7 +42,7 @@ internal static class WindowsInstaller
         try
         {
             var r = await Packager.BuildMsixAsync(args, project, work).ConfigureAwait(false);
-            var script = $"$ErrorActionPreference = 'Stop'; Add-AppxPackage -Path '{r.File.Replace("'", "''", StringComparison.Ordinal)}' -ForceUpdateFromAnyVersion; (Get-AppxPackage -Name '{appId}' | Select-Object -First 1).PackageFullName";
+            var script = InstallScript(r.File, appId);
             var (code, output, error) = await PowerShell(script).ConfigureAwait(false);
             if (code != 0)
             {
@@ -60,6 +60,15 @@ internal static class WindowsInstaller
             }
         }
     }
+
+    /// <summary>
+    /// The PowerShell that installs a package and prints its full name. <c>-ForceApplicationShutdown</c> lets an upgrade go ahead while the
+    /// installed version is running (without it Windows refuses with 0x80073D02, "resources it modifies are currently in use"); the app is
+    /// closed and the new version is in place when the command returns. <c>-ForceUpdateFromAnyVersion</c> allows installing over a version with
+    /// the same or a higher number, so re-running an install of the same project always works.
+    /// </summary>
+    internal static string InstallScript(string msixFile, string appId) =>
+        $"$ErrorActionPreference = 'Stop'; Add-AppxPackage -Path '{msixFile.Replace("'", "''", StringComparison.Ordinal)}' -ForceApplicationShutdown -ForceUpdateFromAnyVersion; (Get-AppxPackage -Name '{appId.Replace("'", "''", StringComparison.Ordinal)}' | Select-Object -First 1).PackageFullName";
 
     [SupportedOSPlatform("windows")]
     private static async Task<int> InstallFilesAsync(CliArgs args, string project, string projectDir, Dictionary<string, string> p, string appId)

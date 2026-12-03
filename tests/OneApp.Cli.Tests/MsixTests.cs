@@ -90,4 +90,14 @@ public sealed class MsixTests : IDisposable
     [InlineData("has space")]
     [InlineData(".leading")]
     public void BadIdentityNamesAreRefused(string name) => Assert.Equal("bad_identity", Assert.Throws<CliException>(() => MsixPackage.CheckIdentityName(name)).Code);
+
+    [Fact]
+    public void TheInstallScriptShutsTheRunningAppDownSoAnUpgradeCanProceed()
+    {
+        var script = WindowsInstaller.InstallScript(@"C:\Users\a b\it's\app_1.0.0.0_x64.msix", "org.example.Demo");
+        Assert.Contains("-ForceApplicationShutdown", script, StringComparison.Ordinal);
+        Assert.Contains("-ForceUpdateFromAnyVersion", script, StringComparison.Ordinal);
+        Assert.Contains(@"-Path 'C:\Users\a b\it''s\app_1.0.0.0_x64.msix'", script, StringComparison.Ordinal);
+        Assert.EndsWith("(Get-AppxPackage -Name 'org.example.Demo' | Select-Object -First 1).PackageFullName", script, StringComparison.Ordinal);
+    }
 }
