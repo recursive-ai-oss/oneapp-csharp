@@ -57,7 +57,7 @@ public sealed partial class AppHost : IDisposable
         _single = single;
         var backend = options.Backend;
         OverrideBackend(ref backend);
-        _app = PlatformApp.Create(new PlatformOptions { Backend = backend, DisplayName = options.DisplayName, EnableGamepadDevices = false });
+        _app = PlatformApp.Create(new PlatformOptions { Backend = backend, DisplayName = options.DisplayName, EnableGamepadDevices = false, TouchEmulatesPointer = false });
         if (SynchronizationContext.Current is null)
         {
             // Awaits begun on this thread come back to it (see HostSynchronizationContext).

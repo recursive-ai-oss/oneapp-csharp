@@ -86,6 +86,13 @@ public sealed class AppWindow
     /// </summary>
     public event Action? CloseRequested;
 
+    /// <summary>
+    /// Called, on the UI thread, when the person uses the system's back gesture or button (Android). Return true when the app handled it.
+    /// When this is null or returns false, an open dialog, menu or list box closes; when none is open, the window closes, which for the last
+    /// main window ends the app. Other platforms never raise it.
+    /// </summary>
+    public Func<bool>? BackHandler { get; set; }
+
     /// <summary>Raised once, after the window is closed, by whatever means.</summary>
     public event Action? Closed;
 
@@ -317,6 +324,8 @@ public sealed class AppWindow
             case EventKind.WindowResized:
                 _swapchain?.Resize((uint)Math.Max(1, e.Width), (uint)Math.Max(1, e.Height));
                 EnsurePage();
+                // A soft keyboard that opened shrank the window: the field being typed in must stay in view.
+                _screen.KeepFocusVisible();
                 DrawPending = true;
                 break;
             case EventKind.WindowScaleChanged:
@@ -335,6 +344,33 @@ public sealed class AppWindow
                 break;
             case EventKind.PointerButtonUp:
                 _screen.Pointer(PointerAction.Up, e.X, e.Y, DomButton(e.Button));
+                break;
+            case EventKind.TouchDown:
+                _screen.TouchDown(e.TouchId, e.X, e.Y);
+                break;
+            case EventKind.TouchMove:
+                _screen.TouchMove(e.TouchId, e.X, e.Y);
+                break;
+            case EventKind.TouchUp:
+                _screen.TouchUp(e.TouchId, e.X, e.Y);
+                break;
+            case EventKind.TouchCancel:
+                _screen.TouchCancel(e.TouchId);
+                break;
+            case EventKind.BackRequested:
+                if (BackHandler?.Invoke() != true && !_screen.Back())
+                {
+                    // Nothing of the app's was open: the back gesture leaves the app, as it does on a phone.
+                    if (CloseRequested is { } leave)
+                    {
+                        leave();
+                    }
+                    else
+                    {
+                        Close();
+                    }
+                }
+
                 break;
             case EventKind.PointerWheel:
                 // Wheel steps are lines; the page scrolls by CSS pixels, and DOM wheel deltas grow downwards.

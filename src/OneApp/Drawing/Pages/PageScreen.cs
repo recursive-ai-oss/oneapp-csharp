@@ -56,7 +56,7 @@ internal sealed class PageOptions
 /// }));
 /// </code>
 /// </example>
-internal sealed class PageScreen
+internal sealed partial class PageScreen
 {
     private readonly string? _html;
     private readonly StyledTree? _tree;
@@ -172,7 +172,7 @@ internal sealed class PageScreen
             return double.PositiveInfinity;
         }
 
-        return p.IsAnimating ? now + 16 : p.NextCaretBlinkTime(now);
+        return Math.Min(TouchWake(now), p.IsAnimating ? now + 16 : p.NextCaretBlinkTime(now));
     }
 
     /// <summary>Picks up changes made to the page outside input handling (a timer callback that edits the DOM).</summary>
@@ -302,6 +302,7 @@ internal sealed class PageScreen
         _now = nowMs;
         if (Interactive is { } page)
         {
+            AdvanceTouch(nowMs);
             Apply(page.Advance(nowMs));
         }
         else

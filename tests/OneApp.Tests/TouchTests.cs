@@ -1,0 +1,238 @@
+using OneApp;
+using OneApp.Mobile;
+using OnePlatform;
+using OneRender.Interaction;
+using OneRender.Tree;
+
+namespace OneApp.Tests;
+
+public sealed class TouchTests
+{
+    private sealed class Recorder : ITouchSurface
+    {
+        public readonly List<string> Log = [];
+        public double Scrolled;
+        public bool CanScroll = true;
+
+        public void Pointer(PointerAction action, int pointerId, double x, double y) => Log.Add(action.ToString());
+
+        public bool Scroll(double x, double y, double dx, double dy)
+        {
+            Log.Add("scroll");
+            if (!CanScroll)
+            {
+                return false;
+            }
+
+            Scrolled += dy;
+            return true;
+        }
+    }
+
+    [Fact]
+    public void ATapIsAPressAndReleaseAndTheHoverEnds()
+    {
+        var r = new Recorder();
+        var g = new TouchGestures(r);
+        g.Down(1, 50, 50, 0);
+        g.Move(1, 53, 52, 20);
+        g.Up(1, 53, 52, 40);
+        Assert.Equal(["Move", "Down", "Move", "Up", "Leave"], r.Log);
+    }
+
+    [Fact]
+    public void MovingPastTheSlopCancelsThePointerAndScrolls()
+    {
+        var r = new Recorder();
+        var g = new TouchGestures(r);
+        g.Down(1, 50, 200, 0);
+        g.Move(1, 50, 150, 16);
+        g.Move(1, 50, 120, 32);
+        Assert.Equal(["Move", "Down", "Cancel", "Leave", "scroll", "scroll"], r.Log);
+        Assert.Equal(80, r.Scrolled, 0.001);
+    }
+
+    [Fact]
+    public void LiftingAMovingFingerFlingsAndTheFlingDecaysToAStop()
+    {
+        var r = new Recorder();
+        var g = new TouchGestures(r);
+        g.Down(1, 50, 400, 0);
+        for (var i = 1; i <= 6; i++)
+        {
+            g.Move(1, 50, 400 - (i * 20), i * 16);
+        }
+
+        g.Up(1, 50, 280, 100);
+        Assert.True(g.IsFlinging);
+        var before = r.Scrolled;
+        double now = 100;
+        var steps = 0;
+        while (g.IsFlinging && steps++ < 1000)
+        {
+            now += 16;
+            g.Advance(now);
+        }
+
+        Assert.False(g.IsFlinging);
+        // 1.25 px/ms decaying with a 325 ms constant travels about 400 px.
+        Assert.InRange(r.Scrolled - before, 300, 500);
+        Assert.InRange(now - 100, 800, 3000);
+    }
+
+    [Fact]
+    public void AFlingStopsAtTheEndOfTheBoxAndAFingerThatRestedDoesNotFling()
+    {
+        var r = new Recorder();
+        var g = new TouchGestures(r);
+        g.Down(1, 50, 400, 0);
+        g.Move(1, 50, 300, 16);
+        g.Move(1, 50, 200, 32);
+        g.Up(1, 50, 200, 40);
+        r.CanScroll = false;
+        g.Advance(56);
+        Assert.False(g.IsFlinging);
+
+        var rest = new TouchGestures(new Recorder());
+        rest.Down(1, 50, 400, 0);
+        rest.Move(1, 50, 300, 16);
+        rest.Up(1, 50, 300, 400);
+        Assert.False(rest.IsFlinging);
+    }
+
+    [Fact]
+    public void AFingerLandingDuringAFlingOnlyStopsIt()
+    {
+        var r = new Recorder();
+        var g = new TouchGestures(r);
+        g.Down(1, 50, 400, 0);
+        g.Move(1, 50, 300, 16);
+        g.Move(1, 50, 200, 32);
+        g.Up(1, 50, 200, 40);
+        Assert.True(g.IsFlinging);
+        r.Log.Clear();
+        g.Down(2, 50, 200, 50);
+        g.Up(2, 50, 200, 60);
+        Assert.False(g.IsFlinging);
+        Assert.Empty(r.Log);
+    }
+
+    [Fact]
+    public void ASecondFingerCancelsThePress()
+    {
+        var r = new Recorder();
+        var g = new TouchGestures(r);
+        g.Down(1, 50, 50, 0);
+        g.Down(2, 90, 90, 5);
+        g.Up(2, 90, 90, 10);
+        g.Up(1, 50, 50, 20);
+        Assert.Equal(["Move", "Down", "Cancel", "Leave"], r.Log);
+    }
+
+    // ---- through a real page ----
+
+    private static AppHost Headless(string html, Action<OneRender.Interaction.InteractivePage>? setup = null) =>
+        AppHost.Create(new AppOptions(html) { Backend = PlatformBackendKind.Headless, UseGpu = false, Width = 400, Height = 300, Setup = setup });
+
+    private const string Page =
+        "<style>body{margin:0}#box{width:200px;height:100px;overflow:auto}#inner{height:1000px}#b{display:block;width:80px;height:40px}</style>" +
+        "<button id=b>Go</button><div id=box><div id=inner>x</div></div><input id=f>";
+
+    [Fact]
+    public void ATapOnAButtonClicksItWithATouchPointer()
+    {
+        var types = new List<string>();
+        var clicks = 0;
+        using var host = Headless(Page, page =>
+        {
+            var b = EventTarget.Of(page.FindElement("b"));
+            page.Events.AddEventListener(b, "pointerdown", e => types.Add(((PointerEvent)e).PointerType));
+            page.Events.AddEventListener(b, "click", _ => clicks++);
+        });
+        host.Step(0);
+        var b = host.BoundsOf("b")!.Value;
+        host.Platform.Injector.Tap(host.Window.Id, b.X + 10, b.Y + 10);
+        host.Step(0);
+        Assert.Equal(1, clicks);
+        Assert.Equal(["touch"], types);
+    }
+
+    [Fact]
+    public void DraggingAScrollableBoxScrollsItAndFlingsOn()
+    {
+        using var host = Headless(Page);
+        host.Step(0);
+        var inj = host.Platform.Injector;
+        var id = host.Window.Id;
+        var box = host.BoundsOf("box")!.Value;
+        var x = box.X + 50;
+        var y = box.Y + 90;
+        inj.TouchDown(id, 1, x, y);
+        host.Step(0);
+        for (var i = 1; i <= 6; i++)
+        {
+            Thread.Sleep(10);
+            inj.TouchMove(id, 1, x, y - (i * 12));
+            host.Step(0);
+        }
+
+        var dragged = host.Page!.Layout.ScrollTop(host.Page.FindElement("box"));
+        Assert.True(dragged > 40, $"dragged {dragged}");
+        inj.TouchUp(id, 1, x, y - 72);
+        host.Step(0);
+        for (var i = 0; i < 30; i++)
+        {
+            Thread.Sleep(16);
+            host.Step(0);
+        }
+
+        var flung = host.Page.Layout.ScrollTop(host.Page.FindElement("box"));
+        Assert.True(flung > dragged + 20, $"flung {flung} from {dragged}");
+    }
+
+    [Fact]
+    public void BackClosesTheOpenDialogThenLeaves()
+    {
+        const string html = "<div id=d role=dialog aria-modal=true tabindex=0>Hi</div>";
+        var closed = 0;
+        using var host = Headless(html, page =>
+        {
+            var d = EventTarget.Of(page.FindElement("d"));
+            page.Events.AddEventListener(d, "keydown", e =>
+            {
+                if (((KeyboardEvent)e).Key == "Escape")
+                {
+                    closed++;
+                }
+            });
+            page.Focus(page.FindElement("d"));
+        });
+        host.Step(0);
+        host.Platform.Injector.Back(host.Window.Id);
+        host.Step(0);
+        Assert.Equal(1, closed);
+        Assert.False(host.IsClosed);
+    }
+
+    [Fact]
+    public void BackWithNothingOpenClosesTheWindow()
+    {
+        using var host = Headless("<p id=p>hello</p>");
+        host.Step(0);
+        host.Platform.Injector.Back(host.Window.Id);
+        host.Step(0);
+        Assert.True(host.IsClosed);
+    }
+
+    [Fact]
+    public void ABackHandlerThatHandlesItKeepsTheApp()
+    {
+        using var host = Headless("<p id=p>hello</p>");
+        var calls = 0;
+        host.MainWindow.BackHandler = () => { calls++; return true; };
+        host.Step(0);
+        host.Platform.Injector.Back(host.Window.Id);
+        host.Step(0);
+        Assert.Equal(1, calls);
+    }
+}

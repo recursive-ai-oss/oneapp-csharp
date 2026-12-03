@@ -1,0 +1,112 @@
+using OneApp.Mobile;
+using OneRender.Interaction;
+using RecursiveAI.OneHtml;
+
+namespace OneApp.Rendering;
+
+// Touch, the back gesture and the soft keyboard's effect on the page: the part of the page's input that phones and tablets add.
+internal sealed partial class PageScreen
+{
+    private TouchGestures? _touch;
+
+    private TouchGestures Touches => _touch ??= new TouchGestures(new TouchSurface(this));
+
+    private double TouchWake(double now) => _touch?.NextWake(now) ?? double.PositiveInfinity;
+
+    private void AdvanceTouch(double nowMs) => _touch?.Advance(nowMs);
+
+    /// <summary>A finger touched down at a device position.</summary>
+    internal void TouchDown(int id, float x, float y) => Touches.Down(id, x / _scale, y / _scale, _now);
+
+    /// <summary>A finger moved to a device position.</summary>
+    internal void TouchMove(int id, float x, float y) => Touches.Move(id, x / _scale, y / _scale, _now);
+
+    /// <summary>A finger lifted at a device position.</summary>
+    internal void TouchUp(int id, float x, float y) => Touches.Up(id, x / _scale, y / _scale, _now);
+
+    /// <summary>The system took a finger away.</summary>
+    internal void TouchCancel(int id) => Touches.Cancel(id);
+
+    /// <summary>
+    /// The back gesture or button. When a dialog, menu or list box is open, the page gets Escape, which is what closes them for a keyboard
+    /// user too, and the result is true. False means nothing of the page's was open and the app may leave.
+    /// </summary>
+    internal bool Back()
+    {
+        if (Interactive is not { } p)
+        {
+            return false;
+        }
+
+        var open = p.Page.Document.Root.QuerySelector("[aria-modal=\"true\"], [role=\"menu\"], [role=\"listbox\"]");
+        if (open.IsNull)
+        {
+            return false;
+        }
+
+        Key("Escape", "Escape", true, OneRender.Interaction.KeyModifiers.None);
+        Key("Escape", "Escape", false, OneRender.Interaction.KeyModifiers.None);
+        return true;
+    }
+
+    /// <summary>
+    /// Scrolls the focused text field into view. The soft keyboard shrinks the window, and a field that was visible a moment ago may now sit
+    /// under it, which is what a mobile browser prevents too.
+    /// </summary>
+    internal void KeepFocusVisible()
+    {
+        if (Interactive is { } p && !p.FocusedElement.IsNull && p.TryGetCaretRect(out _))
+        {
+            Apply(p.ScrollIntoView(p.FocusedElement) ? InputOutcome.Scrolled : InputOutcome.None);
+        }
+    }
+
+    private sealed class TouchSurface(PageScreen screen) : ITouchSurface
+    {
+        public void Pointer(PointerAction action, int pointerId, double x, double y)
+        {
+            if (screen.Interactive is not { } p)
+            {
+                return;
+            }
+
+            if (action is PointerAction.Down)
+            {
+                screen._touchDown = true;
+            }
+            else if (action is PointerAction.Up or PointerAction.Cancel or PointerAction.Leave)
+            {
+                screen._touchDown = false;
+            }
+
+            var down = screen._touchDown;
+            var outcome = p.HandlePointer(new PointerInput
+            {
+                Action = action,
+                X = x,
+                Y = y,
+                Button = 0,
+                Buttons = down ? MouseButtons.Primary : MouseButtons.None,
+                Time = screen._now,
+                PointerId = pointerId + 2,
+                PointerType = "touch",
+                Pressure = down ? 0.5 : 0,
+            });
+            screen.Apply(outcome);
+        }
+
+        public bool Scroll(double x, double y, double dx, double dy)
+        {
+            if (screen.Interactive is not { } p)
+            {
+                return false;
+            }
+
+            var outcome = p.HandleWheel(new WheelInput { X = x, Y = y, DeltaX = dx, DeltaY = dy, Mode = WheelDeltaMode.Pixel, Time = screen._now });
+            screen.Apply(outcome);
+            return (outcome & InputOutcome.Scrolled) != 0;
+        }
+    }
+
+    private bool _touchDown;
+}
