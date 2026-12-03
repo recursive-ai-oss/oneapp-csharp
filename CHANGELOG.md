@@ -12,6 +12,7 @@ All notable changes to this project are documented in this file. The format foll
 - Built on OneRender 1.6.0 (with its Fonts and Image packages), OneFont 1.6.0, OneGpu 1.1.0 and OneImage 1.11.3.
 
 ### Fixed
+- Kit `Table` draws its row rules on the cells (`border-collapse: separate; border-spacing: 0`) instead of collapsing borders: OneRender 1.6.0 dropped the left and right borders and the radius of bordered boxes (pills, outline buttons) that shared a collapsed table with other rows.
 - `click` (and `hover`, `double_click`, `focus`) report the element they acted on with its text and bounds; for a component page the result was written from a node handle that the click's own update had made stale.
 - The MCP server reports the OneApp assembly's version, not `0.1.0`.
 - `OneApp.Browser` no longer logs "No listener for 'keydown' ... event dropped" to the console when a handler removes an ancestor of the focused element (a dialog closing on a key press); the late event is dropped silently.

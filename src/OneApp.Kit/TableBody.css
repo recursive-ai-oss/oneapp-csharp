@@ -1,2 +1,2 @@
 /* The last row has no rule under it, so the table's own edge is not doubled. */
-:global(.table-body > .table-row:last-child) { border-bottom-width: 0; }
+:global(.table-body > .table-row:last-child > td), :global(.table-body > .table-row:last-child > th) { border-bottom-width: 0; }
