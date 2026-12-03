@@ -89,7 +89,7 @@ internal sealed record AppEndpoint(int Pid, string Address, string? Token, strin
         app ??= Environment.GetEnvironmentVariable("ONEAPP_HARNESS_INFO");
         if (app is not null)
         {
-            if (app.StartsWith("unix:", StringComparison.Ordinal) || app.StartsWith("tcp:", StringComparison.Ordinal))
+            if (app.StartsWith("unix:", StringComparison.Ordinal) || app.StartsWith("tcp:", StringComparison.Ordinal) || app.StartsWith("usbmux:", StringComparison.Ordinal))
             {
                 return new AppEndpoint(0, app, Environment.GetEnvironmentVariable("ONEAPP_HARNESS_TOKEN"), null);
             }
@@ -114,6 +114,24 @@ internal sealed record AppEndpoint(int Pid, string Address, string? Token, strin
     /// <summary>Opens the connection and, for TCP, sends the token line that must come first.</summary>
     public async Task<Stream> ConnectAsync(CancellationToken cancellationToken)
     {
+        if (Address.StartsWith("usbmux:", StringComparison.Ordinal))
+        {
+            // usbmux:UDID:PORT, the loopback listener of an app on a USB-connected device.
+            var parts = Address.Split(':');
+            if (parts.Length != 3 || !int.TryParse(parts[2], out var devicePort) || devicePort is < 1 or > 65535)
+            {
+                throw new CliException("bad_address", $"'{Address}' is not usbmux:UDID:PORT.");
+            }
+
+            var device = await Ios.UsbMux.ConnectAsync(parts[1], devicePort, cancellationToken).ConfigureAwait(false);
+            if (Token is not null)
+            {
+                await device.WriteAsync(Encoding.UTF8.GetBytes(Token + "\n"), cancellationToken).ConfigureAwait(false);
+            }
+
+            return device;
+        }
+
         Socket socket;
         try
         {
@@ -135,7 +153,7 @@ internal sealed record AppEndpoint(int Pid, string Address, string? Token, strin
             }
             else
             {
-                throw new CliException("bad_address", $"'{Address}' is not unix:PATH or tcp:127.0.0.1:PORT.");
+                throw new CliException("bad_address", $"'{Address}' is not unix:PATH, tcp:127.0.0.1:PORT or usbmux:UDID:PORT.");
             }
         }
         catch (SocketException ex)

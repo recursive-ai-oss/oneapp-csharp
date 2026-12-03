@@ -13,6 +13,7 @@
     <Project Path="samples/Native/Native.csproj" />
     <Project Path="samples/Relay/Relay.csproj" />
     <Project Path="samples/Relay.Browser/Relay.Browser.csproj" />
+    <Project Path="samples/Phone/Phone.csproj" />
     <Project Path="samples/ShellDemo/ShellDemo.csproj" />
     <Project Path="samples/Todo.Browser/Todo.Browser.csproj" />
     <Project Path="samples/Kit.Browser/Kit.Browser.csproj" />

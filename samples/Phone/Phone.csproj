@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>PhoneSample</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <PublishAot>true</PublishAot>
+    <IsAotCompatible>true</IsAotCompatible>
+    <!-- The generated members of the shared components carry no XML docs. -->
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <!-- The components are shared with the other samples as source: their markup files are listed below, not globbed. -->
+    <OneUIMarkupGlob>false</OneUIMarkupGlob>
+    <!-- What `oneapp install` and `oneapp package` need to make a launcher entry or a bundle. -->
+    <OneAppId>dev.recursiveai.oneapp.phone</OneAppId>
+    <OneAppName>OneApp Phone</OneAppName>
+    <OneAppVersion>0.1.0</OneAppVersion>
+    <OneAppIcon>../../assets/icon.png</OneAppIcon>
+    <IosOrientation>all</IosOrientation>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/OneApp/OneApp.csproj" />
+    <ProjectReference Include="../../src/OneApp.Kit/OneApp.Kit.csproj" />
+    <ProjectReference Condition="'$(OneAppSiblingSources)' == 'true'" Include="../../../oneui-csharp/src/OneUI/OneUI.csproj" />
+    <PackageReference Include="RecursiveAI.OneUI" Condition="'$(OneAppSiblingSources)' != 'true'" />
+    <ProjectReference Condition="'$(OneAppSiblingSources)' == 'true'" Include="../../../oneui-csharp/src/OneUI.Generators/OneUI.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+  <Import Condition="'$(OneAppSiblingSources)' == 'true'" Project="../../../oneui-csharp/src/OneUI/build/RecursiveAI.OneUI.targets" />
+
+  <ItemGroup>
+    <!-- The todo list and the roving tabs are the browser sample's components, compiled again for the native window. -->
+    <Compile Include="../Todo.Browser/TodoApp.cs;../Todo.Browser/TodoRow.cs;../Todo.Browser/RovingTabs.cs" LinkBase="Shared" />
+    <AdditionalFiles Include="../Todo.Browser/TodoApp.html;../Todo.Browser/TodoApp.css;../Todo.Browser/TodoRow.html;../Todo.Browser/TodoRow.css;../Todo.Browser/RovingTabs.html;../Todo.Browser/RovingTabs.css" LinkBase="Shared" />
+  </ItemGroup>
+
+</Project>

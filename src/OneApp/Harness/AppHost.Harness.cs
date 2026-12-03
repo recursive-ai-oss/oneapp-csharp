@@ -38,6 +38,25 @@ public sealed partial class AppHost
         }
 
         var spec = options.Harness ?? Environment.GetEnvironmentVariable("ONEAPP_HARNESS");
+        var info = Environment.GetEnvironmentVariable("ONEAPP_HARNESS_INFO");
+        if (OperatingSystem.IsIOS() && string.IsNullOrEmpty(spec))
+        {
+            // A phone has no shell to set variables in and no shared socket folder: a development build listens on a loopback port of its own and
+            // writes where it is, with the token, to a file in the app's Documents folder for the tools to read.
+            spec = "tcp:0";
+        }
+
+        if (info is null && OperatingSystem.IsAndroid() && Environment.GetEnvironmentVariable("HOME") is { Length: > 0 } androidHome)
+        {
+            // An Android app has no per-user runtime folder to leave a discovery file in; the app's own files folder (HOME) is where `oneapp` looks.
+            info = Path.Combine(androidHome, "oneapp-harness.json");
+        }
+
+        if (OperatingSystem.IsIOS() && string.IsNullOrEmpty(info))
+        {
+            info = Path.Combine(Environment.GetEnvironmentVariable("HOME") ?? Path.GetTempPath(), "Documents", "oneapp-harness.json");
+        }
+
         if (string.IsNullOrEmpty(spec) || spec == "0")
         {
             return;
@@ -62,13 +81,6 @@ public sealed partial class AppHost
         _harness = new Harness.HarnessListener(verbs.All, Harness.Verbs.Instructions, token, Wake);
         try
         {
-            // An Android app has no per-user runtime folder to leave a discovery file in; the app's own files folder (HOME) is where `oneapp` looks.
-            var info = Environment.GetEnvironmentVariable("ONEAPP_HARNESS_INFO");
-            if (info is null && OperatingSystem.IsAndroid() && Environment.GetEnvironmentVariable("HOME") is { Length: > 0 } home)
-            {
-                info = Path.Combine(home, "oneapp-harness.json");
-            }
-
             _harness.Start(spec, info);
         }
         catch

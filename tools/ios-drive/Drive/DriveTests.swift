@@ -1,0 +1,60 @@
+import XCTest
+
+// Sends real touches to an app that is already running, from a script in the environment (ONEAPP_DRIVE), one step per line or ';':
+//   tap X,Y                 a finger down and up at a point in the app's window (points)
+//   press X,Y SECONDS       a long press
+//   swipe X1,Y1,X2,Y2       a drag; SECONDS may follow
+//   type TEXT               typing through the on-screen keyboard
+//   rotate portrait|landscape-left|landscape-right
+//   home                    the Home button (the app goes to the background)
+//   activate                bring the app back to the front
+//   wait SECONDS
+// ONEAPP_DRIVE_APP is the app's bundle identifier. Every step is logged to the test output.
+final class DriveTests: XCTestCase {
+    override func setUp() { continueAfterFailure = false }
+
+    func testScript() throws {
+        let env = ProcessInfo.processInfo.environment
+        let id = env["ONEAPP_DRIVE_APP"] ?? ""
+        XCTAssertFalse(id.isEmpty, "ONEAPP_DRIVE_APP names the app to drive")
+        let app = XCUIApplication(bundleIdentifier: id)
+        app.activate()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 20), "the app is not in the foreground")
+        let steps = (env["ONEAPP_DRIVE"] ?? "").split(whereSeparator: { $0 == ";" || $0 == "\n" }).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        for step in steps {
+            let word = step.split(separator: " ", maxSplits: 1).map(String.init)
+            let arg = word.count > 1 ? word[1] : ""
+            print("drive: \(step)")
+            switch word[0] {
+            case "tap": point(app, arg).tap()
+            case "press":
+                let p = arg.split(separator: " ").map(String.init)
+                point(app, p[0]).press(forDuration: p.count > 1 ? Double(p[1]) ?? 1 : 1)
+            case "swipe":
+                let p = arg.split(separator: " ").map(String.init)
+                let c = p[0].split(separator: ",").compactMap { Double($0) }
+                XCTAssertEqual(c.count, 4, "swipe takes X1,Y1,X2,Y2")
+                point(app, "\(c[0]),\(c[1])").press(forDuration: 0.05, thenDragTo: point(app, "\(c[2]),\(c[3])"))
+            case "type": app.typeText(arg)
+            case "rotate":
+                switch arg {
+                case "portrait": XCUIDevice.shared.orientation = .portrait
+                case "landscape-left": XCUIDevice.shared.orientation = .landscapeLeft
+                case "landscape-right": XCUIDevice.shared.orientation = .landscapeRight
+                default: XCTFail("unknown orientation \(arg)")
+                }
+            case "home": XCUIDevice.shared.press(.home)
+            case "activate": app.activate()
+            case "wait": Thread.sleep(forTimeInterval: Double(arg) ?? 1)
+            default: XCTFail("unknown step \(step)")
+            }
+        }
+        print("drive: done")
+    }
+
+    private func point(_ app: XCUIApplication, _ text: String) -> XCUICoordinate {
+        let c = text.split(separator: ",").compactMap { Double($0.trimmingCharacters(in: .whitespaces)) }
+        XCTAssertGreaterThanOrEqual(c.count, 2, "a point is X,Y")
+        return app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: c[0], dy: c[1]))
+    }
+}

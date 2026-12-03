@@ -105,8 +105,9 @@ public sealed partial class AppHost : IDisposable
                     _ax.Attach(w);
                 }
             }
-            else if (!OperatingSystem.IsAndroid())
+            else if (!OperatingSystem.IsAndroid() && !OperatingSystem.IsIOS())
             {
+                // iOS has no session bus; its accessibility tree is not bridged yet.
                 _a11y = Accessibility.AtspiBridge.Start(this, options.Accessibility, options.DisplayName ?? options.Title, options.SessionBusAddress);
                 _a11y.StatusChanged += s => AccessibilityStatusChanged?.Invoke(s);
             }

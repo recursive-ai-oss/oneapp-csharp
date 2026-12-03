@@ -25,6 +25,12 @@ internal static class Program
                                            ONEAPP_ANDROID_KEYSTORE_PASSWORD, --debug-key for a Release build signed with the per-user development key)
           oneapp run <project|dir> --android [--serial S]      build a development package, install it, start it and forward its listener to this computer
           oneapp install <project|dir> --android [--serial S]  build for the connected device or emulator and install the package, nothing else
+          oneapp package <project|dir> --format ipa|simulator-app [--device ID] [--harness] [--distribution] [--ios-identity NAME|SHA1] [--ios-profile FILE] [--output DIR]
+                                           iOS: publish with NativeAOT (a Mac with Xcode) and write a signed .ipa for a device, or a Simulator .app;
+                                           a device build is signed with the development profile found in Xcode's folders (or --ios-profile) and the identity that profile lists
+          oneapp install <project|dir> --ios [--simulator NAME|UDID | --device ID] [--no-harness]
+          oneapp run <project|dir> --ios [--simulator NAME|UDID | --device ID] [--no-harness] [-- app args]
+                                           iOS: build, install and launch with the development listener; prints its address and an info file for --app
           oneapp uninstall <app id|project|dir> [--prefix DIR] [--android --serial S]
           oneapp apps                      running apps and where they listen
           oneapp tools                     the verbs the app offers
@@ -59,7 +65,9 @@ internal static class Program
             var command = args.Positional[0];
             return command switch
             {
+                "run" when args.Flag("ios") => await Ios.IosCommands.RunAsync(args).ConfigureAwait(false),
                 "run" => await Launcher.RunAsync(args).ConfigureAwait(false),
+                "install" when args.Flag("ios") => await Ios.IosCommands.InstallAsync(args).ConfigureAwait(false),
                 "install" => await Installer.InstallAsync(args).ConfigureAwait(false),
                 "package" => await Packaging.Packager.PackageAsync(args).ConfigureAwait(false),
                 "uninstall" => await Installer.UninstallAsync(args).ConfigureAwait(false),

@@ -48,7 +48,7 @@ internal sealed class SigningConfig
     private readonly string _fileDir;
 
     /// <summary>The MSBuild properties the settings read from the project.</summary>
-    internal static readonly string[] ProjectProperties = ["OneAppSignIdentity", "OneAppCertificate", "OneAppCertificateThumbprint", "OneAppTimestampUrl"];
+    internal static readonly string[] ProjectProperties = ["OneAppIosIdentity", "OneAppSignIdentity", "OneAppCertificate", "OneAppCertificateThumbprint", "OneAppTimestampUrl"];
 
     /// <param name="args">The command line.</param>
     /// <param name="env">Reads an environment variable (null when unset).</param>
@@ -173,6 +173,18 @@ internal sealed class SigningConfig
         return new MacSigningSettings(identity, new NotarySettings(key!, keyId!, issuer!));
     }
 
+    /// <summary>
+    /// The iOS signing choices: an identity (a name or SHA-1 in a keychain), a provisioning profile file and a folder of profiles to search. Each is
+    /// optional; with none set, the profile is found in the folders Xcode keeps and the identity is the one that profile lists.
+    /// </summary>
+    internal IosSigningSettings Ios()
+    {
+        var identity = _args.Option("ios-identity") ?? Env("ONEAPP_IOS_IDENTITY") ?? Project("OneAppIosIdentity") ?? FromFile("iosIdentity");
+        var profile = _args.Option("ios-profile") is { } p ? Path.GetFullPath(p) : Env("ONEAPP_IOS_PROFILE") is { } ep ? Path.GetFullPath(ep) : FilePath("iosProfile");
+        var folder = Env("ONEAPP_IOS_PROFILES") is { } ef ? Path.GetFullPath(ef) : FilePath("iosProfiles");
+        return new IosSigningSettings(identity, profile, folder);
+    }
+
     /// <summary>The Windows certificate, or null when none is configured (the package is then left unsigned).</summary>
     internal WindowsSigningSettings? Windows()
     {
@@ -257,3 +269,9 @@ internal sealed class SigningConfig
     /// <summary>The Android key store's password, from the environment or the signing file; never a flag.</summary>
     internal string? AndroidKeyStorePassword() => Env("ONEAPP_ANDROID_KEYSTORE_PASSWORD") ?? FromFile("androidPassword");
 }
+
+/// <summary>What <see cref="SigningConfig.Ios"/> found: nothing set means "work it out from the keychain and the installed profiles".</summary>
+/// <param name="Identity">The signing identity's name or SHA-1, or null to pick the one the profile lists.</param>
+/// <param name="ProfileFile">A provisioning profile to use, or null to search.</param>
+/// <param name="ProfilesFolder">A folder of profiles to search before the ones Xcode keeps.</param>
+internal sealed record IosSigningSettings(string? Identity, string? ProfileFile, string? ProfilesFolder);

@@ -46,6 +46,11 @@ internal static class Packager
 
     public static async Task<int> PackageAsync(CliArgs args)
     {
+        if (args.Option("format") is "ipa" or "simulator-app")
+        {
+            return await Ios.IosCommands.PackageAsync(args, args.Option("format")!).ConfigureAwait(false);
+        }
+
         if (args.Option("format") == "msix")
         {
             return await PackageMsixAsync(args).ConfigureAwait(false);
@@ -64,7 +69,7 @@ internal static class Packager
         var format = args.Option("format") ?? throw new CliException("usage", "Missing --format appimage|deb|msix.", 2);
         if (format is not ("appimage" or "deb"))
         {
-            throw new CliException("usage", $"Unknown --format '{format}': use appimage, deb, msix or apk.", 2);
+            throw new CliException("usage", $"Unknown --format '{format}': use appimage, deb, msix, apk, ipa or simulator-app.", 2);
         }
 
         var project = Installer.FindProject(args.Word(1, "project file or folder"));
