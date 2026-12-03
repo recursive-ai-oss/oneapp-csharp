@@ -20,7 +20,7 @@
     <OneAppName>Installable</OneAppName>
     <OneAppComment>Shows its version and how often it was started</OneAppComment>
     <OneAppCategories>Utility;</OneAppCategories>
-    <OneAppMaintainer>Recursive AI, LLC &lt;oss@recursive-ai.invalid&gt;</OneAppMaintainer>
+    <OneAppMaintainer>Recursive AI, LLC &lt;oss@recursiveai.org&gt;</OneAppMaintainer>
     <OneAppLicense>MIT OR Apache-2.0</OneAppLicense>
     <OneAppHomepage>https://github.com/recursive-ai-oss/oneapp-csharp</OneAppHomepage>
     <OneAppIcon>../../assets/icon.png</OneAppIcon>

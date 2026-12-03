@@ -78,6 +78,14 @@ public sealed class InstallPolishTests : IDisposable
         Assert.Contains("OneAppPublisher", ex.Message, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("Recursive AI, LLC <oss@example.org>", "\"Recursive AI, LLC\" <oss@example.org>")]
+    [InlineData("Someone <someone@example.org>", "Someone <someone@example.org>")]
+    [InlineData("\"Recursive AI, LLC\" <oss@example.org>", "\"Recursive AI, LLC\" <oss@example.org>")]
+    [InlineData("J. Smith <j@example.org>", "\"J. Smith\" <j@example.org>")]
+    public void AMaintainerNameWithACommaIsQuoted(string given, string expected) =>
+        Assert.Equal(expected, DebPackage.QuoteContact(given));
+
     // ---- deb ----
 
     [Fact]

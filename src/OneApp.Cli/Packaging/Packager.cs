@@ -181,12 +181,11 @@ internal static class Packager
                 }
 
                 tree.Add(PackageEntry.Bytes($"usr/share/doc/{package}/copyright", Utf8(Copyright(p, displayName, package, maintainer!, mtime))));
-                tree.Add(PackageEntry.Bytes($"usr/share/doc/{package}/changelog.Debian.gz", Gzip(Utf8(Changelog(package, version, maintainer!, mtime)))));
+                // Debian Policy 4.4: a package with no revision in its version (no '-') is native, and names its changelog changelog.gz.
+                tree.Add(PackageEntry.Bytes($"usr/share/doc/{package}/{(version.Contains('-', StringComparison.Ordinal) ? "changelog.Debian.gz" : "changelog.gz")}", Gzip(Utf8(Changelog(package, version, maintainer!, mtime)))));
                 var description = p.GetValueOrDefault("OneAppComment") is { Length: > 0 } c ? c : displayName;
-                if (p.GetValueOrDefault("OneAppDescription") is { Length: > 0 } longText)
-                {
-                    description += "\n" + longText;
-                }
+                // Policy 3.4: the long description follows the synopsis; without one the package would have none, so say what it is.
+                description += "\n" + (p.GetValueOrDefault("OneAppDescription") is { Length: > 0 } longText ? longText : $"{displayName} is a desktop application built with OneApp.");
 
                 var control = new DebControl(
                     package, version, arch, maintainer!, description, needs, recommends,
@@ -239,13 +238,29 @@ internal static class Packager
             }
 
             var executable = !OperatingSystem.IsWindows() && (File.GetUnixFileMode(path) & UnixFileMode.UserExecute) != 0;
-            var mode = rel == program || executable
+            // A shared library is mapped, not run, so it is not executable (Debian Policy 10.2); only the program and other tools are.
+            var library = Path.GetFileName(rel).Contains(".so", StringComparison.Ordinal);
+            var mode = rel == program || (executable && !library && IsProgramFile(path))
                 ? (UnixFileMode)0b111_101_101
                 : (UnixFileMode)0b110_100_100;
             list.Add(PackageEntry.FromFile(root + "/" + rel, path, mode));
         }
 
         return list;
+    }
+
+    // Only a native program or a script is executable; the managed assemblies of a self-contained publish carry the execute bit from the build
+    // but are data to the loader (Debian Policy 10.9).
+    private static bool IsProgramFile(string path)
+    {
+        if (ElfInfo.Read(path) is not null)
+        {
+            return true;
+        }
+
+        using var f = File.OpenRead(path);
+        var head = new byte[2];
+        return f.Read(head) == 2 && head[0] == '#' && head[1] == '!';
     }
 
     // Symbol and API-documentation files a publish leaves next to the program; a person installing the app has no use for them, and the
@@ -369,7 +384,7 @@ internal static class Packager
     internal static string Changelog(string package, string version, string maintainer, long mtime)
     {
         var date = DateTimeOffset.FromUnixTimeSeconds(mtime).UtcDateTime.ToString("ddd, dd MMM yyyy HH:mm:ss +0000", CultureInfo.InvariantCulture);
-        return $"{package} ({version}) unstable; urgency=medium\n\n  * Release {version}.\n\n -- {maintainer.Replace('\n', ' ').Trim()}  {date}\n";
+        return $"{package} ({version}) unstable; urgency=medium\n\n  * Release {version}.\n\n -- {DebPackage.QuoteContact(maintainer.Replace('\n', ' ').Trim())}  {date}\n";
     }
 
     // gzip -n -9: no name or time in the header, so the same input gives the same bytes.

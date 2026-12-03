@@ -50,7 +50,7 @@ internal static class DebPackage
         sb.Append("Package: ").Append(c.Package).Append('\n');
         sb.Append("Version: ").Append(c.Version).Append('\n');
         sb.Append("Architecture: ").Append(c.Architecture).Append('\n');
-        sb.Append("Maintainer: ").Append(OneLine(c.Maintainer)).Append('\n');
+        sb.Append("Maintainer: ").Append(QuoteContact(OneLine(c.Maintainer))).Append('\n');
         sb.Append("Installed-Size: ").Append(installedSizeKib.ToString(CultureInfo.InvariantCulture)).Append('\n');
         if (c.Depends.Count > 0)
         {
@@ -146,6 +146,29 @@ internal static class DebPackage
         {
             output.WriteByte((byte)'\n');
         }
+    }
+
+    /// <summary>
+    /// Writes <c>Name &lt;address&gt;</c> the way Debian Policy 5.6.2 wants it: a name with a comma or another RFC 822 special character is quoted, since
+    /// an unquoted comma reads as two contacts. A name that is already quoted, or has none, is left as it is.
+    /// </summary>
+    private static readonly System.Buffers.SearchValues<char> Rfc822Specials = System.Buffers.SearchValues.Create("()<>@,;:\\.[]");
+
+    internal static string QuoteContact(string contact)
+    {
+        var lt = contact.IndexOf('<', StringComparison.Ordinal);
+        if (lt <= 0)
+        {
+            return contact;
+        }
+
+        var name = contact[..lt].Trim();
+        if (name.Length == 0 || name[0] == '"' || name.AsSpan().IndexOfAny(Rfc822Specials) < 0)
+        {
+            return contact;
+        }
+
+        return "\"" + name.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("\"", "\\\"", StringComparison.Ordinal) + "\" " + contact[lt..].Trim();
     }
 
     private static string OneLine(string s) => s.Replace('\n', ' ').Replace('\r', ' ').Trim();
