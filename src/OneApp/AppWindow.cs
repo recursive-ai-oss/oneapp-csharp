@@ -519,8 +519,34 @@ public sealed class AppWindow
     }
 
     // Draws the page to the window, and hands the presented pixels to grab when asked.
+    /// <summary>The status bar icon colour this window was given; <c>Auto</c> picks it from the page.</summary>
+    internal SystemBarStyle SystemBarStyle { get; set; }
+
+    // The status bar is the system's, drawn over the top edge of the page: its icons need the colour that contrasts with what the page shows there.
+    private void FollowPageForSystemBars()
+    {
+        if (!RunningOn.Phone || Window.IsClosed)
+        {
+            return;
+        }
+
+        var style = SystemBarStyle;
+        if (style == SystemBarStyle.Auto)
+        {
+            style = _screen.TopEdgeIsLight() switch
+            {
+                true => SystemBarStyle.DarkContent,
+                false => SystemBarStyle.LightContent,
+                null => SystemBarStyle.Auto,
+            };
+        }
+
+        Window.SetSystemBarStyle(style);
+    }
+
     internal void Present(Action<CapturedFrame>? grab)
     {
+        FollowPageForSystemBars();
         var device = _fallback is null ? _host.Device : null;
         if (device is null && !Window.IsClosed && !Window.IsMinimized && Window.CanPresentPixels)
         {

@@ -25,6 +25,8 @@ When a text field takes focus the host asks the platform to show the keyboard; t
 
 ## Android
 
+The status bar's icon colour follows the page: `AppOptions.SystemBarStyle` is `Auto` by default (dark icons over a light colour at the top edge, light over a dark one, chosen again after each change to the page) and takes `LightContent` or `DarkContent` to fix it.
+
 Touch hosts draw no scrollbars by default (`AppOptions.TouchScrollbars` and `AppWindowOptions.TouchScrollbars`, `Hidden` unless set to `Classic`); content scrolls by finger. A tap that hides the on-screen keyboard still lands on the element under the finger: the page keeps the keyboard-reduced layout until the finger lifts.
 
 A OneApp app on Android is a NativeAOT shared library that the platform package's activity class (a `NativeActivity` subclass, `dev.oneplatform.OnePlatformActivity`) loads. The class carries the soft keyboard, clipboard, share and open-address hooks; the app's own code is all C#. The window is the activity's surface, drawn with Vulkan (or the CPU path when no GPU driver answers) only when something changes; an idle app wakes no threads.

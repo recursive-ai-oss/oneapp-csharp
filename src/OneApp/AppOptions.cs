@@ -103,6 +103,13 @@ public sealed class AppOptions
     public OneRender.Layout.ScrollbarMode TouchScrollbars { get; init; } = OneRender.Layout.ScrollbarMode.Hidden;
 
     /// <summary>
+    /// The colour of the status bar's icons and text on a phone or tablet. <c>Auto</c> (the default) follows the page: light icons over a dark colour at
+    /// the top edge, dark icons over a light one, chosen again whenever the page changes (a theme switch included). <c>LightContent</c> or
+    /// <c>DarkContent</c> fixes it. Desktop windows ignore it.
+    /// </summary>
+    public SystemBarStyle SystemBarStyle { get; init; } = SystemBarStyle.Auto;
+
+    /// <summary>
     /// Where a development build listens for tools driving the app over MCP (see <c>docs/harness.md</c>): <c>unix:PATH</c>,
     /// <c>unix:auto</c> (a socket in a private per-user folder), or <c>tcp:PORT</c> (loopback only, with a token; port 0 picks one).
     /// Null reads the <c>ONEAPP_HARNESS</c> environment variable, and with neither set nothing listens. A build with the harness switched off (the default

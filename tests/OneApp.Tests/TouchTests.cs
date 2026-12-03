@@ -297,4 +297,20 @@ public sealed class TouchTests
         Assert.Equal(1, clicks);
         Assert.True(host.BoundsOf("b")!.Value.Y > b.Y + 100, "the page lays out again once the finger is up");
     }
+
+    [Theory]
+    [InlineData("<body style='margin:0;background:#101010'><div>x</div></body>", false)]
+    [InlineData("<body style='margin:0;background:#ffffff'><div>x</div></body>", true)]
+    [InlineData("<body style='margin:0'><div style='background:rgb(20 20 30)'>x</div></body>", false)]
+    [InlineData("<body style='margin:0;background:#fafafa'><div style='background:rgba(0,0,0,0.1);height:50px'>x</div></body>", true)]
+    [InlineData("<body style='margin:0;background:#0a0a0a'><div style='color:white;background:transparent'>x</div></body>", false)]
+    [InlineData("<body style='margin:0;background:#1d4ed8'><div>x</div></body>", false)]
+    [InlineData("<body style='margin:0;background:#fde047'><div>x</div></body>", true)]
+    [InlineData("<body style='margin:0'><div>x</div></body>", true)]
+    public void TheStatusBarIconsFollowTheColourAtTheTopEdgeOfThePage(string html, bool light)
+    {
+        using var host = Headless(html);
+        host.Step(0);
+        Assert.Equal(light, host.MainWindow.Screen.TopEdgeIsLight());
+    }
 }

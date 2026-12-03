@@ -36,6 +36,18 @@ internal static class AndroidPackager
     internal static readonly string[] ProjectProperties =
         ["OneAppAndroidTargetSdk", "OneAppAndroidPermissions", "OneAppAndroidOrientation", "OneAppAndroidIconBackground", "OneAppAndroidVersionCode", "OneAppAndroidMain", "OneAppAndroidInternet", .. AndroidSigning.ProjectProperties];
 
+    private const string RestoreTargets = """
+        <Project>
+          <PropertyGroup Condition="$(RuntimeIdentifier.StartsWith('linux-bionic'))"><PublishAot>true</PublishAot></PropertyGroup>
+          <Target Name="OnePlatformRestoreBionic" BeforeTargets="CollectPackageDownloads" Condition="$(RuntimeIdentifier.StartsWith('linux-bionic'))">
+            <ItemGroup>
+              <PackageDownload Condition="'$(_IsPublishing)' != 'true'" Include="runtime.$(NETCoreSdkPortableRuntimeIdentifier).Microsoft.DotNet.ILCompiler" Version="[$(BundledNETCoreAppPackageVersion)]" />
+              <PackageDownload Include="Microsoft.NETCore.App.Runtime.NativeAOT.$(RuntimeIdentifier)" Version="[$(BundledNETCoreAppPackageVersion)]" />
+            </ItemGroup>
+          </Target>
+        </Project>
+        """;
+
     /// <summary>Builds the package. <paramref name="abis"/> limits the ABIs (an emulator or one device needs one).</summary>
     internal static async Task<ApkResult> BuildAsync(string project, Dictionary<string, string> p, string configuration, string[] abis, string output, AndroidSigningSettings signing, AndroidSdk sdk, Action<string> log, bool bundle = false)
     {
@@ -115,7 +127,10 @@ internal static class AndroidPackager
             var rid = Array.Find(Abis, x => x.Abi == abi).Rid ?? throw new CliException("bad_abi", $"Unknown ABI '{abi}'. ABIs: {string.Join(", ", Abis.Select(x => x.Abi))}.", 2);
             var publish = Path.Combine(work, "publish", abi);
             log($"publishing {assembly} for {abi} (NativeAOT; the first build downloads the compiler and the runtime pack)");
-            var args = new List<string> { "publish", project, "-c", configuration, "-r", rid, "-o", publish, "-p:OneAppSiblingSources=" + (Environment.GetEnvironmentVariable("OneAppSiblingSources") ?? "false"), "-p:AndroidNdkPath=" + sdk.Ndk, "-p:DebugType=none", "-p:StripSymbols=true", "-nologo", "-v:q", "-clp:NoSummary" };
+            // Restore leaves out a package's own build files, so the packs an Android publish needs are named here; the platform package documents the same two items.
+            var restoreTargets = Path.Combine(work, "android-restore.targets");
+            File.WriteAllText(restoreTargets, RestoreTargets);
+            var args = new List<string> { "publish", project, "-p:CustomAfterMicrosoftCommonTargets=" + restoreTargets, "-c", configuration, "-r", rid, "-o", publish, "-p:OneAppSiblingSources=" + (Environment.GetEnvironmentVariable("OneAppSiblingSources") ?? "false"), "-p:AndroidNdkPath=" + sdk.Ndk, "-p:DebugType=none", "-p:StripSymbols=true", "-nologo", "-v:q", "-clp:NoSummary" };
             await Tool("dotnet", args, projectDir, "publish_failed", new() { ["ANDROID_NDK"] = sdk.Ndk! }).ConfigureAwait(false);
             var built = Directory.GetFiles(publish, "*.so").FirstOrDefault(f => Path.GetFileNameWithoutExtension(f).Equals(assembly, StringComparison.OrdinalIgnoreCase))
                 ?? throw new CliException("publish_no_library", $"The publish for {abi} left no {assembly}.so in {publish}. Is the project an app with a Main method (OneAppAndroidMain names it)?", 1);

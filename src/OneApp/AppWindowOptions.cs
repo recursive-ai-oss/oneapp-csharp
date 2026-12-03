@@ -90,6 +90,9 @@ public sealed class AppWindowOptions
     /// <summary>Scrollbar layout on a phone or tablet; see <see cref="AppOptions.TouchScrollbars"/>.</summary>
     public OneRender.Layout.ScrollbarMode TouchScrollbars { get; init; } = OneRender.Layout.ScrollbarMode.Hidden;
 
+    /// <summary>Status bar icon colour on a phone or tablet; see <see cref="AppOptions.SystemBarStyle"/>.</summary>
+    public SystemBarStyle SystemBarStyle { get; init; } = SystemBarStyle.Auto;
+
     // The main window's settings from the app's options.
     internal AppWindowOptions With(AppOptions app) => new(this)
     {
@@ -103,6 +106,7 @@ public sealed class AppWindowOptions
         Setup = app.Setup,
         Scrollbars = app.Scrollbars,
         TouchScrollbars = app.TouchScrollbars,
+        SystemBarStyle = app.SystemBarStyle,
         IsMain = true,
     };
 

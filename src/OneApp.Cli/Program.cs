@@ -17,11 +17,11 @@ internal static class Program
                                            macOS: an app bundle in --prefix, default ~/Applications, and with --dmg [--dmg-out FILE] a disk image; --identity NAME signs with a certificate instead of ad hoc, --entitlements FILE,
                                            and with notary settings (--notary-key FILE --notary-key-id ID --notary-issuer ID) notarizes and staples, --no-notarize skips it;
                                            Windows: a signed MSIX when a certificate is configured, otherwise the files in %LOCALAPPDATA%\Programs with a Start-menu shortcut and an Apps & features entry; --unpackaged forces that)
-          oneapp package <project|dir> --format appimage|deb|msix|web|apk [--rid linux-x64|linux-arm64|win-x64|win-arm64] [--publisher "CN=Name"] [--output DIR] [--configuration C] [--no-aot]
+          oneapp package <project|dir> --format appimage|deb|msix|web|apk|aab [--rid linux-x64|linux-arm64|win-x64|win-arm64] [--publisher "CN=Name"] [--output DIR] [--configuration C] [--no-aot]
                                            publish the app and write a file to hand out: a .deb or an .AppImage (Linux), an .msix (Windows, or elsewhere self-contained), or with --format web a folder for any static host,
                                            signed with --cert FILE (password in ONEAPP_WINDOWS_CERT_PASSWORD), --cert-thumbprint HEX or the cloud service (--cloud-endpoint URL --cloud-account NAME --cloud-profile NAME), --timestamp-url URL;
                                            set these once in the environment or in the per-user signing file (docs/packaging.md)
-                                           --format apk builds an Android package (NativeAOT for arm64-v8a and x86_64 with the NDK; --abi LIST, --keystore FILE for a release key with the password in
+                                           --format apk|aab builds an Android package or store bundle (NativeAOT for arm64-v8a and x86_64 with the NDK; --abi LIST, --keystore FILE for a release key with the password in
                                            ONEAPP_ANDROID_KEYSTORE_PASSWORD, --debug-key for a Release build signed with the per-user development key)
           oneapp run <project|dir> --android [--serial S]      build a development package, install it, start it and forward its listener to this computer
           oneapp install <project|dir> --android [--serial S]  build for the connected device or emulator and install the package, nothing else

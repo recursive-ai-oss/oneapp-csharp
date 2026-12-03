@@ -388,6 +388,7 @@ public sealed partial class AppHost : IDisposable
         var scrollbars = RunningOn.Phone ? options.TouchScrollbars : options.Scrollbars;
         var screen = components is not null ? _drawer.CreateScreen(components, options.Setup, scrollbars) : _drawer.CreateScreen(options.Html, options.Setup, scrollbars);
         var opened = Register(window, screen, options.IsMain ?? (options.Parent is null && options.Overlay is null), options.Parent);
+        opened.SystemBarStyle = options.SystemBarStyle;
         if (options.KeepAbove)
         {
             opened.RequestKeepAbove(true);

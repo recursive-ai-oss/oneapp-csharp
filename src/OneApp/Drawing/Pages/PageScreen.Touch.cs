@@ -137,6 +137,78 @@ internal sealed partial class PageScreen
 
     private bool _safeAreaApplied;
 
+    /// <summary>
+    /// Whether the page's colour at the top edge of the window is light (its first opaque background going up from the element there, white when
+    /// there is none), by the contrast crossover luminance of 0.179, so that dark icons are chosen exactly when they read better than white ones.
+    /// Null when there is no page or layout yet.
+    /// </summary>
+    internal bool? TopEdgeIsLight()
+    {
+        if (Interactive is not { } p || _scale <= 0 || _width <= 0)
+        {
+            return null;
+        }
+
+        _ = p.Layout;
+        var inner = p.Page;
+        for (var el = p.ElementFromPoint((_width / _scale) / 2, 1); !el.IsNull; el = el.Parent)
+        {
+            if (el.Kind != NodeKind.Element)
+            {
+                continue;
+            }
+
+            var styled = inner.Styled.FindBySource(el.Index);
+            if (!styled.IsValid || OneRender.Style.ComputedStyleSerializer.Get(styled, "background-color", default) is not { } css || !TryParseRgb(css, out var r, out var g, out var b, out var a) || a < 0.5)
+            {
+                continue;
+            }
+
+            static double Lin(double c) => c <= 0.04045 ? c / 12.92 : Math.Pow((c + 0.055) / 1.055, 2.4);
+            return (0.2126 * Lin(r / 255.0)) + (0.7152 * Lin(g / 255.0)) + (0.0722 * Lin(b / 255.0)) > 0.179;
+        }
+
+        return true;
+    }
+
+    // "rgb(r, g, b)" or "rgba(r, g, b, a)" as getComputedStyle writes a colour.
+    private static bool TryParseRgb(string css, out double r, out double g, out double b, out double a)
+    {
+        (r, g, b, a) = (0, 0, 0, 1);
+        var open = css.IndexOf('(', StringComparison.Ordinal);
+        var close = css.LastIndexOf(')');
+        if (open < 0 || close <= open || !css.StartsWith("rgb", StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        var parts = css.AsSpan(open + 1, close - open - 1).ToString().Split([',', ' ', '/'], StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length is not (3 or 4))
+        {
+            return false;
+        }
+
+        var ci = System.Globalization.CultureInfo.InvariantCulture;
+        if (!double.TryParse(parts[0], ci, out r) || !double.TryParse(parts[1], ci, out g) || !double.TryParse(parts[2], ci, out b))
+        {
+            return false;
+        }
+
+        if (parts.Length == 4)
+        {
+            var alpha = parts[3];
+            var percent = alpha.EndsWith('%');
+            if (!double.TryParse(percent ? alpha[..^1] : alpha, ci, out a))
+            {
+                return false;
+            }
+
+            a = percent ? a / 100 : a;
+        }
+
+        return true;
+    }
+
     private sealed class TouchSurface(PageScreen screen) : ITouchSurface
     {
         public void Pointer(PointerAction action, int pointerId, double x, double y)

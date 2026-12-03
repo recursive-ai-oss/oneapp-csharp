@@ -5,6 +5,7 @@ All notable changes to this project are documented in this file. The format foll
 ## [Unreleased]
 
 ### Added
+- `AppOptions.SystemBarStyle` (and `AppWindowOptions.SystemBarStyle`): on a phone the status bar's icons follow the page. `Auto` picks dark icons over a light colour at the top edge and light icons over a dark one, again after every change to the page (a theme switch included); `LightContent` or `DarkContent` fixes it.
 - `oneapp package --format aab`: an Android App Bundle (base module, manifest, resources, dex, native libraries for each ABI, JAR signature in managed code) signed with the release key store.
 - `AppOptions.TouchScrollbars` and `AppWindowOptions.TouchScrollbars`: touch hosts default to no scrollbars.
 - Hot reload applies a saved `.html` template in place when the running build can read it (OneUI's `TemplateReload`): no build, no restart, and the components keep their state, focus, typed text and scroll position. A template that needs something new restarts the app as before and now carries the components' text, number and boolean state (`TrySetState`) with the typed text; a template with parse errors is reported at once with the compiler's diagnostic ids and positions.
@@ -22,9 +23,11 @@ All notable changes to this project are documented in this file. The format foll
 ### Changed
 - Hot reload builds skip the restore and the code analyzers (the markup compiler still checks every template and style sheet): a style sheet save on Relay takes about 1.4 s instead of 2.4 s on a loaded machine.
 - Built on OneRender 1.6.1 (with its Fonts and Image packages), OneFont 1.6.0, OneGpu 1.1.0 and OneImage 1.11.3.
-- Requires `RecursiveAI.OneUI` 1.1.0 (pinned to its preview for now).
+- Requires `RecursiveAI.OneUI` 1.1.0 and `RecursiveAI.OnePlatform` 1.1.0 (pinned to their previews for now).
 
 ### Fixed
+- On a phone, no bottom safe-area inset is kept above an open keyboard (the keyboard replaces the navigation bar), so the page ends at the keyboard's top edge with no empty band.
+- `oneapp package --format apk|aab` and `oneapp run --android` fetch the Android compiler and runtime packs on a first restore for an ABI (a restore leaves out a package's own build files, so the tool names them).
 - A tap that hides the on-screen keyboard keeps its target: the layout that makes room for the keyboard changes only after the finger lifts, so the control under the finger is not moved away mid-tap.
 - Harness: `click`, `double_click`, `tap`, `hover`, `wheel`, `swipe` and `focus` describe the element as it was when the pointer hit it (`hittable` is true for a click that worked) and report what the input caused under `effect` (`opened`, `closed`, `focusMoved`, `windowsOpened`, `elementNow` with `coveredBy`).
 - `layout_check` measures a box's content from its descendants' boxes and skips empty-client and one-pixel boxes and out-of-flow positioned labels on non-clipping boxes; it no longer flags a card footer pulled into the padding, a vertically centred table cell, a screen-reader-only box or a chart tick label. Kit `Card` pads its last part's margin instead of giving the footer a negative one; the look is unchanged.
