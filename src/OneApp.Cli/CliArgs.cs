@@ -3,7 +3,7 @@ namespace OneApp.Cli;
 /// <summary>Positional words and <c>--name value</c> options; the words after a bare <c>--</c> are kept for the app.</summary>
 internal sealed class CliArgs
 {
-    private static readonly HashSet<string> Flags = ["headless", "detach", "tcp", "clear", "help", "no-aot", "dmg", "no-notarize", "unpackaged"];
+    private static readonly HashSet<string> Flags = ["headless", "detach", "tcp", "clear", "help", "no-aot", "dmg", "no-notarize", "unpackaged", "android", "debug-key"];
 
     private readonly Dictionary<string, string> _options = new(StringComparer.Ordinal);
     private readonly HashSet<string> _flags = new(StringComparer.Ordinal);
@@ -58,7 +58,7 @@ internal sealed class CliArgs
             return null;
         }
 
-        return int.TryParse(s, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var v)
+        return int.TryParse(s, System.Globalization.NumberStyles.AllowLeadingSign, System.Globalization.CultureInfo.InvariantCulture, out var v)
             ? v
             : throw new CliException("usage", $"--{name} must be a whole number (got '{s}').", 2);
     }

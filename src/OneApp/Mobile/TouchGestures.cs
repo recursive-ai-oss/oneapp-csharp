@@ -15,7 +15,7 @@ internal interface ITouchSurface
 /// <summary>
 /// Turns raw finger input into what a touch browser does with it: a short press that stays put is a pointer press and release (the page's
 /// <c>click</c> follows from those), a press that moves past the touch slop becomes a scroll (the page's pointer is cancelled, as browsers do),
-/// and lifting a moving finger starts a fling that decays until it stops or reaches the end of the box. A finger that lands during a fling
+/// and lifting a moving finger starts a fling that decays until it stops or reaches the end of the box. The box that scrolls is the one under the finger where it touched down, however far the finger travels, as in a browser. A finger that lands during a fling
 /// stops it and does nothing else. Only the first finger acts; a second one cancels what the first began.
 /// </summary>
 /// <remarks>Not thread-safe: the UI thread only.</remarks>
@@ -105,7 +105,7 @@ internal sealed class TouchGestures
                     _surface.Pointer(PointerAction.Leave, id, _lastX, _lastY);
                     _phase = Phase.Scrolling;
                     Sample(now, x, y);
-                    _surface.Scroll(x, y, _startX - x, _startY - y);
+                    _surface.Scroll(_startX, _startY, _startX - x, _startY - y);
                     _lastX = x;
                     _lastY = y;
                 }
@@ -119,7 +119,7 @@ internal sealed class TouchGestures
                 break;
             case Phase.Scrolling:
                 Sample(now, x, y);
-                _surface.Scroll(x, y, _lastX - x, _lastY - y);
+                _surface.Scroll(_startX, _startY, _lastX - x, _lastY - y);
                 _lastX = x;
                 _lastY = y;
                 break;
@@ -242,6 +242,6 @@ internal sealed class TouchGestures
             return;
         }
 
-        (_vx, _vy, _flingX, _flingY, _flingTime, _flinging) = (vx, vy, x, y, now, true);
+        (_vx, _vy, _flingX, _flingY, _flingTime, _flinging) = (vx, vy, _startX, _startY, now, true);
     }
 }

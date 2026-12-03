@@ -23,6 +23,11 @@ internal static class Installer
 
     public static async Task<int> InstallAsync(CliArgs args)
     {
+        if (args.Flag("android"))
+        {
+            return await Android.AndroidCommands.InstallAsync(args).ConfigureAwait(false);
+        }
+
         if (OperatingSystem.IsMacOS())
         {
             return await MacInstaller.InstallAsync(args).ConfigureAwait(false);
@@ -102,6 +107,11 @@ internal static class Installer
 
     public static async Task<int> UninstallAsync(CliArgs args)
     {
+        if (args.Flag("android"))
+        {
+            return await Android.AndroidCommands.UninstallAsync(args).ConfigureAwait(false);
+        }
+
         if (OperatingSystem.IsMacOS())
         {
             return await MacInstaller.UninstallAsync(args).ConfigureAwait(false);

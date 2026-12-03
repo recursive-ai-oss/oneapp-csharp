@@ -12,6 +12,7 @@ public sealed class TouchTests
     {
         public readonly List<string> Log = [];
         public double Scrolled;
+        public readonly List<(double X, double Y)> ScrollAt = [];
         public bool CanScroll = true;
 
         public void Pointer(PointerAction action, int pointerId, double x, double y) => Log.Add(action.ToString());
@@ -19,6 +20,7 @@ public sealed class TouchTests
         public bool Scroll(double x, double y, double dx, double dy)
         {
             Log.Add("scroll");
+            ScrollAt.Add((x, y));
             if (!CanScroll)
             {
                 return false;
@@ -50,6 +52,19 @@ public sealed class TouchTests
         g.Move(1, 50, 120, 32);
         Assert.Equal(["Move", "Down", "Cancel", "Leave", "scroll", "scroll"], r.Log);
         Assert.Equal(80, r.Scrolled, 0.001);
+    }
+
+    [Fact]
+    public void TheBoxThatScrollsIsTheOneWhereTheFingerLanded()
+    {
+        var r = new Recorder();
+        var g = new TouchGestures(r);
+        g.Down(1, 50, 400, 0);
+        g.Move(1, 50, 300, 16);
+        g.Move(1, 300, 50, 32);
+        g.Up(1, 300, 50, 40);
+        g.Advance(60);
+        Assert.All(r.ScrollAt, p => Assert.Equal((50d, 400d), p));
     }
 
     [Fact]

@@ -1,0 +1,275 @@
+using System.Diagnostics;
+using System.Globalization;
+using System.IO.Compression;
+using System.Security;
+using System.Text;
+
+namespace OneApp.Cli.Android;
+
+/// <summary>What <see cref="AndroidPackager.BuildAsync"/> made.</summary>
+internal sealed record ApkResult(string File, string Package, string Library, string VersionName, int VersionCode, string[] Abis, bool Debuggable, string Signing, string CertificateSha256, long Size);
+
+/// <summary>
+/// Builds an Android package from a OneApp project: the app is published as a NativeAOT shared library for each ABI, wrapped with the manifest
+/// and icon in an APK that the system's NativeActivity loads (no Java or Kotlin of ours), aligned, and signed. The tools are the SDK's aapt2
+/// and zipalign and the NDK's linker; signing is managed code.
+/// </summary>
+internal static class AndroidPackager
+{
+    /// <summary>The ABIs a package carries by default, and the .NET runtime identifier of each.</summary>
+    internal static readonly (string Abi, string Rid)[] Abis = [("arm64-v8a", "linux-bionic-arm64"), ("x86_64", "linux-bionic-x64")];
+
+    /// <summary>The oldest Android the package runs on (8.0).</summary>
+    internal const int MinSdk = 26;
+
+    /// <summary>
+    /// The level the package is built for. Levels from 35 draw the window edge to edge and hand the app the insets; the page cannot use them until the
+    /// renderer supports <c>env(safe-area-inset-*)</c>, so the default stays below it. <c>OneAppAndroidTargetSdk</c> raises it (Google Play asks for 35 or more).
+    /// </summary>
+    internal const int DefaultTargetSdk = 34;
+
+    internal static readonly string[] ProjectProperties =
+        ["OneAppAndroidTargetSdk", "OneAppAndroidPermissions", "OneAppAndroidOrientation", "OneAppAndroidIconBackground", "OneAppAndroidVersionCode", "OneAppAndroidMain", "OneAppAndroidInternet", .. AndroidSigning.ProjectProperties];
+
+    /// <summary>Builds the package. <paramref name="abis"/> limits the ABIs (an emulator or one device needs one).</summary>
+    internal static async Task<ApkResult> BuildAsync(string project, Dictionary<string, string> p, string configuration, string[] abis, string output, AndroidSigningSettings signing, AndroidSdk sdk, Action<string> log)
+    {
+        var projectDir = Path.GetDirectoryName(project)!;
+        var package = Installer.RequireAppId(p, project);
+        if (package.Contains('-', StringComparison.Ordinal) || package.Split('.').Any(s => s.Length == 0))
+        {
+            throw new CliException("bad_package", $"'{package}' is not an Android package name: use letters, digits and '_' joined by dots (OneAppId org.example.notes becomes the package).", 2);
+        }
+
+        var assembly = p.GetValueOrDefault("AssemblyName") is { Length: > 0 } an ? an : Path.GetFileNameWithoutExtension(project);
+        var library = new string([.. assembly.Where(c => char.IsAsciiLetterOrDigit(c) || c == '_')]);
+        var label = p.GetValueOrDefault("OneAppName") is { Length: > 0 } n ? n : assembly;
+        var versionName = p.GetValueOrDefault("OneAppVersion") is { Length: > 0 } v ? v : "1.0.0";
+        var versionCode = VersionCode(p.GetValueOrDefault("OneAppAndroidVersionCode"), versionName);
+        var targetSdk = TargetSdk(p.GetValueOrDefault("OneAppAndroidTargetSdk"));
+        var debuggable = string.Equals(configuration, "Debug", StringComparison.OrdinalIgnoreCase);
+        var work = Path.Combine(Path.GetFullPath(output), ".android-" + assembly);
+        if (Directory.Exists(work))
+        {
+            Directory.Delete(work, true);
+        }
+
+        Directory.CreateDirectory(work);
+
+        // The slow part (NativeAOT, once per ABI) comes after everything cheap that can fail.
+        var icon = p.GetValueOrDefault("OneAppIcon") is { Length: > 0 } ip ? Path.GetFullPath(Path.Combine(projectDir, ip)) : null;
+        if (icon is not null && !File.Exists(icon))
+        {
+            throw new CliException("icon_missing", $"OneAppIcon points at '{icon}', which does not exist.", 2);
+        }
+
+        var size = icon is null ? null : Installer.PngSize(File.ReadAllBytes(icon));
+        if (icon is not null && size is null)
+        {
+            throw new CliException("icon_invalid", $"'{icon}' is not a PNG image; the Android icon needs a PNG (an SVG is not supported there).", 2);
+        }
+
+        if (size is { } sz && (sz.Width != sz.Height || sz.Width < 192))
+        {
+            log($"warning: the icon is {sz.Width}x{sz.Height}; a square PNG of 432 px or more is sharp on every screen.");
+        }
+
+        var manifest = Path.Combine(work, "AndroidManifest.xml");
+        var internet = debuggable || string.Equals(p.GetValueOrDefault("OneAppAndroidInternet"), "true", StringComparison.OrdinalIgnoreCase);
+        var permissions = (p.GetValueOrDefault("OneAppAndroidPermissions") ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        await File.WriteAllTextAsync(manifest, Manifest(package, label, library, debuggable, internet, permissions, p.GetValueOrDefault("OneAppAndroidOrientation") is { Length: > 0 } o ? o : "unspecified", icon is not null)).ConfigureAwait(false);
+
+        var res = Path.Combine(work, "res");
+        string? resources = null;
+        if (icon is not null)
+        {
+            WriteIconResources(res, icon, p.GetValueOrDefault("OneAppAndroidIconBackground") is { Length: > 0 } bg ? bg : "#FFFFFF");
+            resources = Path.Combine(work, "resources.zip");
+            await Tool(sdk.BuildTool("aapt2"), ["compile", "--dir", res, "-o", resources], work, "aapt2_failed").ConfigureAwait(false);
+        }
+
+        var baseApk = Path.Combine(work, "base.apk");
+        var link = new List<string> { "link", "-o", baseApk, "-I", sdk.AndroidJar!, "--manifest", manifest, "--min-sdk-version", MinSdk.ToString(CultureInfo.InvariantCulture),
+            "--target-sdk-version", targetSdk.ToString(CultureInfo.InvariantCulture), "--version-code", versionCode.ToString(CultureInfo.InvariantCulture), "--version-name", versionName };
+        if (resources is not null)
+        {
+            link.Add(resources);
+        }
+
+        await Tool(sdk.BuildTool("aapt2"), link, work, "aapt2_failed").ConfigureAwait(false);
+
+        var libraries = new List<(string Abi, string File)>();
+        foreach (var abi in abis)
+        {
+            var rid = Array.Find(Abis, x => x.Abi == abi).Rid ?? throw new CliException("bad_abi", $"Unknown ABI '{abi}'. ABIs: {string.Join(", ", Abis.Select(x => x.Abi))}.", 2);
+            var publish = Path.Combine(work, "publish", abi);
+            log($"publishing {assembly} for {abi} (NativeAOT; the first build downloads the compiler and the runtime pack)");
+            var args = new List<string> { "publish", project, "-c", configuration, "-r", rid, "-o", publish, "-p:OneAppSiblingSources=" + (Environment.GetEnvironmentVariable("OneAppSiblingSources") ?? "false"), "-p:AndroidNdkPath=" + sdk.Ndk, "-p:DebugType=none", "-p:StripSymbols=true", "-nologo", "-v:q", "-clp:NoSummary" };
+            await Tool("dotnet", args, projectDir, "publish_failed", new() { ["ANDROID_NDK"] = sdk.Ndk! }).ConfigureAwait(false);
+            var built = Directory.GetFiles(publish, "*.so").FirstOrDefault(f => Path.GetFileNameWithoutExtension(f).Equals(assembly, StringComparison.OrdinalIgnoreCase))
+                ?? throw new CliException("publish_no_library", $"The publish for {abi} left no {assembly}.so in {publish}. Is the project an app with a Main method (OneAppAndroidMain names it)?", 1);
+            libraries.Add((abi, built));
+        }
+
+        var withLibs = Path.Combine(work, "libs.apk");
+        File.Copy(baseApk, withLibs, overwrite: true);
+        using (var zip = ZipFile.Open(withLibs, ZipArchiveMode.Update))
+        {
+            foreach (var (abi, file) in libraries)
+            {
+                // Stored, not deflated: the system maps the library straight out of the package, and zipalign aligns stored entries only.
+                zip.CreateEntryFromFile(file, $"lib/{abi}/lib{library}.so", CompressionLevel.NoCompression);
+            }
+        }
+
+        var aligned = Path.Combine(work, "aligned.apk");
+        await Tool(sdk.BuildTool("zipalign"), ["-f", "-P", "16", "4", withLibs, aligned], work, "zipalign_failed").ConfigureAwait(false);
+
+        var apk = Path.Combine(Path.GetFullPath(output), $"{assembly}-{versionName}-android.apk");
+        Directory.CreateDirectory(Path.GetDirectoryName(apk)!);
+        string describe;
+        var cert = signing.IsDebugKey ? ApkSigner.DebugKey(out var keyPath) : ApkSigner.LoadKeyStore(signing.KeyStore!, signing.Password);
+        describe = signing.IsDebugKey ? "debug key" : "release key";
+        var sha = ApkSigner.Sign(aligned, apk, cert);
+        cert.Dispose();
+        return new ApkResult(apk, package, library, versionName, versionCode, abis, debuggable, describe, sha, new FileInfo(apk).Length);
+    }
+
+    /// <summary>1.2.3 becomes 10203, so a newer version always has a higher code; <c>OneAppAndroidVersionCode</c> overrides it.</summary>
+    internal static int VersionCode(string? explicitCode, string version)
+    {
+        if (!string.IsNullOrEmpty(explicitCode))
+        {
+            return int.TryParse(explicitCode, NumberStyles.None, CultureInfo.InvariantCulture, out var c) && c > 0
+                ? c
+                : throw new CliException("bad_version_code", $"'{explicitCode}' is not a version code (a positive whole number below 2100000000).", 2);
+        }
+
+        var core = version.Split('-', '+')[0].Split('.');
+        var n = 0;
+        for (var i = 0; i < 3; i++)
+        {
+            var part = i < core.Length && int.TryParse(core[i], NumberStyles.None, CultureInfo.InvariantCulture, out var x) ? Math.Min(x, 99) : 0;
+            n = (n * 100) + part;
+        }
+
+        return Math.Max(n, 1);
+    }
+
+    internal static int TargetSdk(string? text)
+    {
+        if (string.IsNullOrEmpty(text))
+        {
+            return DefaultTargetSdk;
+        }
+
+        return int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var level) && level is >= MinSdk and < 100
+            ? level
+            : throw new CliException("bad_target_sdk", $"'{text}' is not a target SDK level (a number from {MinSdk}).", 2);
+    }
+
+    /// <summary>The manifest text: one launcher activity, the platform's NativeActivity, loading the app's library.</summary>
+    internal static string Manifest(string package, string label, string library, bool debuggable, bool internet, string[] permissions, string orientation, bool icon)
+    {
+        static string X(string s) => SecurityElement.Escape(s) ?? "";
+        var sb = new StringBuilder();
+        sb.Append("<?xml version='1.0' encoding='utf-8'?>\n");
+        sb.Append($"<manifest xmlns:android='http://schemas.android.com/apk/res/android' package='{X(package)}'>\n");
+        // A phone needs no touch screen declared as required: a tablet, a TV or a desktop-class device with a mouse can run the app too.
+        sb.Append("  <uses-feature android:name='android.hardware.touchscreen' android:required='false'/>\n");
+        var all = new List<string>(permissions);
+        if (internet && !all.Contains("android.permission.INTERNET", StringComparer.Ordinal))
+        {
+            // Development builds listen on a loopback socket for the tools; a socket needs the permission even without a network.
+            all.Add("android.permission.INTERNET");
+        }
+
+        foreach (var perm in all)
+        {
+            sb.Append($"  <uses-permission android:name='{X(perm)}'/>\n");
+        }
+
+        sb.Append($"  <application android:label='{X(label)}' android:hasCode='false' android:allowBackup='false' android:debuggable='{(debuggable ? "true" : "false")}'");
+        if (icon)
+        {
+            sb.Append(" android:icon='@mipmap/ic_launcher' android:roundIcon='@mipmap/ic_launcher'");
+        }
+
+        sb.Append(">\n");
+        // Back stays a key the app reads (the window's back request); the platform's own callback would finish the activity as well.
+        sb.Append($"    <activity android:name='android.app.NativeActivity' android:label='{X(label)}' android:exported='true' android:launchMode='singleTask' android:screenOrientation='{X(orientation)}'\n");
+        sb.Append("        android:enableOnBackInvokedCallback='false' android:windowSoftInputMode='adjustResize'\n");
+        sb.Append("        android:theme='@android:style/Theme.DeviceDefault.NoActionBar'\n");
+        sb.Append("        android:configChanges='orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|density|uiMode|fontScale|layoutDirection|locale'>\n");
+        sb.Append($"      <meta-data android:name='android.app.lib_name' android:value='{X(library)}'/>\n");
+        sb.Append("      <intent-filter><action android:name='android.intent.action.MAIN'/><category android:name='android.intent.category.LAUNCHER'/></intent-filter>\n");
+        sb.Append("    </activity>\n  </application>\n</manifest>\n");
+        return sb.ToString();
+    }
+
+    // The app's PNG becomes the adaptive icon's foreground, inset so the whole picture stays inside the part every launcher shows (the middle
+    // 72 dp of the 108 dp layer); the background is one colour.
+    private static void WriteIconResources(string res, string icon, string background)
+    {
+        if (!(background.Length is 4 or 7 or 9 && background[0] == '#' && background.Skip(1).All(Uri.IsHexDigit)))
+        {
+            throw new CliException("bad_icon_background", $"'{background}' is not a colour like #FFFFFF (OneAppAndroidIconBackground).", 2);
+        }
+
+        Directory.CreateDirectory(Path.Combine(res, "mipmap-anydpi-v26"));
+        Directory.CreateDirectory(Path.Combine(res, "drawable"));
+        Directory.CreateDirectory(Path.Combine(res, "drawable-nodpi"));
+        File.Copy(icon, Path.Combine(res, "drawable-nodpi", "ic_launcher_art.png"), overwrite: true);
+        File.WriteAllText(Path.Combine(res, "drawable", "ic_launcher_foreground.xml"),
+            "<?xml version='1.0' encoding='utf-8'?>\n<inset xmlns:android='http://schemas.android.com/apk/res/android' android:drawable='@drawable/ic_launcher_art' android:inset='18%'/>\n");
+        File.WriteAllText(Path.Combine(res, "mipmap-anydpi-v26", "ic_launcher.xml"),
+            $"<?xml version='1.0' encoding='utf-8'?>\n<adaptive-icon xmlns:android='http://schemas.android.com/apk/res/android'>\n  <background android:drawable='{SecurityElement.Escape("@color/ic_launcher_background")}'/>\n  <foreground android:drawable='@drawable/ic_launcher_foreground'/>\n</adaptive-icon>\n");
+        Directory.CreateDirectory(Path.Combine(res, "values"));
+        File.WriteAllText(Path.Combine(res, "values", "colors.xml"),
+            $"<?xml version='1.0' encoding='utf-8'?>\n<resources><color name='ic_launcher_background'>{background}</color></resources>\n");
+    }
+
+    /// <summary>Runs a build tool and throws its output when it fails.</summary>
+    internal static async Task<string> Tool(string program, IEnumerable<string> args, string dir, string code, Dictionary<string, string>? env = null)
+    {
+        var start = new ProcessStartInfo(program) { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, WorkingDirectory = dir };
+        foreach (var a in args)
+        {
+            start.ArgumentList.Add(a);
+        }
+
+        if (env is not null)
+        {
+            foreach (var (k, v) in env)
+            {
+                start.Environment[k] = v;
+            }
+        }
+
+        Process process;
+        try
+        {
+            process = Process.Start(start) ?? throw new CliException(code, program + " could not be started.", 1);
+        }
+        catch (System.ComponentModel.Win32Exception ex)
+        {
+            throw new CliException(code, $"{program} could not be started: {ex.Message}", program == "adb" ? 3 : 1);
+        }
+
+        using (process)
+        {
+            var outTask = process.StandardOutput.ReadToEndAsync();
+            var errTask = process.StandardError.ReadToEndAsync();
+            await process.WaitForExitAsync().ConfigureAwait(false);
+            var output = await outTask.ConfigureAwait(false);
+            var error = await errTask.ConfigureAwait(false);
+            if (process.ExitCode != 0)
+            {
+                var text = (error + output).Trim();
+                throw new CliException(code, $"{Path.GetFileName(program)} failed (exit {process.ExitCode}): {(text.Length > 4000 ? text[^4000..] : text)}", 1);
+            }
+
+            return output;
+        }
+    }
+}

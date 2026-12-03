@@ -17,16 +17,22 @@ internal static class Program
                                            macOS: an app bundle in --prefix, default ~/Applications, and with --dmg [--dmg-out FILE] a disk image; --identity NAME signs with a certificate instead of ad hoc, --entitlements FILE,
                                            and with notary settings (--notary-key FILE --notary-key-id ID --notary-issuer ID) notarizes and staples, --no-notarize skips it;
                                            Windows: a signed MSIX when a certificate is configured, otherwise the files in %LOCALAPPDATA%\Programs with a Start-menu shortcut and an Apps & features entry; --unpackaged forces that)
-          oneapp package <project|dir> --format appimage|deb|msix [--rid linux-x64|linux-arm64|win-x64|win-arm64] [--publisher "CN=Name"] [--output DIR] [--configuration C] [--no-aot]
+          oneapp package <project|dir> --format appimage|deb|msix|apk [--rid linux-x64|linux-arm64|win-x64|win-arm64] [--publisher "CN=Name"] [--output DIR] [--configuration C] [--no-aot]
                                            publish the app and write a file to hand out: a .deb or an .AppImage (Linux), or an .msix (Windows, or elsewhere self-contained),
                                            signed with --cert FILE (password in ONEAPP_WINDOWS_CERT_PASSWORD), --cert-thumbprint HEX or the cloud service (--cloud-endpoint URL --cloud-account NAME --cloud-profile NAME), --timestamp-url URL;
                                            set these once in the environment or in the per-user signing file (docs/packaging.md)
-          oneapp uninstall <app id|project|dir> [--prefix DIR]
+                                           --format apk builds an Android package (NativeAOT for arm64-v8a and x86_64 with the NDK; --abi LIST, --keystore FILE for a release key with the password in
+                                           ONEAPP_ANDROID_KEYSTORE_PASSWORD, --debug-key for a Release build signed with the per-user development key)
+          oneapp run <project|dir> --android [--serial S]      build a development package, install it, start it and forward its listener to this computer
+          oneapp install <project|dir> --android [--serial S]  build for the connected device or emulator and install the package, nothing else
+          oneapp uninstall <app id|project|dir> [--prefix DIR] [--android --serial S]
           oneapp apps                      running apps and where they listen
           oneapp tools                     the verbs the app offers
           oneapp call <verb> [json]        any verb, with its arguments as a JSON object
           oneapp query <selector> [--limit N]      every command that acts on a page takes --window <id|main|focused>
           oneapp click <selector> [--index N] [--button left|middle|right]      (or: click --at X,Y)
+          oneapp tap <selector>            (or: tap --at X,Y) a finger tap: touch pointer events, then click
+          oneapp swipe <selector> --dy -300 [--dx N] [--duration MS]      (or: swipe --at X,Y ...) one finger drags and lifts; the box under it scrolls, a fast lift flings
           oneapp type <text> [--into <selector>] [--clear]
           oneapp press <keys>              Tab, Enter, Shift+Tab, Ctrl+A ...
           oneapp capture [--selector S] [--source auto|window|gpu|raster] [--out FILE]
@@ -168,11 +174,44 @@ internal static class Program
             return 0;
         }
 
+        // An app on a device cannot write to this computer's disk: its capture comes back in the reply and is written here.
+        string? localCapture = null;
+        if (verb == "capture" && endpoint.Pid < 0)
+        {
+            using var asked = JsonDocument.Parse(json);
+            using var rewritten = new MemoryStream();
+            using (var rw = new Utf8JsonWriter(rewritten))
+            {
+                rw.WriteStartObject();
+                foreach (var prop in asked.RootElement.EnumerateObject())
+                {
+                    if (prop.Name == "path")
+                    {
+                        localCapture = prop.Value.GetString();
+                    }
+                    else if (prop.Name != "inline")
+                    {
+                        prop.WriteTo(rw);
+                    }
+                }
+
+                rw.WriteBoolean("inline", true);
+                rw.WriteEndObject();
+            }
+
+            json = Encoding.UTF8.GetString(rewritten.ToArray());
+        }
+
         using var doc = JsonDocument.Parse(json);
         CallToolResult result;
         try
         {
             result = await client.CallToolAsync(verb, doc.RootElement.Clone()).ConfigureAwait(false);
+        }
+        catch (ProtocolException ex)
+        {
+            Console.Out.WriteLine(ErrorJson("verb_failed", $"The app answered '{verb}' with an error: {ex.Message}"));
+            return 1;
         }
         catch (TransportException) when (verb is "quit" or "menu_bar")
         {
@@ -186,6 +225,10 @@ internal static class Program
             if (block is TextContent text)
             {
                 Console.Out.WriteLine(text.Text);
+            }
+            else if (block is ImageContent image && localCapture is not null)
+            {
+                await File.WriteAllBytesAsync(localCapture, Convert.FromBase64String(image.Data)).ConfigureAwait(false);
             }
         }
 

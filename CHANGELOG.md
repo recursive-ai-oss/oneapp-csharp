@@ -21,6 +21,10 @@ All notable changes to this project are documented in this file. The format foll
 - `click` (and `hover`, `double_click`, `focus`) report the element they acted on with its text and bounds; for a component page the result was written from a node handle that the click's own update had made stale.
 - The MCP server reports the OneApp assembly's version, not `0.1.0`.
 - `OneApp.Browser` no longer logs "No listener for 'keydown' ... event dropped" to the console when a handler removes an ancestor of the focused element (a dialog closing on a key press); the late event is dropped silently.
+- Android: `AppHost` runs in a native activity (NativeAOT `linux-bionic`), `oneapp package --format apk`, `oneapp install|uninstall|run --android`, a debug signing key made per user and release signing from a PKCS#12 key store, the harness reached over `adb forward`.
+- Touch: the page gets pointer events of type `touch`, touch scrolling with fling, click synthesis, the back gesture (`AppWindow.BackHandler`, then an open dialog, then leaving the app) and a focused field kept in view when the soft keyboard resizes the window.
+- Harness verbs `tap` and `swipe`; `oneapp tap` and `oneapp swipe`.
+- `samples/Mobile`; the `dotnet new oneapp` template's `Program` is a class with `Main` so the Android activity can call it.
 
 ### Removed
 - `oneui-browser.js` no longer exports its host-specific fetch helper, which served one host only; pass that host's own fetch function to `boot({ fetch })` instead.

@@ -29,7 +29,31 @@ internal static class Verbs
                     w.WriteString("selector", a.Word(1, "selector"));
                     Number(w, a, "limit", "limit");
                     break;
+                case "swipe":
+                    verb = "swipe";
+                    if (a.Option("at") is { } from)
+                    {
+                        var xy = from.Split(',');
+                        if (xy.Length != 2 || !double.TryParse(xy[0], CultureInfo.InvariantCulture, out var sx) || !double.TryParse(xy[1], CultureInfo.InvariantCulture, out var sy))
+                        {
+                            throw new CliException("usage", "--at takes X,Y in CSS pixels, such as --at 120,400.", 2);
+                        }
+
+                        w.WriteNumber("x", sx);
+                        w.WriteNumber("y", sy);
+                    }
+                    else
+                    {
+                        w.WriteString("selector", a.Word(1, "selector or --at X,Y"));
+                    }
+
+                    Number(w, a, "dx", "dx");
+                    Number(w, a, "dy", "dy");
+                    Number(w, a, "duration", "durationMs");
+                    Number(w, a, "index", "index");
+                    break;
                 case "click":
+                case "tap":
                 case "hover":
                     verb = command;
                     if (a.Option("at") is { } at)

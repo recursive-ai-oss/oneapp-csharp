@@ -1,0 +1,33 @@
+<Theme>
+  <main class="page">
+    <Card>
+      <CardHeader>
+        <CardTitle>Hello, {Name}</CardTitle>
+        <CardDescription>Taps {Taps} · dialog {DialogState}</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <div class="field">
+          <Label For="name">Your name</Label>
+          <Input Id="name" Value="{Name}" OnValueChange="{v => Name = v}" Placeholder="World" />
+        </div>
+      </CardContent>
+      <CardFooter>
+        <Button Id="count" OnClick="{() => Taps++}">Tap me</Button>
+        <Dialog Open="{DialogOpen}" OnOpenChange="{v => SetDialog(v)}" Id="about">
+          <template slot="trigger"><Button Id="open" Variant="{OneApp.Kit.ButtonVariant.Outline}">Open dialog</Button></template>
+          <DialogHeader>
+            <DialogTitle DialogId="about">About</DialogTitle>
+            <DialogDescription DialogId="about">Back closes this dialog.</DialogDescription>
+          </DialogHeader>
+          <div class="field"><Label For="note">Note</Label><Input Id="note" Value="" Placeholder="Type here" /></div>
+          <DialogFooter><Button OnClick="{() => SetDialog(false)}">Close</Button></DialogFooter>
+        </Dialog>
+      </CardFooter>
+    </Card>
+    <ul class="list" id="list">
+      <template each="{Rows}" item="row" key="{row}">
+        <li class="row" data-row="{row}">Row {row}</li>
+      </template>
+    </ul>
+  </main>
+</Theme>

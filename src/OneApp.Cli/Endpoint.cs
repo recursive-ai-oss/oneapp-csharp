@@ -31,7 +31,7 @@ internal sealed record AppEndpoint(int Pid, string Address, string? Token, strin
             try
             {
                 var e = ReadInfo(file);
-                if (IsAlive(e.Pid))
+                if (IsAlive(e.Pid) || (e.Pid < 0 && AnswersLocally(e.Address)))
                 {
                     found.Add(e);
                 }
@@ -45,8 +45,33 @@ internal sealed record AppEndpoint(int Pid, string Address, string? Token, strin
         return found;
     }
 
+    // An app on a device has no local process; it is running while its forwarded loopback port accepts a connection.
+    private static bool AnswersLocally(string address)
+    {
+        var parts = address.Split(':');
+        if (parts.Length != 3 || !int.TryParse(parts[2], out var port))
+        {
+            return false;
+        }
+
+        try
+        {
+            using var client = new System.Net.Sockets.TcpClient();
+            return client.ConnectAsync(System.Net.IPAddress.Loopback, port).Wait(500) && client.Connected;
+        }
+        catch (Exception ex) when (ex is System.Net.Sockets.SocketException or AggregateException)
+        {
+            return false;
+        }
+    }
+
     private static bool IsAlive(int pid)
     {
+        if (pid <= 0)
+        {
+            return false;
+        }
+
         try
         {
             using var p = System.Diagnostics.Process.GetProcessById(pid);

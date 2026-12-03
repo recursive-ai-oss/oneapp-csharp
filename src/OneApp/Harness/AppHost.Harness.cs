@@ -62,7 +62,14 @@ public sealed partial class AppHost
         _harness = new Harness.HarnessListener(verbs.All, Harness.Verbs.Instructions, token, Wake);
         try
         {
-            _harness.Start(spec, Environment.GetEnvironmentVariable("ONEAPP_HARNESS_INFO"));
+            // An Android app has no per-user runtime folder to leave a discovery file in; the app's own files folder (HOME) is where `oneapp` looks.
+            var info = Environment.GetEnvironmentVariable("ONEAPP_HARNESS_INFO");
+            if (info is null && OperatingSystem.IsAndroid() && Environment.GetEnvironmentVariable("HOME") is { Length: > 0 } home)
+            {
+                info = Path.Combine(home, "oneapp-harness.json");
+            }
+
+            _harness.Start(spec, info);
         }
         catch
         {

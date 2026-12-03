@@ -51,6 +51,11 @@ internal static class Packager
             return await PackageMsixAsync(args).ConfigureAwait(false);
         }
 
+        if (args.Option("format") == "apk")
+        {
+            return await Android.AndroidCommands.PackageAsync(args).ConfigureAwait(false);
+        }
+
         if (!OperatingSystem.IsLinux())
         {
             throw new CliException("unsupported", "oneapp package builds Linux packages and runs on Linux.", 2);
@@ -59,7 +64,7 @@ internal static class Packager
         var format = args.Option("format") ?? throw new CliException("usage", "Missing --format appimage|deb|msix.", 2);
         if (format is not ("appimage" or "deb"))
         {
-            throw new CliException("usage", $"Unknown --format '{format}': use appimage, deb or msix.", 2);
+            throw new CliException("usage", $"Unknown --format '{format}': use appimage, deb, msix or apk.", 2);
         }
 
         var project = Installer.FindProject(args.Word(1, "project file or folder"));

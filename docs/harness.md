@@ -45,7 +45,7 @@ The private folder is `oneapp-harness-<user>` under the temp folder (`TMPDIR`), 
 - Results are JSON text. A failing verb returns an MCP tool error whose text is `{"error":{"code":"…","message":"…"}}`. Codes: `invalid_argument` (the message says what was expected, including unknown argument names), `no_match`, `not_visible`, `obscured`, `no_focus`, `timeout`, `unavailable`, `no_window`, `internal_error`.
 - `tools/list` returns each verb's JSON Schema.
 
-- **Windows.** An app can have several windows (dialogs, overlays, menu popups). Every verb that acts on a page (`query`, `page_text`, `status`, `a11y`, `click`, `double_click`, `hover`, `type`, `press`, `wheel`, `focus`, `capture`, `wait`) takes an optional `window`: an id from `windows`, `main` (the first main window still open, the default) or `focused`. A menu popup is driven like any window: `press` ArrowDown/Enter or `click` one of its `#mi<N>` rows with `window` set to its id. A click that picks a menu item or closes a dialog closes the window it went to, and the result then says `windowClosed: true` in place of an element. `resize` and `close_window` keep their own `id` argument. In the CLI every such command takes `--window`.
+- **Windows.** An app can have several windows (dialogs, overlays, menu popups). Every verb that acts on a page (`query`, `page_text`, `status`, `a11y`, `click`, `double_click`, `tap`, `swipe`, `hover`, `type`, `press`, `wheel`, `focus`, `capture`, `wait`) takes an optional `window`: an id from `windows`, `main` (the first main window still open, the default) or `focused`. A menu popup is driven like any window: `press` ArrowDown/Enter or `click` one of its `#mi<N>` rows with `window` set to its id. A click that picks a menu item or closes a dialog closes the window it went to, and the result then says `windowClosed: true` in place of an element. `resize` and `close_window` keep their own `id` argument. In the CLI every such command takes `--window`.
 
 ## Verbs
 
@@ -78,6 +78,8 @@ The private folder is `oneapp-harness-<user>` under the temp folder (`TMPDIR`), 
 | Verb | Arguments | What it does |
 |---|---|---|
 | `click`, `double_click` | `selector`+`index`, or `x`+`y`; `button` (left, middle, right) | Scrolls the element into view, moves the pointer to its centre, presses and releases. `obscured` when something else covers that point. Result `{at{x,y}, element?}`; `element` is the clicked element as `query` describes it (`text`, `bounds`, state) after the click. |
+| `tap` | as `click` | A finger tap: touch down and up at the element's centre or `x`,`y`; the page sees pointer events of type `touch`, then `click`. `obscured` as for `click`. |
+| `swipe` | `selector`+`index` or `x`+`y`; `dx`, `dy` (CSS px, the finger's travel; a negative `dy` scrolls down), `durationMs` (default 300) | One finger drags and lifts; the box under it where it touched scrolls, a fast lift flings. Follow with `wait {ms}` to let a fling finish. |
 | `hover` | as `click` | Moves the pointer; `:hover` styles start. Follow with `wait {ms}` for a transition. |
 | `wheel` | as `click`, `dx`, `dy` (notches; positive `dy` scrolls down) | Turns the wheel at the point |
 | `focus` | `selector`, `index` | Script focus (`focus()`); use `click` or `press Tab` to focus as a person does |

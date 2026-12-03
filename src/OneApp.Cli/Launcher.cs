@@ -9,6 +9,11 @@ internal static class Launcher
 {
     public static async Task<int> RunAsync(CliArgs args)
     {
+        if (args.Flag("android"))
+        {
+            return await Android.AndroidCommands.RunAsync(args).ConfigureAwait(false);
+        }
+
         var target = args.Word(1, "project file or folder");
         if (!File.Exists(target) && !Directory.Exists(target))
         {

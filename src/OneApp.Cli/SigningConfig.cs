@@ -249,4 +249,11 @@ internal sealed class SigningConfig
         var dlib = _args.Option("cloud-dlib") ?? Env("ONEAPP_CLOUD_SIGN_DLIB") ?? FilePath("cloudDlib");
         return new CloudSigningSettings(endpoint!, account!, profile!, signtool, dlib);
     }
+
+    /// <summary>The Android key store file chosen by flag, environment, project property or the signing file; null when none is.</summary>
+    internal string? AndroidKeyStore() =>
+        _args.Option("keystore") is { } k ? Path.GetFullPath(k) : Env("ONEAPP_ANDROID_KEYSTORE") is { } e ? Path.GetFullPath(e) : ProjectPath("OneAppAndroidKeystore") ?? FilePath("androidKeystore");
+
+    /// <summary>The Android key store's password, from the environment or the signing file; never a flag.</summary>
+    internal string? AndroidKeyStorePassword() => Env("ONEAPP_ANDROID_KEYSTORE_PASSWORD") ?? FromFile("androidPassword");
 }

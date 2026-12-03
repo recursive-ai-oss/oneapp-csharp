@@ -1,19 +1,29 @@
-using MyApp;
 using OneApp;
 
+// The entry point is a method, not top-level statements, so the Android build (`oneapp package --format apk`) can call it from the activity.
 // The development harness (`oneapp run`, `oneapp click ...`) is on in Debug builds and compiled out of Release builds.
 // `--headless` runs without a window or GPU, for driving the app through the harness only.
-bool headless = args.Contains("--headless");
+namespace MyApp;
 
-using var host = AppHost.Create(new AppOptions(new MainPage())
+/// <summary>The program.</summary>
+public static class Program
 {
-    Title = "MyApp",
-    AppId = "dev.example.myapp",
-    Width = 480,
-    Height = 360,
-    Backend = headless ? OnePlatform.PlatformBackendKind.Headless : OnePlatform.PlatformBackendKind.Auto,
-    UseGpu = !headless,
-});
+    /// <summary>Shows the window until it closes.</summary>
+    public static int Main(string[] args)
+    {
+        bool headless = args.Contains("--headless");
 
-host.Run();
-return 0;
+        using var host = AppHost.Create(new AppOptions(new MainPage())
+        {
+            Title = "MyApp",
+            AppId = "dev.example.myapp",
+            Width = 480,
+            Height = 360,
+            Backend = headless ? OnePlatform.PlatformBackendKind.Headless : OnePlatform.PlatformBackendKind.Auto,
+            UseGpu = !headless,
+        });
+
+        host.Run();
+        return 0;
+    }
+}

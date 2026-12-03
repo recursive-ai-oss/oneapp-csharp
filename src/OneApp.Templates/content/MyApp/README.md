@@ -9,4 +9,6 @@ dotnet oneapp run . --detach        # Debug build with the development harness o
 dotnet oneapp click '#count'        # drive it like a person
 dotnet oneapp capture --out out.png
 dotnet oneapp install .             # NativeAOT build and a launcher entry
+dotnet oneapp package . --format apk --debug-key   # an Android package (needs the Android SDK and NDK, see docs/mobile.md)
+dotnet oneapp run . --android       # build, install and start it on the connected phone or emulator, with the harness forwarded
 ```

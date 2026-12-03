@@ -29,7 +29,7 @@ internal static class VulkanDrivers
     internal static T WithDriversChosen<T>(Func<T> create)
     {
         string[]? files = null;
-        if (OperatingSystem.IsLinux() && !Array.Exists(UserChoice, n => !string.IsNullOrEmpty(Environment.GetEnvironmentVariable(n))))
+        if (OperatingSystem.IsLinux() && !OperatingSystem.IsAndroid() && !Array.Exists(UserChoice, n => !string.IsNullOrEmpty(Environment.GetEnvironmentVariable(n))))
         {
             try
             {

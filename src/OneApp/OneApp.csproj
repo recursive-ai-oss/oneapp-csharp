@@ -37,6 +37,9 @@
   <ItemGroup>
     <PackageReference Include="RecursiveAI.OneModelContext" />
     <None Include="build/RecursiveAI.OneApp.targets" Pack="true" PackagePath="buildTransitive/" />
+    <!-- Compiled into apps, not into this library (the targets add it). -->
+    <Compile Remove="build/AndroidEntry.cs" />
+    <None Include="build/AndroidEntry.cs" Pack="true" PackagePath="buildTransitive/" />
   </ItemGroup>
 
   <ItemGroup>
