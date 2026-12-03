@@ -34,50 +34,15 @@
     <EmbeddedResource Include="$(OneAppIcon)" LogicalName="OneApp.AppIcon" Link="OneApp.AppIcon" />
   </ItemGroup>
 
-  <!-- An app published for an Android runtime identifier (dotnet publish -r linux-bionic-arm64 or linux-bionic-x64; `oneapp package` with the apk format
-       does this for each ABI) becomes a NativeAOT shared library, libApp.so, that Android's native activity loads. The app needs a class Program
-       with a static int Main(string[]). The .NET SDK does not list linux-bionic as a NativeAOT target, so this points the compiler at the packages
-       for it (the host compiler and the target runtime pack, downloaded at restore) and at the Android NDK's clang and sysroot for linking. -->
-  <PropertyGroup Condition="$(RuntimeIdentifier.StartsWith('linux-bionic')) and '$(OutputType)' == 'Exe'">
-    <OneAppAndroid>true</OneAppAndroid>
-    <PublishAot>true</PublishAot>
-    <NativeLib>Shared</NativeLib>
-    <OutputType>Library</OutputType>
-    <AndroidNdkPath Condition="'$(AndroidNdkPath)' == ''">$(ANDROID_NDK)</AndroidNdkPath>
-    <_OaPackages>$(NuGetPackageRoot)</_OaPackages>
-    <_OaPackages Condition="'$(_OaPackages)' == ''">$(NUGET_PACKAGES)</_OaPackages>
-    <_OaPackages Condition="'$(_OaPackages)' == ''">$(HOME)/.nuget/packages</_OaPackages>
-    <_OaPackages>$([MSBuild]::EnsureTrailingSlash('$(_OaPackages)'))</_OaPackages>
-    <_OaRuntimeVersion>$(BundledNETCoreAppPackageVersion)</_OaRuntimeVersion>
-    <_OaHostRid>$(NETCoreSdkPortableRuntimeIdentifier)</_OaHostRid>
-  </PropertyGroup>
-
-  <PropertyGroup Condition="'$(OneAppAndroid)' == 'true'">
-    <_OaNdkLlvm>$(AndroidNdkPath)/toolchains/llvm/prebuilt/linux-x86_64</_OaNdkLlvm>
-    <CppCompilerAndLinker>$(_OaNdkLlvm)/bin/clang</CppCompilerAndLinker>
-    <SysRoot>$(_OaNdkLlvm)/sysroot</SysRoot>
-    <ObjCopyName>$(_OaNdkLlvm)/bin/llvm-objcopy</ObjCopyName>
-    <LinkerFlavor>lld</LinkerFlavor>
-    <IlcToolsPath>$(_OaPackages)runtime.$(_OaHostRid).microsoft.dotnet.ilcompiler/$(_OaRuntimeVersion)/tools/</IlcToolsPath>
-    <_OaRuntimePack>$(_OaPackages)microsoft.netcore.app.runtime.nativeaot.$(RuntimeIdentifier)/$(_OaRuntimeVersion)/runtimes/$(RuntimeIdentifier)/</_OaRuntimePack>
-    <IlcFrameworkPath>$(_OaRuntimePack)lib/net10.0/</IlcFrameworkPath>
-    <IlcFrameworkNativePath>$(_OaRuntimePack)native/</IlcFrameworkNativePath>
-    <IlcSdkPath>$(_OaRuntimePack)native/</IlcSdkPath>
-    <DefineConstants>$(DefineConstants);ONEAPP_ANDROID</DefineConstants>
-    <AssemblyName Condition="'$(OneAppAndroidLibrary)' != ''">$(OneAppAndroidLibrary)</AssemblyName>
-  </PropertyGroup>
-
-  <ItemGroup Condition="'$(OneAppAndroid)' == 'true'">
-    <!-- A publish already downloads the host compiler itself; a plain restore needs it named. -->
-    <PackageDownload Condition="'$(_IsPublishing)' != 'true'" Include="runtime.$(_OaHostRid).Microsoft.DotNet.ILCompiler" Version="[$(_OaRuntimeVersion)]" />
-    <PackageDownload Include="Microsoft.NETCore.App.Runtime.NativeAOT.$(RuntimeIdentifier)" Version="[$(_OaRuntimeVersion)]" />
-  </ItemGroup>
-
-  <!-- The entry is written per app so the app's Main can live in any namespace: OneAppAndroidMain names it (default Program.Main, in the global namespace). -->
-  <Target Name="OneAppWriteAndroidEntry" BeforeTargets="CoreCompile" Condition="'$(OneAppAndroid)' == 'true'">
+  <!-- An app published for an Android runtime identifier (dotnet publish -r linux-bionic-arm64 or linux-bionic-x64; `oneapp package` does this for
+       each ABI) is set up by RecursiveAI.OnePlatform: a NativeAOT shared library that the activity loads, with the NDK for linking. This adds what
+       OneApp needs on top: the entry that turns the tool's launch settings into the app's own, and the platform's activity class beside the library.
+       The app needs a class Program with a static int Main(string[]); OneAppAndroidMain names another entry method. -->
+  <Target Name="OneAppAndroidEntry" BeforeTargets="OnePlatformAndroidEntry" Condition="'$(OnePlatformAndroid)' == 'true'">
     <PropertyGroup>
       <OneAppAndroidMain Condition="'$(OneAppAndroidMain)' == ''">Program.Main</OneAppAndroidMain>
-      <_OaEntryFile>$(IntermediateOutputPath)OneAppAndroidEntry.g.cs</_OaEntryFile>
+      <OnePlatformMain>global::OneAppAndroidEntry.Run</OnePlatformMain>
+      <_OaEntryFile>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)', 'OneAppAndroidEntry.g.cs'))</_OaEntryFile>
       <_OaEntryText>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)AndroidEntry.cs').Replace('__OneAppMain__', '$(OneAppAndroidMain)'))</_OaEntryText>
     </PropertyGroup>
     <WriteLinesToFile File="$(_OaEntryFile)" Lines="$([MSBuild]::Escape($(_OaEntryText)))" Overwrite="true" WriteOnlyWhenDifferent="true" />
@@ -86,9 +51,9 @@
     </ItemGroup>
   </Target>
 
-  <!-- The activity class that carries the soft keyboard, clipboard, share and open-address hooks ships with the platform package: prebuilt as classes.dex when
-       the package has it, as Java source otherwise. Publishing leaves it in activity/ beside the library, where oneapp package picks it up. -->
-  <Target Name="OneAppCopyAndroidActivity" AfterTargets="Publish" Condition="'$(OneAppAndroid)' == 'true'">
+  <!-- The activity class (soft keyboard, clipboard, share, open address) ships with the platform package, prebuilt as classes.dex or as Java source.
+       Publishing leaves it in activity/ beside the library, where oneapp package picks it up. -->
+  <Target Name="OneAppCopyAndroidActivity" AfterTargets="Publish" Condition="'$(OnePlatformAndroid)' == 'true'">
     <ItemGroup>
       <_OaPlatformDll Include="@(ReferencePath)" Condition="'%(Filename)' == 'OnePlatform'" />
     </ItemGroup>
@@ -101,11 +66,6 @@
     <Error Condition="'@(_OaActivityFile)' == ''" Code="OAANDROID002"
            Text="The activity class was not found in the RecursiveAI.OnePlatform package (looked in $(_OaActivityDir)). OneApp for Android needs RecursiveAI.OnePlatform 1.1 or newer." />
     <Copy SourceFiles="@(_OaActivityFile)" DestinationFolder="$(PublishDir)activity" />
-  </Target>
-
-  <Target Name="OneAppCheckAndroidTools" BeforeTargets="CoreCompile;Restore" Condition="'$(OneAppAndroid)' == 'true'">
-    <Error Condition="'$(AndroidNdkPath)' == '' or !Exists('$(_OaNdkLlvm)/bin/clang')" Code="OAANDROID001"
-           Text="The Android NDK was not found. Set ANDROID_NDK (or the AndroidNdkPath property) to an NDK folder; oneapp package finds one under ANDROID_HOME/ndk." />
   </Target>
 
 </Project>

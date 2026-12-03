@@ -1,12 +1,11 @@
-using System.Runtime.InteropServices;
 
 // A template: the build replaces __OneAppMain__ with the app's entry method (OneAppAndroidMain, default Program.Main) and compiles the result into an app built for Android (build/RecursiveAI.OneApp.targets). The system's native activity loads the app's shared library and
 // calls this exported function on the main thread; the app's Main then runs on a thread of its own, which owns the window and the loop.
 internal static class OneAppAndroidEntry
 {
-    [UnmanagedCallersOnly(EntryPoint = "ANativeActivity_onCreate")]
-    private static void OnCreate(nint activity, nint savedState, nuint savedStateSize) =>
-        OnePlatform.AndroidActivityHost.Start(activity, raw =>
+    // RecursiveAI.OnePlatform's own entry (the exported ANativeActivity_onCreate) calls this on the app's thread with the launch arguments.
+    internal static int Run(string[] raw)
+    {
         {
             // The tool's settings arrive as one quoted intent value; whether the device shell kept the quotes or not, split them back apart.
             var args = new List<string>();
@@ -42,5 +41,6 @@ internal static class OneAppAndroidEntry
             }
 
             return global::__OneAppMain__(rest.ToArray());
-        });
+        }
+    }
 }
