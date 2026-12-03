@@ -42,6 +42,25 @@ public sealed class ComponentWindowTests
     }
 
     [Fact]
+    public void WhileTheKeyboardIsUpThePageKeepsNoBottomInsetAboveIt()
+    {
+        using var host = Open(new Probe());
+        var inj = host.Platform.Injector;
+        var id = host.Window.Id;
+        string Root() => host.Page!.MutableDocument!.DocumentElement.GetAttribute("style") ?? "";
+        inj.SafeAreaChanged(id, new EdgeInsets(0, 24, 0, 32));
+        host.Step(0);
+        Assert.Contains("--safe-area-inset-bottom: 32px", Root(), StringComparison.Ordinal);
+        inj.KeyboardChanged(id, 100);
+        host.Step(0);
+        Assert.Contains("--safe-area-inset-bottom: 0px", Root(), StringComparison.Ordinal);
+        Assert.Contains("--safe-area-inset-top: 24px", Root(), StringComparison.Ordinal);
+        inj.KeyboardChanged(id, 0);
+        host.Step(0);
+        Assert.Contains("--safe-area-inset-bottom: 32px", Root(), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void FirstFrameShowsTheComponent()
     {
         var probe = new Probe { Name = "Ada" };

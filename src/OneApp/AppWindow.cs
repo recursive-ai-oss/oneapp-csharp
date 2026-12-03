@@ -302,7 +302,9 @@ public sealed class AppWindow
 
             var height = Math.Max(1, Window.Height - _layoutKeyboardHeight);
             _screen.Prepare(Window.Width, height, Window.Scale > 0 ? Window.Scale : 1f, _host.Now);
-            _screen.SetSafeArea(Window.SafeArea);
+            // The keyboard sits where the navigation bar was, so the page ends at the keyboard's edge and keeps no bottom inset above it.
+            var safe = Window.SafeArea;
+            _screen.SetSafeArea(_layoutKeyboardHeight > 0 ? safe with { Bottom = 0 } : safe);
         }
     }
 
