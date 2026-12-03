@@ -1,14 +1,23 @@
 # Packaging: files to hand out
 
-`oneapp install` puts an app in the current user's launcher from source. To give an app to other people there is a file to download:
+`oneapp install` puts an app in the current user's launcher from source. To give an app to other people there is a file to download. One table covers every target; the sections below it hold the details.
 
-| Platform | Command | Result |
-|---|---|---|
-| Linux | `oneapp package <project> --format deb` | `<package>_<version>_<arch>.deb` |
-| Linux | `oneapp package <project> --format appimage` | `<Name>-<version>-<arch>.AppImage` |
-| macOS | `oneapp install <project> --dmg` | an `.app` bundle and a `.dmg` (see [macOS](#macos-app-bundle-and-disk-image)) |
+| Target | Make it | Output | Install | Update | Uninstall | Signing |
+|---|---|---|---|---|---|---|
+| Linux, AppImage | `oneapp package <project> --format appimage [--rid linux-arm64]` | `<Name>-<version>-<arch>.AppImage` | `oneapp install App.AppImage` (copies it to `~/Applications`, adds the menu entry and icon), or run the file | install the newer file the same way: it replaces the old one by rename and rewrites the menu entry; a running copy keeps running | `oneapp uninstall <app id>` removes the file, the entry and the icon | none; a checksum is the user's check |
+| Linux, deb | `oneapp package <project> --format deb [--rid linux-arm64]` | `<package>_<version>_<arch>.deb` | `sudo apt install ./file.deb` | the same command with the newer file (the version must be higher) | `sudo apt remove <package>` | none (a signed apt repository is the publisher's) |
+| Windows, MSIX | `oneapp package <project> --format msix [--rid win-arm64]` | `<id>_<version>_<arch>.msix` | double-click, `Add-AppxPackage`, or `oneapp install <project>` with a certificate configured | install a higher version over it; Windows upgrades in place | Settings > Apps, `Remove-AppxPackage`, or `oneapp uninstall <app id>` | certificate file, store or cloud signing, [below](#windows-sign-the-msix) |
+| Windows, per-user files | `oneapp install <project>` with no certificate (or `--unpackaged`) | `%LOCALAPPDATA%\Programs\<app id>`, a Start-menu shortcut, an Apps & features entry | the same command | the same command replaces the folder (close the app first) | Settings > Apps, or `oneapp uninstall <app id>` | none |
+| macOS | `oneapp install <project> --dmg` | `<prefix>/<Name>.app` and `<Name>.dmg` | open the image and drag the app to Applications | drag the newer app over the old one (Finder replaces it) or run the command again | drag to the Trash, or `oneapp uninstall <app id>` | Developer ID and notarization, [below](#macos-sign-and-notarize) |
+| Web | `oneapp package <project> --format web` | the folder `<name>-<version>-web` | copy it to any static host, [below](#web-a-folder-for-any-static-host) | replace the folder | delete it | none |
+| iOS | | | | | | |
+| Android | | | | | | |
+
+The version of every target is `OneAppVersion` in the project, written once. Installing never touches what the app saved in the user's own folders, so an upgrade keeps the user's data, and an uninstall removes what the install added and leaves the data where the app put it (delete it by hand if wanted: `~/.local/share/<OneAppId>`, `%LOCALAPPDATA%\<OneAppId>`, `~/Library/Application Support/<OneAppId>`, wherever the app writes).
 
 The Linux packages are not signed. macOS bundles and images are signed, and notarized when notary settings exist; Windows packages are signed when a certificate exists. Nothing is published for you; accounts, certificates and package repositories belong to whoever owns them. [Set up signing once](#set-up-signing-once) below.
+
+`oneapp` starts `dotnet` for `publish`, `run` and for reading the project. It looks in `DOTNET_ROOT`, on `PATH`, beside the runtime the tool itself runs on and in the usual install folders (`~/.dotnet`, `/usr/share/dotnet`, `/usr/lib/dotnet`, `/usr/local/share/dotnet`, `C:\Program Files\dotnet`), and when it finds none says which places it looked. The launcher that `dotnet tool install` creates needs `DOTNET_ROOT` set when .NET is not in a standard place; that is .NET's rule, not the tool's.
 
 ## macOS: app bundle and disk image
 
@@ -33,14 +42,14 @@ A Debug install keeps the development harness (Release builds contain no listene
 ## `oneapp package`
 
 ```
-oneapp package <project|dir> --format appimage|deb [--rid linux-x64|linux-arm64] [--output DIR] [--configuration Release] [--no-aot]
+oneapp package <project|dir> --format appimage|deb|web [--rid linux-x64|linux-arm64] [--output DIR] [--configuration Release] [--no-aot]
 ```
 
 It publishes the app (NativeAOT when the project sets `PublishAot`; `--no-aot` publishes a self-contained managed build, meant for trying things on a machine without the native toolchain), then writes the package into `--output` (default: the current folder) and prints one JSON object: `format`, `file`, `size`, `package`, `version`, `depends` (deb). Errors are one JSON object with a `code` and a `message` that names the fix; exit code 2 means the project needs a change, 1 means the tool or a download failed.
 
-Build on the oldest distribution you want to support: a NativeAOT program is linked against the glibc it was built with, and the deb's `Depends` records that version. Cross-architecture builds (`--rid linux-arm64` on x64) need the cross toolchain `dotnet publish` itself asks for.
+Build on the oldest distribution you want to support: a NativeAOT program is linked against the glibc it was built with, and the deb's `Depends` records that version. Cross-architecture builds (`--rid linux-arm64` on x64, or the other way round): with `--no-aot` they need nothing more (the self-contained build is managed code plus the runtime's prebuilt libraries, and both a `.deb` and an `.AppImage` come out); NativeAOT needs clang, lld and the other architecture's cross toolchain and system libraries, otherwise build on a machine of the target architecture.
 
-Symbol files (`*.dbg`, `*.pdb`) and API documentation (`*.xml` with a `<doc>` root) are left out of both formats.
+Symbol files (`*.dbg`, `*.pdb`), API documentation (`*.xml` with a `<doc>` root) and the runtime's LTTng trace provider (`libcoreclrtraceptprovider.so`) are left out of both formats. The trace provider is loaded only when the tracing library is installed, and keeping it would add a dependency whose name differs between distributions (`liblttng-ust.so.0` or `.so.1`).
 
 ### Project properties
 
@@ -72,9 +81,9 @@ Written by this tool, so `dpkg-deb` is not needed to build one. Layout:
 - `/usr/bin/<package>`: a symbolic link to the program.
 - `/usr/share/applications/<OneAppId>.desktop`: the desktop entry (`Exec=/usr/bin/<package> %U`).
 - `/usr/share/icons/hicolor/<W>x<H>/apps/<OneAppId>.png` (or `scalable/apps/<OneAppId>.svg`).
-- `/usr/share/doc/<package>/copyright`.
+- `/usr/share/doc/<package>/copyright` (machine-readable, with the license from `OneAppLicense`) and `changelog.Debian.gz` (one entry for the version).
 
-The archive is the `ar` container `deb(5)` describes: `debian-binary` (`2.0`), `control.tar.gz` (`control`, `md5sums`) and `data.tar.gz`, ustar tars owned by root. Check one with `dpkg-deb --info` and `--contents`.
+The archive is the `ar` container `deb(5)` describes: `debian-binary` (`2.0`), `control.tar.gz` (`control`, `md5sums`) and `data.tar.gz`, ustar tars owned by root. Check one with `dpkg-deb --info` and `--contents`. Installing a higher version over a lower one is an ordinary `dpkg` upgrade: the old files go, the new ones come, nothing outside `/usr` is touched. The package carries what lintian's basic checks ask for (changelog, copyright, md5sums, root ownership, no world-writable files). The app's own files under `/usr/lib/<package>` are the published .NET files, which lintian may flag as unstripped or as libraries without shlibs metadata, and the extended description is empty until `OneAppDescription` is set.
 
 ### Dependencies
 
@@ -98,7 +107,7 @@ A type 2 AppImage ([specification](https://github.com/AppImage/AppImageSpec/blob
 
 The image is written by this tool (zlib-compressed SquashFS, no fragments or extended attributes), so `mksquashfs` is not needed. The runtime is a binary of the AppImage project's, not ours: `oneapp` downloads the pinned release (`runtime-x86_64` or `runtime-aarch64` of `type2-runtime` 20251108) on first use, checks its SHA-256 against the value compiled in, and keeps it under `$XDG_CACHE_HOME/oneapp/appimage-runtime/` (else `~/.cache`). Nothing of it is in this repository. Without network access, download the file yourself and set `ONEAPP_APPIMAGE_RUNTIME` to it; it is checked against the same hash.
 
-Running one needs FUSE 2 or 3 (`fusermount`) to mount the image. Without it, `./App.AppImage --appimage-extract-and-run` unpacks to a temporary folder and runs from there; `--appimage-extract` unpacks only. Desktop integration (a launcher entry that runs the file) is the user's, or a helper's: copy the `.desktop` file out of the image, set its `Exec=` to the `.AppImage` path and put it in `~/.local/share/applications/`.
+Running one needs FUSE 2 or 3 (`fusermount`) to mount the image. Without it, `./App.AppImage --appimage-extract-and-run` unpacks to a temporary folder and runs from there; `--appimage-extract` unpacks only. Desktop integration is `oneapp install App.AppImage` (`--prefix DIR` keeps the file somewhere other than `~/Applications`). It asks the image for its desktop entry and icon (`--appimage-extract`, which needs no FUSE) and writes the entry with `Exec=` pointing at the installed file and the icon into the `hicolor` theme, so the menu shows the app's icon instead of a generic one. The entry records the file (`X-OneApp-AppImage`), so `oneapp uninstall <app id>` removes the file, the entry and the icon and nothing else. Installing a newer image over an older one replaces the file by rename and prints `previousVersion`. Without `oneapp`, copy the `.desktop` file out of the image, set its `Exec=` to the `.AppImage` path and put it in `~/.local/share/applications/`, with the icon in `~/.local/share/icons/hicolor/<size>/apps/`.
 
 Both formats carry the development harness only if the app was published with `--configuration Debug`; Release packages contain no listener.
 
@@ -113,7 +122,7 @@ unsquashfs -l -offset $(./App.AppImage --appimage-offset) App.AppImage
 
 ## Windows: MSIX
 
-`oneapp package <project> --format msix` publishes the app for `win-x64` (or `--rid win-arm64`) and writes an `.msix`, an ordinary package that Windows installs per user once it is signed; with a certificate configured (below) it is signed here. It reads the same project properties as the other formats (`OneAppId` becomes the package name, `OneAppName` the display name, `OneAppVersion` the version, padded to four parts, and `OneAppIcon` the tile logos). `--publisher "CN=Name"` sets the package publisher; it must equal the subject of the certificate you sign with. The writer is ours: a stored zip, the block map, the manifest and the content types, with no Windows SDK needed to produce the file. The result object says `"signed"` and `"timestamped"`; with no certificate it is `"signed": "false"` and a note on stderr says what to set.
+`oneapp package <project> --format msix` publishes the app for `win-x64` (or `--rid win-arm64`) and writes an `.msix`, an ordinary package that Windows installs per user once it is signed; with a certificate configured (below) it is signed here. It reads the same project properties as the other formats (`OneAppId` becomes the package name, `OneAppName` the display name, `OneAppVersion` the version, padded to four parts, and `OneAppIcon` the tile logos). `--publisher "CN=Name"` sets the package publisher; it must equal the subject of the certificate you sign with, and with a certificate configured the flag can be left out and the subject is used. A name with a comma in a value (`CN="Name, LLC"`) loses its quotes in Windows PowerShell 5, which passes `CN=Name, LLC` on; `oneapp` puts the quotes back, so either form works. The writer is ours: a stored zip, the block map, the manifest and the content types, with no Windows SDK needed to produce the file. The result object says `"signed"` and `"timestamped"`; with no certificate it is `"signed": "false"` and a note on stderr says what to set.
 
 Sign it with your own certificate (for a test machine, a self-signed one whose subject is the publisher, trusted in `LocalMachine\TrustedPeople`):
 
@@ -123,6 +132,17 @@ Add-AppxPackage -Path app.msix
 ```
 
 The app then has a Start-menu entry, its own identity and an entry in Settings > Apps; `Remove-AppxPackage` removes it. A packaged app is a full-trust desktop app: it keeps the tray icon, the global hotkeys and the file dialogs of an unpackaged one. Installing through a remote shell session fails with access denied; install from the user's own desktop session. Signing with a certificate from a certificate authority, and the Store, are outside this tool.
+
+## Web: a folder for any static host
+
+`oneapp package <project> --format web [--output DIR] [--configuration Release]` publishes a `Microsoft.NET.Sdk.WebAssembly` project (it needs the `wasm-tools` workload) and copies the site to `<output>/<name>-<version>-web`: `index.html`, `oneui-browser.js` and `_framework/`, with the pre-compressed `.br` and `.gz` copies the SDK writes. It runs on every OS. The result object has `folder`, `files`, `size` and `entry`. [browser.md](browser.md) is the project side.
+
+Serve the folder from any static file server, at the site root or under a sub-path (set `<base href>` for a sub-path). Plain file serving is enough; two things matter:
+
+- **MIME types.** `.wasm` must be `application/wasm` (a browser refuses to compile anything else), `.js` and `.mjs` `text/javascript`, `.json` `application/json`, and `.dat` (ICU and timezone data, when the app has them) `application/octet-stream`. Current nginx, Apache, Caddy, S3-style hosts and Python's `http.server` already map these.
+- **Compression and caching.** Serve the `.br` file with `Content-Encoding: br` when the request accepts it (else `.gz`, else the plain file); a server that only serves plain files still works, with a larger download. The runtime files under `_framework/` are named by content when `WasmFingerprintAssets` is on (the default), so they can be cached for a year as `immutable`. `index.html` and `oneui-browser.js` keep their names: serve those with `Cache-Control: no-cache`, and an update is just replacing the folder.
+
+`dotnet run` on the same project serves the bridge module too, so `./oneui-browser.js` works in development as in the package.
 
 ## Set up signing once
 

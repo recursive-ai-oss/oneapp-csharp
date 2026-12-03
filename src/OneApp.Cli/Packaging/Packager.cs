@@ -53,6 +53,11 @@ internal static class Packager
             return await Ios.IosCommands.PackageAsync(args, args.Option("format")!).ConfigureAwait(false);
         }
 
+        if (args.Positional.Count > 2)
+        {
+            throw new CliException("stray_arguments", $"'{string.Join(' ', args.Positional.Skip(2))}' is not part of the command. A value with spaces or commas, such as a publisher, was probably split by the shell: quote it, or set it in the project (<OneAppPublisher>CN=Name, LLC</OneAppPublisher>), which does not depend on the shell.", 2);
+        }
+
         if (args.Option("format") == "msix")
         {
             return await PackageMsixAsync(args).ConfigureAwait(false);
@@ -144,7 +149,11 @@ internal static class Packager
             var code = await Installer.RunAsync(DotnetHost.Path(), publish).ConfigureAwait(false);
             if (code != 0)
             {
-                throw new CliException("publish_failed", $"dotnet publish failed with exit code {code}.", 1);
+                var hostArm = System.Runtime.InteropServices.RuntimeInformation.OSArchitecture == System.Runtime.InteropServices.Architecture.Arm64;
+                var cross = rid == (hostArm ? "linux-x64" : "linux-arm64");
+                throw new CliException("publish_failed", $"dotnet publish failed with exit code {code}." + (cross && !args.Flag("no-aot")
+                    ? $" Building a NativeAOT program for {rid} on this machine needs a cross compiler and that architecture's system libraries (clang, lld and the {(hostArm ? "x86-64" : "aarch64")} cross toolchain, see the .NET NativeAOT cross-compilation documentation); build on a {rid[6..]} machine instead, or pass --no-aot for a self-contained managed build."
+                    : string.Empty), 1);
             }
 
             if (!File.Exists(Path.Combine(stage, name)))
@@ -495,6 +504,18 @@ internal static class Packager
         return string.Join(", ", parts.Select(x => x.Key + "=" + (x.Value.AsSpan().IndexOfAny(DnSpecials) >= 0 ? "\"" + x.Value + "\"" : x.Value)));
     }
 
+    /// <summary>
+    /// True when <paramref name="given"/> is the start of <paramref name="subject"/> once quotes and spaces are ignored: what a shell leaves of a
+    /// subject such as <c>CN="Name, LLC", O="Name, LLC"</c> when it splits the argument at a space. The package then takes the certificate's own subject,
+    /// the only publisher Windows accepts for it.
+    /// </summary>
+    internal static bool IsCutShort(string given, string subject)
+    {
+        static string Flat(string s) => new(s.Where(c => c is not ('"' or ' ')).ToArray());
+        var g = Flat(given);
+        return g.Length > 0 && !string.Equals(g, Flat(subject), StringComparison.OrdinalIgnoreCase) && Flat(subject).StartsWith(g, StringComparison.OrdinalIgnoreCase);
+    }
+
     /// <summary>The package <see cref="BuildMsixAsync"/> wrote.</summary>
     internal sealed record MsixResult(string File, string AppId, string Version, string Publisher, bool Signed, bool Timestamped, string? Note);
 
@@ -521,6 +542,10 @@ internal static class Packager
         if (publisher is not null)
         {
             publisher = RepairPublisher(publisher);
+            if (cert is not null && IsCutShort(publisher, cert.SubjectName.Name))
+            {
+                publisher = cert.SubjectName.Name;
+            }
         }
 
         if (cloud is not null && string.IsNullOrWhiteSpace(publisher))

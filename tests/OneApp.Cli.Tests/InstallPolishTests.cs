@@ -32,14 +32,14 @@ public sealed class InstallPolishTests : IDisposable
     [Fact]
     public void DotnetIsFoundInTheHomeInstallFolder()
     {
-        var found = DotnetHost.Find(k => k == "HOME" ? "/home/someone" : null, "", "", p => p == Path.Combine("/home/someone", ".dotnet", "dotnet"), windows: false);
+        var found = DotnetHost.Find(k => k == "HOME" ? "/users/someone" : null, "", "", p => p == Path.Combine("/users/someone", ".dotnet", "dotnet"), windows: false);
         Assert.EndsWith(Path.Combine(".dotnet", "dotnet"), found, StringComparison.Ordinal);
     }
 
     [Fact]
     public void AMissingDotnetSaysWhatToDo()
     {
-        var ex = Assert.Throws<CliException>(() => DotnetHost.Find(k => k == "HOME" ? "/home/someone" : null, "/usr/bin", "/x/shared/Microsoft.NETCore.App/10.0.0/", _ => false, windows: false));
+        var ex = Assert.Throws<CliException>(() => DotnetHost.Find(k => k == "HOME" ? "/users/someone" : null, "/usr/bin", "/x/shared/Microsoft.NETCore.App/10.0.0/", _ => false, windows: false));
         Assert.Equal("dotnet_missing", ex.Code);
         Assert.Contains("DOTNET_ROOT", ex.Message, StringComparison.Ordinal);
         Assert.Contains("/usr/bin", ex.Message, StringComparison.Ordinal);
@@ -60,6 +60,22 @@ public sealed class InstallPolishTests : IDisposable
     {
         var subject = new System.Security.Cryptography.X509Certificates.X500DistinguishedName("CN=\"Recursive AI, LLC\", O=\"Recursive AI, LLC\"");
         MsixSigner.CheckPublisher(subject, Packager.RepairPublisher("CN=Recursive AI, LLC, O=Recursive AI, LLC"));
+    }
+
+    [Theory]
+    [InlineData("CN=Recursive", true)]
+    [InlineData("CN=Recursive AI Test, LLC", true)]
+    [InlineData("CN=Other", false)]
+    [InlineData("CN=Recursive AI Test, LLC, O=Recursive AI Test, LLC", false)]
+    public void APublisherCutShortByAShellIsTheCertificatesSubject(string given, bool cutShort) =>
+        Assert.Equal(cutShort, Packager.IsCutShort(given, "CN=\"Recursive AI Test, LLC\", O=\"Recursive AI Test, LLC\""));
+
+    [Fact]
+    public async Task WordsLeftOverFromASplitArgumentAreAnErrorThatSaysWhy()
+    {
+        var ex = await Assert.ThrowsAsync<CliException>(() => Packager.PackageAsync(new CliArgs(["package", "app", "--format", "msix", "--publisher", "CN=Recursive", "AI", "Test,"])));
+        Assert.Equal("stray_arguments", ex.Code);
+        Assert.Contains("OneAppPublisher", ex.Message, StringComparison.Ordinal);
     }
 
     // ---- deb ----
@@ -112,10 +128,10 @@ public sealed class InstallPolishTests : IDisposable
         var original = "[Desktop Entry]\nType=Application\nName=Demo\nExec=demo %U\nTryExec=demo\nIcon=org.example.Demo\nX-AppImage-Version=1.2.3\n";
         var entry = DesktopFile.Parse(original);
         Assert.Equal("1.2.3", entry.Get("X-AppImage-Version"));
-        var text = entry.Rewrite("/home/u/Applications/Demo.AppImage %U", "/home/u/Applications/Demo.AppImage");
-        Assert.Contains("Exec=/home/u/Applications/Demo.AppImage %U\n", text, StringComparison.Ordinal);
+        var text = entry.Rewrite("/users/u/Applications/Demo.AppImage %U", "/users/u/Applications/Demo.AppImage");
+        Assert.Contains("Exec=/users/u/Applications/Demo.AppImage %U\n", text, StringComparison.Ordinal);
         Assert.DoesNotContain("TryExec", text, StringComparison.Ordinal);
-        Assert.Equal("/home/u/Applications/Demo.AppImage", DesktopFile.Parse(text).Get(AppImageInstaller.InstalledKey));
+        Assert.Equal("/users/u/Applications/Demo.AppImage", DesktopFile.Parse(text).Get(AppImageInstaller.InstalledKey));
         Assert.Equal("Demo", DesktopFile.Parse(text).Get("Name"));
         // Installing again over the result keeps one Exec and one record.
         var again = DesktopFile.Parse(text).Rewrite("/b %U", "/b");

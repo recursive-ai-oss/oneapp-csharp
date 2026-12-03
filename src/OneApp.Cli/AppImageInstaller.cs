@@ -31,7 +31,7 @@ internal static class AppImageInstaller
             File.Copy(image, staged);
             Installer.MakeExecutable(staged);
 
-            var desktopText = await ExtractAsync(staged, work, "*.desktop").ConfigureAwait(false);
+            var desktopText = await File.ReadAllTextAsync(await ExtractAsync(staged, work, "*.desktop").ConfigureAwait(false)).ConfigureAwait(false);
             var entry = DesktopFile.Parse(desktopText);
             var appId = entry.Get("StartupWMClass") ?? entry.Id;
             var name = entry.Get("Name") ?? appId;
@@ -80,6 +80,7 @@ internal static class AppImageInstaller
         }
     }
 
+    // The runtime unpacks the files matching the pattern into ./squashfs-root, in the working folder, without mounting the image.
     private static async Task<string> ExtractAsync(string image, string work, string pattern)
     {
         var start = new ProcessStartInfo(image) { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, WorkingDirectory = work };
@@ -89,32 +90,29 @@ internal static class AppImageInstaller
         var output = process.StandardOutput.ReadToEndAsync();
         var error = process.StandardError.ReadToEndAsync();
         await process.WaitForExitAsync().ConfigureAwait(false);
-        var list = (await output.ConfigureAwait(false)).Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        var found = list.FirstOrDefault(l => l.StartsWith("squashfs-root/", StringComparison.Ordinal) && !l[14..].Contains('/', StringComparison.Ordinal));
-        if (process.ExitCode != 0 || found is null)
-        {
-            throw new CliException("appimage_unreadable", $"The AppImage has no '{pattern}' to read ({(await error.ConfigureAwait(false)).Trim()}).", 1);
-        }
-
-        return await File.ReadAllTextAsync(Path.Combine(work, found)).ConfigureAwait(false);
+        _ = await output.ConfigureAwait(false);
+        var root = Path.Combine(work, "squashfs-root");
+        var found = Directory.Exists(root) ? Directory.EnumerateFiles(root, pattern, SearchOption.TopDirectoryOnly).FirstOrDefault() : null;
+        return process.ExitCode == 0 && found is not null
+            ? found
+            : throw new CliException("appimage_unreadable", $"The AppImage has no '{pattern}' to read ({(await error.ConfigureAwait(false)).Trim()}).", 1);
     }
 
     private static async Task<string?> InstallIconAsync(string image, string work, string data, string iconName, string appId)
     {
         foreach (var ext in new[] { ".png", ".svg" })
         {
-            string text;
+            string file;
             try
             {
-                text = await ExtractAsync(image, work, iconName + ext).ConfigureAwait(false);
+                file = await ExtractAsync(image, work, iconName + ext).ConfigureAwait(false);
             }
             catch (CliException)
             {
                 continue;
             }
 
-            _ = text;
-            var bytes = await File.ReadAllBytesAsync(Path.Combine(work, "squashfs-root", iconName + ext)).ConfigureAwait(false);
+            var bytes = await File.ReadAllBytesAsync(file).ConfigureAwait(false);
             string folder;
             if (ext == ".svg")
             {

@@ -10,6 +10,11 @@ All notable changes to this project are documented in this file. The format foll
 - Browser apps: a template saved under `dotnet watch` loads the page again from the changed build.
 - Hot reload in Debug builds (`docs/hot-reload.md`): saving a component's `.css` replaces its stylesheet in the running app with no restart and no loss of state; saving an `.html`, `.cs` or project file builds and restarts the app from the new build, putting back typed text and focus; a build with errors leaves the app as it is and reports the `OUI…` and compiler diagnostics on stderr and through the new `reload` harness verb (`wait` for the next reload; `applied`, `restarted` or `failed`). `oneapp run` follows the restarted process. The `OneAppHotReload` property (true in Debug, false otherwise) removes it from Release builds; `ONEAPP_RELOAD=0` turns it off for a run. In a browser app `dotnet watch` now also watches templates and style files.
 - Harness verbs for finding a layout bug from outside the app: `layout` (border, padding and content boxes, the border, padding and margin widths, scroll size against client size, and the component and template line an element came from), `computed_style`, and `layout_check` (content that spills out of or is cut off by its box, overlapping siblings, boxes outside the window).
+- `oneapp package --format web`: a static folder for any host, built from a `browser-wasm` project (docs/packaging.md has the MIME and caching notes).
+- `oneapp install App.AppImage` and `oneapp uninstall` on Linux: the file goes to `~/Applications`, the menu entry and icon are written so the menu shows the app's icon, and a newer image installs over an older one.
+- The deb carries `changelog.Debian.gz` and a machine-readable copyright file.
+- `samples/Installable`, an app that shows its version and a launch count in the user's data folder, for checking upgrade and removal.
+- docs/packaging.md opens with one table: make, install, update, uninstall and signing for every target.
 
 ### Changed
 - Hot reload builds skip the restore and the code analyzers (the markup compiler still checks every template and style sheet): a style sheet save on Relay takes about 1.4 s instead of 2.4 s on a loaded machine.
@@ -20,7 +25,7 @@ All notable changes to this project are documented in this file. The format foll
 - Harness: `click`, `double_click`, `tap`, `hover`, `wheel`, `swipe` and `focus` describe the element as it was when the pointer hit it (`hittable` is true for a click that worked) and report what the input caused under `effect` (`opened`, `closed`, `focusMoved`, `windowsOpened`, `elementNow` with `coveredBy`).
 - `layout_check` measures a box's content from its descendants' boxes and skips empty-client and one-pixel boxes and out-of-flow positioned labels on non-clipping boxes; it no longer flags a card footer pulled into the padding, a vertically centred table cell, a screen-reader-only box or a chart tick label. Kit `Card` pads its last part's margin instead of giving the footer a negative one; the look is unchanged.
 - Kit `Table` draws its row rules on the cells (`border-collapse: separate; border-spacing: 0`) instead of collapsing borders: OneRender 1.6.0 dropped the left and right borders and the radius of bordered boxes (pills, outline buttons) that shared a collapsed table with other rows.
-- A browser app run with `dotnet run` or `dotnet watch` got `oneui-browser.js` as an empty file; the package's build targets now copy it into `wwwroot`.
+- A browser app run with `dotnet run` or `dotnet watch` got `oneui-browser.js` as an empty file; the package's build targets now define it as a static web asset served from the package, so nothing is written into the project's source tree.
 - `click` (and `hover`, `double_click`, `focus`) report the element they acted on with its text and bounds; for a component page the result was written from a node handle that the click's own update had made stale.
 - The MCP server reports the OneApp assembly's version, not `0.1.0`.
 - `OneApp.Browser` no longer logs "No listener for 'keydown' ... event dropped" to the console when a handler removes an ancestor of the focused element (a dialog closing on a key press); the late event is dropped silently.
@@ -31,6 +36,9 @@ All notable changes to this project are documented in this file. The format foll
 - `samples/Mobile`; the `dotnet new oneapp` template's `Program` is a class with `Main` so the Android activity can call it.
 - iOS and iPadOS: an app built for `ios-arm64` or `iossimulator-arm64` is a NativeAOT executable that UIKit runs, using OnePlatform's program entry (`docs/mobile.md`); `RecursiveAI.OneApp` now lets OnePlatform's build file flow to the app. `oneapp package --format ipa|simulator-app`, `oneapp install --ios` and `oneapp run --ios` build, sign (development profile and identity found for you, or named once in the signing configuration), install on a Simulator or a connected device and start the app with its development listener.
 - A development build on iOS listens on a loopback port and writes where, with its token, to `Documents/oneapp-harness.json`.
+- `oneapp package --format deb --no-aot` no longer fails on `liblttng-ust.so.0`: the runtime's optional trace provider is left out of the package.
+- `oneapp` finds `dotnet` in `DOTNET_ROOT`, beside its own runtime and in the usual install folders, and says what it looked in when there is none.
+- `oneapp package --format msix` accepts a publisher whose quotes Windows PowerShell 5 removed (`CN="Name, LLC"` arrives as `CN=Name, LLC`).
 
 ### Removed
 - `oneui-browser.js` no longer exports its host-specific fetch helper, which served one host only; pass that host's own fetch function to `boot({ fetch })` instead.
