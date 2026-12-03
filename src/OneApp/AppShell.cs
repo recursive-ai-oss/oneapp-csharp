@@ -151,6 +151,9 @@ public sealed class AppShell : IDisposable
     /// </summary>
     public static bool NotificationButtons => !OperatingSystem.IsWindows();
 
+    /// <summary>True when the app runs on Android or iOS, where the desktop shell services (tray, global hotkeys, file portals, screenshots) do not exist and fail with <see cref="ShellUnavailableException"/>.</summary>
+    public bool OnPhone => _host.Platform.Backend is OnePlatform.PlatformBackendKind.Android or OnePlatform.PlatformBackendKind.Ios;
+
     private static bool OnMac => OperatingSystem.IsMacOS();
 
     private static bool OnWindows => OperatingSystem.IsWindows();
@@ -568,8 +571,15 @@ public sealed class AppShell : IDisposable
 
     // Runs the service call and hands the result back on the UI thread, whatever thread the bus completed it on, so callers can await it
     // and go on touching windows. Cancelling completes the task at once; `discard` undoes a result that arrives after that.
-    private Task<T> OnUi<T>(Func<CancellationToken, Task<T>> call, CancellationToken cancellationToken, Action<T>? discard = null)
+    private Task<T> OnUi<T>(Func<CancellationToken, Task<T>> call, CancellationToken cancellationToken, Action<T>? discard = null, [System.Runtime.CompilerServices.CallerMemberName] string? caller = null)
     {
+        if (OnPhone && caller is not null)
+        {
+            // A phone has none of these desktop services; the portals and tray protocols they would use are not there.
+            return Task.FromException<T>(new ShellUnavailableException(caller.Replace("Async", "", StringComparison.Ordinal),
+                "a desktop; this service does not exist on a phone or tablet, so ask the user in the page instead"));
+        }
+
         if (cancellationToken.IsCancellationRequested)
         {
             return Task.FromCanceled<T>(cancellationToken);

@@ -23,6 +23,7 @@ All notable changes to this project are documented in this file. The format foll
 - `OneApp.Browser` no longer logs "No listener for 'keydown' ... event dropped" to the console when a handler removes an ancestor of the focused element (a dialog closing on a key press); the late event is dropped silently.
 - Android: `AppHost` runs in a native activity (NativeAOT `linux-bionic`), `oneapp package --format apk`, `oneapp install|uninstall|run --android`, a debug signing key made per user and release signing from a PKCS#12 key store, the harness reached over `adb forward`.
 - Touch: the page gets pointer events of type `touch`, touch scrolling with fling, click synthesis, the back gesture (`AppWindow.BackHandler`, then an open dialog, then leaving the app) and a focused field kept in view when the soft keyboard resizes the window.
+- Android runs in the platform's activity class (`dev.oneplatform.OnePlatformActivity`): the keyboard's layout and action key follow `inputmode`, `type` and `enterkeyhint`; the page lays out above the keyboard; the safe area reaches the page as `--safe-area-inset-*`; desktop shell services fail with `ShellUnavailableException` on a phone.
 - Harness verbs `tap` and `swipe`; `oneapp tap` and `oneapp swipe`.
 - `samples/Mobile`; the `dotnet new oneapp` template's `Program` is a class with `Main` so the Android activity can call it.
 

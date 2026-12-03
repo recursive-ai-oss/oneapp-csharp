@@ -112,6 +112,31 @@ internal sealed partial class PageScreen
         return new TextInputOptions { Keyboard = keyboard, ReturnKey = enter };
     }
 
+    private EdgeInsets _safeArea;
+
+    /// <summary>
+    /// Publishes the window's safe area (the part the system bars and display cut-outs cover) to the page as the custom properties
+    /// <c>--safe-area-inset-top</c>, <c>-right</c>, <c>-bottom</c> and <c>-left</c> on the root element, in CSS pixels, so a page can keep clear of them with
+    /// <c>padding-top: var(--safe-area-inset-top, 0px)</c>. They are 0 where the system has none.
+    /// </summary>
+    internal void SetSafeArea(EdgeInsets insets)
+    {
+        if (_components is not { } root || (insets == _safeArea && _safeAreaApplied))
+        {
+            return;
+        }
+
+        _safeArea = insets;
+        _safeAreaApplied = true;
+        string Css(int px) => ((double)px / _scale).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + "px";
+        root.SetRootStyle("--safe-area-inset-top", Css(insets.Top));
+        root.SetRootStyle("--safe-area-inset-right", Css(insets.Right));
+        root.SetRootStyle("--safe-area-inset-bottom", Css(insets.Bottom));
+        root.SetRootStyle("--safe-area-inset-left", Css(insets.Left));
+    }
+
+    private bool _safeAreaApplied;
+
     private sealed class TouchSurface(PageScreen screen) : ITouchSurface
     {
         public void Pointer(PointerAction action, int pointerId, double x, double y)

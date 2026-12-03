@@ -281,6 +281,7 @@ public sealed class AppWindow
             // in what is left above it, as a mobile browser's visual viewport does, and the focused field stays reachable.
             var height = Math.Max(1, Window.Height - Window.KeyboardHeight);
             _screen.Prepare(Window.Width, height, Window.Scale > 0 ? Window.Scale : 1f, _host.Now);
+            _screen.SetSafeArea(Window.SafeArea);
         }
     }
 

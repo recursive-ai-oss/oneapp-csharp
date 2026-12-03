@@ -104,6 +104,13 @@ internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries
     /// <summary>Raised after each commit is applied, so the window can draw it.</summary>
     public event Action? Changed;
 
+    /// <summary>Sets a style property (a custom property, here) on the document's <c>html</c> element, where every element inherits it. UI thread.</summary>
+    internal void SetRootStyle(string name, string value)
+    {
+        _document.DocumentElement.SetStyleProperty(name, value);
+        Changed?.Invoke();
+    }
+
     /// <summary>True when events or focus changes are waiting for <see cref="Settle"/>.</summary>
     public bool HasWork => _held.Count > 0 || _focus.Count > 0 || _staleRoots.Count > 0;
 
