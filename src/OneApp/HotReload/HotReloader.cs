@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Security.Cryptography;
+using OneUI.HotReload;
 using System.Text;
 
 namespace OneApp.HotReload;
@@ -352,6 +353,41 @@ internal sealed class HotReloader : IDisposable
     {
         var clock = Stopwatch.StartNew();
         var names = changed.Select(f => Path.GetRelativePath(_config.SourceDirectory, f).Replace('\\', '/')).ToList();
+
+        // A template that the running build can re-read is applied in place, without a build: no restart, every component keeps its state.
+        var htmls = changed.Where(f => f.EndsWith(".html", StringComparison.OrdinalIgnoreCase) && File.Exists(f) && !_created.Contains(f)).ToList();
+        if (htmls.Count > 0 && TemplateReload.IsAvailable
+            && changed.Except(htmls).All(f => f.EndsWith(".css", StringComparison.OrdinalIgnoreCase) && File.Exists(f) && !_created.Contains(f)))
+        {
+            var t = ApplyTemplates(htmls);
+            if (t.Status == TemplateReloadStatus.Rejected)
+            {
+                foreach (var d in t.Diagnostics)
+                {
+                    Log(Format(d));
+                }
+
+                Log("rejected: the app keeps its last good UI. Save a fix and it reloads.");
+                Finish(new ReloadResult(NextGeneration(), ReloadKind.Failed, "The template has errors; the running app was not changed.", names, t.Diagnostics, clock.ElapsedMilliseconds, []));
+                return;
+            }
+
+            if (t.Status == TemplateReloadStatus.Applied)
+            {
+                changed = [.. changed.Except(htmls)];
+                if (changed.Count == 0)
+                {
+                    _created.Clear();
+                    Log("applied: template updated in place");
+                    Finish(new ReloadResult(NextGeneration(), ReloadKind.Applied, "Template applied in place; component state, focus and scroll kept.", names, [], clock.ElapsedMilliseconds, []));
+                    return;
+                }
+            }
+            else
+            {
+                Log("the template needs a rebuild: " + t.Cause);
+            }
+        }
         // A stylesheet that did not exist before adds a call to the component's code, so it is a code change; so is a deleted one.
         var onlyStyles = changed.All(f => f.EndsWith(".css", StringComparison.OrdinalIgnoreCase) && File.Exists(f) && !_created.Contains(f));
         if (!onlyStyles)
@@ -436,6 +472,61 @@ internal sealed class HotReloader : IDisposable
         return done.Task.GetAwaiter().GetResult();
     }
 
+    private readonly record struct TemplateOutcome(TemplateReloadStatus Status, IReadOnlyList<ReloadDiagnostic> Diagnostics, string Cause);
+
+    // Runs on the UI thread. The new text of each template goes to every mounted instance of its component; a rejection stops everything, and
+    // anything the running build cannot do (a member it lacks, a component not on screen) is a rebuild.
+    private TemplateOutcome ApplyTemplates(List<string> files)
+    {
+        var done = new TaskCompletionSource<TemplateOutcome>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _host.Post(() =>
+        {
+            try
+            {
+                var roots = _host.Windows.Where(w => !w.IsClosed && w.Root is not null).Select(w => w.Root!).ToList();
+                var all = roots.SelectMany(r => ComponentState.Walk(r)).Select(x => x.Component).ToList();
+                var applied = true;
+                var cause = "";
+                var diagnostics = new List<ReloadDiagnostic>();
+                foreach (var file in files)
+                {
+                    var name = Path.GetFileNameWithoutExtension(file);
+                    var text = File.ReadAllText(file);
+                    var instances = all.Where(c => c.ComponentName == name && c.IsMounted).ToList();
+                    if (instances.Count == 0)
+                    {
+                        applied = false;
+                        cause = name + " is not on screen, so the running build cannot be checked against its template";
+                        continue;
+                    }
+
+                    foreach (var c in instances)
+                    {
+                        var r = TemplateReload.Apply(c, text, file);
+                        if (r.Status == TemplateReloadStatus.Rejected)
+                        {
+                            diagnostics.AddRange(r.Diagnostics.Select(d => new ReloadDiagnostic("error", d.Id, d.Message, d.File, d.Line, d.Column)));
+                        }
+                        else if (r.Status != TemplateReloadStatus.Applied)
+                        {
+                            applied = false;
+                            cause = r.Causes.Count > 0 ? r.Causes[0] : r.Message;
+                        }
+                    }
+                }
+
+                done.SetResult(diagnostics.Count > 0
+                    ? new TemplateOutcome(TemplateReloadStatus.Rejected, diagnostics, "")
+                    : new TemplateOutcome(applied ? TemplateReloadStatus.Applied : TemplateReloadStatus.NeedsRebuild, [], cause));
+            }
+            catch (Exception ex)
+            {
+                done.SetException(ex);
+            }
+        });
+        return done.Task.GetAwaiter().GetResult();
+    }
+
     private void Finish(ReloadResult result)
     {
         Record(result);
@@ -446,11 +537,19 @@ internal sealed class HotReloader : IDisposable
     private void CarryForm()
     {
         _formFile = null;
+        _stateFile = null;
         var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         _host.Post(() =>
         {
             try
             {
+                if (_host.DefaultWindow.Root is { } root)
+                {
+                    var stateFile = Path.Combine(_config.WorkRoot, "state.json");
+                    ComponentState.Capture(root, stateFile);
+                    _stateFile = stateFile;
+                }
+
                 if (_host.DefaultWindow.Page is { } page)
                 {
                     var file = Path.Combine(_config.WorkRoot, "form.json");
@@ -471,6 +570,7 @@ internal sealed class HotReloader : IDisposable
     }
 
     private string? _formFile;
+    private string? _stateFile;
 
     private bool Spawn(string outDir, ReloadResult result)
     {
@@ -510,6 +610,15 @@ internal sealed class HotReloader : IDisposable
         {
             start.Environment.Remove(EnvForm);
         }
+
+        if (_stateFile is not null)
+        {
+            start.Environment[EnvState] = _stateFile;
+        }
+        else
+        {
+            start.Environment.Remove(EnvState);
+        }
         try
         {
             using var started = Process.Start(start);
@@ -532,6 +641,7 @@ internal sealed class HotReloader : IDisposable
     internal const string EnvWait = "ONEAPP_RELOAD_WAIT_PID";
     internal const string EnvPrevious = "ONEAPP_RELOAD_PREVIOUS";
     internal const string EnvForm = "ONEAPP_RELOAD_FORM";
+    internal const string EnvState = "ONEAPP_RELOAD_STATE";
 
     // What the next process inherits as its last reload: generation, files and summary only (the diagnostics of a restart are warnings at most).
     internal static string Serialize(ReloadResult r) =>

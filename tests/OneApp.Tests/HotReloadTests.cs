@@ -1,6 +1,7 @@
 #if ONEAPP_HARNESS
 using System.Text.Json;
 using OneApp.HotReload;
+using System.Runtime.CompilerServices;
 using OnePlatform;
 
 namespace OneApp.Tests;
@@ -129,6 +130,119 @@ public sealed class HotReloadTests : IDisposable
         }
     }
 
+
+    private static string ProbeTemplate([CallerFilePath] string here = "") => File.ReadAllText(Path.Combine(Path.GetDirectoryName(here)!, "Components", "Probe.html"));
+
+    private static void Wheel(AppHost host, string id, float dy)
+    {
+        var b = host.BoundsOf(id)!.Value;
+        host.Platform.Injector.PointerMove(host.Window.Id, b.X + (b.W / 2), b.Y + (b.H / 2));
+        host.Platform.Injector.Wheel(host.Window.Id, 0, -dy);
+        host.Step(0);
+    }
+
+    [Fact]
+    public void ATemplateEditIsAppliedInPlaceWithStateFocusAndScrollKept()
+    {
+        var (host, probe, reloader, build, restarts) = Open(_ => Ok());
+        using (host)
+        {
+            var original = ProbeTemplate();
+            File.WriteAllText(Src("Probe.html"), original);
+            // Re-read the baseline: the file now holds the component's template, so the next save is a change against it.
+            var scrolling = original.Replace("<ul id=\"list\">", "<ul id=\"list\" style=\"height:40px;overflow:auto\">");
+            probe.Items = [.. Enumerable.Range(1, 30)];
+            probe.Count = 4;
+            host.Step(0);
+
+            Reload(host, reloader, Src("Probe.html"));
+            Assert.Equal(ReloadKind.Applied, reloader.Last!.Kind);
+            File.WriteAllText(Src("Probe.html"), scrolling);
+            Reload(host, reloader, Src("Probe.html"));
+            Assert.Equal(ReloadKind.Applied, reloader.Last!.Kind);
+            Assert.Equal("Template applied in place; component state, focus and scroll kept.", reloader.Last.Summary);
+
+            // Type into the field, scroll the list, then edit the template again.
+            var b = host.BoundsOf("name")!.Value;
+            host.Platform.Injector.PointerMove(host.Window.Id, b.X + 10, b.Y + 5);
+            host.Platform.Injector.PointerButton(host.Window.Id, MouseButton.Left, true);
+            host.Platform.Injector.PointerButton(host.Window.Id, MouseButton.Left, false);
+            host.Platform.Injector.Text(host.Window.Id, "abc");
+            host.Step(0);
+            var typed = probe.Name;
+            Wheel(host, "list", 2);
+            var top = host.Page!.Layout.ScrollTop(host.Page.Page.Document.Root.QuerySelector("#list"));
+            Assert.True(top > 0, "the list scrolled");
+
+            File.WriteAllText(Src("Probe.html"), scrolling.Replace("<p id=\"echo\">{Name}</p>", "<p id=\"echo\" class=\"edited\">{Name}!</p>"));
+            Reload(host, reloader, Src("Probe.html"));
+
+            Assert.Equal(ReloadKind.Applied, reloader.Last!.Kind);
+            Assert.Equal(0, build.Runs);
+            Assert.Empty(restarts);
+            Assert.False(host.IsClosed);
+            Assert.Equal(4, probe.Count);
+            Assert.Equal(typed, probe.Name);
+            Assert.Contains("abc", typed);
+            Assert.Equal(typed + "!", host.TextOf("echo"));
+            Assert.Single(host.Page.Page.Document.Root.QuerySelectorAll("#echo.edited"));
+            Assert.Equal("name", host.Page.FocusedElement.Id);
+            Assert.Equal(typed, host.Page.GetValue(host.Page.FocusedElement));
+            Assert.Equal(top, host.Page.Layout.ScrollTop(host.Page.Page.Document.Root.QuerySelector("#list")));
+        }
+    }
+
+    [Fact]
+    public void ATemplateThatNeedsANewMemberFallsBackToARebuildAndATemplateWithErrorsIsRejected()
+    {
+        var (host, probe, reloader, build, restarts) = Open(_ => Ok());
+        using (host)
+        {
+            var original = ProbeTemplate();
+            File.WriteAllText(Src("Probe.html"), original);
+            Reload(host, reloader, Src("Probe.html"));
+
+            File.WriteAllText(Src("Probe.html"), original.Replace("<p id=\"echo\">{Name}</p>", "<p id=\"echo\">{Name.ToUpper()}</p>"));
+            Reload(host, reloader, Src("Probe.html"));
+            Assert.Equal(1, build.Runs);
+            Assert.Equal(ReloadKind.Restarted, Assert.Single(restarts).Kind);
+        }
+
+        var (host2, _, reloader2, build2, restarts2) = Open(_ => Ok());
+        using (host2)
+        {
+            var original = ProbeTemplate();
+            File.WriteAllText(Src("Probe.html"), original);
+            Reload(host2, reloader2, Src("Probe.html"));
+            File.WriteAllText(Src("Probe.html"), original.Replace("<p id=\"echo\">{Name}</p>", "<p id=\"echo\"><blink>{Name}</blink></p>"));
+            Reload(host2, reloader2, Src("Probe.html"));
+            Assert.Equal(ReloadKind.Failed, reloader2.Last!.Kind);
+            Assert.NotEmpty(reloader2.Last.Diagnostics);
+            Assert.StartsWith("OUI", reloader2.Last.Diagnostics[0].Id);
+            Assert.Equal(0, build2.Runs);
+            Assert.Empty(restarts2);
+            Assert.False(host2.IsClosed);
+            Assert.Equal("Ada", host2.TextOf("echo"));
+        }
+    }
+
+    [Fact]
+    public void ComponentStateIsCarriedToTheNextBuild()
+    {
+        var a = new Probe { Name = "Ada", Count = 9, Items = [1, 2] };
+        var file = Path.Combine(_root, "state.json");
+        ComponentState.Capture(a, file);
+        var b = new Probe();
+        var host = AppHost.Create(new AppOptions(b) { Backend = PlatformBackendKind.Headless, UseGpu = false });
+        using (host)
+        {
+            Assert.Equal(3, ComponentState.Restore(b, file));
+            Assert.Equal(9, b.Count);
+            Assert.Equal("Ada", b.Name);
+            Assert.Empty(b.Items);
+        }
+    }
+
     [Fact]
     public void ASavedFileWithTheSameContentBuildsNothing()
     {
@@ -148,7 +262,7 @@ public sealed class HotReloadTests : IDisposable
         var (host, _, reloader, build, restarts) = Open(_ => Ok());
         using (host)
         {
-            File.WriteAllText(Src("Probe.html"), "<div id=\"outer\"><p>new</p></div>");
+            File.WriteAllText(Src("Probe.html"), ProbeTemplate().Replace("<p id=\"echo\">{Name}</p>", "<p id=\"echo\">{Name.ToUpper()}</p>"));
             Reload(host, reloader, Src("Probe.html"));
 
             Assert.Equal(1, build.Runs);
@@ -157,6 +271,7 @@ public sealed class HotReloadTests : IDisposable
             Assert.Equal(["Probe.html"], result.Files);
             Assert.True(host.IsClosed, "the old process quits once the new one has started");
             Assert.Equal(result, reloader.Last);
+            Assert.Contains("\"name\":\"Name\"", File.ReadAllText(Path.Combine(_root, "work", "state.json")));
         }
     }
 

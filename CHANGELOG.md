@@ -5,14 +5,19 @@ All notable changes to this project are documented in this file. The format foll
 ## [Unreleased]
 
 ### Added
+- Hot reload applies a saved `.html` template in place when the running build can read it (OneUI's `TemplateReload`): no build, no restart, and the components keep their state, focus, typed text and scroll position. A template that needs something new restarts the app as before and now carries the components' text, number and boolean state (`TrySetState`) with the typed text; a template with parse errors is reported at once with the compiler's diagnostic ids and positions.
+- `layout`'s `source` is exact, from the position the markup compiler records per element, and carries the column.
+- Browser apps: a template saved under `dotnet watch` loads the page again from the changed build.
 - Hot reload in Debug builds (`docs/hot-reload.md`): saving a component's `.css` replaces its stylesheet in the running app with no restart and no loss of state; saving an `.html`, `.cs` or project file builds and restarts the app from the new build, putting back typed text and focus; a build with errors leaves the app as it is and reports the `OUI…` and compiler diagnostics on stderr and through the new `reload` harness verb (`wait` for the next reload; `applied`, `restarted` or `failed`). `oneapp run` follows the restarted process. The `OneAppHotReload` property (true in Debug, false otherwise) removes it from Release builds; `ONEAPP_RELOAD=0` turns it off for a run. In a browser app `dotnet watch` now also watches templates and style files.
 - Harness verbs for finding a layout bug from outside the app: `layout` (border, padding and content boxes, the border, padding and margin widths, scroll size against client size, and the component and template line an element came from), `computed_style`, and `layout_check` (content that spills out of or is cut off by its box, overlapping siblings, boxes outside the window).
 
 ### Changed
 - Built on OneRender 1.6.0 (with its Fonts and Image packages), OneFont 1.6.0, OneGpu 1.1.0 and OneImage 1.11.3.
+- Requires `RecursiveAI.OneUI` 1.1.0 (pinned to its preview for now).
 
 ### Fixed
 - Kit `Table` draws its row rules on the cells (`border-collapse: separate; border-spacing: 0`) instead of collapsing borders: OneRender 1.6.0 dropped the left and right borders and the radius of bordered boxes (pills, outline buttons) that shared a collapsed table with other rows.
+- A browser app run with `dotnet run` or `dotnet watch` got `oneui-browser.js` as an empty file; the package's build targets now copy it into `wwwroot`.
 - `click` (and `hover`, `double_click`, `focus`) report the element they acted on with its text and bounds; for a component page the result was written from a node handle that the click's own update had made stale.
 - The MCP server reports the OneApp assembly's version, not `0.1.0`.
 - `OneApp.Browser` no longer logs "No listener for 'keydown' ... event dropped" to the console when a handler removes an ancestor of the focused element (a dialog closing on a key press); the late event is dropped silently.

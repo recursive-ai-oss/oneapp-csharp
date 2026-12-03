@@ -66,6 +66,19 @@ public sealed partial class AppHost
             Generation = previous?.Generation ?? 0,
         };
         _restoreForm = Environment.GetEnvironmentVariable(HotReloader.EnvForm);
+
+        // The components exist already (the first window mounted its root), so the carried state goes in before the first frame is drawn.
+        if (Environment.GetEnvironmentVariable(HotReloader.EnvState) is { Length: > 0 } stateFile && _options.Root is { } root)
+        {
+            try
+            {
+                ComponentState.Restore(root, stateFile);
+            }
+            catch (Exception ex) when (ex is IOException or System.Text.Json.JsonException or KeyNotFoundException or InvalidOperationException)
+            {
+                Console.Error.WriteLine("[oneapp reload] could not restore component state: " + ex.Message);
+            }
+        }
         _reload = new HotReloader(this, config, new DotnetBuild());
         if (previous is not null)
         {

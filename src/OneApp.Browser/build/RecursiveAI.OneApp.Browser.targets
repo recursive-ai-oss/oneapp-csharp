@@ -6,9 +6,14 @@
     <_OneAppBrowserJs Condition="Exists('$(MSBuildThisFileDirectory)../js/oneui-browser.js')">$(MSBuildThisFileDirectory)../js/oneui-browser.js</_OneAppBrowserJs>
     <_OneAppBrowserJs Condition="'$(_OneAppBrowserJs)' == ''">$(MSBuildThisFileDirectory)../content/oneui-browser.js</_OneAppBrowserJs>
   </PropertyGroup>
+  <!-- The module is copied into wwwroot, where the app's static files are, because the dev server (dotnet run, dotnet watch) reads static files from
+       the project's wwwroot folder and served a module linked in from elsewhere as an empty file. The copy is a build product: leave it out of source control. -->
   <ItemGroup>
-    <Content Include="$(_OneAppBrowserJs)" Link="wwwroot/oneui-browser.js" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="wwwroot/oneui-browser.js" Condition="!Exists('$(MSBuildProjectDirectory)/wwwroot/oneui-browser.js')" />
   </ItemGroup>
+  <Target Name="OneAppBrowserCopyModule" BeforeTargets="BeforeBuild;ResolveStaticWebAssetsInputs;GenerateStaticWebAssetsManifest">
+    <Copy SourceFiles="$(_OneAppBrowserJs)" DestinationFiles="$(MSBuildProjectDirectory)/wwwroot/oneui-browser.js" SkipUnchangedFiles="true" />
+  </Target>
 
   <!-- dotnet watch rebuilds and reloads the page when a source it watches changes. It watches C# and static files by default, not the markup and
        style files the markup compiler reads (they are additional files), so a saved template or stylesheet would show nothing. -->

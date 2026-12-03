@@ -227,9 +227,14 @@ internal sealed partial class Verbs
         w.WriteEndObject();
     }
 
-    private static void WriteSource(Utf8JsonWriter w, Node el, SourceMap sources)
+    private void WriteSource(Utf8JsonWriter w, Node el, SourceMap sources)
     {
         var s = sources.Of(el);
+        if (ExactSource(el) is { } exact)
+        {
+            s = new Source(s?.Component ?? Path.GetFileNameWithoutExtension(exact.File), exact.File, exact.Line, false, exact.Column);
+        }
+
         if (s is null)
         {
             w.WriteNull("source");
@@ -244,6 +249,11 @@ internal sealed partial class Verbs
             if (s.Line > 0)
             {
                 w.WriteNumber("line", s.Line);
+                if (s.Column > 0)
+                {
+                    w.WriteNumber("column", s.Column);
+                }
+
                 w.WriteBoolean("approximate", s.Approximate);
             }
         }
@@ -569,5 +579,24 @@ internal sealed partial class Verbs
         }
     }
 
-    private sealed record Source(string Component, string? File, int Line, bool Approximate);
+    private sealed record Source(string Component, string? File, int Line, bool Approximate, int Column = 0);
+
+    // The template position the build recorded for the element's node (development builds), exact where the text search is not.
+    private OneUI.Components.SourceLocation? ExactSource(Node el)
+    {
+        if (W.Screen.Components is not { } host)
+        {
+            return null;
+        }
+
+        try
+        {
+            var id = host.NodeIdOf(Page.MutableNodeOf(el));
+            return id != 0 && host.Context.TryGetSource(id, out var at) ? at : null;
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException)
+        {
+            return null;
+        }
+    }
 }

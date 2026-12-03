@@ -110,6 +110,7 @@ public sealed class LayoutVerbTests : IDisposable
             Assert.EndsWith("Probe.html", source.GetProperty("file").GetString());
             Assert.Equal(4, source.GetProperty("line").GetInt32());
             Assert.False(source.GetProperty("approximate").GetBoolean());
+            Assert.True(source.GetProperty("column").GetInt32() > 0);
             return 0;
         });
         Assert.Equal(1, probe.Count);

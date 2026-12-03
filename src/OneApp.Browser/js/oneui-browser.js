@@ -402,6 +402,11 @@ function paramText(value) {
 }
 
 /** Registers a custom element class for a component that .NET defined. */
+// A development build that was changed while it ran asks the page to load the new build (see HotReload.cs).
+function reloadPage() {
+  location.reload();
+}
+
 function define(tag, shadow, attributes) {
   const props = attributes.map((attribute) => [attribute, camel(attribute)]);
 
@@ -491,7 +496,7 @@ export async function boot(options = {}) {
   const { dotnet: loader } = await import(url);
   const runtime = await loader.create();
   runtime.setModuleImports('oneui-bridge', {
-    define, apply, emit, emitJson, hostFetch, queryRect, queryViewport, queryScroll, queryTabbable, queryActive, queryContains, queryInert, startTimer, stopTimer,
+    define, apply, emit, emitJson, hostFetch, queryRect, queryViewport, queryScroll, queryTabbable, queryActive, queryContains, queryInert, startTimer, stopTimer, reloadPage,
   });
   const exports = await runtime.getAssemblyExports('OneApp.Browser.dll');
   dotnet = exports.OneApp.Browser.Internal.Exports;

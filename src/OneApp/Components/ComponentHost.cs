@@ -97,6 +97,10 @@ internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries
         return true;
     }
 
+    /// <summary>The component model's id for a node of the document, or 0 when the node was not made by a component.</summary>
+    /// <param name="node">A node of <see cref="Document"/>.</param>
+    public int NodeIdOf(MutableNode node) => !node.IsNull && _ids.TryGetValue(node.Key, out var id) ? id : 0;
+
     /// <summary>Raised after each commit is applied, so the window can draw it.</summary>
     public event Action? Changed;
 
