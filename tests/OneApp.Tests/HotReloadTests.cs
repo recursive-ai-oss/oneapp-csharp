@@ -245,8 +245,9 @@ public sealed class HotReloadTests : IDisposable
 
                 reloader.Changed(Src("Probe.html"));
                 started = true;
+                // since 0: the build may finish before this call reaches the app (a busy host), and "the next reload" is then the one already done.
                 _ = Task.Run(reloader.RunPending);
-                var waited = await s.Call("reload", """{"wait":true,"timeoutMs":20000}""");
+                var waited = await s.Call("reload", """{"wait":true,"since":0,"timeoutMs":20000}""");
                 Assert.False(waited.IsError, waited.Json.ToString());
                 var last = waited.Json.GetProperty("last");
                 Assert.Equal("failed", last.GetProperty("result").GetString());
