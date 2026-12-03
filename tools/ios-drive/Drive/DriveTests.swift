@@ -8,6 +8,9 @@ import XCTest
 //   rotate portrait|landscape-left|landscape-right
 //   home                    the Home button (the app goes to the background)
 //   activate                bring the app back to the front
+//   springboard NAME        go Home and tap the app's icon labelled NAME on the home screen, as a person starts it (a first step of this kind
+//                           also skips the direct activation below)
+//   shot NAME               attach a screenshot of the whole screen to the test result as NAME
 //   wait SECONDS
 // ONEAPP_DRIVE_APP is the app's bundle identifier. Every step is logged to the test output.
 final class DriveTests: XCTestCase {
@@ -18,9 +21,11 @@ final class DriveTests: XCTestCase {
         let id = env["ONEAPP_DRIVE_APP"] ?? ""
         XCTAssertFalse(id.isEmpty, "ONEAPP_DRIVE_APP names the app to drive")
         let app = XCUIApplication(bundleIdentifier: id)
-        app.activate()
-        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 20), "the app is not in the foreground")
         let steps = (env["ONEAPP_DRIVE"] ?? "").split(whereSeparator: { $0 == ";" || $0 == "\n" }).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        if !(steps.first?.hasPrefix("springboard") ?? false) {
+            app.activate()
+            XCTAssertTrue(app.wait(for: .runningForeground, timeout: 20), "the app is not in the foreground")
+        }
         for step in steps {
             let word = step.split(separator: " ", maxSplits: 1).map(String.init)
             let arg = word.count > 1 ? word[1] : ""
@@ -45,6 +50,15 @@ final class DriveTests: XCTestCase {
                 }
             case "home": XCUIDevice.shared.press(.home)
             case "activate": app.activate()
+            case "shot": shot(arg)
+            case "springboard":
+                XCUIDevice.shared.press(.home)
+                let board = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+                let icon = board.icons[arg]
+                XCTAssertTrue(icon.waitForExistence(timeout: 10), "no icon named \(arg) on the home screen")
+                shot("home-screen")
+                icon.tap()
+                XCTAssertTrue(app.wait(for: .runningForeground, timeout: 20), "the app did not come to the front after its icon was tapped")
             case "wait": Thread.sleep(forTimeInterval: Double(arg) ?? 1)
             default: XCTFail("unknown step \(step)")
             }
@@ -70,6 +84,13 @@ final class DriveTests: XCTestCase {
             let letters = keyboard.keys["more"]
             if letters.exists { letters.tap() }
         }
+    }
+
+    private func shot(_ name: String) {
+        let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        a.name = name
+        a.lifetime = .keepAlways
+        add(a)
     }
 
     private func point(_ app: XCUIApplication, _ text: String) -> XCUICoordinate {
