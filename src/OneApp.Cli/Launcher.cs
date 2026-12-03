@@ -28,7 +28,7 @@ internal static class Launcher
         var detach = args.Flag("detach");
 
         // Debug on purpose: Release builds contain no listener.
-        var command = new List<string> { "dotnet", "run", "--project", Path.GetFullPath(target), "-c", "Debug", "--no-launch-profile" };
+        var command = new List<string> { DotnetHost.Path(), "run", "--project", Path.GetFullPath(target), "-c", "Debug", "--no-launch-profile" };
         if (args.Rest.Length > 0)
         {
             command.Add("--");

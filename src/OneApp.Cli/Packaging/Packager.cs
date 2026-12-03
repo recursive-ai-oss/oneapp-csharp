@@ -42,6 +42,8 @@ internal static class Packager
         ["libxkbcommon-x11.so.0"] = "libxkbcommon-x11-0",
     };
 
+    private static readonly System.Buffers.SearchValues<char> DnSpecials = System.Buffers.SearchValues.Create(",+;<>#=");
+
     internal static readonly string[] MsixProperties = ["OneAppPublisher", "OneAppPublisherName"];
 
     public static async Task<int> PackageAsync(CliArgs args)
@@ -61,15 +63,20 @@ internal static class Packager
             return await Android.AndroidCommands.PackageAsync(args).ConfigureAwait(false);
         }
 
+        if (args.Option("format") == "web")
+        {
+            return await PackageWebAsync(args).ConfigureAwait(false);
+        }
+
         if (!OperatingSystem.IsLinux())
         {
             throw new CliException("unsupported", "oneapp package builds Linux packages and runs on Linux.", 2);
         }
 
-        var format = args.Option("format") ?? throw new CliException("usage", "Missing --format appimage|deb|msix.", 2);
+        var format = args.Option("format") ?? throw new CliException("usage", "Missing --format appimage|deb|msix|web.", 2);
         if (format is not ("appimage" or "deb"))
         {
-            throw new CliException("usage", $"Unknown --format '{format}': use appimage, deb, msix, apk, ipa or simulator-app.", 2);
+            throw new CliException("usage", $"Unknown --format '{format}': use appimage, deb, msix, web, apk, ipa or simulator-app.", 2);
         }
 
         var project = Installer.FindProject(args.Word(1, "project file or folder"));
@@ -134,7 +141,7 @@ internal static class Packager
                 publish.AddRange(["-p:PublishAot=false", "--self-contained"]);
             }
 
-            var code = await Installer.RunAsync("dotnet", publish).ConfigureAwait(false);
+            var code = await Installer.RunAsync(DotnetHost.Path(), publish).ConfigureAwait(false);
             if (code != 0)
             {
                 throw new CliException("publish_failed", $"dotnet publish failed with exit code {code}.", 1);
@@ -145,6 +152,7 @@ internal static class Packager
                 throw new CliException("publish_failed", $"The publish folder has no '{name}' program.", 1);
             }
 
+            DropRuntimeTracing(stage);
             Directory.CreateDirectory(output);
             var mtime = long.TryParse(Environment.GetEnvironmentVariable("SOURCE_DATE_EPOCH"), out var sde) ? sde : DateTimeOffset.UtcNow.ToUnixTimeSeconds();
             string file;
@@ -163,7 +171,8 @@ internal static class Packager
                     tree.Add(PackageEntry.Bytes($"usr/share/icons/hicolor/{iconFolder}/apps/{appId}{iconExt}", icon));
                 }
 
-                tree.Add(PackageEntry.Bytes($"usr/share/doc/{package}/copyright", Utf8(Copyright(p, displayName))));
+                tree.Add(PackageEntry.Bytes($"usr/share/doc/{package}/copyright", Utf8(Copyright(p, displayName, package, maintainer!, mtime))));
+                tree.Add(PackageEntry.Bytes($"usr/share/doc/{package}/changelog.Debian.gz", Gzip(Utf8(Changelog(package, version, maintainer!, mtime)))));
                 var description = p.GetValueOrDefault("OneAppComment") is { Length: > 0 } c ? c : displayName;
                 if (p.GetValueOrDefault("OneAppDescription") is { Length: > 0 } longText)
                 {
@@ -320,20 +329,121 @@ internal static class Packager
         return text + "X-AppImage-Version=" + version + "\n";
     }
 
-    internal static string Copyright(Dictionary<string, string> p, string displayName)
+    /// <summary>
+    /// The machine-readable copyright file (Debian Policy 12.5, copyright-format 1.0). The license line is the project's
+    /// <c>OneAppLicense</c>; the text itself is the app author's to supply, so the paragraph points at the source.
+    /// </summary>
+    internal static string Copyright(Dictionary<string, string> p, string displayName, string package, string maintainer, long mtime)
     {
+        var license = p.GetValueOrDefault("OneAppLicense") is { Length: > 0 } l ? l : "custom";
+        var year = DateTimeOffset.FromUnixTimeSeconds(mtime).UtcDateTime.Year.ToString(CultureInfo.InvariantCulture);
         var sb = new StringBuilder();
-        sb.Append(displayName).Append('\n');
-        sb.Append("License: ").Append(p.GetValueOrDefault("OneAppLicense") is { Length: > 0 } l ? l : "see the project").Append('\n');
+        sb.Append("Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/\n");
+        sb.Append("Upstream-Name: ").Append(displayName).Append('\n');
         if (p.GetValueOrDefault("OneAppHomepage") is { Length: > 0 } h)
         {
             sb.Append("Source: ").Append(h).Append('\n');
         }
 
+        sb.Append("\nFiles: *\n");
+        sb.Append("Copyright: ").Append(year).Append(' ').Append(maintainer.Replace('\n', ' ')).Append('\n');
+        sb.Append("License: ").Append(license).Append('\n');
+        sb.Append("\nLicense: ").Append(license).Append('\n');
+        sb.Append(" The license text is distributed with the application's source.\n");
         return sb.ToString();
     }
 
+    /// <summary>
+    /// The package's changelog in the format Debian Policy 4.4 describes, with one entry for this version, so <c>dpkg</c> tools and lintian find the
+    /// file every package carries. The date is the build time (or <c>SOURCE_DATE_EPOCH</c>).
+    /// </summary>
+    internal static string Changelog(string package, string version, string maintainer, long mtime)
+    {
+        var date = DateTimeOffset.FromUnixTimeSeconds(mtime).UtcDateTime.ToString("ddd, dd MMM yyyy HH:mm:ss +0000", CultureInfo.InvariantCulture);
+        return $"{package} ({version}) unstable; urgency=medium\n\n  * Release {version}.\n\n -- {maintainer.Replace('\n', ' ').Trim()}  {date}\n";
+    }
+
+    // gzip -n -9: no name or time in the header, so the same input gives the same bytes.
+    internal static byte[] Gzip(byte[] data)
+    {
+        using var ms = new MemoryStream();
+        using (var gz = new System.IO.Compression.GZipStream(ms, System.IO.Compression.CompressionLevel.SmallestSize, leaveOpen: true))
+        {
+            gz.Write(data);
+        }
+
+        return ms.ToArray();
+    }
+
+    // The runtime's LTTng trace provider is loaded only when the tracing library is present, and nothing a desktop app does needs it. Leaving it in a
+    // package makes the package depend on a library whose name changes between distributions (liblttng-ust.so.0 on older ones, .so.1 on newer).
+    internal static void DropRuntimeTracing(string stage)
+    {
+        foreach (var f in Directory.EnumerateFiles(stage, "libcoreclrtraceptprovider.so", SearchOption.AllDirectories))
+        {
+            File.Delete(f);
+        }
+    }
+
     private static byte[] Utf8(string s) => new UTF8Encoding(false).GetBytes(s);
+
+    /// <summary>
+    /// <c>--format web</c>: publishes a <c>browser-wasm</c> project and copies its static site to <c>&lt;output&gt;/&lt;name&gt;-&lt;version&gt;-web</c>, a folder any
+    /// static file server can host. Runs on every OS: nothing in a browser build is native.
+    /// </summary>
+    private static async Task<int> PackageWebAsync(CliArgs args)
+    {
+        var project = Installer.FindProject(args.Word(1, "project file or folder"));
+        var p = await Installer.ReadProperties(project).ConfigureAwait(false);
+        var name = p.GetValueOrDefault("AssemblyName") is { Length: > 0 } an ? an : Path.GetFileNameWithoutExtension(project);
+        var version = p.GetValueOrDefault("OneAppVersion") is { Length: > 0 } v ? v : "1.0.0";
+        var output = Path.GetFullPath(args.Option("output") ?? Directory.GetCurrentDirectory());
+        var safe = new string(name.Select(ch => char.IsAsciiLetterOrDigit(ch) || ch is '-' or '.' or '_' ? ch : '_').ToArray());
+        var folder = Path.Combine(output, $"{safe}-{version}-web");
+        var stage = Path.Combine(Path.GetTempPath(), "oneapp-package-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var publish = new List<string> { "publish", project, "-c", args.Option("configuration") ?? "Release", "-o", stage, "--nologo", "-v", "quiet", "-clp:NoSummary" };
+            var code = await Installer.RunAsync(DotnetHost.Path(), publish).ConfigureAwait(false);
+            if (code != 0)
+            {
+                throw new CliException("publish_failed", $"dotnet publish failed with exit code {code}. A web package needs a Microsoft.NET.Sdk.WebAssembly project and the wasm-tools workload (dotnet workload install wasm-tools).", 1);
+            }
+
+            var site = Path.Combine(stage, "wwwroot");
+            if (!File.Exists(Path.Combine(site, "index.html")))
+            {
+                throw new CliException("publish_failed", "The publish folder has no wwwroot/index.html: a web package needs a Microsoft.NET.Sdk.WebAssembly project with an index.html in its wwwroot.", 2);
+            }
+
+            Directory.CreateDirectory(output);
+            if (Directory.Exists(folder))
+            {
+                Directory.Delete(folder, recursive: true);
+            }
+
+            long bytes = 0;
+            var count = 0;
+            foreach (var file in Directory.EnumerateFiles(site, "*", SearchOption.AllDirectories))
+            {
+                var target = Path.Combine(folder, Path.GetRelativePath(site, file));
+                Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                File.Copy(file, target);
+                bytes += new FileInfo(target).Length;
+                count++;
+            }
+
+            Console.Out.WriteLine(Installer.Json(("format", "web"), ("folder", folder), ("files", count.ToString(CultureInfo.InvariantCulture)), ("size", bytes.ToString(CultureInfo.InvariantCulture)), ("package", safe), ("version", version), ("entry", "index.html")));
+            return 0;
+        }
+        finally
+        {
+            if (Directory.Exists(stage))
+            {
+                Directory.Delete(stage, recursive: true);
+            }
+        }
+    }
 
     // An MSIX is a zip of the published folder plus a manifest. The program is published for Windows: with NativeAOT when this runs on
     // Windows (which can link it), and as a self-contained build elsewhere, where the linker for Windows is not available.
@@ -349,6 +459,40 @@ internal static class Packager
         }
 
         return 0;
+    }
+
+    /// <summary>
+    /// Puts back the quotes a shell took out of a publisher name. Windows PowerShell 5 passes <c>CN="Name, LLC"</c> to a program as
+    /// <c>CN=Name, LLC</c>, which reads as two parts; a part that is not <c>key=value</c> belongs to the value before it, so it is joined back
+    /// and the value is quoted (RFC 4514 allows a quoted comma). A name that still carries its quotes is left alone.
+    /// </summary>
+    internal static string RepairPublisher(string publisher)
+    {
+        if (publisher.Contains('"', StringComparison.Ordinal))
+        {
+            return publisher;
+        }
+
+        var parts = new List<(string Key, string Value)>();
+        foreach (var piece in publisher.Split(','))
+        {
+            var eq = piece.IndexOf('=', StringComparison.Ordinal);
+            var isPair = eq > 0 && piece[..eq].Trim() is { Length: > 0 } key && key.All(c => char.IsAsciiLetterOrDigit(c) || c == '.');
+            if (isPair)
+            {
+                parts.Add((piece[..eq].Trim(), piece[(eq + 1)..].Trim()));
+            }
+            else if (parts.Count > 0)
+            {
+                parts[^1] = (parts[^1].Key, parts[^1].Value + ", " + piece.Trim());
+            }
+            else
+            {
+                return publisher;
+            }
+        }
+
+        return string.Join(", ", parts.Select(x => x.Key + "=" + (x.Value.AsSpan().IndexOfAny(DnSpecials) >= 0 ? "\"" + x.Value + "\"" : x.Value)));
     }
 
     /// <summary>The package <see cref="BuildMsixAsync"/> wrote.</summary>
@@ -374,6 +518,11 @@ internal static class Packager
         }
 
         var publisher = args.Option("publisher") ?? (p.GetValueOrDefault("OneAppPublisher") is { Length: > 0 } pp ? pp : cert?.SubjectName.Name);
+        if (publisher is not null)
+        {
+            publisher = RepairPublisher(publisher);
+        }
+
         if (cloud is not null && string.IsNullOrWhiteSpace(publisher))
         {
             throw new CliException("no_publisher", "Cloud signing keeps the certificate in the service, so its subject is not known here. Pass --publisher with the certificate profile's subject, or set <OneAppPublisher> in the project.", 2);
@@ -414,7 +563,7 @@ internal static class Packager
                 publish.AddRange(["-p:PublishAot=false", "--self-contained"]);
             }
 
-            var code = await Installer.RunAsync("dotnet", publish).ConfigureAwait(false);
+            var code = await Installer.RunAsync(DotnetHost.Path(), publish).ConfigureAwait(false);
             if (code != 0)
             {
                 throw new CliException("publish_failed", $"dotnet publish failed with exit code {code}.", 1);

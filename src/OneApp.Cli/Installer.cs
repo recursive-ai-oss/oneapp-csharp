@@ -39,7 +39,18 @@ internal static class Installer
         }
 
         EnsureLinux();
-        var project = FindProject(args.Word(1, "project file or folder"));
+        var first = args.Word(1, "project file or folder, or an .AppImage");
+        if (first.EndsWith(".AppImage", StringComparison.OrdinalIgnoreCase) && File.Exists(first))
+        {
+            return await AppImageInstaller.InstallAsync(args, Path.GetFullPath(first)).ConfigureAwait(false);
+        }
+
+        if (first.EndsWith(".deb", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new CliException("usage", "A .deb is installed by the system's package manager: sudo apt install ./file.deb (or dpkg -i). It upgrades an older version in place and apt remove removes it.", 2);
+        }
+
+        var project = FindProject(first);
         var projectDir = Path.GetDirectoryName(project)!;
         var p = await ReadProperties(project).ConfigureAwait(false);
         var appId = RequireAppId(p, project);
@@ -59,7 +70,7 @@ internal static class Installer
                 publish.AddRange(["-p:PublishAot=false", "--self-contained"]);
             }
 
-            var code = await RunAsync("dotnet", publish).ConfigureAwait(false);
+            var code = await RunAsync(DotnetHost.Path(), publish).ConfigureAwait(false);
             if (code != 0)
             {
                 throw new CliException("publish_failed", $"dotnet publish failed with exit code {code}.", 1);
@@ -101,7 +112,7 @@ internal static class Installer
         Directory.CreateDirectory(Path.GetDirectoryName(desktop)!);
         File.WriteAllText(desktop, DesktopEntry(appId, p, exe, iconFile is not null), new UTF8Encoding(false));
 
-        Console.Out.WriteLine(Json(("appId", appId), ("dir", appDir), ("exec", exe), ("desktopFile", desktop), ("icon", iconFile)));
+        Console.Out.WriteLine(Json(("appId", appId), ("version", p.GetValueOrDefault("OneAppVersion") is { Length: > 0 } ver ? ver : "1.0.0"), ("dir", appDir), ("exec", exe), ("desktopFile", desktop), ("icon", iconFile)));
         return 0;
     }
 
@@ -142,6 +153,12 @@ internal static class Installer
         }
 
         var desktop = Path.Combine(data, "applications", appId + ".desktop");
+        if (AppImageInstaller.RecordedImage(desktop) is { Length: > 0 } image && File.Exists(image))
+        {
+            File.Delete(image);
+            removed.Add(image);
+        }
+
         if (File.Exists(desktop))
         {
             File.Delete(desktop);
@@ -320,7 +337,7 @@ internal static class Installer
 
     internal static async Task<Dictionary<string, string>> ReadProperties(string project, params string[] more)
     {
-        var start = new ProcessStartInfo("dotnet") { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true };
+        var start = new ProcessStartInfo(DotnetHost.Path()) { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true };
         foreach (var a in new[] { "msbuild", project, "-nologo", "-getProperty:" + string.Join(',', Properties.Concat(more).Distinct(StringComparer.Ordinal)) })
         {
             start.ArgumentList.Add(a);

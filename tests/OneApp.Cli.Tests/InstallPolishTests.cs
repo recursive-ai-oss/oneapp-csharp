@@ -1,0 +1,125 @@
+using System.IO.Compression;
+using System.Text;
+using OneApp.Cli;
+using OneApp.Cli.Packaging;
+
+namespace OneApp.Cli.Tests;
+
+/// <summary>The defects fixed in the installer pass: finding dotnet, publisher quoting, deb changelog and tracing library, AppImage entry rewriting.</summary>
+public sealed class InstallPolishTests : IDisposable
+{
+    private readonly string _dir = Directory.CreateTempSubdirectory("oneapp-polish-tests").FullName;
+
+    public void Dispose() => Directory.Delete(_dir, recursive: true);
+
+    // ---- finding dotnet ----
+
+    [Fact]
+    public void DotnetIsFoundInDotnetRootWhenPathHasNone()
+    {
+        var found = DotnetHost.Find(k => k == "DOTNET_ROOT" ? "/opt/sdk" : null, "/usr/bin", "/nowhere/shared/Microsoft.NETCore.App/10.0.0/", p => p == Path.Combine("/opt/sdk", "dotnet"), windows: false);
+        Assert.Equal(Path.Combine("/opt/sdk", "dotnet"), found);
+    }
+
+    [Fact]
+    public void DotnetIsFoundBesideTheRuntimeThisToolRunsOn()
+    {
+        var runtime = Path.Combine("/srv/net", "shared", "Microsoft.NETCore.App", "10.0.0") + "/";
+        var found = DotnetHost.Find(_ => null, "/usr/bin", runtime, p => p == Path.Combine("/srv/net", "dotnet"), windows: false);
+        Assert.Equal(Path.Combine("/srv/net", "dotnet"), found);
+    }
+
+    [Fact]
+    public void DotnetIsFoundInTheHomeInstallFolder()
+    {
+        var found = DotnetHost.Find(k => k == "HOME" ? "/home/someone" : null, "", "", p => p == Path.Combine("/home/someone", ".dotnet", "dotnet"), windows: false);
+        Assert.EndsWith(Path.Combine(".dotnet", "dotnet"), found, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AMissingDotnetSaysWhatToDo()
+    {
+        var ex = Assert.Throws<CliException>(() => DotnetHost.Find(k => k == "HOME" ? "/home/someone" : null, "/usr/bin", "/x/shared/Microsoft.NETCore.App/10.0.0/", _ => false, windows: false));
+        Assert.Equal("dotnet_missing", ex.Code);
+        Assert.Contains("DOTNET_ROOT", ex.Message, StringComparison.Ordinal);
+        Assert.Contains("/usr/bin", ex.Message, StringComparison.Ordinal);
+    }
+
+    // ---- publisher quoting ----
+
+    [Theory]
+    [InlineData("CN=Recursive AI, LLC", "CN=\"Recursive AI, LLC\"")]
+    [InlineData("CN=Recursive AI, LLC, O=Recursive AI, LLC, L=Austin, S=Texas, C=US", "CN=\"Recursive AI, LLC\", O=\"Recursive AI, LLC\", L=Austin, S=Texas, C=US")]
+    [InlineData("CN=Example", "CN=Example")]
+    [InlineData("CN=\"Recursive AI, LLC\", O=X", "CN=\"Recursive AI, LLC\", O=X")]
+    public void ThePublisherAShellStrippedQuotesFromIsPutBack(string given, string expected) =>
+        Assert.Equal(expected, Packager.RepairPublisher(given));
+
+    [Fact]
+    public void ARepairedPublisherReadsAsTheSameNameAsTheCertificateSubject()
+    {
+        var subject = new System.Security.Cryptography.X509Certificates.X500DistinguishedName("CN=\"Recursive AI, LLC\", O=\"Recursive AI, LLC\"");
+        MsixSigner.CheckPublisher(subject, Packager.RepairPublisher("CN=Recursive AI, LLC, O=Recursive AI, LLC"));
+    }
+
+    // ---- deb ----
+
+    [Fact]
+    public void DebChangelogIsInDebianFormat()
+    {
+        var text = Packager.Changelog("demo-app", "1.2.3", "Someone <someone@example.org>", 1_700_000_000);
+        Assert.StartsWith("demo-app (1.2.3) unstable; urgency=medium\n\n  * Release 1.2.3.\n\n -- Someone <someone@example.org>  Tue, 14 Nov 2023 22:13:20 +0000\n", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void CopyrightIsMachineReadableWithALicenseParagraph()
+    {
+        var p = new Dictionary<string, string> { ["OneAppLicense"] = "MIT", ["OneAppHomepage"] = "https://example.org" };
+        var text = Packager.Copyright(p, "Demo", "demo-app", "Someone <someone@example.org>", 1_700_000_000);
+        Assert.StartsWith("Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/\n", text, StringComparison.Ordinal);
+        Assert.Contains("\nFiles: *\nCopyright: 2023 Someone <someone@example.org>\nLicense: MIT\n", text, StringComparison.Ordinal);
+        Assert.Contains("\n\nLicense: MIT\n ", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void GzipOfTheChangelogRoundTripsAndIsReproducible()
+    {
+        var data = Encoding.UTF8.GetBytes("text\n");
+        var a = Packager.Gzip(data);
+        Assert.Equal(a, Packager.Gzip(data));
+        using var gz = new GZipStream(new MemoryStream(a), CompressionMode.Decompress);
+        using var ms = new MemoryStream();
+        gz.CopyTo(ms);
+        Assert.Equal(data, ms.ToArray());
+    }
+
+    [Fact]
+    public void TheTraceProviderIsLeftOutSoNoLttngDependencyIsRecorded()
+    {
+        var sub = Directory.CreateDirectory(Path.Combine(_dir, "stage", "sub")).FullName;
+        File.WriteAllText(Path.Combine(sub, "libcoreclrtraceptprovider.so"), "x");
+        File.WriteAllText(Path.Combine(_dir, "stage", "app.dll"), "x");
+        Packager.DropRuntimeTracing(Path.Combine(_dir, "stage"));
+        Assert.False(File.Exists(Path.Combine(sub, "libcoreclrtraceptprovider.so")));
+        Assert.True(File.Exists(Path.Combine(_dir, "stage", "app.dll")));
+    }
+
+    // ---- AppImage integration ----
+
+    [Fact]
+    public void TheInstalledEntryRunsTheInstalledFileAndRecordsIt()
+    {
+        var original = "[Desktop Entry]\nType=Application\nName=Demo\nExec=demo %U\nTryExec=demo\nIcon=org.example.Demo\nX-AppImage-Version=1.2.3\n";
+        var entry = DesktopFile.Parse(original);
+        Assert.Equal("1.2.3", entry.Get("X-AppImage-Version"));
+        var text = entry.Rewrite("/home/u/Applications/Demo.AppImage %U", "/home/u/Applications/Demo.AppImage");
+        Assert.Contains("Exec=/home/u/Applications/Demo.AppImage %U\n", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("TryExec", text, StringComparison.Ordinal);
+        Assert.Equal("/home/u/Applications/Demo.AppImage", DesktopFile.Parse(text).Get(AppImageInstaller.InstalledKey));
+        Assert.Equal("Demo", DesktopFile.Parse(text).Get("Name"));
+        // Installing again over the result keeps one Exec and one record.
+        var again = DesktopFile.Parse(text).Rewrite("/b %U", "/b");
+        Assert.Single(again.Split('\n'), l => l.StartsWith("Exec=", StringComparison.Ordinal));
+        Assert.Single(again.Split('\n'), l => l.StartsWith(AppImageInstaller.InstalledKey, StringComparison.Ordinal));
+    }
+}
