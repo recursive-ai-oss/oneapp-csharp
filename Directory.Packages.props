@@ -15,9 +15,9 @@
     <!-- The engine, from nuget.org. -->
     <PackageVersion Include="RecursiveAI.OneHtml" Version="1.7.0" />
     <PackageVersion Include="RecursiveAI.OneHtml.Accessibility" Version="1.7.0" />
-    <PackageVersion Include="RecursiveAI.OneRender" Version="1.6.0" />
-    <PackageVersion Include="RecursiveAI.OneRender.Fonts" Version="1.6.0" />
-    <PackageVersion Include="RecursiveAI.OneRender.Image" Version="1.6.0" />
+    <PackageVersion Include="RecursiveAI.OneRender" Version="1.6.1" />
+    <PackageVersion Include="RecursiveAI.OneRender.Fonts" Version="1.6.1" />
+    <PackageVersion Include="RecursiveAI.OneRender.Image" Version="1.6.1" />
     <PackageVersion Include="RecursiveAI.OneFont" Version="1.6.0" />
     <PackageVersion Include="RecursiveAI.OneImage" Version="1.11.3" />
     <PackageVersion Include="RecursiveAI.OneImage.Svg" Version="1.11.3" />
