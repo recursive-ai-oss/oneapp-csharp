@@ -1,0 +1,31 @@
+<div class="screen" id="screen-services">
+  <div class="grid" id="service-grid">
+    <template each="{Services}" item="s" key="{s.Name}">
+      <div class="service" id='{"service-" + s.Name}'>
+        <Card>
+          <CardHeader>
+            <CardTitle><span class="mono">{s.Name}</span></CardTitle>
+            <CardDescription>{s.Description}</CardDescription>
+            <CardAction>
+              <template if="{s.Degraded}"><Badge Variant="{BadgeVariant.Destructive}">Degraded</Badge></template>
+              <template else><Badge Variant="{BadgeVariant.Secondary}">Healthy</Badge></template>
+            </CardAction>
+          </CardHeader>
+          <CardContent>
+            <div class="stats">
+              <div><div class="stat-value">{Uptime(s)}</div><div class="stat-label">uptime, 30 d</div></div>
+              <div><div class="stat-value">{s.LatencyMs} ms</div><div class="stat-label">median latency</div></div>
+            </div>
+            <Sparkline Values="{s.Trend}" Height="40" AriaLabel='{"Requests per hour, " + s.Name}' />
+          </CardContent>
+          <CardFooter>
+            <div class="foot">
+              <div class="auto"><Switch Id='{"auto-" + s.Name}' Checked="{IsAuto(s.Name)}" OnCheckedChange="{v => SetAuto(s.Name, v)}" AriaLabel='{"Deploy " + s.Name + " automatically"}' /><span>Auto-deploy</span></div>
+              <Button Id='{"deploy-" + s.Name}' Variant="{ButtonVariant.Outline}" Size="{ButtonSize.Sm}" OnClick="{() => OnDeploy?.Invoke(s.Name)}">Deploy</Button>
+            </div>
+          </CardFooter>
+        </Card>
+      </div>
+    </template>
+  </div>
+</div>

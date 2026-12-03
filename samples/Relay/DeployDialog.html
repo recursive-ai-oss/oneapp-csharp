@@ -1,0 +1,41 @@
+<Dialog Open="{true}" OnOpenChange="{DialogChanged}" Id="deploy" MaxWidth="30rem">
+  <DialogHeader>
+    <DialogTitle DialogId="deploy">New deployment</DialogTitle>
+    <DialogDescription DialogId="deploy">Pick what to ship and where. Production deployments need a confirmation.</DialogDescription>
+  </DialogHeader>
+  <div class="form" id="deploy-form">
+    <div class="field" id="field-service">
+      <Label For="deploy-service">Service</Label>
+      <SelectBox Model="{Service}" Id="deploy-service-list" TriggerId="deploy-service" AriaLabel="Service" Width="100%" Placeholder="Select a service" Invalid="{Show && ServiceError is not null}">
+        <template each="{SampleData.Services}" item="name" key="{name}"><SelectItem Model="{Service}" Value="{name}" Text="{name}" /></template>
+      </SelectBox>
+      <template if="{Show && ServiceError is not null}"><p class="error" id="service-error" role="alert">{ServiceError}</p></template>
+    </div>
+    <div class="field" id="field-env">
+      <Label For="deploy-env">Environment</Label>
+      <SelectBox Model="{Env}" Id="deploy-env-list" TriggerId="deploy-env" AriaLabel="Environment" Width="100%">
+        <template each="{SampleData.Environments}" item="name" key="{name}"><SelectItem Model="{Env}" Value="{name}" Text="{name}" /></template>
+      </SelectBox>
+    </div>
+    <div class="field" id="field-branch" on:keydown="Keys">
+      <Label For="deploy-branch">Branch</Label>
+      <Input Id="deploy-branch" Value="{Branch}" OnValueChange="{v => Branch = v}" Placeholder="main" Invalid="{Show && BranchError is not null}" AriaDescribedBy='{Show && BranchError is not null ? "branch-error" : null}' />
+      <template if="{Show && BranchError is not null}"><p class="error" id="branch-error" role="alert">{BranchError}</p></template>
+    </div>
+    <div class="field" id="field-notes">
+      <Label For="deploy-notes">Notes</Label>
+      <Textarea Id="deploy-notes" Value="{Notes}" OnValueChange="{v => Notes = v}" Placeholder="What changed? (optional)" />
+    </div>
+    <template if='{Env.Value == "production"}'>
+      <div class="confirm" id="field-confirm">
+        <Checkbox Id="deploy-confirm" Checked="{Confirm}" OnCheckedChange="{v => Confirm = v}" AriaLabel="I understand this goes to production" Invalid="{Show && ConfirmError is not null}" />
+        <Label For="deploy-confirm">I understand this goes to production.</Label>
+      </div>
+      <template if="{Show && ConfirmError is not null}"><p class="error" id="confirm-error" role="alert">{ConfirmError}</p></template>
+    </template>
+  </div>
+  <DialogFooter>
+    <Button Id="deploy-cancel" Variant="{ButtonVariant.Outline}" OnClick="{Close}">Cancel</Button>
+    <Button Id="deploy-submit" OnClick="{Submit}">Deploy</Button>
+  </DialogFooter>
+</Dialog>

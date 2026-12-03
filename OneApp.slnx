@@ -10,6 +10,8 @@
     <Project Path="samples/Hello/Hello.csproj" />
     <Project Path="samples/KitGallery/KitGallery.csproj" />
     <Project Path="samples/Native/Native.csproj" />
+    <Project Path="samples/Relay/Relay.csproj" />
+    <Project Path="samples/Relay.Browser/Relay.Browser.csproj" />
     <Project Path="samples/ShellDemo/ShellDemo.csproj" />
     <Project Path="samples/Todo.Browser/Todo.Browser.csproj" />
     <Project Path="samples/Kit.Browser/Kit.Browser.csproj" />
@@ -22,5 +24,6 @@
     <Project Path="tests/OneApp.Cli.Tests/OneApp.Cli.Tests.csproj" />
     <Project Path="tests/OneApp.Browser.Tests/OneApp.Browser.Tests.csproj" />
     <Project Path="tests/OneApp.Kit.Tests/OneApp.Kit.Tests.csproj" />
+    <Project Path="tests/Relay.Tests/Relay.Tests.csproj" />
   </Folder>
 </Solution>

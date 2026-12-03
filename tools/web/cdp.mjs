@@ -71,7 +71,7 @@ export async function launch({ site, out, chrome = '/usr/bin/google-chrome', wid
   const shot = async (name) => { const { data } = await cdp('Page.captureScreenshot', { format: 'png' }); await writeFile(join(out, name), Buffer.from(data, 'base64')); console.log('saved ' + name); };
   const mouse = async (type, x, y, extra = {}) => cdp('Input.dispatchMouseEvent', { type, x, y, ...extra });
   const click = async (x, y) => { await mouse('mouseMoved', x, y); await mouse('mousePressed', x, y, { button: 'left', clickCount: 1 }); await mouse('mouseReleased', x, y, { button: 'left', clickCount: 1 }); };
-  const keyCodes = { Tab: 9, Enter: 13, Escape: 27, ArrowDown: 40, ArrowUp: 38 };
+  const keyCodes = { Backspace: 8, Tab: 9, Enter: 13, Escape: 27, ArrowUp: 38, ArrowDown: 40, a: 65, k: 75 };
   const press = async (key, modifiers = 0) => {
     const o = { key, code: key, windowsVirtualKeyCode: keyCodes[key] ?? 0, modifiers };
     await cdp('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...o });

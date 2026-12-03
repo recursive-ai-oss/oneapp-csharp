@@ -1,0 +1,15 @@
+<Dialog Open="{true}" OnOpenChange="{DialogChanged}" Id="palette" AriaLabel="Command palette" ShowCloseButton="{false}" MaxWidth="34rem">
+  <div class="palette" id="palette-body" on:keydown="Keys">
+    <div class="query"><Icon Name="search" /><Input Id="palette-input" Value="{Query}" OnValueChange="{QueryChanged}" Placeholder="Type a command or search..." AriaLabel="Command" /></div>
+    <ul class="list" id="palette-list" role="listbox" aria-label="Commands">
+      <template each="{Matches()}" item="c" key="{c.Id}">
+        <li role="option" aria-selected='{c.Id == ActiveId() ? "true" : "false"}'>
+          <button class="cmd" type="button" id='{"cmd-" + c.Id}' tabindex="-1" class:active="{c.Id == ActiveId()}" on:click="{Run(c.Id)}" on:mousemove="{Hover(c.Id)}">
+            <Icon Name="{c.Icon}" /><span class="name">{c.Label}</span><span class="hint">{c.Hint}</span>
+          </button>
+        </li>
+      </template>
+    </ul>
+    <template if="{Matches().Count == 0}"><div class="none" id="palette-empty">No commands match "{Query}".</div></template>
+  </div>
+</Dialog>

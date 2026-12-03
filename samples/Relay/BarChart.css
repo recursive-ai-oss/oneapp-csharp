@@ -1,0 +1,9 @@
+.chart { display: flex; flex-direction: column; gap: 8px; color: var(--brand); }
+.readout { display: flex; align-items: baseline; gap: 8px; height: 20px; font-size: 13px; color: var(--muted-foreground); }
+.readout .value { font-weight: 600; color: var(--foreground); }
+.bars { display: flex; align-items: stretch; gap: 6px; height: 180px; border-bottom: 1px solid var(--border); }
+.slot { flex: 1; display: flex; align-items: flex-end; justify-content: center; min-width: 0; }
+.bar { position: relative; width: 100%; max-width: 28px; min-height: 2px; overflow: hidden; border-radius: 4px 4px 0 0; background-color: color-mix(in oklab, var(--brand) 55%, var(--card)); }
+.slot.hot .bar { background-color: var(--brand); }
+.fail { position: absolute; left: 0; right: 0; bottom: 0; background-color: var(--destructive); }
+.axis { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted-foreground); }

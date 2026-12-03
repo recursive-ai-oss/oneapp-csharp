@@ -1,0 +1,13 @@
+.screen { display: flex; flex-direction: column; gap: 16px; }
+.grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.service { display: flex; flex-direction: column; min-width: 0; }
+.service :global(.card) { flex: 1; }
+.mono { font-family: var(--font-mono); font-size: 14px; }
+.stats { display: flex; gap: 32px; margin-bottom: 12px; }
+.stat-value { font-size: 20px; font-weight: 600; line-height: 26px; }
+.stat-label { font-size: 12px; line-height: 16px; color: var(--muted-foreground); }
+.foot { display: flex; align-items: center; justify-content: space-between; width: 100%; }
+.auto { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+
+@media (max-width: 1100px) { .grid { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 700px) { .grid { grid-template-columns: 1fr; } }

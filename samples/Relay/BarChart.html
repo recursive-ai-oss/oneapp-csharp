@@ -1,0 +1,11 @@
+<div class="chart" id="{ChartId}" role="img" aria-label="{Summary()}">
+  <div class="readout" aria-hidden="true"><span class="when">{ReadoutLabel()}</span><span class="value">{ReadoutValue()}</span></div>
+  <div class="bars" on:mouseleave="{Hover = -1}">
+    <template each="{Items()}" item="b" key="{b.Index}">
+      <div class="slot" class:hot="{b.Index == Hover}" on:mouseenter="{Hover = b.Index}">
+        <div class="bar" style:height="{b.Height}"><div class="fail" style:height="{b.FailedShare}"></div></div>
+      </div>
+    </template>
+  </div>
+  <div class="axis"><span>{FirstLabel()}</span><span>{LastLabel()}</span></div>
+</div>

@@ -1,0 +1,65 @@
+<div class="screen" id="screen-settings">
+  <div class="panel" id="panel-profile">
+    <Card>
+      <CardHeader><CardTitle>Profile</CardTitle><CardDescription>How you appear to the rest of the team.</CardDescription></CardHeader>
+      <CardContent>
+        <div class="fields">
+          <div class="field">
+            <Label For="profile-name">Name</Label>
+            <Input Id="profile-name" Value="{Name}" OnValueChange="{v => Name = v}" Invalid="{Tried && NameError is not null}" />
+            <template if="{Tried && NameError is not null}"><p class="error" id="name-error" role="alert">{NameError}</p></template>
+          </div>
+          <div class="field">
+            <Label For="profile-email">Email</Label>
+            <Input Id="profile-email" Type="email" Value="{Email}" OnValueChange="{v => Email = v}" Invalid="{Tried && EmailError is not null}" />
+            <template if="{Tried && EmailError is not null}"><p class="error" id="email-error" role="alert">{EmailError}</p></template>
+          </div>
+        </div>
+      </CardContent>
+      <CardFooter><Button Id="save-profile" OnClick="{Save}">Save changes</Button></CardFooter>
+    </Card>
+  </div>
+
+  <div class="panel" id="panel-appearance">
+    <Card>
+      <CardHeader><CardTitle>Appearance</CardTitle><CardDescription>The whole app reads its colours from design tokens.</CardDescription></CardHeader>
+      <CardContent>
+        <div class="setting">
+          <div class="text"><div class="label">Dark mode</div><div class="hint">Use the dark token set.</div></div>
+          <Switch Id="dark-mode" Checked="{Dark}" OnCheckedChange="{v => OnDarkChange?.Invoke(v)}" AriaLabel="Dark mode" />
+        </div>
+        <div class="setting">
+          <div class="text"><div class="label">Accent colour</div><div class="hint">Overrides --primary and --brand.</div></div>
+          <div class="accent">
+            <SelectBox Model="{AccentModel}" Id="accent-list" TriggerId="accent" AriaLabel="Accent colour" Width="9rem">
+              <SelectItem Model="{AccentModel}" Value="blue" Text="Blue" />
+              <SelectItem Model="{AccentModel}" Value="green" Text="Green" />
+              <SelectItem Model="{AccentModel}" Value="violet" Text="Violet" />
+              <SelectItem Model="{AccentModel}" Value="neutral" Text="Neutral" />
+            </SelectBox>
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  </div>
+
+  <div class="panel" id="panel-notifications">
+    <Card>
+      <CardHeader><CardTitle>Notifications</CardTitle><CardDescription>Choose what is worth interrupting you for.</CardDescription></CardHeader>
+      <CardContent>
+        <div class="setting">
+          <div class="text"><div class="label">Failed deployments</div><div class="hint">As soon as a run fails.</div></div>
+          <Switch Id="notify-failures" Checked="{NotifyFailures}" OnCheckedChange="{v => NotifyFailures = v}" AriaLabel="Notify about failed deployments" />
+        </div>
+        <div class="setting">
+          <div class="text"><div class="label">Weekly digest</div><div class="hint">A summary every Monday.</div></div>
+          <Switch Id="notify-digest" Checked="{NotifyDigest}" OnCheckedChange="{v => NotifyDigest = v}" AriaLabel="Send a weekly digest" />
+        </div>
+        <div class="setting">
+          <div class="text"><div class="label">Mentions</div><div class="hint">When someone names you in a note.</div></div>
+          <Switch Id="notify-mentions" Checked="{NotifyMentions}" OnCheckedChange="{v => NotifyMentions = v}" AriaLabel="Notify about mentions" />
+        </div>
+      </CardContent>
+    </Card>
+  </div>
+</div>

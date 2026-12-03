@@ -1,0 +1,20 @@
+<div class="chart" id="{ChartId}" role="img" aria-label="{Summary()}">
+  <div class="readout" aria-hidden="true"><span class="when">{ReadoutLabel()}</span><span class="value">{ReadoutValue()}</span></div>
+  <div class="plot">
+    <template each="{Ticks()}" item="t" key="{t.Key}">
+      <div class="tick" style:top="{t.Top}"><span class="tick-label">{t.Label}</span></div>
+    </template>
+    <svg class="canvas" width="100%" style:height="{PlotPx}" viewBox="0 0 {Width} {PlotHeight}" preserveAspectRatio="none" on:mouseleave="{Hover = -1}">
+      <path class="area" d="{AreaPath()}" />
+      <path class="line" d="{LinePath()}" />
+      <template each="{Columns()}" item="c" key="{c.Index}">
+        <rect x="{c.X}" y="0" width="{c.W}" height="{PlotHeight}" fill="transparent" stroke="none" on:mouseenter="{Hover = c.Index}" />
+      </template>
+    </svg>
+    <template if="{Hover >= 0}">
+      <div class="guide" style:left="{HoverLeft()}"></div>
+      <div class="marker" style:left="{HoverLeft()}" style:top="{HoverTop()}"></div>
+    </template>
+  </div>
+  <div class="axis"><span>{FirstLabel()}</span><span>{LastLabel()}</span></div>
+</div>

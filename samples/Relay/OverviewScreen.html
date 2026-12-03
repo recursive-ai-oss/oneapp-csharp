@@ -1,0 +1,67 @@
+<div class="screen" id="screen-overview">
+  <div class="kpis" id="kpis">
+    <div class="kpi" id="kpi-deployments">
+      <Card><CardHeader><CardDescription>Deployments, last 24 h</CardDescription></CardHeader>
+        <CardContent><div class="kpi-value">{Today()}</div><div class="kpi-note">up 12% on yesterday</div><Sparkline Values="{TrendA}" AriaLabel="Deployments per hour" /></CardContent></Card>
+    </div>
+    <div class="kpi" id="kpi-success">
+      <Card><CardHeader><CardDescription>Success rate</CardDescription></CardHeader>
+        <CardContent><div class="kpi-value">{Rate()}</div><div class="kpi-note">of finished deployments</div><Sparkline Values="{TrendB}" AriaLabel="Success rate trend" /></CardContent></Card>
+    </div>
+    <div class="kpi" id="kpi-median">
+      <Card><CardHeader><CardDescription>Median run time</CardDescription></CardHeader>
+        <CardContent><div class="kpi-value">{Median()}</div><div class="kpi-note">build and roll-out</div><Sparkline Values="{TrendC}" AriaLabel="Run time trend" /></CardContent></Card>
+    </div>
+    <div class="kpi" id="kpi-running">
+      <Card><CardHeader><CardDescription>In progress</CardDescription></CardHeader>
+        <CardContent><div class="kpi-value">{Busy()}</div><div class="kpi-note">running or queued now</div><Sparkline Values="{TrendD}" AriaLabel="Queue depth trend" /></CardContent></Card>
+    </div>
+  </div>
+
+  <div class="charts">
+    <div class="panel" id="panel-traffic">
+      <Card>
+        <CardHeader>
+          <CardTitle>Traffic</CardTitle>
+          <CardDescription>Requests across every service</CardDescription>
+          <CardAction>
+            <Tabs Model="{Range}">
+              <TabsList Model="{Range}">
+                <TabsTrigger Model="{Range}" Value="7d">7 days</TabsTrigger>
+                <TabsTrigger Model="{Range}" Value="30d">30 days</TabsTrigger>
+              </TabsList>
+            </Tabs>
+          </CardAction>
+        </CardHeader>
+        <CardContent>
+          <template if='{Range.Value == "7d"}'><AreaChart ChartId="chart-traffic" Values="{Week}" Labels="{WeekLabels}" Unit="requests" /></template>
+          <template else><AreaChart ChartId="chart-traffic" Values="{Month}" Labels="{MonthLabels}" Unit="requests" /></template>
+        </CardContent>
+      </Card>
+    </div>
+    <div class="panel" id="panel-weekly">
+      <Card>
+        <CardHeader><CardTitle>Deployments per week</CardTitle><CardDescription>Failed runs in red</CardDescription></CardHeader>
+        <CardContent><BarChart ChartId="chart-weekly" Values="{Weekly}" Failed="{WeeklyFailed}" Labels="{WeeklyLabels}" /></CardContent>
+      </Card>
+    </div>
+  </div>
+
+  <div class="panel" id="panel-activity">
+    <Card>
+      <CardHeader><CardTitle>Recent activity</CardTitle><CardDescription>The latest deployments across the team</CardDescription></CardHeader>
+      <CardContent>
+        <ul class="activity" id="activity" aria-label="Recent activity">
+          <template each="{Recent()}" item="d" key="{d.Id}">
+            <li class="item">
+              <Avatar Fallback="{Initials(d.Author)}" Alt="{d.Author}" Size="{ControlSize.Sm}" />
+              <div class="what"><span class="who">{d.Author}</span> deployed <span class="svc">{d.Service}</span> to {d.Env}</div>
+              <span class="age">{d.When}</span>
+              <StatusBadge Status="{d.Status}" />
+            </li>
+          </template>
+        </ul>
+      </CardContent>
+    </Card>
+  </div>
+</div>

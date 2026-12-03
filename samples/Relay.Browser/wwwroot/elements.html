@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="data:,">
+  <title>Relay screens as custom elements</title>
+  <style>
+    body { margin: 0; padding: 16px; font-family: system-ui, sans-serif; background: #f4f4f5; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+    relay-overview, relay-deployments, relay-services, relay-settings { display: block; border: 1px solid #e4e4e7; border-radius: 12px; overflow: hidden; }
+  </style>
+</head>
+<body>
+  <div class="grid">
+    <relay-overview id="el-overview"></relay-overview>
+    <relay-settings id="el-settings" dark></relay-settings>
+    <relay-deployments id="el-deployments"></relay-deployments>
+    <relay-services id="el-services"></relay-services>
+  </div>
+  <script type="module">
+    import { boot } from './oneui-browser.js';
+    await boot();
+    window.ready = true;
+  </script>
+</body>
+</html>

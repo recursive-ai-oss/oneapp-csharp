@@ -1,0 +1,45 @@
+<Theme Dark="{Dark}">
+  <div class="shell" id="app" tabindex="-1" ref="{Shell}" class:accent-blue='{Accent == "blue"}' class:accent-green='{Accent == "green"}' class:accent-violet='{Accent == "violet"}' class:accent-neutral='{Accent == "neutral"}' on:keydown="Keys">
+    <aside class="sidebar" id="sidebar" aria-label="Sidebar">
+      <div class="brand"><span class="logo"><Icon Name="bolt" Size="16" /></span><span class="brand-name">Relay</span></div>
+      <nav aria-label="Main">
+        <ul class="nav-list">
+          <template each="{Nav}" item="n" key="{n.Id}">
+            <li><button class="nav" type="button" id='{"nav-" + n.Id}' class:active="{Screen == n.Id}" aria-current='{Screen == n.Id ? "page" : null}' on:click="{Go(n.Id)}"><Icon Name="{n.Icon}" Size="18" /><span>{n.Label}</span></button></li>
+          </template>
+        </ul>
+      </nav>
+      <div class="spacer"></div>
+      <div class="user" id="user"><Avatar Fallback="MC" Alt="Maya Chen" /><div class="who"><div class="user-name">Maya Chen</div><div class="user-mail">maya@acme.dev</div></div></div>
+    </aside>
+
+    <div class="main">
+      <header class="topbar" id="topbar">
+        <h1 class="title" id="page-title">{Title()}</h1>
+        <div class="grow"></div>
+        <button class="search-button" type="button" id="open-palette" aria-label="Search and commands" on:click="OpenPalette"><Icon Name="search" /><span class="search-text">Search</span><span class="kbd">Ctrl K</span></button>
+        <Button Id="toggle-theme" Variant="{ButtonVariant.Outline}" Size="{ButtonSize.Icon}" AriaLabel='{Dark ? "Switch to light theme" : "Switch to dark theme"}' OnClick="{() => Dark = !Dark}"><Icon Name='{Dark ? "sun" : "moon"}' /></Button>
+        <div class="new-button"><Button Id="new-deployment" OnClick="{OpenDeploy}"><Icon Name="plus" />New deployment</Button></div>
+        <div class="new-compact"><Button Id="new-deployment-compact" AriaLabel="New deployment" OnClick="{OpenDeploy}"><Icon Name="plus" /></Button></div>
+      </header>
+      <template each="{CurrentScreen()}" item="current" key="{current}">
+        <main class="content" id="content" aria-labelledby="page-title">
+          <template if='{current == "overview"}'><OverviewScreen Store="{Store}" /></template>
+          <template else-if='{current == "deployments"}'><DeploymentsScreen Store="{Store}" OnNew="{OpenDeploy}" OnRedeploy="{Redeploy}" /></template>
+          <template else-if='{current == "services"}'><ServicesScreen OnDeploy="{QuickDeploy}" /></template>
+          <template else><SettingsScreen Dark="{Dark}" OnDarkChange="{v => Dark = v}" Accent="{Accent}" OnAccentChange="{v => Accent = v}" /></template>
+        </main>
+      </template>
+    </div>
+
+    <nav class="tabbar" id="tabbar" aria-label="Main (compact)">
+      <template each="{Nav}" item="n" key="{n.Id}">
+        <button class="tab" type="button" id='{"tab-" + n.Id}' class:active="{Screen == n.Id}" aria-current='{Screen == n.Id ? "page" : null}' on:click="{Go(n.Id)}"><Icon Name="{n.Icon}" Size="22" /><span>{n.Label}</span></button>
+      </template>
+    </nav>
+
+    <template if="{DeployOpen}"><DeployDialog OnSubmit="{Submit}" OnClose="{CloseDeploy}" /></template>
+    <template if="{PaletteOpen}"><CommandPalette Commands="{Commands}" OnRun="{RunCommand}" OnClose="{ClosePalette}" /></template>
+    <Toaster />
+  </div>
+</Theme>

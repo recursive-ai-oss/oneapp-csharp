@@ -1,0 +1,84 @@
+<div class="screen" id="screen-deployments">
+  <div class="toolbar" id="toolbar">
+    <div class="search">
+      <Input Id="search" Type="search" Value="{Search}" OnValueChange="{SearchChanged}" Placeholder="Search deployments" AriaLabel="Search deployments" />
+    </div>
+    <div class="filter" id="filter-status"><SelectBox Model="{StatusFilter}" Id="status-list" TriggerId="status-filter" AriaLabel="Filter by status">
+      <SelectItem Model="{StatusFilter}" Value="all" Text="All statuses" />
+      <SelectItem Model="{StatusFilter}" Value="Queued" Text="Queued" />
+      <SelectItem Model="{StatusFilter}" Value="Running" Text="Running" />
+      <SelectItem Model="{StatusFilter}" Value="Succeeded" Text="Succeeded" />
+      <SelectItem Model="{StatusFilter}" Value="Failed" Text="Failed" />
+    </SelectBox></div>
+    <div class="filter" id="filter-env"><SelectBox Model="{EnvFilter}" Id="env-list" TriggerId="env-filter" AriaLabel="Filter by environment">
+      <SelectItem Model="{EnvFilter}" Value="all" Text="All environments" />
+      <SelectItem Model="{EnvFilter}" Value="production" Text="production" />
+      <SelectItem Model="{EnvFilter}" Value="staging" Text="staging" />
+      <SelectItem Model="{EnvFilter}" Value="preview" Text="preview" />
+    </SelectBox></div>
+  </div>
+
+  <Card>
+    <CardContent>
+      <template if="{Rows.Count == 0}">
+        <div class="empty" id="empty">
+          <div class="empty-title">No deployments match</div>
+          <div class="empty-hint">Try a different search, or clear the filters.</div>
+          <Button Id="clear-filters" Variant="{ButtonVariant.Outline}" OnClick="{ClearFilters}">Clear filters</Button>
+        </div>
+      </template>
+      <template else>
+        <div class="wide" id="deployments-table">
+          <Table AriaLabel="Deployments">
+            <TableHeader>
+              <TableRow>
+                <TableHead Width="90px">Deployment</TableHead>
+                <TableHead><button class="sort" type="button" id="sort-service" aria-label="{SortLabel(SortKey.Service)}" on:click="{SortBy(SortKey.Service)}">Service<Icon Name="{SortIcon(SortKey.Service)}" Size="14" /></button></TableHead>
+                <TableHead><button class="sort" type="button" id="sort-env" aria-label="{SortLabel(SortKey.Env)}" on:click="{SortBy(SortKey.Env)}">Environment<Icon Name="{SortIcon(SortKey.Env)}" Size="14" /></button></TableHead>
+                <TableHead><button class="sort" type="button" id="sort-status" aria-label="{SortLabel(SortKey.Status)}" on:click="{SortBy(SortKey.Status)}">Status<Icon Name="{SortIcon(SortKey.Status)}" Size="14" /></button></TableHead>
+                <TableHead>Branch</TableHead>
+                <TableHead>Author</TableHead>
+                <TableHead Align="{CellAlign.End}"><button class="sort" type="button" id="sort-duration" aria-label="{SortLabel(SortKey.Duration)}" on:click="{SortBy(SortKey.Duration)}">Duration<Icon Name="{SortIcon(SortKey.Duration)}" Size="14" /></button></TableHead>
+                <TableHead Align="{CellAlign.End}"><button class="sort" type="button" id="sort-started" aria-label="{SortLabel(SortKey.Started)}" on:click="{SortBy(SortKey.Started)}">Started<Icon Name="{SortIcon(SortKey.Started)}" Size="14" /></button></TableHead>
+                <TableHead Align="{CellAlign.End}" Width="56px"><span class="sr">Actions</span></TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              <template each="{PageRows()}" item="d" key="{d.Id}">
+                <TableRow>
+                  <TableCell Medium="true">{d.Id}</TableCell>
+                  <TableCell><span class="mono">{d.Service}</span></TableCell>
+                  <TableCell>{d.Env}</TableCell>
+                  <TableCell><StatusBadge Status="{d.Status}" /></TableCell>
+                  <TableCell><span class="mono muted">{d.Branch}</span></TableCell>
+                  <TableCell>{d.Author}</TableCell>
+                  <TableCell Align="{CellAlign.End}">{d.Duration}</TableCell>
+                  <TableCell Align="{CellAlign.End}"><span class="muted">{d.When}</span></TableCell>
+                  <TableCell Align="{CellAlign.End}"><Button Id='{"redeploy-" + d.Id}' Variant="{ButtonVariant.Ghost}" Size="{ButtonSize.IconSm}" AriaLabel='{"Redeploy " + d.Id}' OnClick="{() => OnRedeploy?.Invoke(d)}"><Icon Name="redo" /></Button></TableCell>
+                </TableRow>
+              </template>
+            </TableBody>
+          </Table>
+        </div>
+        <ul class="cards" id="deployments-cards" aria-label="Deployments">
+          <template each="{PageRows()}" item="d" key="{d.Id}">
+            <li class="row-card">
+              <div class="top"><span class="mono strong">{d.Service}</span><StatusBadge Status="{d.Status}" /></div>
+              <div class="meta">{d.Id} · {d.Env} · {d.When}</div>
+              <div class="meta"><span class="mono">{d.Branch}</span> · {d.Author} · {d.Duration}</div>
+              <div class="actions"><Button Id='{"m-redeploy-" + d.Id}' Variant="{ButtonVariant.Outline}" OnClick="{() => OnRedeploy?.Invoke(d)}" AriaLabel='{"Redeploy " + d.Id}'><Icon Name="redo" />Redeploy</Button></div>
+            </li>
+          </template>
+        </ul>
+      </template>
+    </CardContent>
+    <CardFooter>
+      <div class="pager" id="pager">
+        <span class="count" id="count" aria-live="polite">{CountText()}</span>
+        <div class="grow"></div>
+        <Button Id="page-prev" Variant="{ButtonVariant.Outline}" Size="{ButtonSize.Sm}" Disabled="{Page == 0}" OnClick="{() => Page--}">Previous</Button>
+        <Button Id="page-next" Variant="{ButtonVariant.Outline}" Size="{ButtonSize.Sm}" Disabled="{Page >= LastPage()}" OnClick="{() => Page++}">Next</Button>
+      </div>
+    </CardFooter>
+  </Card>
+</div>

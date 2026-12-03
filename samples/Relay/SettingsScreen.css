@@ -1,0 +1,9 @@
+.screen { display: flex; flex-direction: column; gap: 16px; max-width: 720px; }
+.fields { display: flex; flex-direction: column; gap: 16px; }
+.field { display: flex; flex-direction: column; gap: 8px; }
+.error { margin: 0; font-size: 13px; line-height: 18px; color: var(--destructive); }
+.setting { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 56px; border-top: 1px solid var(--border); }
+.setting:first-child { border-top: 0; }
+.label { font-size: 14px; font-weight: 500; line-height: 20px; }
+.hint { font-size: 13px; line-height: 18px; color: var(--muted-foreground); }
+.accent { flex-shrink: 0; }

@@ -1,0 +1,11 @@
+/* The app shell declares these for the whole app; a lone screen needs the same accent. */
+.panel {
+  --brand: oklch(0.546 0.245 262.881);
+  --primary: oklch(0.546 0.245 262.881);
+  --primary-foreground: oklch(0.985 0 0);
+  --ring: oklch(0.623 0.214 259.815);
+  box-sizing: border-box;
+  padding: 16px;
+  background-color: var(--background);
+}
+:global(.theme.dark) .panel { --brand: oklch(0.623 0.214 259.815); --primary: oklch(0.623 0.214 259.815); --ring: oklch(0.488 0.243 264.376); }

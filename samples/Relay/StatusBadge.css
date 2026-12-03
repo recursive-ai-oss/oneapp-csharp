@@ -1,0 +1,20 @@
+.status {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  white-space: nowrap;
+  color: var(--foreground);
+}
+.dot { width: 6px; height: 6px; border-radius: 50%; background-color: var(--muted-foreground); }
+.status.running .dot { background-color: oklch(0.68 0.16 250); }
+.status.ok .dot { background-color: oklch(0.7 0.17 150); }
+.status.failed .dot { background-color: var(--destructive); }
+.status.failed { color: var(--destructive); }

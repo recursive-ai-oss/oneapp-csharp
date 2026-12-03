@@ -1,0 +1,9 @@
+<Theme Dark="{Dark}">
+  <div class="panel">
+    <template if='{Which == "overview"}'><OverviewScreen Store="{Store}" /></template>
+    <template else-if='{Which == "deployments"}'><DeploymentsScreen Store="{Store}" /></template>
+    <template else-if='{Which == "services"}'><ServicesScreen /></template>
+    <template else><SettingsScreen Dark="{Dark}" OnDarkChange="{v => Dark = v}" /></template>
+  </div>
+  <Toaster />
+</Theme>
