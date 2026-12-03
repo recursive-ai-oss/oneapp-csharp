@@ -12,7 +12,8 @@ All notable changes to this project are documented in this file. The format foll
 - Harness verbs for finding a layout bug from outside the app: `layout` (border, padding and content boxes, the border, padding and margin widths, scroll size against client size, and the component and template line an element came from), `computed_style`, and `layout_check` (content that spills out of or is cut off by its box, overlapping siblings, boxes outside the window).
 - `oneapp package --format web`: a static folder for any host, built from a `browser-wasm` project (docs/packaging.md has the MIME and caching notes).
 - `oneapp install App.AppImage` and `oneapp uninstall` on Linux: the file goes to `~/Applications`, the menu entry and icon are written so the menu shows the app's icon, and a newer image installs over an older one.
-- The deb carries `changelog.Debian.gz` and a machine-readable copyright file.
+- The deb carries a changelog and a machine-readable copyright file, and passes lintian (`--pedantic`) but for the zlib the runtime links statically and the missing manual page.
+- Notarizing a macOS app now staples the app itself, then builds the disk image from it and notarizes that, so the app opens offline after it is dragged out of the image.
 - `samples/Installable`, an app that shows its version and a launch count in the user's data folder, for checking upgrade and removal.
 - docs/packaging.md opens with one table: make, install, update, uninstall and signing for every target.
 
@@ -36,6 +37,7 @@ All notable changes to this project are documented in this file. The format foll
 - `samples/Mobile`; the `dotnet new oneapp` template's `Program` is a class with `Main` so the Android activity can call it.
 - iOS and iPadOS: an app built for `ios-arm64` or `iossimulator-arm64` is a NativeAOT executable that UIKit runs, using OnePlatform's program entry (`docs/mobile.md`); `RecursiveAI.OneApp` now lets OnePlatform's build file flow to the app. `oneapp package --format ipa|simulator-app`, `oneapp install --ios` and `oneapp run --ios` build, sign (development profile and identity found for you, or named once in the signing configuration), install on a Simulator or a connected device and start the app with its development listener.
 - A development build on iOS listens on a loopback port and writes where, with its token, to `Documents/oneapp-harness.json`.
+- A failed NativeAOT publish on Linux or macOS says when the temporary folder has a space in its path, which makes MSBuild report an installed `clang` as missing.
 - `oneapp package --format deb --no-aot` no longer fails on `liblttng-ust.so.0`: the runtime's optional trace provider is left out of the package.
 - `oneapp` finds `dotnet` in `DOTNET_ROOT`, beside its own runtime and in the usual install folders, and says what it looked in when there is none.
 - `oneapp package --format msix` accepts a publisher whose quotes Windows PowerShell 5 removed (`CN="Name, LLC"` arrives as `CN=Name, LLC`).

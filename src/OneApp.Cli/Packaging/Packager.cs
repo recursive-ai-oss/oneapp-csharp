@@ -151,7 +151,7 @@ internal static class Packager
             {
                 var hostArm = System.Runtime.InteropServices.RuntimeInformation.OSArchitecture == System.Runtime.InteropServices.Architecture.Arm64;
                 var cross = rid == (hostArm ? "linux-x64" : "linux-arm64");
-                throw new CliException("publish_failed", $"dotnet publish failed with exit code {code}." + (cross && !args.Flag("no-aot")
+                throw new CliException("publish_failed", $"dotnet publish failed with exit code {code}." + Installer.TempSpaceHint() + (cross && !args.Flag("no-aot")
                     ? $" Building a NativeAOT program for {rid} on this machine needs a cross compiler and that architecture's system libraries (clang, lld and the {(hostArm ? "x86-64" : "aarch64")} cross toolchain, see the .NET NativeAOT cross-compilation documentation); build on a {rid[6..]} machine instead, or pass --no-aot for a self-contained managed build."
                     : string.Empty), 1);
             }

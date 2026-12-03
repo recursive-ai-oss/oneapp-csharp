@@ -375,6 +375,15 @@ internal static class Installer
         return process.ExitCode;
     }
 
+    /// <summary>
+    /// A hint for a failed NativeAOT publish: MSBuild's <c>Exec</c> task runs a script it writes into the temporary folder, and on Linux and macOS it fails
+    /// when that path has a space, which shows up as the platform linker "not found in PATH" although it is installed. Empty when the path is fine.
+    /// </summary>
+    internal static string TempSpaceHint() =>
+        !OperatingSystem.IsWindows() && Path.GetTempPath().Contains(' ', StringComparison.Ordinal)
+            ? $" The temporary folder '{Path.GetTempPath()}' has a space in its path, which makes MSBuild fail to find tools such as clang that are installed; set TMPDIR to a folder without spaces and run again."
+            : string.Empty;
+
     internal static void MakeExecutable(string path)
     {
         if (!OperatingSystem.IsWindows())

@@ -86,6 +86,23 @@ public sealed class InstallPolishTests : IDisposable
     public void AMaintainerNameWithACommaIsQuoted(string given, string expected) =>
         Assert.Equal(expected, DebPackage.QuoteContact(given));
 
+    [Fact]
+    public void ATempFolderWithASpaceIsNamedAsTheCauseOfAMissingLinker()
+    {
+        var old = Environment.GetEnvironmentVariable("TMPDIR");
+        try
+        {
+            Environment.SetEnvironmentVariable("TMPDIR", "/tmp/a folder/");
+            Assert.Contains("TMPDIR", Installer.TempSpaceHint(), StringComparison.Ordinal);
+            Environment.SetEnvironmentVariable("TMPDIR", "/tmp/nospace/");
+            Assert.Equal("", Installer.TempSpaceHint());
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("TMPDIR", old);
+        }
+    }
+
     // ---- deb ----
 
     [Fact]

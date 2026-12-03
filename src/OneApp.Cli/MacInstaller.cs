@@ -49,7 +49,7 @@ internal static class MacInstaller
             var code = await Installer.RunAsync(DotnetHost.Path(), publish).ConfigureAwait(false);
             if (code != 0)
             {
-                throw new CliException("publish_failed", $"dotnet publish failed with exit code {code}.", 1);
+                throw new CliException("publish_failed", $"dotnet publish failed with exit code {code}." + Installer.TempSpaceHint(), 1);
             }
 
             if (!File.Exists(Path.Combine(stage, exeName)))
