@@ -21,7 +21,7 @@ BrowserApp.Define("oneui-todo", host => new TodoApp { Added = t => host.Emit("ad
 ```
 
 The project references `RecursiveAI.OneApp.Browser` (which brings OneUI and its markup compiler) and imports the package's build
-targets, which copy `oneui-browser.js` into `wwwroot`. See `samples/Todo.Browser`. Publish with `dotnet publish -c Release`; the result
+targets, which serve `oneui-browser.js` as a static web asset (from `dotnet run`, `dotnet watch` and the published site, with nothing copied into your project). See `samples/Todo.Browser`. Publish with `dotnet publish -c Release`; the result
 is a static folder (`wwwroot/` with `index.html`, `oneui-browser.js` and `_framework/`) for any static file server. Set
 `WasmFingerprintAssets` to `false` so the runtime files keep their names, as the sample does.
 
