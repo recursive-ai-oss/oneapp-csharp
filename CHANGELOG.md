@@ -16,6 +16,8 @@ All notable changes to this project are documented in this file. The format foll
 - Requires `RecursiveAI.OneUI` 1.1.0 (pinned to its preview for now).
 
 ### Fixed
+- Harness: `click`, `double_click`, `tap`, `hover`, `wheel`, `swipe` and `focus` describe the element as it was when the pointer hit it (`hittable` is true for a click that worked) and report what the input caused under `effect` (`opened`, `closed`, `focusMoved`, `windowsOpened`, `elementNow` with `coveredBy`).
+- `layout_check` measures a box's content from its descendants' boxes and skips empty-client and one-pixel boxes and out-of-flow positioned labels on non-clipping boxes; it no longer flags a card footer pulled into the padding, a vertically centred table cell, a screen-reader-only box or a chart tick label. Kit `Card` pads its last part's margin instead of giving the footer a negative one; the look is unchanged.
 - Kit `Table` draws its row rules on the cells (`border-collapse: separate; border-spacing: 0`) instead of collapsing borders: OneRender 1.6.0 dropped the left and right borders and the radius of bordered boxes (pills, outline buttons) that shared a collapsed table with other rows.
 - A browser app run with `dotnet run` or `dotnet watch` got `oneui-browser.js` as an empty file; the package's build targets now copy it into `wwwroot`.
 - `click` (and `hover`, `double_click`, `focus`) report the element they acted on with its text and bounds; for a component page the result was written from a node handle that the click's own update had made stale.

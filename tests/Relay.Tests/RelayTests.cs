@@ -6,6 +6,8 @@ using Relay;
 namespace Relay.Tests;
 
 /// <summary>The Relay sample driven the way a person uses it, on the headless backend: clicks and typing go through the input injector.</summary>
+// Both test classes open apps that share the kit's toast model, so they do not run side by side.
+[Collection("Relay apps")]
 public sealed class RelayTests
 {
     private static AppHost Open(int width = 1280, int height = 800, bool dark = false)

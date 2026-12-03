@@ -45,6 +45,7 @@ internal sealed partial class Verbs
             }
 
             Pin(el);
+            Snapshot(el);
             return (cx, cy, el);
         }
 
@@ -53,6 +54,7 @@ internal sealed partial class Verbs
             throw HarnessException.Invalid($"Pass 'selector', or both 'x' and 'y'.");
         }
 
+        Snapshot(default);
         return (x.Value, y.Value, default);
     }
 
@@ -121,9 +123,50 @@ internal sealed partial class Verbs
         return PointResult(x, y, el);
     }
 
+    // What the page looked like when the pointer arrived, so a result can say what the input did and not only how things ended up:
+    // the element as it was under the pointer (a click that opens a dialog covers its own button), the focus, the overlays and the windows.
+    private sealed record PointSnapshot(string? ElementJson, string? Focus, Dictionary<string, int> Overlays, int Windows);
+
+    private PointSnapshot? _before;
+
+    private const string OverlaySelector = "dialog, [role=dialog], [role=alertdialog], [role=menu], [role=listbox], [role=tooltip]";
+
+    private Dictionary<string, int> OverlayCounts()
+    {
+        var counts = new Dictionary<string, int>();
+        foreach (var n in FindAll(OverlaySelector))
+        {
+            if (!IsVisible(n))
+            {
+                continue;
+            }
+
+            var role = n.GetAttribute("role") ?? "dialog";
+            counts[role] = counts.GetValueOrDefault(role) + 1;
+        }
+
+        return counts;
+    }
+
+    private void Snapshot(Node el)
+    {
+        string? json = null;
+        if (!el.IsNull)
+        {
+            using var o = new JsonOut();
+            WriteElement(o.Writer, el, full: false);
+            json = o.Finish();
+        }
+
+        var focused = Page.FocusedElement;
+        _before = new PointSnapshot(json, focused.IsNull ? null : Describe(focused), OverlayCounts(), _host.Windows.Count);
+    }
+
     private VerbResult PointResult(double x, double y, Node el)
     {
         el = Unpin(el);
+        var before = _before;
+        _before = null;
         using var o = new JsonOut();
         var w = o.Writer;
         w.WriteStartObject();
@@ -131,17 +174,75 @@ internal sealed partial class Verbs
         w.WriteNumber("x", Math.Round(x, 2));
         w.WriteNumber("y", Math.Round(y, 2));
         w.WriteEndObject();
+        // "element" is the element as the pointer found it, before the input ran. What the input did is under "effect".
+        if (before?.ElementJson is { } pre)
+        {
+            w.WritePropertyName("element");
+            w.WriteRawValue(pre);
+        }
+
+        w.WriteStartObject("effect");
         // A click that picks a menu item or closes a dialog closes the window it was sent to, so there is no element left to describe.
         if (W.IsClosed)
         {
             w.WriteBoolean("windowClosed", true);
         }
-        else if (!el.IsNull)
+        else
         {
-            w.WritePropertyName("element");
-            WriteElement(w, el, full: false);
+            var focus = Page.FocusedElement;
+            var focusNow = focus.IsNull ? null : Describe(focus);
+            w.WriteBoolean("focusMoved", focusNow != before?.Focus);
+            w.WriteString("focus", focusNow);
+            var opened = new List<string>();
+            var closed = new List<string>();
+            var now = OverlayCounts();
+            var was = before?.Overlays ?? [];
+            foreach (var (role, count) in now)
+            {
+                if (count > was.GetValueOrDefault(role))
+                {
+                    opened.Add(role);
+                }
+            }
+
+            foreach (var (role, count) in was)
+            {
+                if (count > now.GetValueOrDefault(role))
+                {
+                    closed.Add(role);
+                }
+            }
+
+            w.WriteStartArray("opened");
+            opened.ForEach(w.WriteStringValue);
+            w.WriteEndArray();
+            w.WriteStartArray("closed");
+            closed.ForEach(w.WriteStringValue);
+            w.WriteEndArray();
+            w.WriteNumber("windowsOpened", Math.Max(0, _host.Windows.Count - (before?.Windows ?? 0)));
+            if (!el.IsNull)
+            {
+                // The element after the input: gone, still there, or covered (by what).
+                var box = BoxOf(el);
+                w.WriteStartObject("elementNow");
+                w.WriteString("text", Clip(TextOf(el), 200));
+                w.WriteBoolean("visible", IsVisible(el));
+                w.WriteBoolean("hittable", IsHittable(el));
+                if (box is { } b && !IsHittable(el))
+                {
+                    var hit = Page.ElementFromPoint(b.X + (b.Width / 2), b.Y + (b.Height / 2));
+                    w.WriteString("coveredBy", hit.IsNull ? null : Describe(hit));
+                }
+
+                w.WriteEndObject();
+            }
+            else if (before?.ElementJson is not null)
+            {
+                w.WriteBoolean("elementRemoved", true);
+            }
         }
 
+        w.WriteEndObject();
         w.WriteEndObject();
         return new VerbResult(o.Finish());
     }
@@ -191,6 +292,7 @@ internal sealed partial class Verbs
             var index = a.Int("index", 0, int.MaxValue) ?? 0;
             var el = Find(selector, index, out _);
             Pin(el);
+            Snapshot(el);
             Page.Focus(el, FocusReason.Script);
             Settle();
             el = Unpin(el);

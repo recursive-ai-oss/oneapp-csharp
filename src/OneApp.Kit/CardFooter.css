@@ -1,10 +1,8 @@
-/* The card pads its bottom edge; the footer's negative margin gives that space back so the strip reaches the edge. */
 .card-footer {
   box-sizing: border-box;
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-bottom: -16px;
   padding: 16px;
   border-top: 1px solid var(--border);
   background-color: color-mix(in oklab, var(--muted) 50%, transparent);

@@ -5,7 +5,13 @@
     <NoWarn>$(NoWarn);CS1591</NoWarn>
   </PropertyGroup>
 
+  <!-- The harness exists in Debug builds only, so the layout test does too. -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Debug'">
+    <DefineConstants>$(DefineConstants);ONEAPP_HARNESS</DefineConstants>
+  </PropertyGroup>
+
   <ItemGroup>
+    <PackageReference Include="RecursiveAI.OneModelContext" />
     <ProjectReference Include="../../samples/Relay/Relay.csproj" />
     <ProjectReference Include="../../src/OneApp/OneApp.csproj" />
     <ProjectReference Include="../../src/OneApp.Kit/OneApp.Kit.csproj" />

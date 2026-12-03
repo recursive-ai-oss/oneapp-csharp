@@ -3,7 +3,7 @@
   display: flex;
   flex-direction: column;
   gap: 16px;
-  padding: 16px 0;
+  padding: 16px 0 0;
   overflow: hidden;
   border-radius: var(--radius-xl);
   background-color: var(--card);
@@ -14,10 +14,15 @@
   line-height: 20px;
 }
 
-.card.size-sm { gap: 12px; padding: 12px 0; }
+.card.size-sm { gap: 12px; padding: 12px 0 0; }
+
+/* The bottom edge is padded by the last part's margin, except for a footer, whose strip reaches the edge. (Padding plus a negative margin on the footer
+   draws the same but is measured as 16px of overflow.) */
+:global(.card > :last-child:not(.card-footer)) { margin-bottom: 16px; }
+:global(.card.size-sm > :last-child:not(.card-footer)) { margin-bottom: 12px; }
 
 /* The compact card tightens its parts' padding; they are separate components, so the rules reach them through :global. */
 :global(.card.size-sm .card-header) { padding: 0 12px; }
 :global(.card.size-sm .card-content) { padding: 0 12px; }
-:global(.card.size-sm .card-footer) { margin-bottom: -12px; padding: 12px; }
+:global(.card.size-sm .card-footer) { padding: 12px; }
 :global(.card.size-sm .card-title) { font-size: 14px; line-height: 19.25px; }

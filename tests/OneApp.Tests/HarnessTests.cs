@@ -207,6 +207,27 @@ public sealed class HarnessTests : IDisposable
     }
 
     [Fact]
+    public void ClickResultDescribesTheElementBeforeTheClickAndSaysWhatItCaused()
+    {
+        // The page has no script: focusing the button (what a click does) shows the dialog that then covers it.
+        using var host = Start(html: "<style>#dlg{display:none;position:absolute;left:0;top:0;width:300px;height:200px;background:#ccc}#open:focus + #dlg{display:block}</style>"
+            + "<button id=open style='position:absolute;left:10px;top:10px;width:80px;height:30px'>Open</button><div id=dlg role=dialog>Hi</div>");
+        Drive(host, null, async s =>
+        {
+            var click = (await s.Call("click", """{"selector":"#open"}""")).Json;
+            var element = click.GetProperty("element");
+            Assert.True(element.GetProperty("hittable").GetBoolean());
+            var effect = click.GetProperty("effect");
+            Assert.Equal("dialog", effect.GetProperty("opened")[0].GetString());
+            Assert.True(effect.GetProperty("focusMoved").GetBoolean());
+            var now = effect.GetProperty("elementNow");
+            Assert.False(now.GetProperty("hittable").GetBoolean());
+            Assert.Contains("dlg", now.GetProperty("coveredBy").GetString());
+            return 0;
+        });
+    }
+
+    [Fact]
     public void PressTabMovesFocusAndShiftTabBack()
     {
         using var host = Start(html: "<input id=a><input id=b><button id=c>Go</button>");

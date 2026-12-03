@@ -45,6 +45,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="OneApp.Tests" />
+    <InternalsVisibleTo Include="Relay.Tests" />
     <!-- The copied graph and pages code is written against the GPU layer's types unqualified. -->
     <Using Include="RecursiveAI.OneGpu" />
   </ItemGroup>

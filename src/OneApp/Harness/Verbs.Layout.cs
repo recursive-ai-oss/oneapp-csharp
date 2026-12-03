@@ -324,12 +324,33 @@ internal sealed partial class Verbs
             // Overflow: scroll size against client size on the element itself.
             var ox = Get("overflow-x") ?? "visible";
             var oy = Get("overflow-y") ?? "visible";
-            var spillX = q.ScrollWidth(el) - q.ClientWidth(el);
-            var spillY = q.ScrollHeight(el) - q.ClientHeight(el);
-            if (el.LocalName is not ("html" or "body") && (spillX > 0 || spillY > 0) && Get("display") != "inline")
+            double spillX = q.ScrollWidth(el) - q.ClientWidth(el);
+            double spillY = q.ScrollHeight(el) - q.ClientHeight(el);
+            var scrolls = ox is "auto" or "scroll" || oy is "auto" or "scroll";
+            var clips = ox is "hidden" or "clip" || oy is "hidden" or "clip";
+            var display = Get("display");
+            if ((spillX > 0 || spillY > 0) && el.LocalName is not ("html" or "body") && display != "inline")
             {
-                var scrolls = ox is "auto" or "scroll" || oy is "auto" or "scroll";
-                var clips = ox is "hidden" or "clip" || oy is "hidden" or "clip";
+                // The engine's scroll size is not trusted where it measures end padding after a negative margin or a cell's vertical
+                // alignment as overflow, so what an element holds is also measured from its descendants' boxes (see docs/harness.md,
+                // "What layout_check does not report"). Text written straight into the element keeps the engine's figure.
+                if (!HasOwnText(el) || display == "table-cell")
+                {
+                    var (gx, gy) = DescendantSpill(el, b, clips || scrolls, Get);
+                    spillX = display == "table-cell" ? spillX : gx;
+                    spillY = gy;
+                }
+
+                // A rule or a screen-reader-only box (an empty client box, or one pixel across) is not a container whose content went astray.
+                if (q.ClientWidth(el) <= 1 || q.ClientHeight(el) <= 1)
+                {
+                    spillX = 0;
+                    spillY = 0;
+                }
+            }
+
+            if ((spillX > 0 || spillY > 0) && el.LocalName is not ("html" or "body") && display != "inline")
+            {
                 if (scrolls && !scrolling)
                 {
                     // It has a scrollbar for this; not a bug unless asked.
@@ -339,7 +360,7 @@ internal sealed partial class Verbs
                     var how = scrolls ? "scrolls" : clips ? "is cut off" : "spills out of the box";
                     var sb = new StringBuilder("content ");
                     sb.Append(how).Append(": ");
-                    sb.Append("scroll size ").Append(q.ScrollWidth(el)).Append('x').Append(q.ScrollHeight(el)).Append(" in a client box of ").Append(q.ClientWidth(el)).Append('x').Append(q.ClientHeight(el));
+                    sb.Append("reaches ").Append(Math.Round(spillX, 1).ToString(CultureInfo.InvariantCulture)).Append(" px right and ").Append(Math.Round(spillY, 1).ToString(CultureInfo.InvariantCulture)).Append(" px below a client box of ").Append(q.ClientWidth(el)).Append('x').Append(q.ClientHeight(el));
                     sb.Append(" (overflow-x ").Append(ox).Append(", overflow-y ").Append(oy).Append(')');
                     findings.Add(new Finding("overflow", el, sb.ToString()));
                 }
@@ -404,6 +425,78 @@ internal sealed partial class Verbs
                 visit.Push(kids[i]);
             }
         }
+    }
+
+    private static bool HasOwnText(Node el)
+    {
+        for (var c = el.FirstChild; !c.IsNull; c = c.NextSibling)
+        {
+            if (c.Kind == NodeKind.Text && !string.IsNullOrWhiteSpace(c.Data.ToString()))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+
+    /// <summary>
+    /// How far the boxes of an element's descendants reach past its padding box (right, bottom), in CSS px. A descendant that clips
+    /// is counted by its own box and not entered. Out-of-flow (absolute) descendants count only when the element itself clips: on a
+    /// box that does not, they are positioned on purpose (labels, badges, popups) and are not its content.
+    /// </summary>
+    private (double X, double Y) DescendantSpill(Node el, OneRender.Layout.Rect b, bool clips, Func<string, string?> get)
+    {
+        var right = b.X + b.Width - Px(get("border-right-width"));
+        var bottom = b.Y + b.Height - Px(get("border-bottom-width"));
+        double reachX = 0, reachY = 0;
+        var stack = new Stack<(Node N, bool Positioned)>();
+        for (var c = el.FirstChild; !c.IsNull; c = c.NextSibling)
+        {
+            stack.Push((c, false));
+        }
+
+        while (stack.Count > 0)
+        {
+            var (n, positioned) = stack.Pop();
+            if (n.Kind != NodeKind.Element || n.LocalName is "script" or "style" or "template")
+            {
+                continue;
+            }
+
+            var (styled, fragment) = Boxes(n);
+            if (!styled.IsValid)
+            {
+                continue;
+            }
+
+            string? Get(string p) => ComputedStyleSerializer.Get(styled, p, fragment);
+            var position = Get("position");
+            if (Get("display") == "none" || position == "fixed")
+            {
+                continue;
+            }
+
+            var isOut = positioned || position == "absolute";
+            if (BoxOf(n) is { } r && (clips || !isOut))
+            {
+                reachX = Math.Max(reachX, r.X + r.Width - right);
+                reachY = Math.Max(reachY, r.Y + r.Height - bottom);
+            }
+
+            if ((Get("overflow-x") ?? "visible") != "visible" || (Get("overflow-y") ?? "visible") != "visible")
+            {
+                continue;
+            }
+
+            for (var c = n.FirstChild; !c.IsNull; c = c.NextSibling)
+            {
+                stack.Push((c, isOut));
+            }
+        }
+
+        return (reachX > 0.5 ? reachX : 0, reachY > 0.5 ? reachY : 0);
     }
 
     private bool InFlow(Node n)

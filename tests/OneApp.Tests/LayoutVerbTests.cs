@@ -47,6 +47,29 @@ public sealed class LayoutVerbTests : IDisposable
         });
     }
 
+    // What looks like overflow in the engine's scroll size but is not one in a browser: a footer pulled into the padding by a negative margin, a table
+    // cell whose content is vertically centred, a screen-reader-only box, a rule with a label hanging off it, a positioned badge.
+    private const string Quiet = """
+        <body style="margin:0;font:14px/20px sans-serif">
+        <div id="card" style="box-sizing:border-box;display:flex;flex-direction:column;gap:16px;padding:16px 0;width:300px;overflow:hidden"><div style="height:60px">c</div><div style="box-sizing:border-box;margin-bottom:-16px;padding:16px;height:50px">f</div></div>
+        <table style="border-collapse:separate;border-spacing:0"><tr><th id="th" style="box-sizing:border-box;height:40px;padding:0 8px;vertical-align:middle">Name<span id="sr" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">sort by name column</span></th></tr></table>
+        <div id="plot" style="position:relative;height:60px"><div id="tick" style="position:absolute;left:0;right:0;top:60px;height:0;border-top:1px dashed #999"><span style="position:absolute;top:-9px;left:0;line-height:18px">0</span></div></div>
+        <div id="host" style="position:relative;width:100px;height:30px"><span id="badge" style="position:absolute;right:-8px;top:-8px;width:16px;height:16px"></span></div>
+        </body>
+        """;
+
+    [Fact]
+    public void LayoutCheckDoesNotReportWhatABrowserWouldNotCallOverflow()
+    {
+        using var host = _harness.Start(html: Quiet);
+        HarnessTests.Drive(host, null, async s =>
+        {
+            var check = (await s.Call("layout_check")).Json;
+            Assert.True(check.GetProperty("count").GetInt32() == 0, check.GetProperty("findings").ToString());
+            return 0;
+        });
+    }
+
     [Fact]
     public void LayoutGivesTheBoxesTheInsetsAndTheOverflowOfAnElement()
     {
@@ -101,7 +124,8 @@ public sealed class LayoutVerbTests : IDisposable
             var click = await s.Call("click", """{"selector":"#inc"}""");
             Assert.False(click.IsError, click.Json.ToString());
             var element = click.Json.GetProperty("element");
-            Assert.Equal("Clicked 1", element.GetProperty("text").GetString());
+            Assert.True(element.GetProperty("hittable").GetBoolean());
+            Assert.Equal("Clicked 1", click.Json.GetProperty("effect").GetProperty("elementNow").GetProperty("text").GetString());
             Assert.True(element.GetProperty("bounds").GetProperty("width").GetDouble() > 0);
 
             var layout = (await s.Call("layout", """{"selector":"#inc"}""")).Json.GetProperty("matches")[0];
