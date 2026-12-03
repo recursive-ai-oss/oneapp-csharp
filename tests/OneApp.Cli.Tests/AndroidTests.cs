@@ -114,6 +114,65 @@ public sealed class AndroidTests : IDisposable
     }
 
     [Fact]
+    public void ABundleHasTheBaseModuleLayoutBothAbisAndASignatureThatCoversEveryEntry()
+    {
+        var module = Path.Combine(_dir, "module.zip");
+        using (var zip = ZipFile.Open(module, ZipArchiveMode.Create))
+        {
+            foreach (var n in new[] { "AndroidManifest.xml", "resources.pb", "res/mipmap/ic.png" })
+            {
+                using var s = zip.CreateEntry(n).Open();
+                s.Write("x"u8);
+            }
+        }
+
+        var dex = Path.Combine(_dir, "classes.dex");
+        File.WriteAllBytes(dex, [1, 2, 3]);
+        var arm = Path.Combine(_dir, "arm.so");
+        var x64 = Path.Combine(_dir, "x64.so");
+        File.WriteAllBytes(arm, [4, 5]);
+        File.WriteAllBytes(x64, [6, 7, 8]);
+
+        using var rsa = RSA.Create(2048);
+        var request = new CertificateRequest("CN=Test", rsa, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+        using var made = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(30));
+        using var cert = X509CertificateLoader.LoadPkcs12(made.Export(X509ContentType.Pkcs12, "p"), "p", X509KeyStorageFlags.Exportable);
+        var output = Path.Combine(_dir, "app.aab");
+        var sha = BundleWriter.Write(module, dex, [("arm64-v8a", arm), ("x86_64", x64)], "app", output, cert);
+        Assert.Equal(Convert.ToHexString(SHA256.HashData(cert.RawData)).ToLowerInvariant(), sha);
+
+        using var read = ZipFile.OpenRead(output);
+        var names = read.Entries.Select(e => e.FullName).ToHashSet();
+        foreach (var n in new[] { "BundleConfig.pb", "base/manifest/AndroidManifest.xml", "base/resources.pb", "base/res/mipmap/ic.png", "base/dex/classes.dex", "base/lib/arm64-v8a/libapp.so", "base/lib/x86_64/libapp.so", "META-INF/MANIFEST.MF", "META-INF/ONEAPP.SF", "META-INF/ONEAPP.RSA" })
+        {
+            Assert.Contains(n, names);
+        }
+
+        // The manifest lists a digest for every entry; the signature file digests the manifest; the block verifies against the certificate.
+        string Text(string n) { using var r = new StreamReader(read.GetEntry(n)!.Open()); return r.ReadToEnd(); }
+        var mf = Text("META-INF/MANIFEST.MF");
+        foreach (var e in read.Entries.Where(e => !e.FullName.StartsWith("META-INF/", StringComparison.Ordinal)))
+        {
+            using var s = e.Open();
+            var ms = new MemoryStream();
+            s.CopyTo(ms);
+            Assert.Contains($"Name: {e.FullName}\r\nSHA-256-Digest: {Convert.ToBase64String(SHA256.HashData(ms.ToArray()))}", mf, StringComparison.Ordinal);
+        }
+
+        var sf = Text("META-INF/ONEAPP.SF");
+        Assert.Contains("SHA-256-Digest-Manifest: " + Convert.ToBase64String(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(mf))), sf, StringComparison.Ordinal);
+        var block = new MemoryStream();
+        using (var s = read.GetEntry("META-INF/ONEAPP.RSA")!.Open())
+        {
+            s.CopyTo(block);
+        }
+
+        // PKCS #1 v1.5 signatures are deterministic, so the block must hold exactly the signature of the signature file.
+        var expected = rsa.SignData(System.Text.Encoding.UTF8.GetBytes(sf), HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+        Assert.True(block.ToArray().AsSpan().IndexOf(expected) >= 0);
+    }
+
+    [Fact]
     public void ADebugBuildNeedsNoKeyAndAReleaseBuildRefusesToUseTheDebugKey()
     {
         var config = new SigningConfig(new CliArgs([]), _ => null, new Dictionary<string, string>(), _dir, null, Path.Combine(_dir, "signing.json"));

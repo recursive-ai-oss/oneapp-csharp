@@ -25,6 +25,8 @@ When a text field takes focus the host asks the platform to show the keyboard; t
 
 ## Android
 
+Touch hosts draw no scrollbars by default (`AppOptions.TouchScrollbars` and `AppWindowOptions.TouchScrollbars`, `Hidden` unless set to `Classic`); content scrolls by finger. A tap that hides the on-screen keyboard still lands on the element under the finger: the page keeps the keyboard-reduced layout until the finger lifts.
+
 A OneApp app on Android is a NativeAOT shared library that the platform package's activity class (a `NativeActivity` subclass, `dev.oneplatform.OnePlatformActivity`) loads. The class carries the soft keyboard, clipboard, share and open-address hooks; the app's own code is all C#. The window is the activity's surface, drawn with Vulkan (or the CPU path when no GPU driver answers) only when something changes; an idle app wakes no threads.
 
 ### The app
@@ -35,6 +37,7 @@ The activity calls `Program.Main(string[] args)` on the app's own thread. The cl
 dotnet new oneapp -n Notes
 cd Notes
 dotnet oneapp package . --format apk --debug-key        # Notes-1.0.0-android.apk, both ABIs
+dotnet oneapp package . --format aab --keystore release.p12   # the bundle a store takes
 dotnet oneapp install . --android                       # build for the connected device and install it
 dotnet oneapp run . --android                           # the same, then start it with the harness reachable from this computer
 ```

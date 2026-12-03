@@ -5,6 +5,8 @@ All notable changes to this project are documented in this file. The format foll
 ## [Unreleased]
 
 ### Added
+- `oneapp package --format aab`: an Android App Bundle (base module, manifest, resources, dex, native libraries for each ABI, JAR signature in managed code) signed with the release key store.
+- `AppOptions.TouchScrollbars` and `AppWindowOptions.TouchScrollbars`: touch hosts default to no scrollbars.
 - Hot reload applies a saved `.html` template in place when the running build can read it (OneUI's `TemplateReload`): no build, no restart, and the components keep their state, focus, typed text and scroll position. A template that needs something new restarts the app as before and now carries the components' text, number and boolean state (`TrySetState`) with the typed text; a template with parse errors is reported at once with the compiler's diagnostic ids and positions.
 - `layout`'s `source` is exact, from the position the markup compiler records per element, and carries the column.
 - Browser apps: a template saved under `dotnet watch` loads the page again from the changed build.
@@ -23,6 +25,7 @@ All notable changes to this project are documented in this file. The format foll
 - Requires `RecursiveAI.OneUI` 1.1.0 (pinned to its preview for now).
 
 ### Fixed
+- A tap that hides the on-screen keyboard keeps its target: the layout that makes room for the keyboard changes only after the finger lifts, so the control under the finger is not moved away mid-tap.
 - Harness: `click`, `double_click`, `tap`, `hover`, `wheel`, `swipe` and `focus` describe the element as it was when the pointer hit it (`hittable` is true for a click that worked) and report what the input caused under `effect` (`opened`, `closed`, `focusMoved`, `windowsOpened`, `elementNow` with `coveredBy`).
 - `layout_check` measures a box's content from its descendants' boxes and skips empty-client and one-pixel boxes and out-of-flow positioned labels on non-clipping boxes; it no longer flags a card footer pulled into the padding, a vertically centred table cell, a screen-reader-only box or a chart tick label. Kit `Card` pads its last part's margin instead of giving the footer a negative one; the look is unchanged.
 - Kit `Table` draws its row rules on the cells (`border-collapse: separate; border-spacing: 0`) instead of collapsing borders: OneRender 1.6.0 dropped the left and right borders and the radius of bordered boxes (pills, outline buttons) that shared a collapsed table with other rows.
