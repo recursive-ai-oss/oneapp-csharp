@@ -37,7 +37,7 @@ internal static class AndroidPackager
         ["OneAppAndroidTargetSdk", "OneAppAndroidPermissions", "OneAppAndroidOrientation", "OneAppAndroidIconBackground", "OneAppAndroidVersionCode", "OneAppAndroidMain", "OneAppAndroidInternet", .. AndroidSigning.ProjectProperties];
 
     /// <summary>Builds the package. <paramref name="abis"/> limits the ABIs (an emulator or one device needs one).</summary>
-    internal static async Task<ApkResult> BuildAsync(string project, Dictionary<string, string> p, string configuration, string[] abis, string output, AndroidSigningSettings signing, AndroidSdk sdk, Action<string> log)
+    internal static async Task<ApkResult> BuildAsync(string project, Dictionary<string, string> p, string configuration, string[] abis, string output, AndroidSigningSettings signing, AndroidSdk sdk, Action<string> log, bool bundle = false)
     {
         var projectDir = Path.GetDirectoryName(project)!;
         var package = Installer.RequireAppId(p, project);
@@ -96,6 +96,12 @@ internal static class AndroidPackager
         var baseApk = Path.Combine(work, "base.apk");
         var link = new List<string> { "link", "-o", baseApk, "-I", sdk.AndroidJar!, "--manifest", manifest, "--min-sdk-version", MinSdk.ToString(CultureInfo.InvariantCulture),
             "--target-sdk-version", targetSdk.ToString(CultureInfo.InvariantCulture), "--version-code", versionCode.ToString(CultureInfo.InvariantCulture), "--version-name", versionName };
+        if (bundle)
+        {
+            // A bundle's module keeps its manifest and resource table in the protocol-buffer form the store tools read.
+            link.Add("--proto-format");
+        }
+
         if (resources is not null)
         {
             link.Add(resources);
@@ -117,6 +123,16 @@ internal static class AndroidPackager
         }
 
         var dex = await ActivityDexAsync(Path.Combine(work, "publish", abis[0], "activity"), work, sdk).ConfigureAwait(false);
+
+        if (bundle)
+        {
+            var aab = Path.Combine(Path.GetFullPath(output), $"{assembly}-{versionName}-android.aab");
+            Directory.CreateDirectory(Path.GetDirectoryName(aab)!);
+            var bcert = signing.IsDebugKey ? ApkSigner.DebugKey(out _) : ApkSigner.LoadKeyStore(signing.KeyStore!, signing.Password);
+            var bsha = BundleWriter.Write(baseApk, dex, libraries, library, aab, bcert);
+            bcert.Dispose();
+            return new ApkResult(aab, package, library, versionName, versionCode, abis, debuggable, signing.IsDebugKey ? "debug key" : "release key", bsha, new FileInfo(aab).Length);
+        }
 
         var withLibs = Path.Combine(work, "libs.apk");
         File.Copy(baseApk, withLibs, overwrite: true);

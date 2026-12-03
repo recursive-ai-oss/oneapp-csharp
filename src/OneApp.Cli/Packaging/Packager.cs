@@ -63,7 +63,7 @@ internal static class Packager
             return await PackageMsixAsync(args).ConfigureAwait(false);
         }
 
-        if (args.Option("format") == "apk")
+        if (args.Option("format") is "apk" or "aab")
         {
             return await Android.AndroidCommands.PackageAsync(args).ConfigureAwait(false);
         }
@@ -81,7 +81,7 @@ internal static class Packager
         var format = args.Option("format") ?? throw new CliException("usage", "Missing --format appimage|deb|msix|web.", 2);
         if (format is not ("appimage" or "deb"))
         {
-            throw new CliException("usage", $"Unknown --format '{format}': use appimage, deb, msix, web, apk, ipa or simulator-app.", 2);
+            throw new CliException("usage", $"Unknown --format '{format}': use appimage, deb, msix, web, apk, aab, ipa or simulator-app.", 2);
         }
 
         var project = Installer.FindProject(args.Word(1, "project file or folder"));

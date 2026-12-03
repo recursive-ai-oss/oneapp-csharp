@@ -29,7 +29,7 @@ internal static class MsixSigner
     private const string OidSpcOpusInfo = "1.3.6.1.4.1.311.2.1.12";
     private const string OidContentType = "1.2.840.113549.1.9.3";
     private const string OidMessageDigest = "1.2.840.113549.1.9.4";
-    private const string OidRsa = "1.2.840.113549.1.1.1";
+    internal const string OidRsa = "1.2.840.113549.1.1.1";
     private const string OidEcdsaSha256 = "1.2.840.10045.4.3.2";
     private const string OidRfc3161CounterSignature = "1.3.6.1.4.1.311.3.3.1";
     private const string OidCodeSigning = "1.3.6.1.5.5.7.3.3";
@@ -392,7 +392,7 @@ internal static class MsixSigner
     }
 
     // The leaf, then the issuers that can be found without the network, leaving out a self-signed root (the verifier supplies trusted roots).
-    private static List<X509Certificate2> ChainFor(X509Certificate2 cert)
+    internal static List<X509Certificate2> ChainFor(X509Certificate2 cert)
     {
         var list = new List<X509Certificate2> { cert };
         using var chain = new X509Chain();
@@ -412,7 +412,7 @@ internal static class MsixSigner
         return list;
     }
 
-    private static (byte[] Signature, string Algorithm) Sign(X509Certificate2 cert, byte[] data)
+    internal static (byte[] Signature, string Algorithm) Sign(X509Certificate2 cert, byte[] data)
     {
         if (cert.GetRSAPrivateKey() is { } rsa)
         {

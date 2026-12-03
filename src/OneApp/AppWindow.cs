@@ -21,6 +21,8 @@ public sealed class AppWindow
     private readonly PageScreen _screen;
     private GpuSwapchain? _swapchain;
     private bool _throttled;
+    private int _touchesDown;
+    private int _layoutKeyboardHeight;
     private bool _textInputWanted;
     private TextInputOptions _textInputOptions = new();
     private PlatformEvent? _heldKey;
@@ -273,13 +275,32 @@ public sealed class AppWindow
 
     internal bool Throttled => _throttled;
 
+    // The finger is up: a keyboard change that arrived meanwhile takes effect now.
+    private void TouchEnded()
+    {
+        _touchesDown = Math.Max(0, _touchesDown - 1);
+        if (_touchesDown == 0 && _layoutKeyboardHeight != Window.KeyboardHeight)
+        {
+            EnsurePage();
+            _screen.KeepFocusVisible();
+            DrawPending = true;
+        }
+    }
+
     internal void EnsurePage()
     {
         if (Window.Width > 0 && Window.Height > 0)
         {
             // A soft keyboard covers the bottom of the window without resizing it (the activity is set to adjustNothing), so the page lays out
             // in what is left above it, as a mobile browser's visual viewport does, and the focused field stays reachable.
-            var height = Math.Max(1, Window.Height - Window.KeyboardHeight);
+            // While a finger is down the keyboard's height is held: a tap that blurs the field hides the keyboard, and a page that re-laid itself
+            // out before the finger lifted would put the button somewhere else than where the finger touched it, as a mobile browser never does.
+            if (_touchesDown == 0)
+            {
+                _layoutKeyboardHeight = Window.KeyboardHeight;
+            }
+
+            var height = Math.Max(1, Window.Height - _layoutKeyboardHeight);
             _screen.Prepare(Window.Width, height, Window.Scale > 0 ? Window.Scale : 1f, _host.Now);
             _screen.SetSafeArea(Window.SafeArea);
         }
@@ -358,6 +379,7 @@ public sealed class AppWindow
                 _screen.Pointer(PointerAction.Up, e.X, e.Y, DomButton(e.Button));
                 break;
             case EventKind.TouchDown:
+                _touchesDown++;
                 _screen.TouchDown(e.TouchId, e.X, e.Y);
                 break;
             case EventKind.TouchMove:
@@ -365,9 +387,11 @@ public sealed class AppWindow
                 break;
             case EventKind.TouchUp:
                 _screen.TouchUp(e.TouchId, e.X, e.Y);
+                TouchEnded();
                 break;
             case EventKind.TouchCancel:
                 _screen.TouchCancel(e.TouchId);
+                TouchEnded();
                 break;
             case EventKind.BackRequested:
                 if (BackHandler?.Invoke() != true && !_screen.Back())

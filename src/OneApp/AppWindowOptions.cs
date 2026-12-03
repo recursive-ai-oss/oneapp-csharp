@@ -87,6 +87,9 @@ public sealed class AppWindowOptions
     /// <summary>Scrollbar layout for this window's page; see <see cref="AppOptions.Scrollbars"/>.</summary>
     public OneRender.Layout.ScrollbarMode Scrollbars { get; init; } = OneRender.Layout.ScrollbarMode.Classic;
 
+    /// <summary>Scrollbar layout on a phone or tablet; see <see cref="AppOptions.TouchScrollbars"/>.</summary>
+    public OneRender.Layout.ScrollbarMode TouchScrollbars { get; init; } = OneRender.Layout.ScrollbarMode.Hidden;
+
     // The main window's settings from the app's options.
     internal AppWindowOptions With(AppOptions app) => new(this)
     {
@@ -99,6 +102,7 @@ public sealed class AppWindowOptions
         KeepAbove = app.KeepAbove,
         Setup = app.Setup,
         Scrollbars = app.Scrollbars,
+        TouchScrollbars = app.TouchScrollbars,
         IsMain = true,
     };
 

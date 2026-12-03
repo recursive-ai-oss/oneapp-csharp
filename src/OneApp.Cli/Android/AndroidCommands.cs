@@ -11,11 +11,12 @@ namespace OneApp.Cli.Android;
 /// <summary>The Android verbs: <c>package --format apk</c>, <c>install --android</c>, <c>uninstall --android</c> and <c>run --android</c>.</summary>
 internal static class AndroidCommands
 {
-    /// <summary><c>oneapp package PROJECT --format apk [--abi LIST] [--configuration C] [--output DIR] [--keystore FILE | --debug-key]</c>.</summary>
+    /// <summary><c>oneapp package PROJECT --format apk|aab [--abi LIST] [--configuration C] [--output DIR] [--keystore FILE | --debug-key]</c>.</summary>
     internal static async Task<int> PackageAsync(CliArgs args)
     {
-        var result = await BuildAsync(args, deviceAbi: null).ConfigureAwait(false);
-        Console.Out.WriteLine(Installer.Json(("format", "apk"), ("file", result.File), ("size", result.Size.ToString(CultureInfo.InvariantCulture)), ("package", result.Package),
+        var bundle = args.Option("format") == "aab";
+        var result = await BuildAsync(args, deviceAbi: null, bundle: bundle).ConfigureAwait(false);
+        Console.Out.WriteLine(Installer.Json(("format", bundle ? "aab" : "apk"), ("file", result.File), ("size", result.Size.ToString(CultureInfo.InvariantCulture)), ("package", result.Package),
             ("version", result.VersionName), ("versionCode", result.VersionCode.ToString(CultureInfo.InvariantCulture)), ("abis", string.Join(',', result.Abis)),
             ("debuggable", result.Debuggable ? "true" : "false"), ("signing", result.Signing), ("certificateSha256", result.CertificateSha256)));
         return 0;
@@ -126,7 +127,7 @@ internal static class AndroidCommands
         return 0;
     }
 
-    private static async Task<ApkResult> BuildAsync(CliArgs args, string? deviceAbi, bool forceDebug = false)
+    private static async Task<ApkResult> BuildAsync(CliArgs args, string? deviceAbi, bool forceDebug = false, bool bundle = false)
     {
         var sdk = AndroidSdk.Find(args.Option("sdk"), needNdk: true);
         var project = Installer.FindProject(args.Word(1, "project file or folder"));
@@ -139,7 +140,7 @@ internal static class AndroidCommands
         var signing = AndroidSigning.Resolve(config, release);
         var abis = (args.Option("abi") ?? (deviceAbi ?? string.Join(',', AndroidPackager.Abis.Select(a => a.Abi)))).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         var output = args.Option("output") ?? (deviceAbi is null ? Directory.GetCurrentDirectory() : Path.Combine(projectDir, "obj", "oneapp-android"));
-        return await AndroidPackager.BuildAsync(project, p, configuration, abis, output, signing, sdk, m => Console.Error.WriteLine(m)).ConfigureAwait(false);
+        return await AndroidPackager.BuildAsync(project, p, configuration, abis, output, signing, sdk, m => Console.Error.WriteLine(m), bundle).ConfigureAwait(false);
     }
 
     private static async Task<string> DeviceAbiAsync(AndroidSdk sdk, string? serial)

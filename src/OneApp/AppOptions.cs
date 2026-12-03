@@ -97,6 +97,12 @@ public sealed class AppOptions
     public OneRender.Layout.ScrollbarMode Scrollbars { get; init; } = OneRender.Layout.ScrollbarMode.Classic;
 
     /// <summary>
+    /// The scrollbar layout used instead of <see cref="Scrollbars"/> on a phone or tablet (Android, iOS). The default is <c>ScrollbarMode.Hidden</c>: a
+    /// finger scrolls, and a 15 px desktop bar would only take space from the content, as it would not in a mobile browser.
+    /// </summary>
+    public OneRender.Layout.ScrollbarMode TouchScrollbars { get; init; } = OneRender.Layout.ScrollbarMode.Hidden;
+
+    /// <summary>
     /// Where a development build listens for tools driving the app over MCP (see <c>docs/harness.md</c>): <c>unix:PATH</c>,
     /// <c>unix:auto</c> (a socket in a private per-user folder), or <c>tcp:PORT</c> (loopback only, with a token; port 0 picks one).
     /// Null reads the <c>ONEAPP_HARNESS</c> environment variable, and with neither set nothing listens. A build with the harness switched off (the default

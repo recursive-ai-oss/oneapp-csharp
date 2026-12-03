@@ -269,4 +269,32 @@ public sealed class TouchTests
         Assert.Equal(keyboard, o.Keyboard);
         Assert.Equal(enter, o.ReturnKey);
     }
+
+    [Fact]
+    public void ATapOnAButtonWhileTheKeyboardIsUpHitsItEvenThoughTheTapHidesTheKeyboard()
+    {
+        const string html = "<div style='height:100vh;display:flex;flex-direction:column;justify-content:flex-end'><input id=i><button id=b>Cancel</button></div>";
+        var clicks = 0;
+        using var host = Headless(html, page =>
+        {
+            page.Events.AddEventListener(EventTarget.Of(page.FindElement("b")), "click", _ => clicks++);
+            page.Focus(page.FindElement("i"));
+        });
+        var inj = host.Platform.Injector;
+        var id = host.Window.Id;
+        host.Step(0);
+        inj.KeyboardChanged(id, 200);
+        host.Step(0);
+        var b = host.BoundsOf("b")!.Value;
+        var (x, y) = (b.X + 10, b.Y + 10);
+        inj.TouchDown(id, 1, x, y);
+        host.Step(0);
+        // The tap blurred the field, so the system hides the keyboard before the finger lifts.
+        inj.KeyboardChanged(id, 0);
+        host.Step(0);
+        inj.TouchUp(id, 1, x, y);
+        host.Step(0);
+        Assert.Equal(1, clicks);
+        Assert.True(host.BoundsOf("b")!.Value.Y > b.Y + 100, "the page lays out again once the finger is up");
+    }
 }
