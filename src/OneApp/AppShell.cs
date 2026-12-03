@@ -152,7 +152,7 @@ public sealed class AppShell : IDisposable
     public static bool NotificationButtons => !OperatingSystem.IsWindows();
 
     /// <summary>True when the app runs on Android or iOS, where the desktop shell services (tray, global hotkeys, file portals, screenshots) do not exist and fail with <see cref="ShellUnavailableException"/>.</summary>
-    public bool OnPhone => _host.Platform.Backend is OnePlatform.PlatformBackendKind.Android or OnePlatform.PlatformBackendKind.Ios;
+    public static bool OnPhone => OnePlatform.RunningOn.Phone;
 
     private static bool OnMac => OperatingSystem.IsMacOS();
 

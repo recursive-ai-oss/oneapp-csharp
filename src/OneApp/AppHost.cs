@@ -105,7 +105,7 @@ public sealed partial class AppHost : IDisposable
                     _ax.Attach(w);
                 }
             }
-            else if (!OperatingSystem.IsAndroid() && !OperatingSystem.IsIOS())
+            else if (!RunningOn.Phone)
             {
                 // iOS has no session bus; its accessibility tree is not bridged yet.
                 _a11y = Accessibility.AtspiBridge.Start(this, options.Accessibility, options.DisplayName ?? options.Title, options.SessionBusAddress);
@@ -385,7 +385,7 @@ public sealed partial class AppHost : IDisposable
         }
 
         Components.ComponentHost? components = options.Root is { } root ? new Components.ComponentHost(root, new Components.HostScheduler(this)) : null;
-        var scrollbars = _app.Backend is PlatformBackendKind.Android or PlatformBackendKind.Ios ? options.TouchScrollbars : options.Scrollbars;
+        var scrollbars = RunningOn.Phone ? options.TouchScrollbars : options.Scrollbars;
         var screen = components is not null ? _drawer.CreateScreen(components, options.Setup, scrollbars) : _drawer.CreateScreen(options.Html, options.Setup, scrollbars);
         var opened = Register(window, screen, options.IsMain ?? (options.Parent is null && options.Overlay is null), options.Parent);
         if (options.KeepAbove)

@@ -46,7 +46,7 @@ public sealed partial class AppHost
             spec = "tcp:0";
         }
 
-        if (info is null && OperatingSystem.IsAndroid() && Environment.GetEnvironmentVariable("HOME") is { Length: > 0 } androidHome)
+        if (info is null && OnePlatform.RunningOn.Android && Environment.GetEnvironmentVariable("HOME") is { Length: > 0 } androidHome)
         {
             // An Android app has no per-user runtime folder to leave a discovery file in; the app's own files folder (HOME) is where `oneapp` looks.
             info = Path.Combine(androidHome, "oneapp-harness.json");
