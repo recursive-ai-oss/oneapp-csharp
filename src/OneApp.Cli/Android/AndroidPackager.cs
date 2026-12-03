@@ -154,7 +154,7 @@ internal static class AndroidPackager
             return prebuilt;
         }
 
-        var source = Directory.Exists(activityDir) ? Directory.GetFiles(activityDir, "*.java").FirstOrDefault() : null
+        var source = (Directory.Exists(activityDir) ? Directory.GetFiles(activityDir, "*.java").FirstOrDefault() : null)
             ?? throw new CliException("activity_missing", $"The publish left no activity class in {activityDir}; RecursiveAI.OnePlatform 1.1 or newer is needed.", 1);
         var javac = sdk.Javac ?? throw new CliException("jdk_missing",
             "This RecursiveAI.OnePlatform package carries the Android activity as Java source, which needs a JDK (17 or newer) to compile. Install one and set JAVA_HOME, or use a OnePlatform package that carries the prebuilt classes.dex.", 2);
@@ -162,9 +162,10 @@ internal static class AndroidPackager
         var dexDir = Path.Combine(work, "activity-dex");
         Directory.CreateDirectory(classes);
         Directory.CreateDirectory(dexDir);
-        await Tool(javac, ["--release", "8", "-Xlint:-options", "-cp", sdk.AndroidJar!, "-d", classes, source!], work, "javac_failed").ConfigureAwait(false);
+        await Tool(javac, ["--release", "8", "-Xlint:-options", "-cp", sdk.AndroidJar!, "-d", classes, source], work, "javac_failed").ConfigureAwait(false);
         var files = Directory.GetFiles(classes, "*.class", SearchOption.AllDirectories);
-        await Tool(sdk.BuildTool("d8"), [.. new[] { "--min-api", MinSdk.ToString(CultureInfo.InvariantCulture), "--lib", sdk.AndroidJar!, "--output", dexDir }, .. files], work, "d8_failed").ConfigureAwait(false);
+        await Tool(sdk.BuildTool("d8"), [.. new[] { "--min-api", MinSdk.ToString(CultureInfo.InvariantCulture), "--lib", sdk.AndroidJar!, "--output", dexDir }, .. files], work, "d8_failed",
+            new() { ["PATH"] = Path.GetDirectoryName(javac)! + Path.PathSeparator + Environment.GetEnvironmentVariable("PATH") }).ConfigureAwait(false);
         return Path.Combine(dexDir, "classes.dex");
     }
 

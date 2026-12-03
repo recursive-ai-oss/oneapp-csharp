@@ -22,6 +22,7 @@ public sealed class AppWindow
     private GpuSwapchain? _swapchain;
     private bool _throttled;
     private bool _textInputWanted;
+    private TextInputOptions _textInputOptions = new();
     private PlatformEvent? _heldKey;
     private (int X, int Y, int W, int H) _textInputArea;
 
@@ -655,13 +656,19 @@ public sealed class AppWindow
         var area = _screen.TextCaretArea();
         var wanted = area is not null;
         var rect = area ?? default;
-        if (wanted == _textInputWanted && rect == _textInputArea)
+        var options = wanted ? _screen.TextInputOptions() : new TextInputOptions();
+        // On a phone the call shows the keyboard, so it is made only when a field gains focus or asks for another layout: a caret that moved, or a
+        // keyboard the user just dismissed with Back, must not bring it up again. A desktop input method wants the caret position as it moves.
+        var mobile = Window.NativeHandle.Kind is NativeWindowKind.Android or NativeWindowKind.MetalLayer || OperatingSystem.IsIOS();
+        if (wanted == _textInputWanted && options == _textInputOptions && (mobile || rect == _textInputArea))
         {
+            _textInputArea = rect;
             return;
         }
 
         _textInputWanted = wanted;
         _textInputArea = rect;
-        Window.SetTextInput(wanted, wanted ? _screen.TextInputOptions() : new TextInputOptions(), rect.X, rect.Y, rect.W, rect.H);
+        _textInputOptions = options;
+        Window.SetTextInput(wanted, options, rect.X, rect.Y, rect.W, rect.H);
     }
 }
