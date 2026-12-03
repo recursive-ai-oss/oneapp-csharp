@@ -9,6 +9,8 @@ using RecursiveAI.OneModelContext.Protocol;
 namespace OneApp.Tests;
 
 /// <summary>Drives the Hello sample over MCP on a real socket, with the app loop on the test thread as in a running app.</summary>
+// One collection for every test that listens: each app writes its discovery file as <pid>.json, and these apps share the test process's pid.
+[Collection("Harness listeners")]
 public sealed class HarnessTests : IDisposable
 {
     private readonly string _dir = Path.Combine(OneApp.Harness.HarnessDirectory.Resolve(), "t" + Guid.NewGuid().ToString("N")[..8]);
@@ -17,6 +19,9 @@ public sealed class HarnessTests : IDisposable
     public HarnessTests() => Directory.CreateDirectory(_dir);
 
     public void Dispose() => Directory.Delete(_dir, recursive: true);
+
+    /// <summary>A socket path short enough for every platform, inside this test's own folder.</summary>
+    internal string SocketPath(string name) => Path.Combine(_dir, name + ".sock");
 
     internal AppHost Start(string? harness = null, string? html = null) =>
         AppHost.Create(new AppOptions(html ?? HelloApp.LoadHtml())

@@ -4,6 +4,7 @@ using OnePlatform;
 namespace OneApp.Tests;
 
 /// <summary>The verbs for finding a layout bug from outside the app, and the click result that names what was clicked.</summary>
+[Collection("Harness listeners")]
 public sealed class LayoutVerbTests : IDisposable
 {
     private const string Page = """
@@ -92,7 +93,7 @@ public sealed class LayoutVerbTests : IDisposable
             UseGpu = false,
             Width = 400,
             Height = 300,
-            Harness = "unix:" + Path.Combine(Path.GetTempPath(), "oneapp-lv-" + Guid.NewGuid().ToString("N")[..8] + ".sock"),
+            Harness = "unix:" + _harness.SocketPath("lv"),
         });
         host.Step(0);
         HarnessTests.Drive(host, null, async s =>

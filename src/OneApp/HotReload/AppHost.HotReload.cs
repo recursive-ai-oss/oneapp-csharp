@@ -70,13 +70,26 @@ public sealed partial class AppHost
         if (previous is not null)
         {
             _reload.Inherit(previous);
+
+            // The handover is done: the tool that started the first process no longer has to wait for this one to appear.
+            if (Environment.GetEnvironmentVariable("ONEAPP_HARNESS_INFO") is { Length: > 0 } info)
+            {
+                try
+                {
+                    File.Delete(info + ".restart");
+                }
+                catch (IOException)
+                {
+                    // It only saves the tool a wait.
+                }
+            }
         }
     }
 
     // Once the new process has a first page, the text the previous one had typed goes back in.
     partial void PumpHotReload()
     {
-        if (_restoreForm is not { } file || DefaultWindow.Page is not { } page)
+        if (!HotReloadSwitch.IsEnabled || _restoreForm is not { } file || DefaultWindow.Page is not { } page)
         {
             return;
         }
@@ -101,6 +114,11 @@ public sealed partial class AppHost
 
     partial void DetachHotReload()
     {
+        if (!HotReloadSwitch.IsEnabled)
+        {
+            return;
+        }
+
         _reload?.Dispose();
         _reload = null;
     }

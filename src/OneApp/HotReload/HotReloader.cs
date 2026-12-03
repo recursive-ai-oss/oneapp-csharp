@@ -157,6 +157,8 @@ internal sealed class HotReloader : IDisposable
             return;
         }
 
+        Trace("saw " + path);
+
         lock (_lock)
         {
             if (_disposed)
@@ -198,6 +200,7 @@ internal sealed class HotReloader : IDisposable
                 }
 
                 var changed = Diff(files);
+                Trace(changed.Count == 0 ? "content unchanged: " + string.Join(", ", files) : "changed: " + string.Join(", ", changed));
                 if (changed.Count > 0)
                 {
                     Reload(changed);
@@ -550,6 +553,17 @@ internal sealed class HotReloader : IDisposable
     internal static string Format(ReloadDiagnostic d) =>
         (d.File is null ? string.Empty : d.File + (d.Line > 0 ? "(" + d.Line.ToString(CultureInfo.InvariantCulture) + "," + d.Column.ToString(CultureInfo.InvariantCulture) + ")" : string.Empty) + ": ")
         + d.Severity + " " + d.Id + ": " + d.Message;
+
+    // ONEAPP_RELOAD_TRACE=1 shows what the watcher saw, for when a save does not reload.
+    private static readonly bool Tracing = Environment.GetEnvironmentVariable("ONEAPP_RELOAD_TRACE") == "1";
+
+    private static void Trace(string message)
+    {
+        if (Tracing)
+        {
+            Console.Error.WriteLine("[oneapp reload] trace: " + message);
+        }
+    }
 
     private static void Log(string message) => Console.Error.WriteLine("[oneapp reload] " + message);
 

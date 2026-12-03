@@ -6,6 +6,7 @@ using OnePlatform;
 namespace OneApp.Tests;
 
 /// <summary>Hot reload with a fake build: what a finished build does to the running app, and what a client of the harness sees.</summary>
+[Collection("Harness listeners")]
 public sealed class HotReloadTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "oneapp-hr-" + Guid.NewGuid().ToString("N")[..8]);
@@ -57,7 +58,7 @@ public sealed class HotReloadTests : IDisposable
             UseGpu = false,
             Width = 400,
             Height = 300,
-            Harness = listen ? "unix:" + Path.Combine(_root, "app.sock") : null,
+            Harness = listen ? "unix:" + _harness.SocketPath("hr") : null,
         });
         host.Step(0);
         var fake = new FakeBuild(build);
