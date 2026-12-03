@@ -17,6 +17,9 @@
     <OneAppName>Relay</OneAppName>
     <OneAppVersion>1.0.0</OneAppVersion>
     <OneAppIcon>../../assets/icon.png</OneAppIcon>
+    <!-- The id a phone or tablet install uses; the development profile covers this prefix. -->
+    <IosBundleId>dev.recursiveai.oneapp.relay</IosBundleId>
+    <OnePlatformMain>Program.Main</OnePlatformMain>
   </PropertyGroup>
 
   <ItemGroup>
