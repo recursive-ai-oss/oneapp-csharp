@@ -12,6 +12,7 @@ All notable changes to this project are documented in this file. The format foll
 - Harness verbs for finding a layout bug from outside the app: `layout` (border, padding and content boxes, the border, padding and margin widths, scroll size against client size, and the component and template line an element came from), `computed_style`, and `layout_check` (content that spills out of or is cut off by its box, overlapping siblings, boxes outside the window).
 
 ### Changed
+- Hot reload builds skip the restore and the code analyzers (the markup compiler still checks every template and style sheet): a style sheet save on Relay takes about 1.4 s instead of 2.4 s on a loaded machine.
 - Built on OneRender 1.6.0 (with its Fonts and Image packages), OneFont 1.6.0, OneGpu 1.1.0 and OneImage 1.11.3.
 - Requires `RecursiveAI.OneUI` 1.1.0 (pinned to its preview for now).
 

@@ -28,6 +28,18 @@ internal sealed partial class DotnetBuild : IReloadBuild
 {
     public BuildOutcome Run(string project, string configuration, string outDir, string generatedDir)
     {
+        // The app was started from a restored project, so a save does not restore again; a project whose assets are missing is restored and built once more.
+        var outcome = RunBuild(project, configuration, outDir, generatedDir, restore: false);
+        if (!outcome.Succeeded && (outcome.Output.Contains("NETSDK1004", StringComparison.Ordinal) || outcome.Output.Contains("NETSDK1064", StringComparison.Ordinal) || outcome.Output.Contains("NETSDK1005", StringComparison.Ordinal)))
+        {
+            outcome = RunBuild(project, configuration, outDir, generatedDir, restore: true);
+        }
+
+        return outcome;
+    }
+
+    private static BuildOutcome RunBuild(string project, string configuration, string outDir, string generatedDir, bool restore)
+    {
         var start = new ProcessStartInfo(FindDotnet())
         {
             UseShellExecute = false,
@@ -41,9 +53,17 @@ internal sealed partial class DotnetBuild : IReloadBuild
             "-p:OutDir=" + outDir.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar,
             "-p:EmitCompilerGeneratedFiles=true",
             "-p:CompilerGeneratedFilesOutputPath=" + generatedDir,
+            // The markup compiler is a source generator and still checks every template and style sheet; what is skipped is the code
+            // analyzers (style and quality rules), which only slow the loop down and cannot change what the UI shows.
+            "-p:RunAnalyzersDuringBuild=false",
         })
         {
             start.ArgumentList.Add(a);
+        }
+
+        if (!restore)
+        {
+            start.ArgumentList.Add("--no-restore");
         }
 
         // The build must not itself try to hot reload or listen: it is a compiler run, not an app.
