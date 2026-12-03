@@ -9,6 +9,23 @@
   </PropertyGroup>
   <ItemGroup>
     <RuntimeHostConfigurationOption Include="OneApp.Harness.Enabled" Value="$(OneAppHarness)" Trim="true" />
+    <!-- Where the sources are, so the harness can say which template line an element came from. -->
+    <RuntimeHostConfigurationOption Condition="'$(OneAppHarness)' == 'true'" Include="OneApp.Source.Project" Value="$(MSBuildProjectFullPath)" />
+  </ItemGroup>
+
+  <!-- Hot reload of markup and styles while the app runs (the app watches its own project's sources; see docs/hot-reload.md). OneAppHotReload is
+       true for Debug builds of an executable that is not a test project, and false otherwise unless the app sets it. False removes the watcher, the
+       build runner and the restart code from a trimmed or NativeAOT app, and nothing at run time can turn them back on. The project's path is
+       recorded so the app finds its sources; an app that is copied elsewhere simply finds nothing to watch. -->
+  <PropertyGroup>
+    <OneAppHotReload Condition="'$(OneAppHotReload)' == '' and '$(Configuration)' == 'Debug' and ('$(OutputType)' == 'Exe' or '$(OutputType)' == 'WinExe') and '$(IsTestProject)' != 'true'">true</OneAppHotReload>
+    <OneAppHotReload Condition="'$(OneAppHotReload)' == ''">false</OneAppHotReload>
+  </PropertyGroup>
+  <ItemGroup>
+    <RuntimeHostConfigurationOption Include="OneApp.HotReload.Enabled" Value="$(OneAppHotReload)" Trim="true" />
+    <RuntimeHostConfigurationOption Condition="'$(OneAppHotReload)' == 'true'" Include="OneApp.HotReload.Project" Value="$(MSBuildProjectFullPath)" />
+    <RuntimeHostConfigurationOption Condition="'$(OneAppHotReload)' == 'true'" Include="OneApp.HotReload.Assembly" Value="$(AssemblyName)" />
+    <RuntimeHostConfigurationOption Condition="'$(OneAppHotReload)' == 'true'" Include="OneApp.HotReload.Configuration" Value="$(Configuration)" />
   </ItemGroup>
 
   <!-- The app's icon (OneAppIcon, a PNG or SVG path relative to the project) is embedded so the windows and the tray can show it when the app is run

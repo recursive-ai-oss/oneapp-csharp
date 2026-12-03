@@ -59,11 +59,25 @@ The private folder is `oneapp-harness-<user>` under the temp folder (`TMPDIR`), 
 | `status` | | `{pid, backend, gpu, presenter, presenterReason?, presenterDetail?, gpuUnavailable?, presentedFrames, pageCreations, accessibility{state, reason?, detail?}, animating, viewport{width,height,scale}, focused}`. `presenter` is `gpu`, `cpu` (OneRender's rasterizer draws the page and the window shows the pixels) or `none` (headless); `presenterReason` says why it is not the GPU (`Requested`, `Environment`, `NoGpuDevice`, `GpuFailed`, see `docs/shell.md`). Call it twice with nothing between to see whether the app draws while idle. |
 | `a11y` | `selector?`, `includeIgnored` (false), `maxDepth` (64) | OneHtml's accessibility tree, nested: `{role, name, description?, element, focused?, tabbable?\|focusable?, states…, children[]}`; text nodes are `{role:"text", name}`. State fields appear only when set: `disabled required readOnly busy modal expanded selected checked pressed level invalid value valueText valueNow`. |
 
+**Layout diagnosis** (find a layout bug from outside the app; all take `window?`)
+
+| Verb | Arguments | Result |
+|---|---|---|
+| `layout` | `selector`, `limit` (10, ≤100) | `{count, matches:[{element, selector, borderBox, paddingBox, contentBox, border{top,right,bottom,left}, padding{…}, margin{…}, display, position, overflow-x, overflow-y, box-sizing, scroll{width, height, clientWidth, clientHeight, overflowsX, overflowsY, left, top}, source?}]}`. Boxes are `{x,y,width,height}` in CSS px of the window; `scroll` is the CSSOM `scrollWidth`/`clientWidth` pair, so `overflowsX` says the content is wider than the box. `selector` is a selector that finds the element again. `source` is `{component, file, line, approximate}` for an element a markup component made: the component class, its template file and the template line of the opening tag (`approximate` when more than one tag in the template fits the element, for example a repeated row). It is null for an element that is not a component's (a plain HTML page, an element made in code). |
+| `computed_style` | `selector`, `index`, `properties[]` (longhand names) | `{element, values{name: text\|null}}`: what `getComputedStyle` returns, with `width`, `height`, `padding-*` and `margin-*` as used px. A property the engine does not compute is null. |
+| `layout_check` | `selector?` (a subtree), `includeScrolling` (false), `limit` (50, ≤500) | `{count, truncated, viewport, findings:[{kind, element, selector, detail, bounds, other?, otherSelector?, otherBounds?, source?}]}`. `overflow`: an element whose content is bigger than its box and spills out of it or is cut off by `overflow: hidden`; a box that scrolls is listed only with `includeScrolling`. `overlap`: two siblings in normal flow whose boxes cross (`other` is the second). `outside`: a box that leaves the window on the left, top or right, or the bottom when the page does not scroll; boxes inside a clipping ancestor are judged through that ancestor. No findings means none of these were found; it does not mean the layout is what the design wanted. |
+
+**Hot reload**
+
+| Verb | Arguments | Result |
+|---|---|---|
+| `reload` | `wait` (false), `since`, `timeoutMs` (120000) | `{enabled, generation, pending, last}`; `last` is null before the first reload, else `{generation, result, summary, files[], milliseconds, sheets[], diagnostics[{severity, id, message, file, line, column}]}` with `result` `applied`, `restarted` or `failed`. With `wait` the app runs until a reload newer than `since` (default: the generation when the call came in) has finished; `timeout` otherwise. See [hot-reload.md](hot-reload.md). `enabled` is false in a build without hot reload; `wait` is then `unavailable`. |
+
 **Input**
 
 | Verb | Arguments | What it does |
 |---|---|---|
-| `click`, `double_click` | `selector`+`index`, or `x`+`y`; `button` (left, middle, right) | Scrolls the element into view, moves the pointer to its centre, presses and releases. `obscured` when something else covers that point. Result `{at{x,y}, element?}`. |
+| `click`, `double_click` | `selector`+`index`, or `x`+`y`; `button` (left, middle, right) | Scrolls the element into view, moves the pointer to its centre, presses and releases. `obscured` when something else covers that point. Result `{at{x,y}, element?}`; `element` is the clicked element as `query` describes it (`text`, `bounds`, state) after the click. |
 | `hover` | as `click` | Moves the pointer; `:hover` styles start. Follow with `wait {ms}` for a transition. |
 | `wheel` | as `click`, `dx`, `dy` (notches; positive `dy` scrolls down) | Turns the wheel at the point |
 | `focus` | `selector`, `index` | Script focus (`focus()`); use `click` or `press Tab` to focus as a person does |
@@ -109,6 +123,8 @@ oneapp mcp                                    stdio MCP bridge for tools that sp
 `run` starts `dotnet run -c Debug` with the listener on and prints `{"pid","launcherPid","address","info"}` once it listens, then relays the app's output to stderr until it exits (`--detach` prints and returns; the app's output goes to the `log` file named in the result; stop it with `quit`). Other commands take `--app <info file | unix:PATH | tcp:127.0.0.1:PORT>`; without it they use `ONEAPP_HARNESS_INFO`, then the only running app. Output is the verb's JSON. Exit codes: 0 done, 1 the app reported an error (or the launched app failed), 2 bad usage, 3 no app or no connection. `capture` writes `./capture.png` unless `--out` is given. Tools that speak MCP over stdio run `oneapp mcp`.
 
 Run apps under a headless backend (`--headless`) or a session of your own; the tool does nothing to keep an app off the desktop it is started from.
+
+The server reports the OneApp assembly's version (`major.minor.patch`) as its MCP server version.
 
 ## Known limits
 

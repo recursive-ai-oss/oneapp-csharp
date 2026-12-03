@@ -44,6 +44,7 @@ internal sealed partial class Verbs
                 }
             }
 
+            Pin(el);
             return (cx, cy, el);
         }
 
@@ -53,6 +54,41 @@ internal sealed partial class Verbs
         }
 
         return (x.Value, y.Value, default);
+    }
+
+    // A component page is edited in place, and each flush hands out fresh node handles; the one a verb found before its input ran is stale
+    // afterwards. The mutable node it stands for is not, so the result is written from that.
+    private RecursiveAI.OneHtml.Mutation.MutableNode _pinned;
+
+    private void Pin(Node el)
+    {
+        try
+        {
+            _pinned = Page.MutableNodeOf(el);
+        }
+        catch (InvalidOperationException)
+        {
+            _pinned = default;
+        }
+    }
+
+    private Node Unpin(Node el)
+    {
+        var pinned = _pinned;
+        _pinned = default;
+        if (pinned.IsNull)
+        {
+            return el;
+        }
+
+        try
+        {
+            return pinned.IsStale ? default : Page.NodeOf(pinned);
+        }
+        catch (ArgumentException)
+        {
+            return default;
+        }
     }
 
     private void MoveTo(double cssX, double cssY)
@@ -87,6 +123,7 @@ internal sealed partial class Verbs
 
     private VerbResult PointResult(double x, double y, Node el)
     {
+        el = Unpin(el);
         using var o = new JsonOut();
         var w = o.Writer;
         w.WriteStartObject();
@@ -153,8 +190,11 @@ internal sealed partial class Verbs
             var selector = a.RequiredString("selector");
             var index = a.Int("index", 0, int.MaxValue) ?? 0;
             var el = Find(selector, index, out _);
+            Pin(el);
             Page.Focus(el, FocusReason.Script);
             Settle();
+            el = Unpin(el);
+            Pin(el);
             if (Page.FocusedElement != el)
             {
                 throw new HarnessException("unavailable", $"'{selector}' cannot take focus (not focusable, disabled or not rendered).");

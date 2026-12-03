@@ -18,7 +18,7 @@ public sealed class HarnessTests : IDisposable
 
     public void Dispose() => Directory.Delete(_dir, recursive: true);
 
-    private AppHost Start(string? harness = null, string? html = null) =>
+    internal AppHost Start(string? harness = null, string? html = null) =>
         AppHost.Create(new AppOptions(html ?? HelloApp.LoadHtml())
         {
             Title = "Hello",
@@ -30,7 +30,7 @@ public sealed class HarnessTests : IDisposable
             Harness = harness ?? "unix:" + Path.Combine(_dir, "app.sock"),
         });
 
-    private static async Task<ContextClient> ConnectAsync(string address, string? token)
+    internal static async Task<ContextClient> ConnectAsync(string address, string? token)
     {
         Socket socket;
         if (address.StartsWith("unix:", StringComparison.Ordinal))
@@ -55,7 +55,7 @@ public sealed class HarnessTests : IDisposable
     }
 
     // The app's loop runs here, on the test thread, while the client talks from another task.
-    private static T Drive<T>(AppHost host, string? token, Func<Session, Task<T>> script)
+    internal static T Drive<T>(AppHost host, string? token, Func<Session, Task<T>> script)
     {
         var task = Task.Run(async () =>
         {
@@ -74,7 +74,7 @@ public sealed class HarnessTests : IDisposable
 
     private static T Finished<T>(Task<T> task) => task.GetAwaiter().GetResult();
 
-    private sealed class Session(ContextClient client)
+    internal sealed class Session(ContextClient client)
     {
         public ContextClient Client { get; } = client;
 

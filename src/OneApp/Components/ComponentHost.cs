@@ -34,7 +34,8 @@ internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries
     private readonly List<MutableNode> _nodes = [default, default];
     private readonly Dictionary<ulong, int> _ids = [];
     private readonly Dictionary<int, HashSet<string>> _listening = [];
-    private readonly HashSet<string> _sheets = [];
+    private readonly Dictionary<string, MutableNode> _sheets = [];
+    private readonly Dictionary<string, string> _sheetOverrides = [];
     private readonly HashSet<string> _registered = [];
     private readonly Queue<(int[] Path, UiEvent Event)> _held = new();
     private readonly Queue<MutableNode> _focus = new();
@@ -70,6 +71,31 @@ internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries
 
     /// <summary>The document the components edit.</summary>
     public MutableDocument Document => _document;
+
+    /// <summary>The stylesheets the components added, by scope key (the <c>data-oui-…</c> attribute their rules are scoped with), with their current text.</summary>
+    public IEnumerable<KeyValuePair<string, string>> StyleSheets => _sheets.Select(s => new KeyValuePair<string, string>(s.Key, s.Value.Data));
+
+    /// <summary>
+    /// Replaces the text of a stylesheet a component added earlier, so the page restyles without rebuilding any component (hot reload).
+    /// The text is also kept for a component that adds its stylesheet later: it gets this text instead of the one compiled into the app.
+    /// </summary>
+    /// <param name="key">The scope key.</param>
+    /// <param name="css">The new, already scoped, stylesheet text.</param>
+    /// <returns>True when a component's stylesheet with that key is in the page and its text changed.</returns>
+    public bool ReplaceStyleSheet(string key, string css)
+    {
+        ArgumentNullException.ThrowIfNull(key);
+        ArgumentNullException.ThrowIfNull(css);
+        _sheetOverrides[key] = css;
+        if (!_sheets.TryGetValue(key, out var text) || text.Data == css)
+        {
+            return false;
+        }
+
+        text.SetData(css);
+        Changed?.Invoke();
+        return true;
+    }
 
     /// <summary>Raised after each commit is applied, so the window can draw it.</summary>
     public event Action? Changed;
@@ -273,11 +299,13 @@ internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries
 
                 break;
             case ChangeKind.AddStyleSheet:
-                if (_sheets.Add(c.Name!))
+                if (!_sheets.ContainsKey(c.Name!))
                 {
                     var style = _document.CreateElement("style");
-                    style.AppendChild(_document.CreateTextNode(c.Value ?? ""));
+                    var text = _document.CreateTextNode(_sheetOverrides.TryGetValue(c.Name!, out var edited) ? edited : c.Value ?? "");
+                    style.AppendChild(text);
                     _head.AppendChild(style);
+                    _sheets[c.Name!] = text;
                 }
 
                 break;

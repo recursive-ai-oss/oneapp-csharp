@@ -10,4 +10,10 @@
     <Content Include="$(_OneAppBrowserJs)" Link="wwwroot/oneui-browser.js" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <!-- dotnet watch rebuilds and reloads the page when a source it watches changes. It watches C# and static files by default, not the markup and
+       style files the markup compiler reads (they are additional files), so a saved template or stylesheet would show nothing. -->
+  <ItemGroup Condition="'$(Configuration)' == 'Debug'">
+    <Watch Include="**/*.html;**/*.css" Exclude="bin/**;obj/**;wwwroot/**;$(BaseOutputPath)/**;$(BaseIntermediateOutputPath)/**" />
+  </ItemGroup>
+
 </Project>

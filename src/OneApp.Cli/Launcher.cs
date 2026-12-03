@@ -87,7 +87,47 @@ internal static class Launcher
         }
 
         await process.WaitForExitAsync().ConfigureAwait(false);
-        return process.ExitCode;
+        var exit = process.ExitCode;
+
+        // After a hot reload that needed a rebuild the app starts its replacement itself and quits, leaving a marker beside the discovery file.
+        // Stay until the replacement ends too, so the terminal keeps showing the app's output and Ctrl+C still means "stop".
+        var marker = info + ".restart";
+        for (var pid = endpoint.Pid; File.Exists(marker); )
+        {
+            File.Delete(marker);
+            var handover = Stopwatch.StartNew();
+            var next = pid;
+            while (next == pid && handover.Elapsed < TimeSpan.FromSeconds(60))
+            {
+                await Task.Delay(100).ConfigureAwait(false);
+                try
+                {
+                    next = File.Exists(info) ? AppEndpoint.ReadInfo(info).Pid : pid;
+                }
+                catch (Exception ex) when (ex is IOException or JsonException or KeyNotFoundException or InvalidOperationException)
+                {
+                    // The replacement is writing the file.
+                }
+            }
+
+            if (next == pid)
+            {
+                return exit;
+            }
+
+            pid = next;
+            try
+            {
+                using var successor = Process.GetProcessById(pid);
+                await successor.WaitForExitAsync().ConfigureAwait(false);
+            }
+            catch (ArgumentException)
+            {
+                return exit;
+            }
+        }
+
+        return exit;
     }
 
     private static ProcessStartInfo Attached(List<string> command)

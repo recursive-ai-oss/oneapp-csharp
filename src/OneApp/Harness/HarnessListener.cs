@@ -60,13 +60,16 @@ internal sealed class HarnessListener : IDisposable
     private string? _socketPath;
     private string? _infoPath;
 
+    // The version of the OneApp assembly the listener is part of (major.minor.patch), which is what a client wants to know about the server.
+    private static string Version { get; } = typeof(HarnessListener).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
+
     public HarnessListener(IReadOnlyList<Verb> verbs, string instructions, string? token, Action? wake = null)
     {
         _wake = wake;
         _token = token is null ? null : Encoding.UTF8.GetBytes(token);
         _verbs = verbs.ToDictionary(v => v.Name, StringComparer.Ordinal);
         var options = new ContextServerOptions { ReaderOptions = new JsonRpcReaderOptions { MaxMessageBytes = MaxLineBytes } };
-        _server = new ContextServer("oneapp", "0.1.0", options) { Instructions = instructions };
+        _server = new ContextServer("oneapp", Version, options) { Instructions = instructions };
         foreach (var verb in verbs)
         {
             var schema = JsonDocument.Parse(verb.InputSchema).RootElement.Clone();

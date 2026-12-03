@@ -94,6 +94,7 @@ public sealed partial class AppHost : IDisposable
             }
 
             AttachHarness(options);
+            AttachHotReload();
             if (OperatingSystem.IsMacOS() || OperatingSystem.IsWindows())
             {
                 // The system's own accessibility service (NSAccessibility, UI Automation) pulls from each window's provider; nothing is built until a client asks.
@@ -140,6 +141,7 @@ public sealed partial class AppHost : IDisposable
     public static AppHost Create(AppOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
+        WaitForPredecessor();
         if (options.SingleInstance)
         {
             throw new InvalidOperationException("AppOptions.SingleInstance is set; start the app with AppHost.CreateOrActivate so a second launch can hand over to the first.");
@@ -163,6 +165,7 @@ public sealed partial class AppHost : IDisposable
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(arguments);
+        WaitForPredecessor();
         if (!options.SingleInstance)
         {
             return new AppHost(options, null, null);
@@ -493,6 +496,7 @@ public sealed partial class AppHost : IDisposable
         }
 
         PumpHarness();
+        PumpHotReload();
         RunPosted();
 
         var now = Now;
@@ -558,6 +562,7 @@ public sealed partial class AppHost : IDisposable
         }
 
         DetachHarness();
+        DetachHotReload();
         _menu = null;
         _a11y?.Dispose();
         _ax?.Dispose();

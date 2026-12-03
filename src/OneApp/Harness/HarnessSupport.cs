@@ -109,6 +109,33 @@ internal sealed class HarnessArgs
         };
     }
 
+    /// <summary>An array of strings, or null when the argument is absent.</summary>
+    public List<string>? StringList(string name)
+    {
+        if (!TryGet(name, out var v))
+        {
+            return null;
+        }
+
+        if (v.ValueKind != JsonValueKind.Array)
+        {
+            throw HarnessException.Invalid($"'{_verb}': '{name}' must be an array of strings.");
+        }
+
+        var list = new List<string>();
+        foreach (var item in v.EnumerateArray())
+        {
+            if (item.ValueKind != JsonValueKind.String)
+            {
+                throw HarnessException.Invalid($"'{_verb}': '{name}' must be an array of strings.");
+            }
+
+            list.Add(item.GetString()!);
+        }
+
+        return list;
+    }
+
     public string RequiredString(string name) =>
         String(name) ?? throw HarnessException.Invalid($"'{_verb}' needs '{name}' (a string).");
 
