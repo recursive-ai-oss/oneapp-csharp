@@ -10,7 +10,7 @@ using Relay;
 //   Relay --headless               no window or GPU; drive it through the development listener
 //   Relay --size 390x780           the first window size (a phone-sized window shows the compact layout)
 bool headless = args.Contains("--headless");
-(int width, int height) = (1280, 800);
+(int width, int height) = (1200, 720);
 if (ArgValue("--size") is { } size && size.Split('x') is [var w, var h] && int.TryParse(w, out int pw) && int.TryParse(h, out int ph))
 {
     (width, height) = (pw, ph);
