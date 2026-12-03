@@ -21,11 +21,11 @@ The system's back gesture or button reaches `AppWindow.BackHandler` first. If th
 
 ## Soft keyboard
 
-When a text field takes focus the host asks the platform to show the keyboard; the window shrinks to make room and the focused field is scrolled into view.
+When a text field takes focus the host asks the platform to show the keyboard; the page lays out in the part of the window above it and the focused field is scrolled into view. The keyboard's layout and action key follow the field's `inputmode`, `type` and `enterkeyhint`.
 
 ## Android
 
-A OneApp app on Android is a NativeAOT shared library that the system's `NativeActivity` loads; there is no Java or Kotlin of ours and nothing in the package but the app's own library. The window is the activity's surface, drawn with Vulkan (or the CPU path when no GPU driver answers) only when something changes; an idle app wakes no threads.
+A OneApp app on Android is a NativeAOT shared library that the platform package's activity class (a `NativeActivity` subclass, `dev.oneplatform.OnePlatformActivity`) loads. The class carries the soft keyboard, clipboard, share and open-address hooks; the app's own code is all C#. The window is the activity's surface, drawn with Vulkan (or the CPU path when no GPU driver answers) only when something changes; an idle app wakes no threads.
 
 ### The app
 
@@ -41,7 +41,7 @@ dotnet oneapp run . --android                           # the same, then start i
 
 ### Tools
 
-`oneapp` finds the Android SDK from `--sdk`, `ANDROID_HOME`, `ANDROID_SDK_ROOT` or `~/Android/Sdk` and says what to install when a piece is missing: `build-tools` (aapt2, zipalign), a `platforms` folder (android.jar), `platform-tools` (adb) and an `ndk` (the linker for the NativeAOT library, Linux x86-64 host). Signing and the key store are managed code, so no JDK is needed.
+`oneapp` finds the Android SDK from `--sdk`, `ANDROID_HOME`, `ANDROID_SDK_ROOT` or `~/Android/Sdk` and says what to install when a piece is missing: `build-tools` (aapt2, zipalign), a `platforms` folder (android.jar), `platform-tools` (adb) and an `ndk` (the linker for the NativeAOT library, Linux x86-64 host). Signing and the key store are managed code. The activity class comes with `RecursiveAI.OnePlatform`: prebuilt as `classes.dex` when the package has it, otherwise as Java source that needs a JDK (17 or newer, `JAVA_HOME` or on `PATH`) with the SDK's `d8`; the error says so when there is none.
 
 ### Project properties
 
@@ -65,4 +65,4 @@ A Debug build or `--debug-key` is signed with a per-user key made on first use n
 
 ### Back and keyboard
 
-The back gesture closes an open dialog, menu or list box and otherwise leaves the app (above). The soft keyboard shows when a text field takes focus; the window shrinks (`adjustResize`) and the field stays in view. The keyboard's layout does not follow `inputmode` or `type` yet.
+The back gesture closes an open dialog, menu or list box and otherwise leaves the app (above). The soft keyboard shows when a text field takes focus, with the layout and action key the field's `inputmode`, `type` and `enterkeyhint` ask for (`email`, `tel`, `url`, `numeric`/`decimal`, `password`; `done`, `go`, `next`, `search`, `send`). The window is not resized (`adjustNothing`); the page lays out above the keyboard and the field stays in view. The system bars are shown.
