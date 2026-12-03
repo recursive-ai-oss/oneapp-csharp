@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The app the installer checks are run on: it shows its own version and how many times it has been started on this account, kept in the
+       user's data folder, so installing a newer version over an older one can be seen to keep the data and uninstalling can be seen to leave it.
+       The version is written once, as OneAppVersion; the installers and the assembly both read it. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <OutputType Condition="'$(RuntimeIdentifier)' != '' and $(RuntimeIdentifier.StartsWith('win'))">WinExe</OutputType>
+    <RootNamespace>Installable</RootNamespace>
+    <AssemblyName>installable</AssemblyName>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <PublishAot>true</PublishAot>
+    <IsAotCompatible>true</IsAotCompatible>
+    <TrimmerSingleWarn>false</TrimmerSingleWarn>
+    <IsPackable>false</IsPackable>
+    <OneUIMarkupGlob>false</OneUIMarkupGlob>
+    <OneAppVersion Condition="'$(OneAppVersion)' == ''">1.0.0</OneAppVersion>
+    <Version>$(OneAppVersion)</Version>
+    <OneAppId>org.recursiveai.Installable</OneAppId>
+    <OneAppName>Installable</OneAppName>
+    <OneAppComment>Shows its version and how often it was started</OneAppComment>
+    <OneAppCategories>Utility;</OneAppCategories>
+    <OneAppMaintainer>Recursive AI, LLC &lt;oss@recursive-ai.invalid&gt;</OneAppMaintainer>
+    <OneAppLicense>MIT OR Apache-2.0</OneAppLicense>
+    <OneAppHomepage>https://github.com/recursive-ai-oss/oneapp-csharp</OneAppHomepage>
+    <OneAppIcon>../../assets/icon.png</OneAppIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/OneApp/OneApp.csproj" />
+    <EmbeddedResource Include="Page.html" LogicalName="Page.html" />
+  </ItemGroup>
+
+</Project>
