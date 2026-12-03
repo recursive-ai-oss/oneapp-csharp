@@ -24,6 +24,26 @@ internal sealed class AndroidSdk
     /// <summary>The NDK folder, which links the NativeAOT library; null when none is installed.</summary>
     public string? Ndk { get; }
 
+    /// <summary>The JDK's javac (from <c>JAVA_HOME</c>, else on PATH), or null when there is none.</summary>
+    public string? Javac { get; } = FindJavac();
+
+    private static string? FindJavac()
+    {
+        var exe = OperatingSystem.IsWindows() ? "javac.exe" : "javac";
+        var candidates = new List<string>();
+        if (Environment.GetEnvironmentVariable("JAVA_HOME") is { Length: > 0 } jh)
+        {
+            candidates.Add(System.IO.Path.Combine(jh, "bin", exe));
+        }
+
+        foreach (var dir in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(System.IO.Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
+        {
+            candidates.Add(System.IO.Path.Combine(dir, exe));
+        }
+
+        return candidates.FirstOrDefault(File.Exists);
+    }
+
     /// <summary>The adb program: the SDK's platform-tools, else the one on PATH.</summary>
     public string Adb => File.Exists(Path.Combine(Home, "platform-tools", "adb")) ? Path.Combine(Home, "platform-tools", "adb") : "adb";
 

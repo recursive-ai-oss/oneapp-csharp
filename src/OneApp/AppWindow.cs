@@ -276,7 +276,10 @@ public sealed class AppWindow
     {
         if (Window.Width > 0 && Window.Height > 0)
         {
-            _screen.Prepare(Window.Width, Window.Height, Window.Scale > 0 ? Window.Scale : 1f, _host.Now);
+            // A soft keyboard covers the bottom of the window without resizing it (the activity is set to adjustNothing), so the page lays out
+            // in what is left above it, as a mobile browser's visual viewport does, and the focused field stays reachable.
+            var height = Math.Max(1, Window.Height - Window.KeyboardHeight);
+            _screen.Prepare(Window.Width, height, Window.Scale > 0 ? Window.Scale : 1f, _host.Now);
         }
     }
 
@@ -325,6 +328,13 @@ public sealed class AppWindow
                 _swapchain?.Resize((uint)Math.Max(1, e.Width), (uint)Math.Max(1, e.Height));
                 EnsurePage();
                 // A soft keyboard that opened shrank the window: the field being typed in must stay in view.
+                _screen.KeepFocusVisible();
+                DrawPending = true;
+                break;
+            case EventKind.KeyboardChanged:
+            case EventKind.SafeAreaChanged:
+            case EventKind.OrientationChanged:
+                EnsurePage();
                 _screen.KeepFocusVisible();
                 DrawPending = true;
                 break;
@@ -652,6 +662,6 @@ public sealed class AppWindow
 
         _textInputWanted = wanted;
         _textInputArea = rect;
-        Window.SetTextInput(wanted, rect.X, rect.Y, rect.W, rect.H);
+        Window.SetTextInput(wanted, wanted ? _screen.TextInputOptions() : new TextInputOptions(), rect.X, rect.Y, rect.W, rect.H);
     }
 }

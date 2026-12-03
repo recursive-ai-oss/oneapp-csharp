@@ -86,6 +86,23 @@
     </ItemGroup>
   </Target>
 
+  <!-- The activity class that carries the soft keyboard, clipboard, share and open-address hooks ships with the platform package: prebuilt as classes.dex when
+       the package has it, as Java source otherwise. Publishing leaves it in activity/ beside the library, where oneapp package picks it up. -->
+  <Target Name="OneAppCopyAndroidActivity" AfterTargets="Publish" Condition="'$(OneAppAndroid)' == 'true'">
+    <ItemGroup>
+      <_OaPlatformDll Include="@(ReferencePath)" Condition="'%(Filename)' == 'OnePlatform'" />
+    </ItemGroup>
+    <PropertyGroup>
+      <_OaActivityDir>@(_OaPlatformDll->'%(RootDir)%(Directory)')../../build/android/</_OaActivityDir>
+    </PropertyGroup>
+    <ItemGroup>
+      <_OaActivityFile Include="$(_OaActivityDir)*.dex;$(_OaActivityDir)*.java" />
+    </ItemGroup>
+    <Error Condition="'@(_OaActivityFile)' == ''" Code="OAANDROID002"
+           Text="The activity class was not found in the RecursiveAI.OnePlatform package (looked in $(_OaActivityDir)). OneApp for Android needs RecursiveAI.OnePlatform 1.1 or newer." />
+    <Copy SourceFiles="@(_OaActivityFile)" DestinationFolder="$(PublishDir)activity" />
+  </Target>
+
   <Target Name="OneAppCheckAndroidTools" BeforeTargets="CoreCompile;Restore" Condition="'$(OneAppAndroid)' == 'true'">
     <Error Condition="'$(AndroidNdkPath)' == '' or !Exists('$(_OaNdkLlvm)/bin/clang')" Code="OAANDROID001"
            Text="The Android NDK was not found. Set ANDROID_NDK (or the AndroidNdkPath property) to an NDK folder; oneapp package finds one under ANDROID_HOME/ndk." />

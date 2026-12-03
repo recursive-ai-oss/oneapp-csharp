@@ -11,7 +11,7 @@ internal sealed record ApkResult(string File, string Package, string Library, st
 
 /// <summary>
 /// Builds an Android package from a OneApp project: the app is published as a NativeAOT shared library for each ABI, wrapped with the manifest
-/// and icon in an APK that the system's NativeActivity loads (no Java or Kotlin of ours), aligned, and signed. The tools are the SDK's aapt2
+/// and icon in an APK that the platform's NativeActivity subclass loads (its Java source is the platform package's), aligned, and signed. The tools are the SDK's aapt2
 /// and zipalign and the NDK's linker; signing is managed code.
 /// </summary>
 internal static class AndroidPackager
@@ -21,6 +21,11 @@ internal static class AndroidPackager
 
     /// <summary>The oldest Android the package runs on (8.0).</summary>
     internal const int MinSdk = 26;
+
+    /// <summary>The activity class the platform package ships (OnePlatform.MobileHosting.AndroidActivityClass), and the configuration changes it handles itself.</summary>
+    internal const string ActivityClass = "dev.oneplatform.OnePlatformActivity";
+
+    private const string ConfigChanges = "orientation|screenSize|smallestScreenSize|screenLayout|density|keyboard|keyboardHidden|navigation|uiMode|fontScale|locale|layoutDirection|colorMode";
 
     /// <summary>
     /// The level the package is built for. Levels from 35 draw the window edge to edge and hand the app the insets; the page cannot use them until the
@@ -111,10 +116,13 @@ internal static class AndroidPackager
             libraries.Add((abi, built));
         }
 
+        var dex = await ActivityDexAsync(Path.Combine(work, "publish", abis[0], "activity"), work, sdk).ConfigureAwait(false);
+
         var withLibs = Path.Combine(work, "libs.apk");
         File.Copy(baseApk, withLibs, overwrite: true);
         using (var zip = ZipFile.Open(withLibs, ZipArchiveMode.Update))
         {
+            zip.CreateEntryFromFile(dex, "classes.dex", CompressionLevel.Optimal);
             foreach (var (abi, file) in libraries)
             {
                 // Stored, not deflated: the system maps the library straight out of the package, and zipalign aligns stored entries only.
@@ -133,6 +141,31 @@ internal static class AndroidPackager
         var sha = ApkSigner.Sign(aligned, apk, cert);
         cert.Dispose();
         return new ApkResult(apk, package, library, versionName, versionCode, abis, debuggable, describe, sha, new FileInfo(apk).Length);
+    }
+
+    /// <summary>
+    /// The dex of the platform's activity class. The platform package carries it prebuilt when it can; otherwise its Java source is compiled with the
+    /// JDK's javac and the SDK's d8 (a JDK is needed only then).
+    /// </summary>
+    private static async Task<string> ActivityDexAsync(string activityDir, string work, AndroidSdk sdk)
+    {
+        if (Directory.Exists(activityDir) && Directory.GetFiles(activityDir, "*.dex").FirstOrDefault() is { } prebuilt)
+        {
+            return prebuilt;
+        }
+
+        var source = Directory.Exists(activityDir) ? Directory.GetFiles(activityDir, "*.java").FirstOrDefault() : null
+            ?? throw new CliException("activity_missing", $"The publish left no activity class in {activityDir}; RecursiveAI.OnePlatform 1.1 or newer is needed.", 1);
+        var javac = sdk.Javac ?? throw new CliException("jdk_missing",
+            "This RecursiveAI.OnePlatform package carries the Android activity as Java source, which needs a JDK (17 or newer) to compile. Install one and set JAVA_HOME, or use a OnePlatform package that carries the prebuilt classes.dex.", 2);
+        var classes = Path.Combine(work, "activity-classes");
+        var dexDir = Path.Combine(work, "activity-dex");
+        Directory.CreateDirectory(classes);
+        Directory.CreateDirectory(dexDir);
+        await Tool(javac, ["--release", "8", "-Xlint:-options", "-cp", sdk.AndroidJar!, "-d", classes, source!], work, "javac_failed").ConfigureAwait(false);
+        var files = Directory.GetFiles(classes, "*.class", SearchOption.AllDirectories);
+        await Tool(sdk.BuildTool("d8"), [.. new[] { "--min-api", MinSdk.ToString(CultureInfo.InvariantCulture), "--lib", sdk.AndroidJar!, "--output", dexDir }, .. files], work, "d8_failed").ConfigureAwait(false);
+        return Path.Combine(dexDir, "classes.dex");
     }
 
     /// <summary>1.2.3 becomes 10203, so a newer version always has a higher code; <c>OneAppAndroidVersionCode</c> overrides it.</summary>
@@ -168,7 +201,7 @@ internal static class AndroidPackager
             : throw new CliException("bad_target_sdk", $"'{text}' is not a target SDK level (a number from {MinSdk}).", 2);
     }
 
-    /// <summary>The manifest text: one launcher activity, the platform's NativeActivity, loading the app's library.</summary>
+    /// <summary>The manifest text: one launcher activity, the platform's activity class (a NativeActivity), loading the app's library.</summary>
     internal static string Manifest(string package, string label, string library, bool debuggable, bool internet, string[] permissions, string orientation, bool icon)
     {
         static string X(string s) => SecurityElement.Escape(s) ?? "";
@@ -189,7 +222,7 @@ internal static class AndroidPackager
             sb.Append($"  <uses-permission android:name='{X(perm)}'/>\n");
         }
 
-        sb.Append($"  <application android:label='{X(label)}' android:hasCode='false' android:allowBackup='false' android:debuggable='{(debuggable ? "true" : "false")}'");
+        sb.Append($"  <application android:label='{X(label)}' android:hasCode='true' android:allowBackup='false' android:debuggable='{(debuggable ? "true" : "false")}'");
         if (icon)
         {
             sb.Append(" android:icon='@mipmap/ic_launcher' android:roundIcon='@mipmap/ic_launcher'");
@@ -197,10 +230,10 @@ internal static class AndroidPackager
 
         sb.Append(">\n");
         // Back stays a key the app reads (the window's back request); the platform's own callback would finish the activity as well.
-        sb.Append($"    <activity android:name='android.app.NativeActivity' android:label='{X(label)}' android:exported='true' android:launchMode='singleTask' android:screenOrientation='{X(orientation)}'\n");
-        sb.Append("        android:enableOnBackInvokedCallback='false' android:windowSoftInputMode='adjustResize'\n");
+        sb.Append($"    <activity android:name='{ActivityClass}' android:label='{X(label)}' android:exported='true' android:launchMode='singleTask' android:screenOrientation='{X(orientation)}'\n");
+        sb.Append($"        android:enableOnBackInvokedCallback='false' android:windowSoftInputMode='adjustNothing'\n");
         sb.Append("        android:theme='@android:style/Theme.DeviceDefault.NoActionBar'\n");
-        sb.Append("        android:configChanges='orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|density|uiMode|fontScale|layoutDirection|locale'>\n");
+        sb.Append($"        android:configChanges='{ConfigChanges}'>\n");
         sb.Append($"      <meta-data android:name='android.app.lib_name' android:value='{X(library)}'/>\n");
         sb.Append("      <intent-filter><action android:name='android.intent.action.MAIN'/><category android:name='android.intent.category.LAUNCHER'/></intent-filter>\n");
         sb.Append("    </activity>\n  </application>\n</manifest>\n");

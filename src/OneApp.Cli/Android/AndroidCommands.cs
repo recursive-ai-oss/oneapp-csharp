@@ -65,7 +65,7 @@ internal static class AndroidCommands
 
         var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(24)).ToLowerInvariant();
         var devicePort = Random.Shared.Next(20000, 60000);
-        var launch = new List<string> { "shell", "am", "start", "-W", "-n", result.Package + "/android.app.NativeActivity", "-e", "oneplatform.args", $"'--oneapp-harness tcp:{devicePort} --oneapp-token {token}{(args.Rest.Length > 0 ? " " + string.Join(' ', args.Rest) : "")}'" };
+        var launch = new List<string> { "shell", "am", "start", "-W", "-n", result.Package + "/" + AndroidPackager.ActivityClass, "-e", "oneplatform.args", $"'--oneapp-harness tcp:{devicePort} --oneapp-token {token}{(args.Rest.Length > 0 ? " " + string.Join(' ', args.Rest) : "")}'" };
         await AdbAsync(sdk, serial, launch, "launch_failed").ConfigureAwait(false);
 
         // The app listens on the port it was given; the kernel's socket table on the device says when it does (a debuggable app's files are

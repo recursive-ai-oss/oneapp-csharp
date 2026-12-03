@@ -250,4 +250,23 @@ public sealed class TouchTests
         host.Step(0);
         Assert.Equal(1, calls);
     }
+
+    [Theory]
+    [InlineData("<input id=f type=email>", KeyboardType.Email, ReturnKey.Default)]
+    [InlineData("<input id=f type=number enterkeyhint=done>", KeyboardType.Number, ReturnKey.Done)]
+    [InlineData("<input id=f inputmode=tel>", KeyboardType.Phone, ReturnKey.Default)]
+    [InlineData("<input id=f type=text inputmode=decimal enterkeyhint=next>", KeyboardType.Number, ReturnKey.Next)]
+    [InlineData("<input id=f type=password>", KeyboardType.Password, ReturnKey.Default)]
+    [InlineData("<input id=f type=url enterkeyhint=go>", KeyboardType.Url, ReturnKey.Go)]
+    [InlineData("<input id=f type=search>", KeyboardType.Text, ReturnKey.Search)]
+    [InlineData("<textarea id=f></textarea>", KeyboardType.Text, ReturnKey.NewLine)]
+    [InlineData("<input id=f inputmode=bogus>", KeyboardType.Text, ReturnKey.Default)]
+    public void TheKeyboardFollowsTheFieldsMarkup(string html, KeyboardType keyboard, ReturnKey enter)
+    {
+        using var host = Headless(html, page => page.Focus(page.FindElement("f")));
+        host.Step(0);
+        var o = host.MainWindow.Screen.TextInputOptions();
+        Assert.Equal(keyboard, o.Keyboard);
+        Assert.Equal(enter, o.ReturnKey);
+    }
 }

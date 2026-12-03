@@ -1,3 +1,4 @@
+using OnePlatform;
 using OneApp.Mobile;
 using OneRender.Interaction;
 using RecursiveAI.OneHtml;
@@ -59,6 +60,56 @@ internal sealed partial class PageScreen
         {
             Apply(p.ScrollIntoView(p.FocusedElement) ? InputOutcome.Scrolled : InputOutcome.None);
         }
+    }
+
+    /// <summary>
+    /// What the focused field asks of a soft keyboard, from its markup: <c>inputmode</c> first, then <c>type</c>, with <c>enterkeyhint</c> naming the
+    /// action key (a textarea's is a new line). The HTML living standard defines the values; an unknown one means plain text.
+    /// </summary>
+    internal TextInputOptions TextInputOptions()
+    {
+        if (Interactive is not { } p || p.FocusedElement.IsNull)
+        {
+            return new TextInputOptions();
+        }
+
+        var el = p.FocusedElement;
+        string? Attr(string name) => p.GetAttribute(el, name)?.Trim().ToLowerInvariant();
+        var tag = el.TagName?.ToLowerInvariant();
+        var type = Attr("type");
+        var keyboard = Attr("inputmode") switch
+        {
+            "email" => KeyboardType.Email,
+            "tel" => KeyboardType.Phone,
+            "url" => KeyboardType.Url,
+            "decimal" or "numeric" => KeyboardType.Number,
+            "text" or "search" or "none" => KeyboardType.Text,
+            _ => type switch
+            {
+                "email" => KeyboardType.Email,
+                "tel" => KeyboardType.Phone,
+                "url" => KeyboardType.Url,
+                "number" => KeyboardType.Number,
+                "password" => KeyboardType.Password,
+                _ => KeyboardType.Text,
+            },
+        };
+        if (type == "password")
+        {
+            keyboard = KeyboardType.Password;
+        }
+
+        var enter = Attr("enterkeyhint") switch
+        {
+            "enter" => ReturnKey.NewLine,
+            "done" => ReturnKey.Done,
+            "go" => ReturnKey.Go,
+            "next" or "previous" => ReturnKey.Next,
+            "search" => ReturnKey.Search,
+            "send" => ReturnKey.Send,
+            _ => tag == "textarea" ? ReturnKey.NewLine : type == "search" ? ReturnKey.Search : ReturnKey.Default,
+        };
+        return new TextInputOptions { Keyboard = keyboard, ReturnKey = enter };
     }
 
     private sealed class TouchSurface(PageScreen screen) : ITouchSurface
