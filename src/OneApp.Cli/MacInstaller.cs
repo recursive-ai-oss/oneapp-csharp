@@ -109,6 +109,26 @@ internal static class MacInstaller
 
             await MacSigning.SealAsync(bundle, Path.Combine(bundle, "Contents", "MacOS", exeName), identity, entitlements).ConfigureAwait(false);
 
+            var notarized = "no: ad-hoc signed; set a Developer ID identity to notarize";
+            if (signing.Notary is { } notary)
+            {
+                // The app is notarized and stapled first, then put in the image, which is notarized and stapled in turn. A ticket on the app itself
+                // is what lets it open with no network after the user drags it out of the image; the image's ticket alone is looked up online.
+                var zip = Path.Combine(work, name + ".zip");
+                var zipped = await Installer.RunAsync("/usr/bin/ditto", ["-c", "-k", "--keepParent", bundle, zip]).ConfigureAwait(false);
+                if (zipped != 0)
+                {
+                    throw new CliException("notarize_failed", $"Zipping the bundle for the notary service failed with exit code {zipped}.", 1);
+                }
+
+                await Notarization.RunAsync(zip, [bundle], notary).ConfigureAwait(false);
+                notarized = "yes: accepted by Apple and stapled";
+            }
+            else if (identity != MacSigning.AdHoc)
+            {
+                notarized = "no: no notary settings; set ONEAPP_NOTARY_KEY, ONEAPP_NOTARY_KEY_ID and ONEAPP_NOTARY_ISSUER (see docs/packaging.md)";
+            }
+
             string? dmg = null;
             if (args.Flag("dmg") || args.Option("dmg-out") is not null)
             {
@@ -118,29 +138,11 @@ internal static class MacInstaller
                 {
                     await MacSigning.SignImageAsync(dmg, identity).ConfigureAwait(false);
                 }
-            }
 
-            var notarized = "no: ad-hoc signed; set a Developer ID identity to notarize";
-            if (signing.Notary is { } notary)
-            {
-                // Apple's ticket for a disk image covers the app inside, so the image is the one submission when there is one.
-                var submission = dmg;
-                if (submission is null)
+                if (signing.Notary is { } imageNotary)
                 {
-                    submission = Path.Combine(work, name + ".zip");
-                    var zipped = await Installer.RunAsync("/usr/bin/ditto", ["-c", "-k", "--keepParent", bundle, submission]).ConfigureAwait(false);
-                    if (zipped != 0)
-                    {
-                        throw new CliException("notarize_failed", $"Zipping the bundle for the notary service failed with exit code {zipped}.", 1);
-                    }
+                    await Notarization.RunAsync(dmg, [dmg], imageNotary).ConfigureAwait(false);
                 }
-
-                await Notarization.RunAsync(submission, dmg is null ? [bundle] : [dmg, bundle], notary).ConfigureAwait(false);
-                notarized = "yes: accepted by Apple and stapled";
-            }
-            else if (identity != MacSigning.AdHoc)
-            {
-                notarized = "no: no notary settings; set ONEAPP_NOTARY_KEY, ONEAPP_NOTARY_KEY_ID and ONEAPP_NOTARY_ISSUER (see docs/packaging.md)";
             }
 
             if (!notarized.StartsWith("yes", StringComparison.Ordinal))
