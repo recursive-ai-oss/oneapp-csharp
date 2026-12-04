@@ -10,8 +10,8 @@
 | Windows, per-user files | `oneapp install <project>` with no certificate (or `--unpackaged`) | `%LOCALAPPDATA%\Programs\<app id>`, a Start-menu shortcut, an Apps & features entry | the same command | the same command replaces the folder (close the app first) | Settings > Apps, or `oneapp uninstall <app id>` | none |
 | macOS | `oneapp install <project> --dmg` | `<prefix>/<Name>.app` and `<Name>.dmg` | open the image and drag the app to Applications | drag the newer app over the old one (Finder replaces it) or run the command again | drag to the Trash, or `oneapp uninstall <app id>` | Developer ID and notarization, [below](#macos-sign-and-notarize) |
 | Web | `oneapp package <project> --format web` | the folder `<name>-<version>-web` | copy it to any static host, [below](#web-a-folder-for-any-static-host) | replace the folder | delete it | none |
-| iOS | | | | | | |
-| Android | | | | | | |
+| iOS | `oneapp package <project> --format ipa [--distribution]` (or `--format simulator-app`) | `<Name>.ipa` | `oneapp install <project> --ios --device ID`, or your distribution channel | install the newer build over it | remove the app on the device | a provisioning profile and code-signing identity, [mobile.md](mobile.md#signing-1) |
+| Android | `oneapp package <project> --format apk` or `--format aab` | `<Name>-<version>-android.apk`, `.aab` for a store | `oneapp install <project> --android`, or `adb install` | install a higher version code over it | remove the app on the device | your PKCS#12 key store (`--keystore`), or `--debug-key`, [mobile.md](mobile.md#signing) |
 
 The version of every target is `OneAppVersion` in the project, written once. Installing never touches what the app saved in the user's own folders, so an upgrade keeps the user's data, and an uninstall removes what the install added and leaves the data where the app put it (delete it by hand if wanted: `~/.local/share/<OneAppId>`, `%LOCALAPPDATA%\<OneAppId>`, `~/Library/Application Support/<OneAppId>`, wherever the app writes).
 

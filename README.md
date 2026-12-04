@@ -1,13 +1,13 @@
 # OneApp
 
-A framework for desktop apps in .NET whose UI is HTML and CSS, drawn natively with no web view. It is five packages built from this repository:
+A .NET framework for apps whose UI is HTML and CSS components with C# behind them. The same components run as native apps on Windows, macOS, Linux, iOS and Android, drawn by our own renderer with no web view, and in the browser on WebAssembly. It is five packages built from this repository:
 
 | Package | What it is |
 |---|---|
 | `RecursiveAI.OneApp` | The app host: windows, the loop, input, the desktop shell, the harness, accessibility bridges |
 | `RecursiveAI.OneApp.Kit` | A component kit with a shadcn/ui-style look, as OneUI markup components |
 | `RecursiveAI.OneApp.Browser` | Runs the same components in the browser as custom elements on `browser-wasm` |
-| `RecursiveAI.OneApp.Cli` | The `oneapp` tool: run, drive, install and package apps |
+| `RecursiveAI.OneApp.Cli` | The `oneapp` tool: run, drive, install and package apps for every target |
 | `RecursiveAI.OneApp.Templates` | The `dotnet new oneapp` template |
 
 ## Start an app
@@ -66,21 +66,24 @@ host.Run();
 | Linux | Wayland (server-side decorations, layer-shell overlays) and X11; Vulkan | tray, notifications, file dialogs, global hotkeys, screenshots and single instance through the desktop portals and the session bus | AT-SPI | `.deb`, AppImage, desktop entry |
 | macOS (Apple silicon) | Cocoa; Metal | menu bar, status item, notifications, file dialogs, single instance | NSAccessibility | `.app` bundle, `.dmg` |
 | Windows | Win32; Vulkan where the driver has it, otherwise OneRender's CPU rasterizer shown through GDI | menu bar, tray icon, notifications, file dialogs, global hotkeys, screenshots, single instance | UI Automation | `.msix` (signed with your certificate, a store thumbprint or Microsoft's cloud signing; `oneapp install` adds a Start-menu entry) |
+| iOS and iPadOS | UIKit; Metal | touch, soft keyboard, safe-area insets, status bar style, open URL, share | UIAccessibility (VoiceOver) | `.ipa`, Simulator app |
+| Android | `NativeActivity`; Vulkan, or the CPU rasterizer | touch, soft keyboard, back gesture, system bars, open URL, share | accessibility node provider (TalkBack) | `.apk`, `.aab` |
 | Browser | Components only, in `RecursiveAI.OneApp.Browser`: custom elements on `browser-wasm`, drawn by the browser | | the browser's | static folder |
 
-Native apps are NativeAOT- and trim-compatible. `AppHost` with HTML pages is native only.
+Native apps are NativeAOT- and trim-compatible. `AppHost` with HTML pages is native only. [docs/mobile.md](docs/mobile.md) covers the phone and tablet hosts.
 
 ## Everything else
 
 - **Hot reload.** Saving a stylesheet restyles the running app; saving a template rebuilds and restarts it; errors leave the app as it was. [docs/hot-reload.md](docs/hot-reload.md)
 - **Harness.** Debug builds listen for MCP on a local socket, so tests and automation tools can click, type, query the DOM and accessibility tree and capture pixels; Release builds contain no listener. [docs/harness.md](docs/harness.md)
-- **Accessibility.** AT-SPI on Linux and NSAccessibility on macOS, from OneHtml's accessibility tree. [docs/accessibility.md](docs/accessibility.md)
+- **Accessibility.** AT-SPI on Linux, NSAccessibility on macOS, UI Automation on Windows, UIAccessibility on iOS and an accessibility node provider on Android, all from OneHtml's accessibility tree. [docs/accessibility.md](docs/accessibility.md)
 - **Desktop shell.** Windows, dialogs, overlays, menus, tray, notifications, file dialogs, hotkeys, screenshots, single instance. [docs/shell.md](docs/shell.md)
 - **Components in a native window.** [docs/components.md](docs/components.md)
 - **Kit.** Tokens, components and parameters; the look follows shadcn/ui's published design and is not affiliated with it. [docs/kit.md](docs/kit.md)
 - **Browser.** [docs/browser.md](docs/browser.md)
 - **Template.** `dotnet new oneapp`. [docs/templates.md](docs/templates.md)
-- **Packaging.** `.deb`, AppImage, `.app` and `.dmg`. [docs/packaging.md](docs/packaging.md)
+- **Mobile.** Touch, the soft keyboard, back, safe areas and system bars on iOS and Android; `oneapp run --ios` and `--android` build, install and start the app with the harness reachable. [docs/mobile.md](docs/mobile.md)
+- **Packaging.** `.deb`, AppImage, `.msix`, `.app` and `.dmg`, a static web folder, `.apk`, `.aab` and `.ipa`, each with install, update and uninstall steps. [docs/packaging.md](docs/packaging.md)
 
 ## Building from source
 
@@ -89,7 +92,7 @@ dotnet build OneApp.slnx
 dotnet test --project tests/OneApp.Tests
 ```
 
-`RecursiveAI.OnePlatform` and `RecursiveAI.OneUI` are referenced one of two ways, chosen by the MSBuild property `OneAppSiblingSources` (default in `Directory.Build.props`). With `true` the projects reference sibling checkouts (`../oneplatform-csharp`, `../oneui-csharp`), for developing the three together. With `false` they are package references, at `OnePlatformVersion` and `OneUIVersion` from `Directory.Packages.props`, and the repository builds on its own: `dotnet build -p:OneAppSiblingSources=false`. To try that against unreleased packages, pack the two libraries into a folder and add `-p:OnePlatformVersion=<version> -p:OneUIVersion=<version> -p:RestoreAdditionalProjectSources=<folder>`. `samples/` has a hello window (`Hello`), the kit gallery, a native component sample, a desktop-shell demo and two browser samples. Set `ONEAPP_ARTIFACTS` to choose where build output goes.
+`RecursiveAI.OnePlatform` and `RecursiveAI.OneUI` are referenced one of two ways, chosen by the MSBuild property `OneAppSiblingSources` (default in `Directory.Build.props`). With `true` the projects reference sibling checkouts (`../oneplatform-csharp`, `../oneui-csharp`), for developing the three together. With `false` they are package references, at `OnePlatformVersion` and `OneUIVersion` from `Directory.Packages.props`, and the repository builds on its own: `dotnet build -p:OneAppSiblingSources=false`. To try that against unreleased packages, pack the two libraries into a folder and add `-p:OnePlatformVersion=<version> -p:OneUIVersion=<version> -p:RestoreAdditionalProjectSources=<folder>`. `samples/` has a hello window (`Hello`), the kit gallery, a native component sample, a desktop-shell demo, `Relay` (a multi-screen app that runs on every target, with `Relay.Browser`), phone samples (`Phone`, `Mobile`), an installer check app (`Installable`) and browser samples. Set `ONEAPP_ARTIFACTS` to choose where build output goes.
 
 The tests run on the headless backend and open no window, tray item or dialog on your desktop. A test that needs a real window on macOS must skip unless `ONEPLATFORM_LIVE_DESKTOP=1` is set, so background runs on a logged-in Mac never touch the session.
 

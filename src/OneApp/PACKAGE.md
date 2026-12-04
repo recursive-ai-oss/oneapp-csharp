@@ -1,6 +1,6 @@
 # RecursiveAI.OneApp
 
-A framework for desktop apps in .NET. The UI is HTML and CSS: components written as a markup template plus a C# class (from [RecursiveAI.OneUI](https://www.nuget.org/packages/RecursiveAI.OneUI)), or plain HTML pages. [OneRender](https://github.com/recursive-ai-oss/onerender-csharp) styles, lays out and paints them, and the result is drawn on the GPU with [OneGpu](https://github.com/recursive-ai-oss/onegpu-csharp) in a window from [RecursiveAI.OnePlatform](https://www.nuget.org/packages/RecursiveAI.OnePlatform). There is no web view, no Chromium and no JavaScript runtime, and the package depends only on .NET and Recursive AI packages.
+A .NET framework for apps on Windows, macOS, Linux, iOS and Android, whose components also run in the browser on WebAssembly. The UI is HTML and CSS: components written as a markup template plus a C# class (from [RecursiveAI.OneUI](https://www.nuget.org/packages/RecursiveAI.OneUI)), or plain HTML pages. [OneRender](https://github.com/recursive-ai-oss/onerender-csharp) styles, lays out and paints them, and the result is drawn on the GPU with [OneGpu](https://github.com/recursive-ai-oss/onegpu-csharp) in a window from [RecursiveAI.OnePlatform](https://www.nuget.org/packages/RecursiveAI.OnePlatform). There is no web view, no Chromium and no JavaScript runtime, and the package depends only on .NET and Recursive AI packages.
 
 ## A minimal app
 
@@ -48,6 +48,8 @@ host.Run();
 | Linux | Wayland (server-side decorations, layer-shell overlays) and X11; Vulkan | tray, notifications, file dialogs, global hotkeys, screenshots and single instance through the desktop portals and the session bus | AT-SPI | `.deb`, AppImage, desktop entry |
 | macOS (Apple silicon) | Cocoa; Metal | menu bar, status item, notifications, file dialogs, single instance | NSAccessibility | `.app` bundle, `.dmg` |
 | Windows | Not supported by this version | | | |
+| iOS and iPadOS | UIKit; Metal | touch, soft keyboard, safe-area insets, status bar style, open URL, share | UIAccessibility (VoiceOver) | `.ipa`, Simulator app |
+| Android | `NativeActivity`; Vulkan, or the CPU rasterizer | touch, soft keyboard, back gesture, system bars, open URL, share | accessibility node provider (TalkBack) | `.apk`, `.aab` |
 | Browser | Components only, in `RecursiveAI.OneApp.Browser`: custom elements on `browser-wasm`, drawn by the browser | | the browser's | static folder |
 
 Native apps are NativeAOT- and trim-compatible. `AppHost` with HTML pages is native only.
