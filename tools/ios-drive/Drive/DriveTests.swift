@@ -71,7 +71,8 @@ final class DriveTests: XCTestCase {
             case "springboard":
                 XCUIDevice.shared.press(.home)
                 let board = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-                let icon = board.icons[arg]
+                // An iPad can show the app twice (home page and the Dock's recents), so take the first.
+                let icon = board.icons.matching(identifier: arg).firstMatch
                 XCTAssertTrue(icon.waitForExistence(timeout: 10), "no icon named \(arg) on the home screen")
                 shot("home-screen")
                 icon.tap()
