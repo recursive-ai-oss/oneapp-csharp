@@ -271,6 +271,34 @@ public sealed class TouchTests
     }
 
     [Fact]
+    public void AKeyboardTheSystemHidesTakesFocusOffTheFieldSoItDoesNotAskForTheKeyboardAgain()
+    {
+        using var host = Headless("<input id=f><button id=b>Go</button>", page => page.Focus(page.FindElement("f")));
+        var inj = host.Platform.Injector;
+        var id = host.Window.Id;
+        host.Step(0);
+        Assert.NotNull(host.MainWindow.Screen.TextCaretArea());
+        inj.KeyboardChanged(id, 200);
+        host.Step(0);
+        Assert.NotNull(host.MainWindow.Screen.TextCaretArea());
+        // The user pressed Back: the system hides the keyboard on its own.
+        inj.KeyboardChanged(id, 0);
+        host.Step(0);
+        Assert.Null(host.MainWindow.Screen.TextCaretArea());
+    }
+
+    [Fact]
+    public void AFieldKeepsFocusWhenTheKeyboardWasNeverUp()
+    {
+        using var host = Headless("<input id=f>", page => page.Focus(page.FindElement("f")));
+        var inj = host.Platform.Injector;
+        host.Step(0);
+        inj.KeyboardChanged(host.Window.Id, 0);
+        host.Step(0);
+        Assert.NotNull(host.MainWindow.Screen.TextCaretArea());
+    }
+
+    [Fact]
     public void ATapOnAButtonWhileTheKeyboardIsUpHitsItEvenThoughTheTapHidesTheKeyboard()
     {
         const string html = "<div style='height:100vh;display:flex;flex-direction:column;justify-content:flex-end'><input id=i><button id=b>Cancel</button></div>";

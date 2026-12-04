@@ -31,6 +31,7 @@ All notable changes to this project are documented in this file. The format foll
 - Requires `RecursiveAI.OneUI` 1.1.0 (preview 2 for scrolling) and `RecursiveAI.OnePlatform` 1.1.0 (pinned to their previews for now).
 
 ### Fixed
+- On a phone, a field that still has focus after the system hid the soft keyboard (Back, or the keyboard's hide key) now loses focus, so the keyboard does not come straight back and the next Back closes the dialog or screen behind it.
 - Browser apps under `dotnet watch`: a code or template change now mounts the elements' components again in place, in the runtime that holds the change. Loading the page again started a runtime from the assemblies on disk and showed the old code. A saved `.css` is applied the same way.
 - The accessibility tree (the `a11y` verb and every bridge) is built under the window's own media features, so a layout that hides the sidebar on a narrow window no longer lists it.
 - On a phone, no bottom safe-area inset is kept above an open keyboard (the keyboard replaces the navigation bar), so the page ends at the keyboard's top edge with no empty band.

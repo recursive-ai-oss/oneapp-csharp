@@ -23,6 +23,7 @@ public sealed class AppWindow
     private bool _throttled;
     private int _touchesDown;
     private int _layoutKeyboardHeight;
+    private bool _keyboardWasUp;
     private bool _textInputWanted;
     private TextInputOptions _textInputOptions = new();
     private PlatformEvent? _heldKey;
@@ -357,6 +358,18 @@ public sealed class AppWindow
                 DrawPending = true;
                 break;
             case EventKind.KeyboardChanged:
+                // The system hid the keyboard while a field still had focus (Back, or the keyboard's hide key): the page lets go of the field,
+                // so the next Back reaches the dialog or screen behind it instead of the keyboard coming up again.
+                if (_keyboardWasUp && Window.KeyboardHeight == 0)
+                {
+                    _screen.BlurTextField();
+                }
+
+                _keyboardWasUp = Window.KeyboardHeight > 0;
+                EnsurePage();
+                _screen.KeepFocusVisible();
+                DrawPending = true;
+                break;
             case EventKind.SafeAreaChanged:
             case EventKind.OrientationChanged:
                 EnsurePage();

@@ -605,6 +605,18 @@ internal sealed partial class PageScreen
         return true;
     }
 
+    /// <summary>
+    /// Takes focus off a focused text field. Used when the system hid the soft keyboard by itself (the user pressed Back or the keyboard's
+    /// own hide key): a field that stays focused would ask for the keyboard again when the page lays out in the room it left.
+    /// </summary>
+    internal void BlurTextField()
+    {
+        if (Interactive is { } p && !p.FocusedElement.IsNull && p.TryGetCaretRect(out _))
+        {
+            Apply(p.Blur());
+        }
+    }
+
     /// <summary>The caret of the focused text field in device pixels (x, y, width, height), or null when no text field has focus.</summary>
     internal (int X, int Y, int W, int H)? TextCaretArea()
     {
