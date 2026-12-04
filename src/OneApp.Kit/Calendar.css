@@ -1,0 +1,49 @@
+.calendar {
+  box-sizing: border-box;
+  display: inline-block;
+  padding: 8px;
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.calendar.bordered { border: 1px solid var(--border); border-radius: var(--radius-lg); background-color: var(--background); }
+
+.months { position: relative; display: flex; gap: 16px; }
+
+/* The two arrows sit over the captions' padding; the first month's caption leaves room on the left, the last month's on the right. */
+.nav { position: absolute; top: 0; left: 0; right: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; height: 28px; pointer-events: none; }
+
+.nav-button {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-lg);
+  background-color: transparent;
+  color: var(--foreground);
+  outline: none;
+  pointer-events: auto;
+}
+
+.nav-button:hover { background-color: var(--muted); }
+.dark .nav-button:hover { background-color: color-mix(in oklab, var(--muted) 50%, transparent); }
+.nav-button.unavailable { opacity: 0.5; pointer-events: none; }
+.nav-button:focus-visible { border-color: var(--ring); box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent); }
+.nav-button svg { display: block; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+.month { display: flex; flex-direction: column; gap: 16px; }
+
+.caption { box-sizing: border-box; display: flex; align-items: center; justify-content: center; height: 28px; padding: 0 28px; font-weight: 500; white-space: nowrap; }
+
+.grid { display: block; }
+.row { display: flex; }
+.row.week { margin-top: 8px; }
+
+.weekday { box-sizing: border-box; width: 28px; border-radius: var(--radius-md); color: var(--muted-foreground); font-size: 12.8px; font-weight: 400; line-height: 1.4286; text-align: center; }

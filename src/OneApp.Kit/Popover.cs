@@ -48,6 +48,10 @@ public partial class Popover
     [Param]
     public partial string Width { get; set; }
 
+    /// <summary>Whether the panel has no padding of its own, for content that brings its own (a <see cref="Calendar"/>).</summary>
+    [Param]
+    public partial bool Flush { get; set; }
+
     /// <summary>The element that gets focus when the panel opens, bound with <c>ref</c> in the declaring component's template; unbound or null means the panel itself.</summary>
     [Param]
     public partial ElementRef? InitialFocus { get; set; }

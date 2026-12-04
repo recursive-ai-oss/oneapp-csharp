@@ -1,0 +1,4 @@
+.page { box-sizing: border-box; width: 1000px; min-height: 700px; padding: 24px; }
+.row { display: flex; align-items: flex-start; gap: 24px; margin-bottom: 24px; }
+.pickers { margin-top: 8px; }
+.demo { display: block; }

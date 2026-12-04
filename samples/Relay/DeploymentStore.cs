@@ -38,8 +38,9 @@ public sealed class DeploymentStore
     /// <param name="status">A status name, or "all".</param>
     /// <param name="env">An environment name, or "all".</param>
     /// <param name="sort">The column to sort by.</param>
+    /// <param name="since">When not null, only deployments that started on or after this date.</param>
     /// <param name="ascending">The direction; the default order for <see cref="SortKey.Started"/> is newest first, which is ascending age.</param>
-    public List<Deployment> Query(string search, string status, string env, SortKey sort, bool ascending)
+    public List<Deployment> Query(string search, string status, string env, SortKey sort, bool ascending, DateOnly? since = null)
     {
         IEnumerable<Deployment> rows = _all;
         string needle = search.Trim();
@@ -56,6 +57,11 @@ public sealed class DeploymentStore
         if (env != "all")
         {
             rows = rows.Where(d => d.Env == env);
+        }
+
+        if (since is { } from)
+        {
+            rows = rows.Where(d => DateOnly.FromDateTime(d.Started) >= from);
         }
 
         rows = sort switch

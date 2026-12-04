@@ -10,3 +10,11 @@ BrowserApp.Define("oneui-edges", _ => new EdgeDemo(), o =>
     o.ShadowDom = false;
     o.BoolParam("dark", (c, v) => c.Dark = v);
 });
+
+// <oneui-calendars> shows the calendars and date pickers on a themed page.
+BrowserApp.Define("oneui-calendars", _ => new CalendarGallery(), o =>
+{
+    o.ShadowDom = false;
+    o.BoolParam("dark", (c, v) => c.Dark = v);
+    o.StringParam("show", (c, v) => c.Show = v);
+});

@@ -1,0 +1,7 @@
+.picker { display: inline-flex; }
+
+/* The button's width is the content's: the button hugs its label, which spans the width asked for. */
+.trigger-content { box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; gap: 6px; margin: 0 -2px 0 0; padding: 0; }
+.trigger-content.placeholder { color: var(--muted-foreground); }
+.text { display: block; flex: 1; overflow: hidden; font-weight: 400; text-align: left; }
+.chevron { display: block; flex-shrink: 0; color: var(--muted-foreground); fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }

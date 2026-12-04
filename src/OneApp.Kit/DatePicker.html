@@ -1,0 +1,13 @@
+<span class="picker" data-slot="date-picker">
+  <Popover Open="{IsOpen}" OnOpenChange="{OpenChanged}" Id="{Id}" AriaLabel="{PanelName}" Width="auto" Flush="{true}" Align="{OverlayAlign.Start}" InitialFocus="{PanelFocus}">
+    <template slot="trigger">
+      <Button Variant="{ButtonVariant.Outline}" Id="{TriggerId}" Disabled="{Disabled}" AriaLabel="{AriaLabel}" AriaHasPopup="dialog" AriaExpanded="{Expanded}" AriaControls="{Id}">
+        <span class="trigger-content" style:width="{ContentWidth}" class:placeholder="{!HasValue}">
+          <span class="text" data-slot="date-picker-value">{Text}</span>
+          <svg class="chevron" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+        </span>
+      </Button>
+    </template>
+    <Calendar Model="{Model}" OnSelect="{Picked}" FocusRef="{PanelFocus}" />
+  </Popover>
+</span>

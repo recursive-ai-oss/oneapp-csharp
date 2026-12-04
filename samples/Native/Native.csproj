@@ -40,8 +40,8 @@
     <Compile Include="../Todo.Browser/TodoApp.cs;../Todo.Browser/TodoRow.cs;../Todo.Browser/RovingTabs.cs" LinkBase="Shared" />
     <AdditionalFiles Include="../Todo.Browser/TodoApp.html;../Todo.Browser/TodoApp.css;../Todo.Browser/TodoRow.html;../Todo.Browser/TodoRow.css;../Todo.Browser/RovingTabs.html;../Todo.Browser/RovingTabs.css" LinkBase="Shared" />
     <!-- The kit gallery page is the kit sample's component. -->
-    <Compile Include="../KitGallery/KitGallery.cs;../KitGallery/OverlayGallery.cs;../KitGallery/DataGallery.cs;../KitGallery/EdgeDemo.cs;../KitGallery/OverlayPage.cs" LinkBase="Shared" />
-    <AdditionalFiles Include="../KitGallery/KitGallery.html;../KitGallery/KitGallery.css;../KitGallery/OverlayGallery.html;../KitGallery/OverlayGallery.css;../KitGallery/DataGallery.html;../KitGallery/DataGallery.css;../KitGallery/EdgeDemo.html;../KitGallery/EdgeDemo.css;../KitGallery/OverlayPage.html;../KitGallery/OverlayPage.css" LinkBase="Shared" />
+    <Compile Include="../KitGallery/KitGallery.cs;../KitGallery/OverlayGallery.cs;../KitGallery/DataGallery.cs;../KitGallery/EdgeDemo.cs;../KitGallery/OverlayPage.cs;../KitGallery/CalendarGallery.cs" LinkBase="Shared" />
+    <AdditionalFiles Include="../KitGallery/KitGallery.html;../KitGallery/KitGallery.css;../KitGallery/OverlayGallery.html;../KitGallery/OverlayGallery.css;../KitGallery/DataGallery.html;../KitGallery/DataGallery.css;../KitGallery/EdgeDemo.html;../KitGallery/EdgeDemo.css;../KitGallery/OverlayPage.html;../KitGallery/OverlayPage.css;../KitGallery/CalendarGallery.html;../KitGallery/CalendarGallery.css" LinkBase="Shared" />
   </ItemGroup>
 
 </Project>

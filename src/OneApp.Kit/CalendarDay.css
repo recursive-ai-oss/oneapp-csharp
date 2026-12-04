@@ -1,0 +1,43 @@
+.cell { position: relative; box-sizing: border-box; width: 28px; height: 28px; flex-shrink: 0; text-align: center; }
+
+.cell.today { border-radius: var(--radius-md); background-color: var(--muted); color: var(--foreground); }
+.cell.range-start, .cell.range-end { border-radius: var(--radius-md); background-color: var(--muted); }
+.cell.range-start:not(.range-end) { border-radius: var(--radius-md) 0 0 var(--radius-md); }
+.cell.range-end:not(.range-start) { border-radius: 0 var(--radius-md) var(--radius-md) 0; }
+
+.day {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-lg);
+  background-color: transparent;
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 14px;
+  outline: none;
+}
+
+.cell.outside .day { color: var(--muted-foreground); }
+.day:hover { background-color: var(--muted); }
+.dark .day:hover { background-color: color-mix(in oklab, var(--muted) 50%, transparent); }
+
+.day.selected, .day.selected:hover { background-color: var(--primary); color: var(--primary-foreground); }
+.cell.range-start .day, .cell.range-end .day { border-radius: var(--radius-md); }
+
+/* Days between the ends form one band: square cells, rounded where the band meets the edge of a week. */
+.cell.range-middle .day, .cell.range-middle .day:hover { border-radius: 0; background-color: var(--muted); color: var(--foreground); }
+.cell.range-middle:first-child .day { border-radius: var(--radius-md) 0 0 var(--radius-md); }
+.cell.range-middle:last-child .day { border-radius: 0 var(--radius-md) var(--radius-md) 0; }
+
+.day.disabled { opacity: 0.5; color: var(--muted-foreground); }
+.day.disabled:hover { background-color: transparent; }
+.cell.today .day.disabled:hover { background-color: transparent; }
+.day:focus-visible { border-color: var(--ring); box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent); }

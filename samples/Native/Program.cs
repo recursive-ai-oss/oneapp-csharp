@@ -13,6 +13,7 @@ using TodoSample;
 // todo     the browser sample's todo list, compiled again for this window (--seed N starts it with N rows)
 // tabs     the roving-focus tab strip with an inline SVG icon
 // access   tabs, a menu, a table, a link, a labelled field and a toast, for checking a screen reader against
+// calendar the kit's calendars and date pickers; --show date|range|chosen starts a picker open
 // gallery  every kit component (the kit's Tabs take arrow keys)
 // overlays the kit's overlays; --show NAME starts one open (dialog, alert-dialog, popover, dropdown-menu, dropdown-menu-radio, select, ...)
 // edges    overlay triggers pinned against the window's edges, to see layers flip and shift
@@ -26,11 +27,12 @@ Component root = which switch
 {
     "gallery" => new KitGallery { Dark = dark },
     "edges" => new EdgeDemo { Dark = dark },
+    "calendar" => new CalendarGallery { Dark = dark, Show = ArgValue("--show") },
     "overlays" => new OverlayPage { Dark = dark, Show = ArgValue("--show") },
     "tabs" => new RovingTabs(),
     "access" => new AccessDemo(),
     "todo" => Todo(),
-    _ => throw new ArgumentException($"Unknown view '{which}'; use todo, tabs, access, gallery, overlays or edges."),
+    _ => throw new ArgumentException($"Unknown view '{which}'; use todo, tabs, access, gallery, overlays, calendar or edges."),
 };
 
 TodoApp Todo()
@@ -48,8 +50,8 @@ using var host = AppHost.Create(new AppOptions(root)
 {
     Title = $"OneApp components: {which}",
     AppId = "dev.oneapp.native",
-    Width = which is "gallery" or "overlays" ? 1100 : 520,
-    Height = which is "gallery" or "overlays" ? 800 : which == "edges" ? 420 : 480,
+    Width = which is "gallery" or "overlays" or "calendar" ? 1100 : 520,
+    Height = which is "gallery" or "overlays" or "calendar" ? 800 : which == "edges" ? 420 : 480,
     Backend = headless ? PlatformBackendKind.Headless : PlatformBackendKind.Auto,
     UseGpu = !headless,
 });

@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <link rel="icon" href="data:,">
+  <title>oneui-calendars</title>
+  <style>body { margin: 0; font-family: system-ui, sans-serif; }</style>
+</head>
+<body>
+  <oneui-calendars id="calendars"></oneui-calendars>
+  <script type="module">
+    import { boot } from './oneui-browser.js';
+    // ?dark and ?show=date|range|chosen set the element's attributes before it starts.
+    const query = new URLSearchParams(location.search);
+    const element = document.getElementById('calendars');
+    if (query.has('dark')) element.setAttribute('dark', '');
+    if (query.get('show')) element.setAttribute('show', query.get('show'));
+    await boot();
+    window.ready = true;
+  </script>
+</body>
+</html>

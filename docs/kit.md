@@ -119,7 +119,7 @@ separate windows (`AppHost.ShowMenu` and `OpenWindow` remain the app's choice fo
 |---|---|---|
 | `Dialog` | `Open`, `OnOpenChange`, `Id`, `AriaLabel`, `Role`, `ShowCloseButton`, `CloseOnOutsideClick`, `MaxWidth`, `InitialFocus` (an `ElementRef`) | Modal. Parts: `DialogHeader`, `DialogTitle` and `DialogDescription` (both take `DialogId`, the dialog's `Id`, which names and describes the dialog), `DialogFooter`. Keeps its own state when the parent passes none. |
 | `AlertDialog` | `Open`, `OnOpenChange`, `Id`, `InitialFocus` | A `Dialog` with `role="alertdialog"`, no close button and no dismissal by the backdrop; uses the `Dialog` parts. Put the least destructive button in `InitialFocus`. |
-| `Popover` | `Open`, `OnOpenChange`, `Id`, `AriaLabel`, `Side`, `Align`, `SideOffset`, `Width`, `InitialFocus` | Any content. Panel is `role="dialog"`, non-modal. |
+| `Popover` | `Open`, `OnOpenChange`, `Id`, `AriaLabel`, `Side`, `Align`, `SideOffset`, `Width`, `Flush`, `InitialFocus` | Any content. Panel is `role="dialog"`, non-modal. |
 | `DropdownMenu` | `Model` (`MenuModel`), `Id`, `AriaLabel`, `Side`, `Align`, `SideOffset`, `Width` | Items: `DropdownMenuItem` (`Model`, `OnSelect`, `Destructive`, `Inset`, `Disabled`, `TextValue`, `CloseOnSelect`), `DropdownMenuCheckboxItem` (`Checked`, `OnCheckedChange`), `DropdownMenuRadioItem` (`Checked`, `OnSelect`); `DropdownMenuLabel`, `DropdownMenuSeparator`, `DropdownMenuShortcut`. The app owns the `MenuModel`, may open it from code and hears `OpenChanged`. |
 | `Tooltip` | `Text`, `Id`, `Side`, `Align`, `DelayMs`, `Open` | The default slot is the element it describes. |
 | `Toaster`, `Toast`, `ToastModel` | `Toaster.Model`, `AriaLabel`; `Toast.Show(title, description, variant, duration, actionLabel, onAction)`, `Toast.Success`, `Toast.Error`, `Toast.Dismiss` | Place one `Toaster` in the page. `Toast` writes to `ToastModel.Default`; give the `Toaster` its own `ToastModel` for a separate stack. Variants: default, success, info, warning, error. At most `MaxVisible` (3) messages show. |
@@ -151,6 +151,31 @@ With neither, a tooltip shows at once and a toast stays until it is dismissed.
 a flip to the opposite side when the preferred side lacks room and the other has more, then a shift along the edge. A moved layer gets `data-side`, the class `placed` and `left`/`top` offsets from the anchor (a tooltip's arrow follows the
 side it ended on). `SelectBox` slides its item-aligned list up or down to stay inside the window, and flips a list that opens below the trigger above it when that has more room (with a 5 px margin). Placement runs when the layer
 opens, not again if the window is resized while it is open, and only on a host that answers layout queries (the reference document answers from boxes a test sets).
+
+## Dates
+
+| Component | Parameters | Notes |
+|---|---|---|
+| `Calendar`, `CalendarModel` | `Calendar`: `Model`, `Bordered`, `OnSelect`, `FocusRef` | A month grid in shadcn/ui's Calendar look. `Bordered` adds the border, radius and background of the docs page (leave it off inside a `Popover`). |
+| `DatePicker` | `Model`, `Placeholder`, `Format`, `Width`, `TriggerId`, `Id`, `AriaLabel`, `Disabled` | An outline `Button` that shows the chosen date and opens a `Popover` holding a `Calendar`. `Format` is a .NET date format; without it one date shows as the culture's long date and a range as two short dates. |
+
+`CalendarModel` is the state, shared like `SelectModel`: the app creates one and passes it as `Model`. `new CalendarModel()` picks one date (`Value`, a `DateOnly?`, with `ValueChanged`);
+`new CalendarModel(CalendarMode.Range)` picks a range (`RangeStart`, `RangeEnd`, `SetRange`, `RangeChanged`: the first click starts it, the second completes it, a click before the start swaps them, a third starts over).
+Dates are `DateOnly`, so there is no time zone to get wrong. Also on the model: `Month` (the first month on show), `Months` (1 to 3 side by side), `Focus` (the day the keys are on), `Today` (settable, so a screenshot or a test can pin it),
+`Min`, `Max` and `Disabled` (a `Func<DateOnly, bool>` for dates that cannot be picked), `Culture`, and for a picker `Open` and `OpenChanged`. An unavailable day is dimmed, ignores clicks and Enter, and stays in the arrow keys' path
+(`aria-disabled="true"`, as the date picker pattern asks); the arrows that would lead to months with only unavailable days are disabled.
+
+**Names and order** come from `Culture` (default `CultureInfo.CurrentCulture`): month names, the narrowest day names, the first day of the week, the caption's `YearMonthPattern` and the day labels' long date. An app that runs in globalization-invariant
+mode (this repo's samples do) has no other culture; the calendar then shows English names with the United States' order and a Sunday start instead of the invariant culture's year-first caption. Set `Culture` to a culture from
+`CultureInfo.CreateSpecificCulture`, or to a modified copy of the invariant culture, to change that. Calendars whose year differs from the Gregorian one (Thai Buddhist, for instance) show the year of the culture's calendar in the captions and labels but pick by Gregorian `DateOnly`.
+
+**Behaviour** follows the WAI-ARIA Authoring Practices date picker dialog and grid patterns. The grid is `role="grid"` named by its month, with `role="row"`, `role="columnheader"` (with the full day name as its label) and `role="gridcell"` cells whose
+`aria-selected` is `true` for the selected date or every day of the range; each cell holds a button named by the date, and today has `aria-current="date"`. One day (the one the keys are on, else the selection, else the first of the month) has
+`tabindex="0"`; the arrow keys move a day or a week, Home and End go to the first and last day of the week, Page Up and Page Down a month, with Shift a year, and moving past the month on show shows the next. Enter and Space pick the focused day.
+The previous and next buttons are plain buttons named "Go to the previous month" and "Go to the next month". The date picker's button has `aria-haspopup="dialog"` and `aria-expanded`; its panel is a non-modal `role="dialog"` that opens with focus on the chosen
+day (else today), closes on Escape or a click outside and returns focus to the button, and for one date closes when a date is picked (a range stays open until both ends are picked).
+
+Not in the kit's Calendar yet: the month and year drop-downs of shadcn/ui's `captionLayout="dropdown"`, week numbers, multiple selection and time of day.
 
 ## Data
 
@@ -191,6 +216,7 @@ The table container (`overflow-x: auto`) scrolls a table that is wider than its 
 
 ## Differences from shadcn/ui
 
+- The date picker's panel opens with focus on the chosen day (or today), as the WAI-ARIA date picker dialog asks; ui.shadcn.com's opens with focus on its previous-month button. The calendar is built from `div`s with grid roles, not a `table`, and has no month and year drop-down caption yet.
 - Checkboxes and the icon buttons of the core components still use drawn marks and glyphs; the overlay icons (close, check, chevron, status icons) are inline SVG with `currentColor`.
 - `Textarea` has no resize control: `resize` is not a property the renderer supports.
 - The tabs' arrow keys move the selection but do not yet move focus to the new tab.

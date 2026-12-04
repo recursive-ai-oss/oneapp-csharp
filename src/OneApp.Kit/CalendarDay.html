@@ -1,0 +1,5 @@
+<div class="cell" role="gridcell" aria-selected='{Day.Selected ? "true" : "false"}' aria-disabled='{Day.Disabled ? "true" : null}' data-day="{Day.Iso}"
+  class:today="{Day.Today}" class:outside="{Day.Outside}" class:range-start="{Day.RangeStart}" class:range-end="{Day.RangeEnd}" class:range-middle="{Day.RangeMiddle}">
+  <button class="day" ref="{Element}" type="button" tabindex='{Day.TabStop ? "0" : "-1"}' aria-label="{Day.Label}" aria-current='{Day.Today ? "date" : null}' aria-disabled='{Day.Disabled ? "true" : null}'
+    data-slot="calendar-day" class:selected="{Day.Selected && !Day.RangeMiddle}" class:disabled="{Day.Disabled}" on:click="Clicked" on:focusin="Focused">{Day.Text}</button>
+</div>

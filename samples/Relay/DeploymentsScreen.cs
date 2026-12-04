@@ -42,6 +42,9 @@ public partial class DeploymentsScreen
     /// <summary>The environment filter's state.</summary>
     public SelectModel EnvFilter { get; } = new("all");
 
+    /// <summary>The "started since" date filter's state: no later than today, which is the sample clock's date.</summary>
+    public CalendarModel SinceFilter { get; } = new() { Today = DateOnly.FromDateTime(SampleData.Now), Max = DateOnly.FromDateTime(SampleData.Now) };
+
     /// <summary>Creates the screen sorted newest first.</summary>
     public DeploymentsScreen()
     {
@@ -51,6 +54,7 @@ public partial class DeploymentsScreen
         Ascending = true;
         StatusFilter.ValueChanged += _ => FilterChanged();
         EnvFilter.ValueChanged += _ => FilterChanged();
+        SinceFilter.ValueChanged += _ => FilterChanged();
     }
 
     /// <inheritdoc />
@@ -63,7 +67,7 @@ public partial class DeploymentsScreen
     /// <inheritdoc />
     protected override void OnDisposed() => Store.Changed -= Refresh;
 
-    private void Refresh() => Rows = Store.Query(Search, StatusFilter.Value ?? "all", EnvFilter.Value ?? "all", Sort, Ascending);
+    private void Refresh() => Rows = Store.Query(Search, StatusFilter.Value ?? "all", EnvFilter.Value ?? "all", Sort, Ascending, SinceFilter.Value);
 
     private void FilterChanged()
     {
@@ -82,6 +86,7 @@ public partial class DeploymentsScreen
         Search = "";
         StatusFilter.Value = "all";
         EnvFilter.Value = "all";
+        SinceFilter.Value = null;
         FilterChanged();
     }
 

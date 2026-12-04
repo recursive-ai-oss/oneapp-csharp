@@ -20,3 +20,5 @@
   line-height: 20px;
   outline: none;
 }
+
+.panel.flush { padding: 0; gap: 0; }

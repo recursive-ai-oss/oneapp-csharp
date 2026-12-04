@@ -26,9 +26,9 @@
   <Import Project="../../src/OneApp.Browser/build/RecursiveAI.OneApp.Browser.targets" />
 
   <ItemGroup>
-    <!-- The edge demo is the native sample's component too. -->
-    <Compile Include="../KitGallery/EdgeDemo.cs" LinkBase="Shared" />
-    <AdditionalFiles Include="../KitGallery/EdgeDemo.html;../KitGallery/EdgeDemo.css" LinkBase="Shared" />
+    <!-- The edge demo and the calendar page are the native sample's components too. -->
+    <Compile Include="../KitGallery/EdgeDemo.cs;../KitGallery/CalendarGallery.cs" LinkBase="Shared" />
+    <AdditionalFiles Include="../KitGallery/EdgeDemo.html;../KitGallery/EdgeDemo.css;../KitGallery/CalendarGallery.html;../KitGallery/CalendarGallery.css" LinkBase="Shared" />
   </ItemGroup>
 
 </Project>

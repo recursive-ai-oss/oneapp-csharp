@@ -48,6 +48,9 @@ public sealed class Deployment
     /// <summary>The state as a word, for filters and screen readers.</summary>
     public string StatusText => Status.ToString();
 
+    /// <summary>When it started, on the sample's made-up clock.</summary>
+    public DateTime Started => SampleData.Now.AddMinutes(-AgeMinutes);
+
     /// <summary>"3 min ago", "2 h ago", "4 d ago".</summary>
     public string When => AgeMinutes < 1 ? "just now" : AgeMinutes < 60 ? AgeMinutes + " min ago" : AgeMinutes < 1440 ? AgeMinutes / 60 + " h ago" : AgeMinutes / 1440 + " d ago";
 
@@ -80,6 +83,9 @@ public sealed class ServiceInfo
 /// <summary>The sample's made-up numbers. Everything is computed from fixed seeds, so every run (and the browser build) shows the same data.</summary>
 public static class SampleData
 {
+    /// <summary>The sample's clock: "now" for ages, dates and the calendar's today, fixed so every run looks the same.</summary>
+    public static readonly DateTime Now = new(2026, 12, 3, 14, 30, 0, DateTimeKind.Unspecified);
+
     /// <summary>The services, environments and people used by the sample.</summary>
     public static readonly string[] Services = ["api-gateway", "billing", "checkout", "search", "notifications", "web-app", "auth", "analytics"];
 

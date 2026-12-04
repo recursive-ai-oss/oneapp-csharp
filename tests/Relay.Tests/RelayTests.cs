@@ -241,6 +241,53 @@ public sealed class RelayTests
     }
 
     [Fact]
+    public void TheSinceFilterIsADatePickerDrivenByTheKeyboard()
+    {
+        using var host = Open();
+        Click(host, "nav-deployments");
+        Assert.Equal("Showing 1-8 of 28", host.TextOf("count"));
+        Assert.Equal("Started since", host.TextOf("filter-since")!.Trim());
+
+        // Open it: focus lands on today's cell, the sample clock's 3 December.
+        Click(host, "since-filter");
+        var page = host.Page!;
+        Assert.Equal(1, Count(host, "[role=dialog] [role=grid]"));
+        Assert.Contains("December 3", ActiveLabel(host));
+
+        // Back one day and pick it with Enter: the panel closes, the label and the table follow.
+        Press(host, Key.ArrowLeft);
+        Assert.Contains("December 2", ActiveLabel(host));
+        Press(host, Key.Enter);
+        Assert.Equal(0, Count(host, "[role=dialog]"));
+        Assert.Equal("Dec 2, 2026", host.TextOf("filter-since")!.Trim());
+        int expected = SampleData.CreateDeployments().Count(d => DateOnly.FromDateTime(d.Started) >= new DateOnly(2026, 12, 2));
+        Assert.InRange(expected, 1, 27);
+        Assert.Equal($"Showing 1-{Math.Min(8, expected)} of {expected}", host.TextOf("count"));
+
+        // Reopen on the chosen day, a month back, then Escape closes without changing the value.
+        Click(host, "since-filter");
+        Assert.Contains("December 2", ActiveLabel(host));
+        Press(host, Key.PageUp);
+        Assert.Contains("November 2", ActiveLabel(host));
+        Press(host, Key.Escape);
+        Assert.Equal(0, Count(host, "[role=dialog]"));
+        Assert.Equal("Dec 2, 2026", host.TextOf("filter-since")!.Trim());
+        Assert.Equal($"Showing 1-{Math.Min(8, expected)} of {expected}", host.TextOf("count"));
+
+        // The days after the sample's today cannot be picked.
+        Click(host, "since-filter");
+        Assert.Equal("true", page.GetAttribute(page.Page.Document.Root.QuerySelectorAll("[role=dialog] [data-day='2026-12-04']")[0], "aria-disabled"));
+        Press(host, Key.Escape);
+    }
+
+    private static string ActiveLabel(AppHost host)
+    {
+        var page = host.Page!;
+        var active = page.FocusedElement;
+        return active.IsNull ? "none" : page.GetAttribute(active, "aria-label") ?? "none";
+    }
+
+    [Fact]
     public void ProfileSettingsValidateTheEmailBeforeSaving()
     {
         using var host = Open();
