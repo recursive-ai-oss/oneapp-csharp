@@ -40,13 +40,13 @@ public sealed class ScrollTests
         s.Row19.ScrollIntoView(ScrollAlignment.End);
         var box = s.Inner.GetBoundingClientRect()!.Value;
         var row = s.Row19.GetBoundingClientRect()!.Value;
-        Assert.Equal(box.Y + 0 + inner.ClientHeight, row.Bottom, 1.5);
+        Assert.Equal(box.Y + 0 + inner.ClientHeight, row.Bottom, 1);
 
         s.Inner.ScrollTo(null, 0);
         s.Row10.ScrollIntoView(ScrollAlignment.Center);
         box = s.Inner.GetBoundingClientRect()!.Value;
         row = s.Row10.GetBoundingClientRect()!.Value;
-        Assert.Equal(box.Y + inner.ClientHeight / 2.0, row.Y + row.Height / 2, 1.5);
+        Assert.Equal(box.Y + inner.ClientHeight / 2.0, row.Y + row.Height / 2, 1);
 
         // Row 5 is fully visible in the inner box now (rows 7.. are around the middle): nearest changes nothing.
         s.Inner.ScrollTo(null, 100);
@@ -55,8 +55,8 @@ public sealed class ScrollTests
         Assert.Equal(before, Metrics(s.Inner).ScrollTop);
         // Row 19 is below: nearest brings its end edge to the bottom edge, not its start to the top.
         s.Row19.ScrollIntoView(ScrollAlignment.Nearest);
-        // (The row ends 15 px above the box's bottom edge: the horizontal scrollbar is drawn there.)
-        Assert.Equal(500 - (inner.ClientHeight - 15), Metrics(s.Inner).ScrollTop, 1.5);
+        // clientHeight leaves out the horizontal bar, so the row's end edge lands on the client area's bottom edge.
+        Assert.Equal(500 - inner.ClientHeight, Metrics(s.Inner).ScrollTop, 1);
         Assert.True(s.Row19.GetBoundingClientRect()!.Value.Bottom <= s.Inner.GetBoundingClientRect()!.Value.Bottom);
     }
 
@@ -68,13 +68,13 @@ public sealed class ScrollTests
         s.Wide.ScrollIntoView(ScrollAlignment.Nearest, ScrollAlignment.End);
         var m = Metrics(s.Inner);
         Assert.True(m.ScrollWidth >= 400);
-        Assert.Equal(m.ScrollWidth - m.ClientWidth, m.ScrollLeft, 1.5);
+        Assert.Equal(m.ScrollWidth - m.ClientWidth, m.ScrollLeft, 1);
         // Start puts the wide row's left edge at the container's left edge, which is scrollLeft 0 again.
         s.Wide.ScrollIntoView(ScrollAlignment.Nearest, ScrollAlignment.Start);
-        Assert.Equal(0, Metrics(s.Inner).ScrollLeft, 1.5);
-        // Pushing past the range clamps (the page counts the vertical bar's 15 px, which clientWidth does not subtract).
+        Assert.Equal(0, Metrics(s.Inner).ScrollLeft, 1);
+        // Pushing past the range clamps to scrollWidth - clientWidth.
         s.Inner.ScrollBy(5000, 0);
-        Assert.InRange(Metrics(s.Inner).ScrollLeft, m.ScrollWidth - m.ClientWidth, m.ScrollWidth - m.ClientWidth + 15);
+        Assert.Equal(m.ScrollWidth - m.ClientWidth, Metrics(s.Inner).ScrollLeft, 1);
     }
 
     [Fact]
@@ -89,11 +89,11 @@ public sealed class ScrollTests
         Assert.Equal(40, m.ScrollTop, 0.5);
         s.Inner.ScrollTo(99999, -5);
         m = Metrics(s.Inner);
-        Assert.InRange(m.ScrollLeft, m.ScrollWidth - m.ClientWidth, m.ScrollWidth - m.ClientWidth + 15);
+        Assert.Equal(m.ScrollWidth - m.ClientWidth, m.ScrollLeft, 1);
         Assert.Equal(0, m.ScrollTop);
         s.Inner.ScrollTop = 99999;
         m = Metrics(s.Inner);
-        Assert.InRange(m.ScrollTop, m.ScrollHeight - m.ClientHeight, m.ScrollHeight - m.ClientHeight + 15);
+        Assert.Equal(m.ScrollHeight - m.ClientHeight, m.ScrollTop, 1);
         Assert.Equal(m.ScrollTop, s.Inner.ScrollTop, 0.5);
     }
 

@@ -235,7 +235,6 @@ internal sealed partial class PageScreen
             _now = nowMs;
             _paint = new PaintOptions(w, h) { Scroll = made.Page.Scroll, Images = _options.Images, Fonts = _options.Fonts.Provider, DevicePixelRatio = scale };
             _painter.Paint(made.Page.Fragments, _list, _paint);
-            FocusLabeledControlOnLabelClick(made);
             _components?.Attach(this, made);
         }
         else
@@ -273,45 +272,6 @@ internal sealed partial class PageScreen
         {
             Apply(InputOutcome.None);
         }
-    }
-
-    // HTML §4.10.4: activating a label activates the control it labels. The engine sends that control the click; browsers also move focus to it,
-    // which is what lets a tap on "Branch" put the cursor in the Branch field (and raise the keyboard on a phone). A click that already
-    // landed on the control, was cancelled, or names no focusable control is left alone.
-    private static void FocusLabeledControlOnLabelClick(InteractivePage page)
-    {
-        page.Events.AddEventListener(page.DocumentTarget, "click", e =>
-        {
-            if (e.DefaultPrevented || e.Target.Node is not { IsNull: false } target || !target.IsElement)
-            {
-                return;
-            }
-
-            var label = target.Closest("label");
-            if (label.IsNull)
-            {
-                return;
-            }
-
-            Node control = default;
-            var id = page.GetAttribute(label, "for");
-            if (!string.IsNullOrEmpty(id))
-            {
-                var named = page.FindElement(id);
-                control = !named.IsNull && page.GetAttribute(named, "id") == id ? named : default;
-            }
-            else
-            {
-                control = label.QuerySelector("input:not([type=hidden]), textarea, select, button");
-            }
-
-            if (control.IsNull || control == target || control.Contains(target))
-            {
-                return;
-            }
-
-            page.Focus(control, FocusReason.PointingDevice, scrollIntoView: false);
-        });
     }
 
     /// <summary>

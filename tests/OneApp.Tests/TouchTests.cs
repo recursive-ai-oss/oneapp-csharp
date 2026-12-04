@@ -378,6 +378,31 @@ public sealed class TouchTests
         Assert.Equal("f", page.GetAttribute(page.FocusedElement, "id"));
     }
 
+    // A label click reaches a checkbox once (one toggle, one click on the control), and focuses it; a disabled control gets neither.
+    [Theory]
+    [InlineData("<label id=l for=c>Agree</label><input id=c type=checkbox>", false, true)]
+    [InlineData("<label id=l>Agree <input id=c type=checkbox></label>", false, true)]
+    [InlineData("<label id=l for=c>Agree</label><input id=c type=checkbox disabled>", true, false)]
+    public void ActivatingALabelTogglesItsCheckboxOnceAndSkipsADisabledOne(string html, bool disabled, bool toggles)
+    {
+        var clicks = 0;
+        using var host = Headless("<body style='margin:0'>" + html, page =>
+            page.Events.AddEventListener(EventTarget.Of(page.FindElement("c")), "click", _ => clicks++));
+        host.Step(0);
+        var b = host.BoundsOf("l")!.Value;
+        var inj = host.Platform.Injector;
+        inj.PointerMove(host.Window.Id, b.X + 5, b.Y + 5);
+        host.Step(0);
+        inj.PointerButton(host.Window.Id, MouseButton.Left, true);
+        inj.PointerButton(host.Window.Id, MouseButton.Left, false);
+        host.Step(0);
+        var page = host.Page!;
+        Assert.Equal(toggles, page.IsChecked(page.FindElement("c")));
+        Assert.Equal(toggles ? 1 : 0, clicks);
+        Assert.Equal(toggles, !page.FocusedElement.IsNull && page.GetAttribute(page.FocusedElement, "id") == "c");
+        Assert.Equal(disabled, !toggles);
+    }
+
     [Theory]
     [InlineData("<body style='margin:0;background:#101010'><div>x</div></body>", false)]
     [InlineData("<body style='margin:0;background:#ffffff'><div>x</div></body>", true)]
