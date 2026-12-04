@@ -132,6 +132,38 @@ public sealed class PlatformAccessibilityTests : IDisposable
     }
 
     [Fact]
+    public void ThePlatformBridgeServesPhonesAndTheDesktopsThatHaveOne()
+    {
+        Assert.True(PlatformAccessibility.UsesPlatformBridge(onPhone: true), "iOS and Android go through the window's provider, not AT-SPI");
+        Assert.Equal(OperatingSystem.IsMacOS() || OperatingSystem.IsWindows(), PlatformAccessibility.UsesPlatformBridge(onPhone: false));
+    }
+
+    [Fact]
+    public void AnActionThatArrivesAsWorkInsideTheHostsPumpReachesThePageAndIsSeenAfterwards()
+    {
+        // On a phone the system's request is handed to the host as a work item, so it runs while the host steps.
+        var page = _host.MainWindow.Page!;
+        var clicks = 0;
+        page.Events.AddEventListener(OneRender.Interaction.EventTarget.Of(page.FindElement("go")), "click", _ => clicks++);
+        var go = Find(AccessibleRole.Button, "Go")!.Id;
+        var field = Find(AccessibleRole.TextField, "Your name")!.Id;
+        var results = new List<bool>();
+        var looksBefore = _hub.Looks;
+        _host.Post(() =>
+        {
+            results.Add(_provider.Perform(go, AccessibleAction.Press, default));
+            results.Add(_provider.Perform(field, AccessibleAction.SetValue, new AccessibleActionArgs(Text: "Grace")));
+        });
+        _host.Step(0);
+        Assert.Equal([true, true], results);
+        Assert.Equal(1, clicks);
+        Assert.Equal("Grace", page.GetValue(page.FindElement("name")));
+        Settle();
+        Assert.True(_hub.Looks > looksBefore, "the change is picked up and compared after the batch");
+        Assert.Equal("Grace", _provider.GetNode(field)!.Text);
+    }
+
+    [Fact]
     public void SetValueTypesIntoTheFieldAndSelectionMoves()
     {
         var id = Find(AccessibleRole.TextField, "Your name")!.Id;

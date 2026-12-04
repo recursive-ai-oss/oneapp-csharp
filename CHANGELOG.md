@@ -5,6 +5,8 @@ All notable changes to this project are documented in this file. The format foll
 ## [Unreleased]
 
 ### Added
+- Accessibility on iOS (UIAccessibility) and Android (an accessibility node provider): the app's windows are offered to the system's own service through OnePlatform's bridges, with nothing built until a service connects. VoiceOver, XCUITest, TalkBack and `uiautomator` see Relay's tabs, buttons and fields by label and role; taps, typing and set-text reach the page.
+- The `ios-drive` test runner finds elements by accessibility label (`tapl`, `expect`), types with `typeText`, starts an app from its home-screen icon (`springboard`) and attaches screenshots (`shot`).
 - `AppOptions.SystemBarStyle` (and `AppWindowOptions.SystemBarStyle`): on a phone the status bar's icons follow the page. `Auto` picks dark icons over a light colour at the top edge and light icons over a dark one, again after every change to the page (a theme switch included); `LightContent` or `DarkContent` fixes it.
 - `oneapp package --format aab`: an Android App Bundle (base module, manifest, resources, dex, native libraries for each ABI, JAR signature in managed code) signed with the release key store.
 - `AppOptions.TouchScrollbars` and `AppWindowOptions.TouchScrollbars`: touch hosts default to no scrollbars.
@@ -26,6 +28,7 @@ All notable changes to this project are documented in this file. The format foll
 - Requires `RecursiveAI.OneUI` 1.1.0 and `RecursiveAI.OnePlatform` 1.1.0 (pinned to their previews for now).
 
 ### Fixed
+- The accessibility tree (the `a11y` verb and every bridge) is built under the window's own media features, so a layout that hides the sidebar on a narrow window no longer lists it.
 - On a phone, no bottom safe-area inset is kept above an open keyboard (the keyboard replaces the navigation bar), so the page ends at the keyboard's top edge with no empty band.
 - `oneapp package --format apk|aab` and `oneapp run --android` fetch the Android compiler and runtime packs on a first restore for an ABI (a restore leaves out a package's own build files, so the tool names them).
 - A tap that hides the on-screen keyboard keeps its target: the layout that makes room for the keyboard changes only after the finger lifts, so the control under the finger is not moved away mid-tap.

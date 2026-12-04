@@ -95,9 +95,10 @@ public sealed partial class AppHost : IDisposable
 
             AttachHarness(options);
             AttachHotReload();
-            if (OperatingSystem.IsMacOS() || OperatingSystem.IsWindows())
+            if (Accessibility.PlatformAccessibility.UsesPlatformBridge(RunningOn.Phone))
             {
-                // The system's own accessibility service (NSAccessibility, UI Automation) pulls from each window's provider; nothing is built until a client asks.
+                // The system's own accessibility service (NSAccessibility, UI Automation, UIAccessibility, Android's node provider) pulls from each
+                // window's provider; nothing is built until a client asks.
                 _ax = new Accessibility.PlatformAccessibility(this, options.Accessibility, options.DisplayName ?? options.Title);
                 _ax.StatusChanged += s => AccessibilityStatusChanged?.Invoke(s);
                 foreach (var w in _windows)
@@ -105,9 +106,9 @@ public sealed partial class AppHost : IDisposable
                     _ax.Attach(w);
                 }
             }
-            else if (!RunningOn.Phone)
+            else
             {
-                // iOS has no session bus; its accessibility tree is not bridged yet.
+                // Linux desktops: AT-SPI on the session bus.
                 _a11y = Accessibility.AtspiBridge.Start(this, options.Accessibility, options.DisplayName ?? options.Title, options.SessionBusAddress);
                 _a11y.StatusChanged += s => AccessibilityStatusChanged?.Invoke(s);
             }

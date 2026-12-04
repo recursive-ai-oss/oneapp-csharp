@@ -4,7 +4,10 @@ import XCTest
 //   tap X,Y                 a finger down and up at a point in the app's window (points)
 //   press X,Y SECONDS       a long press
 //   swipe X1,Y1,X2,Y2       a drag; SECONDS may follow
-//   type TEXT               typing on the on-screen keyboard, key by key
+//   type TEXT               typeText into the element that has keyboard focus (the app exposes its focused field to the accessibility service)
+//   tapl LABEL              (an underscore stands for a space) tap the element with that accessibility label (or identifier); _ stands for a space in a label
+//   expect LABEL [VALUE]    (_ is a space in LABEL) fail unless an element with that label exists (and, with VALUE, holds that value); prints its type and value
+//   tree                    print the app's accessibility tree
 //   rotate portrait|landscape-left|landscape-right
 //   home                    the Home button (the app goes to the background)
 //   activate                bring the app back to the front
@@ -40,7 +43,21 @@ final class DriveTests: XCTestCase {
                 let c = p[0].split(separator: ",").compactMap { Double($0) }
                 XCTAssertEqual(c.count, 4, "swipe takes X1,Y1,X2,Y2")
                 point(app, "\(c[0]),\(c[1])").press(forDuration: 0.05, thenDragTo: point(app, "\(c[2]),\(c[3])"))
-            case "type": typeText(app, arg)
+            case "type":
+                // The focused text field is an element, so typeText finds it; the call fails when nothing has keyboard focus.
+                XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "no keyboard is up")
+                app.typeText(arg)
+            case "tapl":
+                let el = element(app, arg.replacingOccurrences(of: "_", with: " "))
+                XCTAssertTrue(el.waitForExistence(timeout: 10), "no element labelled \(arg)")
+                el.tap()
+            case "expect":
+                let p = arg.split(separator: " ", maxSplits: 1).map(String.init)
+                let el = element(app, p[0].replacingOccurrences(of: "_", with: " "))
+                XCTAssertTrue(el.waitForExistence(timeout: 10), "no element labelled \(p[0])")
+                print("drive: found \(p[0]) type=\(el.elementType.rawValue) value=\(String(describing: el.value ?? "")) frame=\(el.frame)")
+                if p.count > 1 { XCTAssertEqual(el.value as? String, p[1], "value of \(p[0])") }
+            case "tree": print("drive: tree\n" + app.debugDescription)
             case "rotate":
                 switch arg {
                 case "portrait": XCUIDevice.shared.orientation = .portrait
@@ -66,24 +83,14 @@ final class DriveTests: XCTestCase {
         print("drive: done")
     }
 
-    // Typing goes through the on-screen keyboard when there is one, key by key, so the touches are real; the app does not expose its
-    // text fields to the accessibility service, which typeText needs to find the focused element.
-    private func typeText(_ app: XCUIApplication, _ text: String) {
-        let keyboard = app.keyboards.firstMatch
-        if !keyboard.waitForExistence(timeout: 5) { app.typeText(text); return }
-        for ch in text {
-            let name = ch == " " ? "space" : String(ch)
-            let key = keyboard.keys[name]
-            if key.exists { key.tap(); continue }
-            // Punctuation and digits live on the second page.
-            let more = keyboard.keys["more"]
-            if more.exists { more.tap() }
-            let k2 = keyboard.keys[name]
-            XCTAssertTrue(k2.exists, "no key for \(name)")
-            k2.tap()
-            let letters = keyboard.keys["more"]
-            if letters.exists { letters.tap() }
+    // An element by accessibility label: a control first (a button and a title may share a label), then any element, then by identifier.
+    private func element(_ app: XCUIApplication, _ label: String) -> XCUIElement {
+        let pred = NSPredicate(format: "label == %@", label)
+        for type in [XCUIElement.ElementType.button, .textField, .textView, .searchField, .secureTextField, .switch, .link, .other, .any] {
+            let found = app.descendants(matching: type).matching(pred).firstMatch
+            if found.exists { return found }
         }
+        return app.descendants(matching: .any).matching(NSPredicate(format: "identifier == %@", label)).firstMatch
     }
 
     private func shot(_ name: String) {

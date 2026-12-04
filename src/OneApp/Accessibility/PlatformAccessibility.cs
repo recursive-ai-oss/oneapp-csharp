@@ -3,10 +3,11 @@ using OnePlatform.Accessibility;
 namespace OneApp.Accessibility;
 
 /// <summary>
-/// Offers an app's windows to the platform's own accessibility service (macOS: NSAccessibility, Windows: UI Automation) through <see cref="WindowAccessibility"/>. Each window
+/// Offers an app's windows to the platform's own accessibility service (macOS: NSAccessibility, Windows: UI Automation, iOS: UIAccessibility, Android: an accessibility node provider) through <see cref="WindowAccessibility"/>. Each window
 /// gets a provider that answers from one picture of the app's pages, the same picture the AT-SPI bridge uses. The picture is built when a client first
 /// asks and again only after something changed and a client has asked since; while no client is connected nothing is built and nothing is compared.
-/// Every call is on the host's UI thread.
+/// Every call is on the host's thread; on a phone the system's questions arrive on its own UI thread and the bridge hands them to this one, as a
+/// work item of the host's event pump, so an action may run while the host is stepping.
 /// </summary>
 internal sealed class PlatformAccessibility : IDisposable
 {
@@ -34,6 +35,10 @@ internal sealed class PlatformAccessibility : IDisposable
                 ? new AccessibilityStatus(AccessibilityState.Active, AccessibilityReason.None, "")
                 : new AccessibilityStatus(AccessibilityState.Waiting, AccessibilityReason.NotRequested, "No assistive technology has connected yet; the windows are built for it when one does.");
     }
+
+    /// <summary>Whether this platform's own accessibility service is served through <see cref="WindowAccessibility"/> (macOS, Windows, iOS, Android) rather than AT-SPI.</summary>
+    /// <param name="onPhone">Whether the app runs on a phone or tablet.</param>
+    internal static bool UsesPlatformBridge(bool onPhone) => onPhone || OperatingSystem.IsMacOS() || OperatingSystem.IsWindows();
 
     public AccessibilityStatus Status { get; private set; }
 

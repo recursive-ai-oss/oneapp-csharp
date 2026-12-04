@@ -161,7 +161,7 @@ internal sealed partial class Verbs
             var maxDepth = a.Int("maxDepth", 1, 256) ?? 64;
             var page = Page;
             var doc = page.Page.Document;
-            var tree = AccessibilityTree.Build(doc, DocumentStyles.Create(doc));
+            var tree = AccessibilityTree.Build(doc, DocumentStyles.Create(doc, StyleContext.Default.WithMedia(page.StyleContext.Media))); // the page's own context, so media queries answer for the window as laid out
             var start = tree.Root;
             if (selector is not null)
             {

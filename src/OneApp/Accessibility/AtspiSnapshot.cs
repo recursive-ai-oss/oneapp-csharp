@@ -188,7 +188,7 @@ internal sealed partial class AtspiSnapshot
         }
 
         var doc = page.Page.Document;
-        var styles = DocumentStyles.Create(doc);
+        var styles = DocumentStyles.Create(doc, StyleContext.Default.WithMedia(page.StyleContext.Media)); // the window's own media features: a phone layout hides what a desktop one shows
         var tree = AccessibilityTree.Build(doc, styles);
         var d = Make(key + "/doc", frame);
         d.Window = w;
