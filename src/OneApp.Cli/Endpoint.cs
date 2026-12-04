@@ -45,21 +45,29 @@ internal sealed record AppEndpoint(int Pid, string Address, string? Token, strin
         return found;
     }
 
-    // An app on a device has no local process; it is running while its forwarded loopback port accepts a connection.
+    // An app on a device has no local process; it is running while its listener accepts a connection: the forwarded loopback port of an
+    // Android device, or the port behind the USB multiplexer for an iOS device.
     private static bool AnswersLocally(string address)
     {
         var parts = address.Split(':');
-        if (parts.Length != 3 || !int.TryParse(parts[2], out var port))
-        {
-            return false;
-        }
-
         try
         {
+            if (parts.Length == 3 && parts[0] == "usbmux" && int.TryParse(parts[2], out var devicePort))
+            {
+                using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(2));
+                using var device = Ios.UsbMux.ConnectAsync(parts[1], devicePort, cts.Token).GetAwaiter().GetResult();
+                return true;
+            }
+
+            if (parts.Length != 3 || !int.TryParse(parts[2], out var port))
+            {
+                return false;
+            }
+
             using var client = new System.Net.Sockets.TcpClient();
             return client.ConnectAsync(System.Net.IPAddress.Loopback, port).Wait(500) && client.Connected;
         }
-        catch (Exception ex) when (ex is System.Net.Sockets.SocketException or AggregateException)
+        catch (Exception ex) when (ex is System.Net.Sockets.SocketException or AggregateException or CliException or IOException or OperationCanceledException)
         {
             return false;
         }

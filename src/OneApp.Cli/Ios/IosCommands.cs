@@ -113,7 +113,9 @@ internal static class IosCommands
             using (var w = new Utf8JsonWriter(ms))
             {
                 w.WriteStartObject();
-                w.WriteNumber("pid", d.RootElement.GetProperty("pid").GetInt32());
+                // -1 marks an app on a device, as for Android: its process id means nothing on this computer, and verbs that copy a file
+                // (capture) bring it back here instead of leaving it on the device.
+                w.WriteNumber("pid", -1);
                 w.WriteString("address", address);
                 if (token is not null)
                 {
