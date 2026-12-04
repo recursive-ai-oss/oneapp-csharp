@@ -24,9 +24,11 @@ public sealed class InstallPolishTests : IDisposable
     [Fact]
     public void DotnetIsFoundBesideTheRuntimeThisToolRunsOn()
     {
-        var runtime = Path.Combine("/srv/net", "shared", "Microsoft.NETCore.App", "10.0.0") + "/";
-        var found = DotnetHost.Find(_ => null, "/usr/bin", runtime, p => p == Path.Combine("/srv/net", "dotnet"), windows: false);
-        Assert.Equal(Path.Combine("/srv/net", "dotnet"), found);
+        // The lookup makes the runtime folder absolute, which on Windows adds a drive letter, so the expected root is made absolute the same way.
+        var root = Path.GetFullPath("/srv/net");
+        var runtime = Path.Combine(root, "shared", "Microsoft.NETCore.App", "10.0.0") + Path.DirectorySeparatorChar;
+        var found = DotnetHost.Find(_ => null, "/usr/bin", runtime, p => p == Path.Combine(root, "dotnet"), windows: false);
+        Assert.Equal(Path.Combine(root, "dotnet"), found);
     }
 
     [Fact]
@@ -89,6 +91,8 @@ public sealed class InstallPolishTests : IDisposable
     [Fact]
     public void ATempFolderWithASpaceIsNamedAsTheCauseOfAMissingLinker()
     {
+        // The failure is MSBuild's script runner on Linux and macOS; Windows runs the same publish without it, so it gets no hint.
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "The temp-folder hint applies to Linux and macOS only.");
         var old = Environment.GetEnvironmentVariable("TMPDIR");
         try
         {
