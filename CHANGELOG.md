@@ -4,6 +4,8 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-04
+
 ### Added
 - Programmatic scrolling (change-set protocol 3) on both backends: `ElementRef.ScrollIntoView/ScrollTo/ScrollBy` and `ScrollTop`/`ScrollLeft` apply against OneRender's layout in order with the rest of the commit (native; every behavior jumps, and start/center/end use the client box, which leaves out a classic scrollbar's gutter) and as `scrollIntoView`/`scrollTo`/`scrollBy` in the browser bridge, which now accepts protocol versions 1 to 3.
 - Relay's command palette keeps the highlighted command in view while arrowing past the visible rows; it lists a deploy command per service.
@@ -27,7 +29,7 @@ All notable changes to this project are documented in this file. The format foll
 ### Changed
 - Kit `Table` is back on `border-collapse: collapse` with the row rules on the rows: OneRender 1.6.1 fixed the lost pill and button borders the separate-borders layout worked around, and the table matches shadcn/ui's and Chrome's again.
 - Hot reload builds skip the restore and the code analyzers (the markup compiler still checks every template and style sheet): a style sheet save on Relay takes about 1.4 s instead of 2.4 s on a loaded machine.
-- Built on OneRender 1.6.2 (with its Fonts and Image packages), OneFont 1.6.0, OneGpu 1.1.0 and OneImage 1.11.3.
+- Built on OnePlatform 1.1.0, OneUI 1.1.0, OneRender 1.6.4 (with its Fonts and Image packages), OneFont 1.6.0, OneGpu 1.1.0 and OneImage 1.11.3.
 - Requires `RecursiveAI.OneUI` 1.1.0 (preview 2 for scrolling) and `RecursiveAI.OnePlatform` 1.1.0 (pinned to their previews for now).
 
 ### Fixed

@@ -4,20 +4,20 @@
   </PropertyGroup>
   <PropertyGroup>
     <!-- The sibling libraries as packages (OneAppSiblingSources=false). Override on the command line to build against a local feed. -->
-    <OnePlatformVersion Condition="'$(OnePlatformVersion)' == ''">1.1.0-preview.7</OnePlatformVersion>
-    <OneUIVersion Condition="'$(OneUIVersion)' == ''">1.1.0-preview.2</OneUIVersion>
+    <OnePlatformVersion Condition="'$(OnePlatformVersion)' == ''">1.1.0</OnePlatformVersion>
+    <OneUIVersion Condition="'$(OneUIVersion)' == ''">1.1.0</OneUIVersion>
   </PropertyGroup>
   <ItemGroup>
     <PackageVersion Include="RecursiveAI.OnePlatform" Version="$(OnePlatformVersion)" />
     <PackageVersion Include="RecursiveAI.OneUI" Version="$(OneUIVersion)" />
   </ItemGroup>
   <ItemGroup>
-    <!-- The engine, from nuget.org. OneRender is a preview from its local feed until it ships: add -p:RestoreAdditionalProjectSources=<its feed folder>. -->
+    <!-- The engine, from nuget.org. -->
     <PackageVersion Include="RecursiveAI.OneHtml" Version="1.7.0" />
     <PackageVersion Include="RecursiveAI.OneHtml.Accessibility" Version="1.7.0" />
-    <PackageVersion Include="RecursiveAI.OneRender" Version="1.6.4-preview.1" />
-    <PackageVersion Include="RecursiveAI.OneRender.Fonts" Version="1.6.4-preview.1" />
-    <PackageVersion Include="RecursiveAI.OneRender.Image" Version="1.6.4-preview.1" />
+    <PackageVersion Include="RecursiveAI.OneRender" Version="1.6.4" />
+    <PackageVersion Include="RecursiveAI.OneRender.Fonts" Version="1.6.4" />
+    <PackageVersion Include="RecursiveAI.OneRender.Image" Version="1.6.4" />
     <PackageVersion Include="RecursiveAI.OneFont" Version="1.6.0" />
     <PackageVersion Include="RecursiveAI.OneImage" Version="1.11.3" />
     <PackageVersion Include="RecursiveAI.OneImage.Svg" Version="1.11.3" />
