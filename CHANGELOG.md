@@ -31,6 +31,9 @@ All notable changes to this project are documented in this file. The format foll
 - Requires `RecursiveAI.OneUI` 1.1.0 (preview 2 for scrolling) and `RecursiveAI.OnePlatform` 1.1.0 (pinned to their previews for now).
 
 ### Fixed
+- Every `oneapp` verb against an app that has stopped (or a forwarded port with nothing behind it) exits 3 with `connect_failed` instead of aborting on an unhandled transport exception.
+- The kit's `Dialog` scrolls its content when the window is shorter than it (a soft keyboard is up), so its buttons stay reachable by a finger; the harness's `obscured` message says when the point lies outside the visible page.
+- Activating a `<label>` moves focus to the control it labels (its `for` target or first control inside), as browsers do: tapping a field's label puts the cursor in the field and raises the keyboard.
 - On a phone, a field that still has focus after the system hid the soft keyboard (Back, or the keyboard's hide key) now loses focus, so the keyboard does not come straight back and the next Back closes the dialog or screen behind it.
 - Browser apps under `dotnet watch`: a code or template change now mounts the elements' components again in place, in the runtime that holds the change. Loading the page again started a runtime from the assemblies on disk and showed the old code. A saved `.css` is applied the same way.
 - The accessibility tree (the `a11y` verb and every bridge) is built under the window's own media features, so a layout that hides the sidebar on a narrow window no longer lists it.

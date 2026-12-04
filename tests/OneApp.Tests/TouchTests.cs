@@ -347,6 +347,37 @@ public sealed class TouchTests
         Assert.True(host.BoundsOf("b")!.Value.Y > b.Y + 100, "the page lays out again once the finger is up");
     }
 
+    // HTML: activating a label activates the control it labels, which for a text field means focus. A finger does it as a mouse does.
+    [Theory]
+    [InlineData("<label id=l for=f>Branch</label><input id=f>", true)]
+    [InlineData("<label id=l for=f>Branch</label><input id=f>", false)]
+    [InlineData("<label id=l>Branch <input id=f></label>", false)]
+    [InlineData("<div style='display:flex;flex-direction:column;gap:8px'><label id=l for=f style='font-size:14px'>Branch</label><input id=f style='height:36px'></div>", false)]
+    public void ActivatingALabelFocusesItsField(string html, bool mouse)
+    {
+        using var host = Headless("<body style='margin:0'>" + html);
+        host.Step(0);
+        var b = host.BoundsOf("l")!.Value;
+        var inj = host.Platform.Injector;
+        var id = host.Window.Id;
+        if (mouse)
+        {
+            inj.PointerMove(id, b.X + 5, b.Y + 5);
+            host.Step(0);
+            inj.PointerButton(id, MouseButton.Left, true);
+            inj.PointerButton(id, MouseButton.Left, false);
+        }
+        else
+        {
+            inj.Tap(id, b.X + 5, b.Y + 5);
+        }
+
+        host.Step(0);
+        var page = host.Page!;
+        Assert.False(page.FocusedElement.IsNull, "nothing has focus");
+        Assert.Equal("f", page.GetAttribute(page.FocusedElement, "id"));
+    }
+
     [Theory]
     [InlineData("<body style='margin:0;background:#101010'><div>x</div></body>", false)]
     [InlineData("<body style='margin:0;background:#ffffff'><div>x</div></body>", true)]

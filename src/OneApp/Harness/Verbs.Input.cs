@@ -39,7 +39,9 @@ internal sealed partial class Verbs
                 var hit = Page.ElementFromPoint(cx, cy);
                 if (hit.IsNull || (hit != el && !el.Contains(hit)))
                 {
-                    var by = hit.IsNull ? "nothing" : Describe(hit);
+                    var by = hit.IsNull
+                        ? "nothing: the point is outside the page's visible area (a soft keyboard leaves less of it), and no scrolling container could bring the box in"
+                        : Describe(hit);
                     throw new HarnessException("obscured", $"'{selector}' is covered at its centre ({cx:0.#}, {cy:0.#}) by {by}; a person could not click it there.");
                 }
             }

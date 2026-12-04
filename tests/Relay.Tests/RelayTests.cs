@@ -345,6 +345,64 @@ public sealed class RelayTests
         Click(host, OptionId(host, "deploy-service-list", name));
     }
 
+    [Fact]
+    public void TappingTheBranchLabelFocusesTheBranchField()
+    {
+        using var host = Open(1024, 768);
+        Click(host, "new-deployment");
+        var page = host.Page!;
+        var label = page.Page.Document.Root.QuerySelector("label[for=deploy-branch]");
+        Assert.False(label.IsNull);
+        var r = page.Layout.GetBoundingClientRect(label);
+        var scale = host.Window.Scale;
+        host.Platform.Injector.Tap(host.Window.Id, (float)((r.X + 5) * scale), (float)((r.Y + (r.Height / 2)) * scale));
+        host.Step(0);
+        Assert.Equal("deploy-branch", page.GetAttribute(page.FocusedElement, "id"));
+    }
+
+    // A tablet's keyboard leaves less room than the dialog needs. The dialog scrolls inside what is left, so the buttons stay reachable by
+    // a finger and by the harness's tap, which scrolls the target into view first.
+    [Fact]
+    public void ADialogTallerThanTheSpaceAboveTheKeyboardScrollsAndItsCancelButtonStillTaps()
+    {
+        using var host = Open(1024, 768);
+        Click(host, "new-deployment");
+        Assert.Equal(1, Count(host, "[role=dialog]"));
+        Type(host, "deploy-branch", "release-7");
+        host.Platform.Injector.KeyboardChanged(host.Window.Id, 400);
+        host.Step(0);
+        var cancel = host.BoundsOf("deploy-cancel")!.Value;
+        var inj = host.Platform.Injector;
+        var id = host.Window.Id;
+        var scale = host.Window.Scale;
+
+        // Scroll the dialog by a finger drag until the button is above the keyboard, as a person would.
+        for (var i = 0; i < 6 && host.BoundsOf("deploy-cancel")!.Value.Y + host.BoundsOf("deploy-cancel")!.Value.H > 368; i++)
+        {
+            inj.TouchDown(id, 1, 500 * scale, 300 * scale);
+            host.Step(0);
+            for (var m = 1; m <= 6; m++)
+            {
+                Thread.Sleep(16);
+                inj.TouchMove(id, 1, 500 * scale, (300 - (m * 20)) * scale);
+                host.Step(0);
+            }
+
+            inj.TouchUp(id, 1, 500 * scale, 180 * scale);
+            host.Step(0);
+            Thread.Sleep(300);
+            host.Step(0);
+        }
+
+        cancel = host.BoundsOf("deploy-cancel")!.Value;
+        Assert.True(cancel.Y + cancel.H <= 368 && cancel.Y >= 0, $"Cancel at y {cancel.Y}..{cancel.Y + cancel.H}");
+        inj.TouchDown(id, 1, (cancel.X + cancel.W / 2) * scale, (cancel.Y + cancel.H / 2) * scale);
+        host.Step(0);
+        inj.TouchUp(id, 1, (cancel.X + cancel.W / 2) * scale, (cancel.Y + cancel.H / 2) * scale);
+        host.Step(0);
+        Assert.Equal(0, Count(host, "[role=dialog]"));
+    }
+
     // The kit gives options generated ids; find the one inside the named list that stands for this value.
     private static string OptionId(AppHost host, string listId, string value)
     {

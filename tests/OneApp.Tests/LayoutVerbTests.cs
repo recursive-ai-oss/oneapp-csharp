@@ -106,6 +106,27 @@ public sealed class LayoutVerbTests : IDisposable
         });
     }
 
+    // A dialog taller than the space above a soft keyboard scrolls; a tap on a button inside it must scroll the button into view first,
+    // as a person would, instead of reporting that it is covered.
+    [Fact]
+    public void ATapOnAButtonInsideAScrollingFixedBoxScrollsItIntoViewFirst()
+    {
+        const string html = """
+            <body style="margin:0"><div id="dlg" style="position:fixed;top:10px;left:10px;width:200px;height:100px;overflow-y:auto">
+            <div style="height:300px"></div><button id="cancel" onclick="">Cancel</button><div style="height:40px"></div></div></body>
+            """;
+        using var host = _harness.Start(html: html);
+        HarnessTests.Drive(host, null, async s =>
+        {
+            var tap = await s.Call("tap", """{"selector":"#cancel"}""");
+            Assert.False(tap.IsError, tap.Json.ToString());
+            Assert.True(tap.Json.GetProperty("element").GetProperty("hittable").GetBoolean());
+            var click = await s.Call("click", """{"selector":"#cancel"}""");
+            Assert.False(click.IsError, click.Json.ToString());
+            return 0;
+        });
+    }
+
     [Fact]
     public void AClickNamesTheElementItHitAndALayoutNamesTheTemplateLineOfAComponentElement()
     {
