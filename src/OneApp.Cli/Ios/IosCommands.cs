@@ -90,8 +90,7 @@ internal static class IosCommands
             return 0;
         }
 
-        var devArgs = new List<string> { "devicectl", "device", "process", "launch", "--device", target.Id, "--terminate-existing", bundleId };
-        devArgs.AddRange(args.Rest);
+        var devArgs = DeviceLaunchArguments(target.Id, bundleId, args.Rest);
         var output = await Tools.RunCheckedAsync("launch_failed", "xcrun", devArgs).ConfigureAwait(false);
         if (!target.Harness)
         {
@@ -258,4 +257,38 @@ internal static class IosCommands
 
     private static string Size(string path) =>
         (Directory.Exists(path) ? Directory.EnumerateFiles(path, "*", SearchOption.AllDirectories).Sum(f => new FileInfo(f).Length) : new FileInfo(path).Length).ToString(CultureInfo.InvariantCulture);
+
+    // devicectl options that take a value; every other leading "-" word is a flag.
+    private static readonly HashSet<string> DeviceLaunchValueOptions = new(StringComparer.Ordinal)
+    {
+        "--environment-variables", "--payload-url", "--user", "--json-output", "--log-output", "--timeout", "--platform",
+    };
+
+    /// <summary>
+    /// The <c>devicectl device process launch</c> command line: devicectl's own options come first (ours, then any the caller passed after
+    /// <c>--</c>), and the bundle id comes last followed by the app's arguments, as the tool's usage line has them. The words after <c>--</c>
+    /// that begin with devicectl options belong to devicectl; from the first word that is not one, the rest is the app's.
+    /// </summary>
+    internal static List<string> DeviceLaunchArguments(string deviceId, string bundleId, IReadOnlyList<string> rest)
+    {
+        var list = new List<string> { "devicectl", "device", "process", "launch", "--device", deviceId, "--terminate-existing" };
+        var i = 0;
+        while (i < rest.Count && rest[i].StartsWith('-') && rest[i].Length > 1)
+        {
+            var option = rest[i++];
+            list.Add(option);
+            if (!option.Contains('=', StringComparison.Ordinal) && DeviceLaunchValueOptions.Contains(option) && i < rest.Count)
+            {
+                list.Add(rest[i++]);
+            }
+        }
+
+        list.Add(bundleId);
+        for (; i < rest.Count; i++)
+        {
+            list.Add(rest[i]);
+        }
+
+        return list;
+    }
 }

@@ -111,4 +111,13 @@ public sealed class IosTests
         var ex = await Assert.ThrowsAsync<CliException>(() => UsbMux.ReadReplyAsync(new MemoryStream(bad), CancellationToken.None));
         Assert.Equal("usbmux_protocol", ex.Code);
     }
+
+    [Fact]
+    public void ADeviceLaunchPutsDevicectlOptionsFirstAndTheBundleIdThenTheAppArguments()
+    {
+        var line = IosCommands.DeviceLaunchArguments("DEV", "dev.example.app", ["--environment-variables", "{\"A\":\"1\"}", "--console", "run", "--mode", "fast"]);
+        Assert.Equal(["devicectl", "device", "process", "launch", "--device", "DEV", "--terminate-existing", "--environment-variables", "{\"A\":\"1\"}", "--console", "dev.example.app", "run", "--mode", "fast"], line);
+        Assert.Equal(["devicectl", "device", "process", "launch", "--device", "DEV", "--terminate-existing", "dev.example.app"], IosCommands.DeviceLaunchArguments("DEV", "dev.example.app", []));
+        Assert.Equal("dev.example.app", IosCommands.DeviceLaunchArguments("DEV", "dev.example.app", ["one", "--two"])[7]);
+    }
 }
