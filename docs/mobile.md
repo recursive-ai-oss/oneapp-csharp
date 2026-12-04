@@ -19,6 +19,17 @@ A fling draws frames only while it runs; an idle page stays at zero wakeups. The
 
 The system's back gesture or button reaches `AppWindow.BackHandler` first. If that is unset or returns false, an open dialog, menu or list box (`[aria-modal="true"]`, `[role=menu]`, `[role=listbox]`) gets Escape, which closes it for a keyboard user too. With none open, the window closes, and closing the last main window ends the app.
 
+## Safe area
+
+On a phone the window reaches under the status bar, the display cut-out and the gesture bar. The host sets `--safe-area-inset-top`, `-right`, `-bottom` and `-left` on the page's root element to the part of each edge they cover (CSS pixels, updated on rotation), and 0 on a desktop. Add them to the padding of whatever touches the window's edges, as the template's `MainPage.css` does:
+
+```css
+.page { padding: calc(24px + var(--safe-area-inset-top, 0px)) calc(24px + var(--safe-area-inset-right, 0px))
+                 calc(24px + var(--safe-area-inset-bottom, 0px)) calc(24px + var(--safe-area-inset-left, 0px)); }
+```
+
+The launcher icon (`OneAppIcon`) should be a square PNG of at least 432 px; the template's is 512 px.
+
 ## Soft keyboard
 
 When a text field takes focus the host asks the platform to show the keyboard; the page lays out in the part of the window above it and the focused field is scrolled into view. The keyboard's layout and action key follow the field's `inputmode`, `type` and `enterkeyhint`.

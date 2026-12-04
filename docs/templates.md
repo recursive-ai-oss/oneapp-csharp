@@ -14,8 +14,8 @@ dotnet run                 # the window
 |---|---|
 | `MyApp.csproj` | NativeAOT on, warnings as errors, the app's identity (`OneAppId`, `OneAppName`, `OneAppVersion`, `OneAppIcon`, see [packaging](packaging.md)). References `RecursiveAI.OneApp` and `RecursiveAI.OneApp.Kit` and nothing else. |
 | `Program.cs` | Creates the app host with the root component and runs it. `--headless` runs without a window or GPU, for driving through the harness. |
-| `MainPage.html`, `.css`, `.cs` | One component built from the kit: a card with a text field and a counter button. Every binding is checked when the project builds. |
-| `icon.png` | The launcher icon; replace it. |
+| `MainPage.html`, `.css`, `.cs` | One component built from the kit: a card with a text field and a counter button. Every binding is checked when the project builds. The page's padding adds the `--safe-area-inset-*` properties, so on a phone the content stays clear of the status bar, cut-out and gesture bar ([mobile](mobile.md#safe-area)); on a desktop they are 0. |
+| `icon.png` | The launcher icon, 512 px square; replace it. A square PNG of 432 px or more stays sharp on every launcher, and `oneapp package` warns about a smaller one. |
 | `.config/dotnet-tools.json` | The `oneapp` tool, so a clone builds and drives the app with `dotnet oneapp ...`. |
 
 The markup compiler and the build step that makes each `.html` file and its `.css` neighbour a component template come with `RecursiveAI.OneUI`, which the two packages bring in.
