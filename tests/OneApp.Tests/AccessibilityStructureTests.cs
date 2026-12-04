@@ -64,6 +64,21 @@ public sealed partial class AccessibilityBridgeTests
         Assert.Equal(button, Relations(panel)[4].Single());
     }
 
+    [Fact]
+    public void AModalDialogIsAllThatTheDocumentHolds()
+    {
+        Start(html: Doc("""
+            <button id="behind" style="width:80px;height:24px">Behind</button>
+            <div role="dialog" aria-modal="true" aria-label="Sign in"><button id="ok" style="width:80px;height:24px">Continue</button></div>
+            """));
+        var frame = Children(Connected())[0];
+        var document = Children(frame).Single();
+        var shown = Children(document);
+        Assert.Equal("Sign in", NameOf(Assert.Single(shown)));
+        Assert.Equal("Continue", NameOf(FindNamed(frame, "Continue")));
+        Assert.Throws<InvalidOperationException>(() => FindNamed(frame, "Behind"));
+    }
+
     private const string TabsPage = """
         <div role="tablist" id="tabs" aria-label="Sections">
           <button role="tab" id="t1" aria-selected="true" style="width:80px;height:24px">One</button>

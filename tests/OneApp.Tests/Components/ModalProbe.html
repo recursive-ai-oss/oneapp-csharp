@@ -1,0 +1,10 @@
+<div>
+  <div role="tablist" aria-label="Sections"><button role="tab" id="tab-one" aria-selected="true">One</button><button role="tab" id="tab-two" aria-selected="false">Two</button></div>
+  <button id="behind">Behind</button>
+  <button id="open-kit" on:click="{KitOpen = true}">Open kit</button>
+  <button id="open-alert" on:click="{AlertOpen = true}">Open alert</button>
+  <button id="open-plain" on:click="{PlainOpen = true}">Open plain</button>
+  <Dialog Open="{KitOpen}" OnOpenChange="{v => KitOpen = v}" Id="kit" AriaLabel="Kit dialog"><button id="in-kit" on:click="{KitOpen = false}">Inside kit</button></Dialog>
+  <AlertDialog Open="{AlertOpen}" OnOpenChange="{v => AlertOpen = v}" Id="alert"><DialogHeader><DialogTitle DialogId="alert">Alert dialog</DialogTitle></DialogHeader><button id="in-alert" on:click="{AlertOpen = false}">Inside alert</button></AlertDialog>
+  <template if="{PlainOpen}"><div role="dialog" aria-modal="true" aria-label="Plain dialog"><button id="in-plain" on:click="{PlainOpen = false}">Inside plain</button></div></template>
+</div>

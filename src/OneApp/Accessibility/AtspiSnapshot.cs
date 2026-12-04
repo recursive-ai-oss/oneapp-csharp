@@ -200,7 +200,7 @@ internal sealed partial class AtspiSnapshot
         d.Box = frame.Box;
         d.States = frame.States & ~(Atspi.Bit(Atspi.Active) | Atspi.Bit(Atspi.Resizable)) | Atspi.Bit(Atspi.Focusable);
         var ctx = new Context(w, page, scale, key, w.Window.IsFocused || !_anyWindowFocused, styles);
-        foreach (var child in tree.Root.Children)
+        foreach (var child in ModalScope.RootChildren(tree, page))
         {
             AddAx(child, d, default, ctx);
         }

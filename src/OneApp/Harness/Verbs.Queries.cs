@@ -1,4 +1,5 @@
 using System.Text.Json;
+using OneApp.Accessibility;
 using RecursiveAI.OneHtml.Accessibility;
 using RecursiveAI.OneHtml.Css;
 using RecursiveAI.OneHtml;
@@ -169,18 +170,18 @@ internal sealed partial class Verbs
             }
 
             using var o = new JsonOut();
-            WriteAx(o.Writer, start, page.FocusedElement, includeIgnored, 0, maxDepth, default);
+            WriteAx(o.Writer, start, page.FocusedElement, includeIgnored, 0, maxDepth, default, start == tree.Root ? ModalScope.Find(tree, page) : null);
             return new VerbResult(o.Finish());
         });
 
     // An ignored node is not shown itself, but what is under it still is, in its place.
-    private void WriteAx(Utf8JsonWriter w, AxNode node, Node focused, bool includeIgnored, int depth, int maxDepth, Node parent)
+    private void WriteAx(Utf8JsonWriter w, AxNode node, Node focused, bool includeIgnored, int depth, int maxDepth, Node parent, AxNode? modal = null)
     {
         if (node.IsIgnored && !includeIgnored)
         {
             foreach (var child in node.Children)
             {
-                WriteAx(w, child, focused, includeIgnored, depth, maxDepth, parent);
+                WriteAx(w, child, focused, includeIgnored, depth, maxDepth, parent, modal);
             }
 
             return;
@@ -219,10 +220,11 @@ internal sealed partial class Verbs
             WriteAxStates(w, node.States, IsTextControl(node.DomNode) ? Page.GetValue(node.DomNode) : null);
         }
 
-        if (depth + 1 < maxDepth && node.Children.Count > 0)
+        IReadOnlyList<AxNode> kids = modal is not null && node.Parent is null ? [modal] : node.Children; // the open modal dialog hides what is outside it (aria-modal)
+        if (depth + 1 < maxDepth && kids.Count > 0)
         {
             w.WriteStartArray("children");
-            foreach (var child in node.Children)
+            foreach (var child in kids)
             {
                 WriteAx(w, child, focused, includeIgnored, depth + 1, maxDepth, node.Kind == AxNodeKind.Element ? node.DomNode : parent);
             }
