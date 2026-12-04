@@ -288,6 +288,27 @@ public sealed class TouchTests
     }
 
     [Fact]
+    public void AKeyboardTheSystemHidesInsideADialogLeavesFocusOnTheDialogSoBackStillClosesIt()
+    {
+        var closed = 0;
+        using var host = Headless("<div id=d role=dialog aria-modal=true tabindex=-1><input id=f></div>", page =>
+        {
+            page.Events.AddEventListener(EventTarget.Of(page.FindElement("d")), "keydown", _ => closed++);
+            page.Focus(page.FindElement("f"));
+        });
+        var inj = host.Platform.Injector;
+        var id = host.Window.Id;
+        host.Step(0);
+        inj.KeyboardChanged(id, 200);
+        host.Step(0);
+        inj.KeyboardChanged(id, 0);
+        host.Step(0);
+        Assert.Null(host.MainWindow.Screen.TextCaretArea());
+        Assert.True(host.MainWindow.Screen.Back());
+        Assert.True(closed > 0, "Escape reached the dialog's key handler");
+    }
+
+    [Fact]
     public void AFieldKeepsFocusWhenTheKeyboardWasNeverUp()
     {
         using var host = Headless("<input id=f>", page => page.Focus(page.FindElement("f")));

@@ -611,10 +611,23 @@ internal sealed partial class PageScreen
     /// </summary>
     internal void BlurTextField()
     {
-        if (Interactive is { } p && !p.FocusedElement.IsNull && p.TryGetCaretRect(out _))
+        if (Interactive is not { } p || p.FocusedElement.IsNull || !p.TryGetCaretRect(out _))
         {
-            Apply(p.Blur());
+            return;
         }
+
+        // Inside a dialog the focus goes to the dialog itself, as a browser's focus trap does when the field it held is hidden: Escape (the Back
+        // gesture) has to find the dialog's own key handler, and a page whose focus is on the body would not reach it.
+        for (var el = p.FocusedElement.Parent; !el.IsNull; el = el.Parent)
+        {
+            if (p.GetAttribute(el, "aria-modal") == "true" && p.GetAttribute(el, "tabindex") is not null)
+            {
+                Apply(p.Focus(el, FocusReason.Script));
+                return;
+            }
+        }
+
+        Apply(p.Blur());
     }
 
     /// <summary>The caret of the focused text field in device pixels (x, y, width, height), or null when no text field has focus.</summary>
