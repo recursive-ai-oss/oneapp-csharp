@@ -4,12 +4,13 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-04
+
 ### Fixed
 - Hot reload of a stylesheet works on an app made from the `dotnet new oneapp` template (and on any app built with OneUI 1.1): the reload now finds the scoped stylesheets the markup compiler emits as a `__Css()` method, so saving a `.css` file restyles the running window instead of finishing with "no stylesheet of a component on screen changed". A reload that changed nothing on screen no longer reports `applied`: the `reload` verb returns `unchanged` with the reason.
 - The template app keeps its content clear of a phone's status bar, cut-out and gesture bar: `MainPage.css` adds the root `--safe-area-inset-*` properties to the page padding (unchanged on a desktop).
 - The template app's icon is 512 px, so `oneapp package --format apk` no longer warns that it is smaller than 432 px.
 - The `oneapp` tool package rolls forward to newer .NET major versions (`RollForward` is `Major` in its runtime configuration; the framework version stays `10.0.0`), so it starts on a machine that has only .NET 11.
-
 
 ## [1.1.0] - 2026-12-04
 
