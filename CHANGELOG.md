@@ -4,6 +4,13 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+### Fixed
+- Hot reload of a stylesheet works on an app made from the `dotnet new oneapp` template (and on any app built with OneUI 1.1): the reload now finds the scoped stylesheets the markup compiler emits as a `__Css()` method, so saving a `.css` file restyles the running window instead of finishing with "no stylesheet of a component on screen changed". A reload that changed nothing on screen no longer reports `applied`: the `reload` verb returns `unchanged` with the reason.
+- The template app keeps its content clear of a phone's status bar, cut-out and gesture bar: `MainPage.css` adds the root `--safe-area-inset-*` properties to the page padding (unchanged on a desktop).
+- The template app's icon is 512 px, so `oneapp package --format apk` no longer warns that it is smaller than 432 px.
+- The `oneapp` tool package rolls forward to newer .NET major versions (`RollForward` is `Major` in its runtime configuration; the framework version stays `10.0.0`), so it starts on a machine that has only .NET 11.
+
+
 ## [1.1.0] - 2026-12-04
 
 ### Added
@@ -25,6 +32,13 @@ All notable changes to this project are documented in this file. The format foll
 - Notarizing a macOS app now staples the app itself, then builds the disk image from it and notarizes that, so the app opens offline after it is dragged out of the image.
 - `samples/Installable`, an app that shows its version and a launch count in the user's data folder, for checking upgrade and removal.
 - docs/packaging.md opens with one table: make, install, update, uninstall and signing for every target.
+- Android: `AppHost` runs in a native activity (NativeAOT `linux-bionic`), `oneapp package --format apk`, `oneapp install|uninstall|run --android`, a debug signing key made per user and release signing from a PKCS#12 key store, the harness reached over `adb forward`.
+- Touch: the page gets pointer events of type `touch`, touch scrolling with fling, click synthesis, the back gesture (`AppWindow.BackHandler`, then an open dialog, then leaving the app) and a focused field kept in view when the soft keyboard resizes the window.
+- Android runs in the platform's activity class (`dev.oneplatform.OnePlatformActivity`): the keyboard's layout and action key follow `inputmode`, `type` and `enterkeyhint`; the page lays out above the keyboard; the safe area reaches the page as `--safe-area-inset-*`; desktop shell services fail with `ShellUnavailableException` on a phone.
+- Harness verbs `tap` and `swipe`; `oneapp tap` and `oneapp swipe`.
+- `samples/Mobile`; the `dotnet new oneapp` template's `Program` is a class with `Main` so the Android activity can call it.
+- iOS and iPadOS: an app built for `ios-arm64` or `iossimulator-arm64` is a NativeAOT executable that UIKit runs, using OnePlatform's program entry (`docs/mobile.md`); `RecursiveAI.OneApp` now lets OnePlatform's build file flow to the app. `oneapp package --format ipa|simulator-app`, `oneapp install --ios` and `oneapp run --ios` build, sign (development profile and identity found for you, or named once in the signing configuration), install on a Simulator or a connected device and start the app with its development listener.
+- A development build on iOS listens on a loopback port and writes where, with its token, to `Documents/oneapp-harness.json`.
 
 ### Changed
 - Kit `Table` is back on `border-collapse: collapse` with the row rules on the rows: OneRender 1.6.1 fixed the lost pill and button borders the separate-borders layout worked around, and the table matches shadcn/ui's and Chrome's again.
@@ -50,13 +64,6 @@ All notable changes to this project are documented in this file. The format foll
 - `click` (and `hover`, `double_click`, `focus`) report the element they acted on with its text and bounds; for a component page the result was written from a node handle that the click's own update had made stale.
 - The MCP server reports the OneApp assembly's version, not `0.1.0`.
 - `OneApp.Browser` no longer logs "No listener for 'keydown' ... event dropped" to the console when a handler removes an ancestor of the focused element (a dialog closing on a key press); the late event is dropped silently.
-- Android: `AppHost` runs in a native activity (NativeAOT `linux-bionic`), `oneapp package --format apk`, `oneapp install|uninstall|run --android`, a debug signing key made per user and release signing from a PKCS#12 key store, the harness reached over `adb forward`.
-- Touch: the page gets pointer events of type `touch`, touch scrolling with fling, click synthesis, the back gesture (`AppWindow.BackHandler`, then an open dialog, then leaving the app) and a focused field kept in view when the soft keyboard resizes the window.
-- Android runs in the platform's activity class (`dev.oneplatform.OnePlatformActivity`): the keyboard's layout and action key follow `inputmode`, `type` and `enterkeyhint`; the page lays out above the keyboard; the safe area reaches the page as `--safe-area-inset-*`; desktop shell services fail with `ShellUnavailableException` on a phone.
-- Harness verbs `tap` and `swipe`; `oneapp tap` and `oneapp swipe`.
-- `samples/Mobile`; the `dotnet new oneapp` template's `Program` is a class with `Main` so the Android activity can call it.
-- iOS and iPadOS: an app built for `ios-arm64` or `iossimulator-arm64` is a NativeAOT executable that UIKit runs, using OnePlatform's program entry (`docs/mobile.md`); `RecursiveAI.OneApp` now lets OnePlatform's build file flow to the app. `oneapp package --format ipa|simulator-app`, `oneapp install --ios` and `oneapp run --ios` build, sign (development profile and identity found for you, or named once in the signing configuration), install on a Simulator or a connected device and start the app with its development listener.
-- A development build on iOS listens on a loopback port and writes where, with its token, to `Documents/oneapp-harness.json`.
 - A failed NativeAOT publish on Linux or macOS says when the temporary folder has a space in its path, which makes MSBuild report an installed `clang` as missing.
 - `oneapp package --format deb --no-aot` no longer fails on `liblttng-ust.so.0`: the runtime's optional trace provider is left out of the package.
 - `oneapp` finds `dotnet` in `DOTNET_ROOT`, beside its own runtime and in the usual install folders, and says what it looked in when there is none.

@@ -44,6 +44,29 @@ public sealed class TemplateTests
     }
 
     [Fact]
+    public void IconIsSquareAndLargeEnoughForAnAndroidLauncher()
+    {
+        // PNG: 8-byte signature, then the IHDR chunk (length, type, width, height as big-endian 32-bit integers).
+        var png = File.ReadAllBytes(Content("icon.png"));
+        var width = System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(png.AsSpan(16));
+        var height = System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(png.AsSpan(20));
+
+        Assert.Equal(width, height);
+        Assert.True(width >= 432, "the icon is " + width + " px; oneapp package --format apk warns below 432");
+    }
+
+    [Fact]
+    public void PageStyleKeepsClearOfTheSystemBars()
+    {
+        var css = File.ReadAllText(Content("MainPage.css"));
+
+        foreach (var side in new[] { "top", "right", "bottom", "left" })
+        {
+            Assert.Contains("var(--safe-area-inset-" + side + ", 0px)", css, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
     public void ApplicationIdIsReplacedEverywhereItAppears()
     {
         using var template = JsonDocument.Parse(File.ReadAllText(Content(".template.config/template.json")));

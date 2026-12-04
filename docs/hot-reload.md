@@ -24,7 +24,7 @@ oneapp call reload                                  # the state now
 oneapp call reload '{"wait":true,"timeoutMs":60000}' # until the next reload has finished
 ```
 
-`last.result` is `applied`, `restarted` or `failed`, with `files`, `milliseconds`, the replaced `sheets` and the `diagnostics`. `generation` counts reloads and survives a restart, so a client can pass `since`. After `restarted` the app is a new process: the discovery file `oneapp run` uses names it, `oneapp apps` lists it, and `oneapp run` keeps relaying the output; a client holding a connection reconnects (the first `reload` call on the new process shows the restart as `last`).
+`last.result` is `applied`, `restarted`, `failed` or `unchanged` (the project built but no stylesheet on screen differs from the one the app already shows: not a success, and the summary says so), with `files`, `milliseconds`, the replaced `sheets` and the `diagnostics`. `generation` counts reloads and survives a restart, so a client can pass `since`. After `restarted` the app is a new process: the discovery file `oneapp run` uses names it, `oneapp apps` lists it, and `oneapp run` keeps relaying the output; a client holding a connection reconnects (the first `reload` call on the new process shows the restart as `last`).
 
 ## Switching it off
 

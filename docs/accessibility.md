@@ -1,6 +1,6 @@
-# Accessibility (Linux AT-SPI, macOS NSAccessibility)
+# Accessibility (AT-SPI, NSAccessibility, UI Automation, UIAccessibility, Android)
 
-A running app offers its windows to screen readers (Orca) and other assistive technology on the desktop's accessibility bus. What it offers is the accessibility tree OneHtml computes for each page (roles, names, descriptions and states from WAI-ARIA, HTML-AAM and the accessible-name algorithm), exported as AT-SPI2 objects. On macOS the same tree is given to the system's NSAccessibility and on Windows to UI Automation (see the end of this page).
+A running app offers its windows to screen readers and other assistive technology through each platform's own accessibility service: AT-SPI on Linux (Orca), NSAccessibility on macOS (VoiceOver), UI Automation on Windows (Narrator, NVDA), UIAccessibility on iOS and iPadOS (VoiceOver, XCUITest) and an accessibility node provider on Android (TalkBack, `uiautomator`). What it offers is the accessibility tree OneHtml computes for each page (roles, names, descriptions and states from WAI-ARIA, HTML-AAM and the accessible-name algorithm). This page starts with AT-SPI, where the tree is exported as AT-SPI2 objects on the accessibility bus; the other four are at the end.
 
 ## Switching it
 
@@ -121,3 +121,12 @@ On Windows each window hands OnePlatform's `WindowAccessibility` the same provid
 | Relations, tables, text attributes, live regions | yes | not yet | not yet |
 
 To try it, run an app and read it from a UI Automation client in the same desktop session: the window is found by its title, its buttons are children with the `Button` control type, `InvokePattern.Invoke()` runs a click handler and `SetFocus()` moves the keyboard focus (`AutomationElement.FocusedElement` follows).
+
+## iOS and Android
+
+On a phone the same provider as on the desktop is given to OnePlatform's mobile bridges, and nothing is built until the system's service connects (VoiceOver, TalkBack, a UI test runner).
+
+- **iOS and iPadOS (UIAccessibility):** each element of the tree is an accessibility element with the label, value, traits and frame the page gives it; activating one runs a click through the pointer path, and a focused text field is the keyboard's text view, so `typeText` in XCUITest reaches the page.
+- **Android (accessibility node provider):** the window's view answers `AccessibilityNodeInfo` queries from the tree: class names follow the roles, `clickable`, `checkable`, `focusable`, `editable` and the bounds (window pixels) come from the node's actions and states, and the actions the service performs (click, focus, set text, set selection, expand, collapse, set progress, scroll) reach the page. `adb shell uiautomator dump` shows it.
+
+While an `aria-modal` dialog is open the tree holds only the dialog, as on every platform.

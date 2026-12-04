@@ -1,0 +1,101 @@
+#if ONEAPP_HARNESS
+using System.Diagnostics;
+using System.Reflection;
+using OneApp.HotReload;
+using OnePlatform;
+
+namespace OneApp.Tests;
+
+/// <summary>Hot reload on the app a person gets from <c>dotnet new oneapp</c>: the real build, the real generated stylesheet, a CSS save.</summary>
+public sealed class TemplateReloadTests : IDisposable
+{
+    private readonly string _root = Path.Combine(Path.GetTempPath(), "oneapp-tpl-" + Guid.NewGuid().ToString("N")[..8]);
+
+    public void Dispose()
+    {
+        if (Directory.Exists(_root))
+        {
+            Directory.Delete(_root, recursive: true);
+        }
+    }
+
+    private static string RepoRoot([System.Runtime.CompilerServices.CallerFilePath] string here = "") =>
+        Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", ".."));
+
+    // The template's files as they are, with the package references pointed at this checkout's projects so the test runs the code under test.
+    private string CreateApp()
+    {
+        var content = Path.Combine(RepoRoot(), "src", "OneApp.Templates", "content", "MyApp");
+        var app = Path.Combine(_root, "MyApp");
+        Directory.CreateDirectory(app);
+        foreach (var f in new[] { "MainPage.cs", "MainPage.css", "MainPage.html", "Program.cs", "icon.png" })
+        {
+            File.Copy(Path.Combine(content, f), Path.Combine(app, f));
+        }
+
+        var project = File.ReadAllText(Path.Combine(content, "MyApp.csproj"));
+        var src = Path.Combine(RepoRoot(), "src");
+        project = project
+            .Replace("<PackageReference Include=\"RecursiveAI.OneApp\" Version=\"0.0.0-oneapp\" />", "<ProjectReference Include=\"" + Path.Combine(src, "OneApp", "OneApp.csproj") + "\" />", StringComparison.Ordinal)
+            .Replace("<PackageReference Include=\"RecursiveAI.OneApp.Kit\" Version=\"0.0.0-oneapp\" />", "<ProjectReference Include=\"" + Path.Combine(src, "OneApp.Kit", "OneApp.Kit.csproj") + "\" />", StringComparison.Ordinal)
+            .Replace("<PublishAot>true</PublishAot>", "<PublishAot>false</PublishAot>", StringComparison.Ordinal)
+            .Replace("<TreatWarningsAsErrors>true</TreatWarningsAsErrors>", "", StringComparison.Ordinal);
+        File.WriteAllText(Path.Combine(app, "MyApp.csproj"), project);
+        // A project that is not the repo's own restores from the default sources; the repo's central versions would not apply.
+        File.WriteAllText(Path.Combine(_root, "Directory.Build.props"), "<Project />");
+        return Path.Combine(app, "MyApp.csproj");
+    }
+
+    [Fact]
+    public async Task ACssSaveOnTheTemplateAppIsAppliedAndRestylesThePage()
+    {
+        var project = CreateApp();
+        var work = Path.Combine(_root, "work");
+        var build = new DotnetBuild();
+        var first = build.Run(project, "Debug", Path.Combine(work, "first") + Path.DirectorySeparatorChar, Path.Combine(work, "gen0"));
+        Assert.True(first.Succeeded, first.Output);
+
+        var asm = Assembly.LoadFrom(Path.Combine(work, "first", "MyApp.dll"));
+        var page = (OneUI.Components.Component)Activator.CreateInstance(asm.GetType("MyApp.MainPage")!)!;
+        using var host = AppHost.Create(new AppOptions(page)
+        {
+            Backend = PlatformBackendKind.Headless,
+            UseGpu = false,
+            Width = 480,
+            Height = 360,
+        });
+        host.Step(0);
+        var before = host.BoundsOf("count")!.Value;
+
+        var css = Path.Combine(Path.GetDirectoryName(project)!, "MainPage.css");
+        var reloader = new HotReloader(
+            host,
+            new ReloadConfig { Project = project, AssemblyName = "MyApp", WorkRoot = Path.Combine(work, "reload"), Debounce = TimeSpan.FromHours(1) },
+            build,
+            (_, _) => true,
+            watch: false);
+        host.UseReloader(reloader);
+        File.WriteAllText(css, File.ReadAllText(css).Replace("calc(24px +", "calc(60px +", StringComparison.Ordinal));
+        reloader.Changed(css);
+        var task = Task.Run(reloader.RunPending, TestContext.Current.CancellationToken);
+        var clock = Stopwatch.StartNew();
+        while (!task.IsCompleted)
+        {
+            host.Step(5);
+            Assert.True(clock.Elapsed < TimeSpan.FromMinutes(3), "the reload did not finish");
+        }
+
+        await task;
+        host.Step(0);
+
+        var last = reloader.Last!;
+        Assert.True(last.Kind == ReloadKind.Applied, last.Kind + ": " + last.Summary);
+        Assert.Single(last.Sheets);
+        var after = host.BoundsOf("count")!.Value;
+        // 24 px of page padding became 60: the card, and the button in it, moved right by the difference, and down by at least that
+        // (the card is narrower now, so its description wraps onto a second line).
+        Assert.Equal(before.X + 36, after.X, 0.5);
+        Assert.True(after.Y >= before.Y + 36, $"before {before} after {after}");
+    }
+}
+#endif

@@ -420,8 +420,15 @@ internal sealed class HotReloader : IDisposable
             var replaced = ApplyStyles(sheets);
             if (replaced is not null)
             {
-                Log("applied: " + (replaced.Count == 0 ? "no stylesheet of a shown component changed" : replaced.Count.ToString(CultureInfo.InvariantCulture) + " stylesheet(s) updated in place"));
-                Finish(new ReloadResult(NextGeneration(), ReloadKind.Applied, replaced.Count == 0 ? "Built; no stylesheet of a component on screen changed (one not shown yet picks the edit up when it appears)." : "Stylesheet(s) replaced in the running app; component state kept.", names, outcome.Diagnostics, clock.ElapsedMilliseconds, replaced));
+                if (replaced.Count == 0)
+                {
+                    Log("unchanged: the build finished but no stylesheet on screen changed");
+                    Finish(new ReloadResult(NextGeneration(), ReloadKind.Unchanged, "Built, but nothing on screen changed: no stylesheet of a shown component differs from the one the app already shows (a component not shown yet picks the edit up when it appears).", names, outcome.Diagnostics, clock.ElapsedMilliseconds, []));
+                    return;
+                }
+
+                Log("applied: " + replaced.Count.ToString(CultureInfo.InvariantCulture) + " stylesheet(s) updated in place");
+                Finish(new ReloadResult(NextGeneration(), ReloadKind.Applied, "Stylesheet(s) replaced in the running app; component state kept.", names, outcome.Diagnostics, clock.ElapsedMilliseconds, replaced));
                 return;
             }
         }

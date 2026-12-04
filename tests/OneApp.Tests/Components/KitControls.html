@@ -1,0 +1,20 @@
+<Theme>
+  <Button Id="btn">Save</Button>
+  <Button Id="tog" Disabled="{Locked}">Toggle</Button>
+  <Button Id="btn-off" Disabled="{true}">Off</Button>
+  <Checkbox Id="chk" AriaLabel="Agree" />
+  <Switch Id="sw" AriaLabel="Notify" />
+  <Tabs Model="{Tab}">
+    <TabsList Model="{Tab}">
+      <TabsTrigger Model="{Tab}" Value="one">One</TabsTrigger>
+      <TabsTrigger Model="{Tab}" Value="two">Two</TabsTrigger>
+    </TabsList>
+  </Tabs>
+  <SelectBox Model="{Fruit}" Placeholder="Pick" TriggerId="fruit">
+    <SelectItem Model="{Fruit}" Value="apple" Text="Apple" />
+  </SelectBox>
+  <DropdownMenu Model="{Account}" Id="menu">
+    <template slot="trigger"><Button Id="menu-trigger">Menu</Button></template>
+    <DropdownMenuItem Model="{Account}" TextValue="Profile">Profile</DropdownMenuItem>
+  </DropdownMenu>
+</Theme>

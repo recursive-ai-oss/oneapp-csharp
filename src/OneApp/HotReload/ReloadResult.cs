@@ -6,6 +6,9 @@ internal enum ReloadKind
     /// <summary>The running app was updated in place (a stylesheet was replaced); nothing restarted and every component kept its state.</summary>
     Applied,
 
+    /// <summary>The project built, but nothing on screen changed: no stylesheet of a shown component differs from what the app already shows. Not a success; the summary says why.</summary>
+    Unchanged,
+
     /// <summary>The change needed a rebuild of the app, so a new process took over from this one.</summary>
     Restarted,
 

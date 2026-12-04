@@ -44,7 +44,7 @@ public sealed class HotReloadTests : IDisposable
 
     private static void WriteGenerated(string dir, string key, string css) =>
         File.WriteAllText(Path.Combine(dir, "OneApp.Tests.Probe.oui.g.cs"),
-            "__s0.Context.AddStyleSheet(\"" + key + "\", __Css);\n    private const string __Css = \"" + css.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("\"", "\\\"", StringComparison.Ordinal).Replace("\n", "\\n", StringComparison.Ordinal) + "\";\n");
+            "__s0.Context.AddStyleSheet(\"" + key + "\", __Css());\n    private static string __Css() => \"" + css.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("\"", "\\\"", StringComparison.Ordinal).Replace("\n", "\\n", StringComparison.Ordinal) + "\";\n");
 
     private static BuildOutcome Ok() => new(true, [], string.Empty);
 
@@ -102,6 +102,24 @@ public sealed class HotReloadTests : IDisposable
     {
         var doc = host.Page!.MutableDocument!;
         return doc.SerializeChildren(doc.DocumentElement.FirstChild);
+    }
+
+    [Fact]
+    public void ABuildThatChangesNoShownStylesheetIsNotReportedAsApplied()
+    {
+        string key = "", shown = "";
+        var (host, _, reloader, build, restarts) = Open(dir => { WriteGenerated(dir, key, shown); return Ok(); });
+        using (host)
+        {
+            (key, shown) = host.MainWindow.Screen.Components!.StyleSheets.First();
+            File.WriteAllText(Src("Probe.css"), "#outer { padding: 8px; } /* a comment */");
+            Reload(host, reloader, Src("Probe.css"));
+
+            Assert.Equal(ReloadKind.Unchanged, reloader.Last!.Kind);
+            Assert.Empty(reloader.Last.Sheets);
+            Assert.Contains("nothing on screen changed", reloader.Last.Summary, StringComparison.Ordinal);
+            Assert.Empty(restarts);
+        }
     }
 
     [Fact]

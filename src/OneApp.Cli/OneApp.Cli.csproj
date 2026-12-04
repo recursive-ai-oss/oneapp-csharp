@@ -11,6 +11,9 @@
     <ToolCommandName>oneapp</ToolCommandName>
     <IsAotCompatible>true</IsAotCompatible>
     <IsTrimmable>true</IsTrimmable>
+    <!-- A tool installed with `dotnet tool install` runs on the newest runtime on the machine: without this a machine that has only the
+         next major version refuses to start it. -->
+    <RollForward>Major</RollForward>
   </PropertyGroup>
 
   <ItemGroup>

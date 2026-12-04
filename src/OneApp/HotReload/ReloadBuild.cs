@@ -157,13 +157,13 @@ internal sealed partial class DotnetBuild : IReloadBuild
     }
 }
 
-/// <summary>Reads the stylesheets the markup compiler generated, so a stylesheet edit can be applied without running the new code.</summary>
+/// <summary>Reads the stylesheets the markup compiler generated (a <c>__Css()</c> method, or a <c>__Css</c> constant in older output), so a stylesheet edit can be applied without running the new code.</summary>
 internal static partial class GeneratedStyles
 {
-    [GeneratedRegex("AddStyleSheet\\(\"(?<key>data-oui-[0-9a-f]+)\",\\s*__Css\\)", RegexOptions.CultureInvariant)]
+    [GeneratedRegex("AddStyleSheet\\(\"(?<key>data-oui-[0-9a-f]+)\",\\s*__Css(?:\\(\\))?\\)", RegexOptions.CultureInvariant)]
     private static partial Regex Key();
 
-    [GeneratedRegex("__Css\\s*=\\s*\"(?<lit>(?:[^\"\\\\]|\\\\.)*)\";", RegexOptions.CultureInvariant)]
+    [GeneratedRegex("__Css(?:\\(\\))?\\s*(?:=>|=)\\s*\"(?<lit>(?:[^\"\\\\]|\\\\.)*)\";", RegexOptions.CultureInvariant)]
     private static partial Regex Literal();
 
     /// <summary>Scope key to scoped stylesheet text, for every <c>*.oui.g.cs</c> under <paramref name="dir"/>.</summary>

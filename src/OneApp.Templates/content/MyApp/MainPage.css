@@ -1,2 +1,3 @@
-.page { padding: 24px; }
+/* The window's own padding, plus the part of it a phone's status bar, cut-out or gesture bar covers (0 on a desktop). */
+.page { padding: calc(24px + var(--safe-area-inset-top, 0px)) calc(24px + var(--safe-area-inset-right, 0px)) calc(24px + var(--safe-area-inset-bottom, 0px)) calc(24px + var(--safe-area-inset-left, 0px)); }
 .field { display: flex; flex-direction: column; gap: 8px; }
