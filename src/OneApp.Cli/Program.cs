@@ -81,6 +81,12 @@ internal static class Program
             Console.Out.WriteLine(ErrorJson(ex.Code, ex.Message));
             return ex.ExitCode;
         }
+        catch (Exception ex) when (ex is ContextException or IOException or System.Net.Sockets.SocketException or TimeoutException)
+        {
+            // An app that has stopped (or whose forwarded port answers with nothing behind it) drops the connection during the handshake or the call.
+            Console.Out.WriteLine(ErrorJson("connect_failed", $"The app did not answer: {ex.Message} Is the app still running? Start it with 'oneapp run <project>'."));
+            return 3;
+        }
     }
 
     internal static string ErrorJson(string code, string message)
