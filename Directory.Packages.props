@@ -12,10 +12,10 @@
     <PackageVersion Include="RecursiveAI.OneUI" Version="$(OneUIVersion)" />
   </ItemGroup>
   <ItemGroup>
-    <!-- The engine, from nuget.org. -->
+    <!-- The engine, from nuget.org. OneRender is a preview from its local feed until it ships: add -p:RestoreAdditionalProjectSources=<its feed folder>. -->
     <PackageVersion Include="RecursiveAI.OneHtml" Version="1.7.0" />
     <PackageVersion Include="RecursiveAI.OneHtml.Accessibility" Version="1.7.0" />
-    <PackageVersion Include="RecursiveAI.OneRender" Version="1.6.2" />
+    <PackageVersion Include="RecursiveAI.OneRender" Version="1.6.4-preview.1" />
     <PackageVersion Include="RecursiveAI.OneRender.Fonts" Version="1.6.2" />
     <PackageVersion Include="RecursiveAI.OneRender.Image" Version="1.6.2" />
     <PackageVersion Include="RecursiveAI.OneFont" Version="1.6.0" />
