@@ -22,7 +22,7 @@ All notable changes to this project are documented in this file. The format foll
 
 ### Changed
 - Hot reload builds skip the restore and the code analyzers (the markup compiler still checks every template and style sheet): a style sheet save on Relay takes about 1.4 s instead of 2.4 s on a loaded machine.
-- Built on OneRender 1.6.1 (with its Fonts and Image packages), OneFont 1.6.0, OneGpu 1.1.0 and OneImage 1.11.3.
+- Built on OneRender 1.6.2 (with its Fonts and Image packages), OneFont 1.6.0, OneGpu 1.1.0 and OneImage 1.11.3.
 - Requires `RecursiveAI.OneUI` 1.1.0 and `RecursiveAI.OnePlatform` 1.1.0 (pinned to their previews for now).
 
 ### Fixed
