@@ -420,9 +420,11 @@ function paramText(value) {
 }
 
 /** Registers a custom element class for a component that .NET defined. */
-// A development build that was changed while it ran asks the page to load the new build (see HotReload.cs).
+// A development build that was changed while it ran asks the page to build its components again from the changed code (see HotReload.cs).
+// The runtime already holds the change, so the elements are mounted afresh in place; loading the page again would start a runtime
+// from the assemblies on disk, which do not have it.
 function reloadPage() {
-  location.reload();
+  for (const host of [...hosts.values()]) host.element.remount?.();
 }
 
 function define(tag, shadow, attributes) {
@@ -439,6 +441,39 @@ function define(tag, shadow, attributes) {
       if (shadow) this.attachShadow({ mode: 'open' });
     }
 
+    /** Unmounts the element's component and mounts a new one made from the current code; the element keeps its attributes and properties. */
+    remount() {
+      const host = this.#host;
+      if (host === null) return;
+      this.#teardown(host);
+      this.#mount();
+    }
+
+    #teardown(host) {
+      this.#host = null;
+      dotnet.Unmount(host.id);
+      dotnet.Destroy(host.id);
+      hosts.delete(host.id);
+      if (host.shadow) host.root.adoptedStyleSheets = [];
+      else this.replaceChildren();
+    }
+
+    #mount() {
+      const id = nextHost++;
+      const root = shadow ? this.shadowRoot : this;
+      const host = new Host(id, this, root, shadow);
+      hosts.set(id, host);
+      this.#host = host;
+      if (shadow && 'adoptedStyleSheets' in root) root.adoptedStyleSheets = [adoptable(':host{display:block}')];
+      if (shadow) root.replaceChildren();
+      dotnet.Create(tag, id);
+      for (const [attribute] of props) {
+        if (this.#props.has(attribute)) dotnet.SetParam(id, attribute, paramText(this.#props.get(attribute)));
+        else if (this.hasAttribute(attribute)) dotnet.SetParam(id, attribute, this.getAttribute(attribute));
+      }
+      dotnet.Mount(id);
+    }
+
     connectedCallback() {
       // A property set on the element before the class was defined shadows the accessor; move it back through the accessor.
       for (const [, prop] of props) {
@@ -449,18 +484,7 @@ function define(tag, shadow, attributes) {
         }
       }
       if (this.#host !== null) return;
-      const id = nextHost++;
-      const root = shadow ? this.shadowRoot : this;
-      const host = new Host(id, this, root, shadow);
-      hosts.set(id, host);
-      this.#host = host;
-      if (shadow && 'adoptedStyleSheets' in root) root.adoptedStyleSheets = [adoptable(':host{display:block}')];
-      dotnet.Create(tag, id);
-      for (const [attribute] of props) {
-        if (this.#props.has(attribute)) dotnet.SetParam(id, attribute, paramText(this.#props.get(attribute)));
-        else if (this.hasAttribute(attribute)) dotnet.SetParam(id, attribute, this.getAttribute(attribute));
-      }
-      dotnet.Mount(id);
+      this.#mount();
     }
 
     disconnectedCallback() {
@@ -468,12 +492,7 @@ function define(tag, shadow, attributes) {
       queueMicrotask(() => {
         const host = this.#host;
         if (host === null || this.isConnected) return;
-        this.#host = null;
-        dotnet.Unmount(host.id);
-        dotnet.Destroy(host.id);
-        hosts.delete(host.id);
-        if (host.shadow) host.root.adoptedStyleSheets = [];
-        else this.replaceChildren();
+        this.#teardown(host);
       });
     }
 

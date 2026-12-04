@@ -36,8 +36,7 @@ oneapp call reload '{"wait":true,"timeoutMs":60000}' # until the next reload has
 
 An app built for `browser-wasm` is reloaded by `dotnet watch`. The package's build targets add the markup and style files (`**/*.html`, `**/*.css`) to what `dotnet watch` watches in Debug, and serve `oneui-browser.js` as a static web asset of their own, so nothing is written into the project. Run it with `dotnet watch --non-interactive --no-launch-browser` and a `Properties/launchSettings.json` with `launchBrowser: true` and a fixed `applicationUrl` (see `samples/Todo.Browser`): without a launch profile `dotnet watch` does not refresh the browser.
 
-- A saved **template** is compiled into code, so `dotnet watch` applies it as a code change and the package's metadata-update handler loads the page again, which builds the components from the changed code. Checked in headless Chrome: the page shows the edit with no console errors. State is not kept; a browser page is rebuilt from `Main`.
-- A saved **stylesheet** is a constant in the generated code, which `dotnet watch` cannot apply to a running app, so it restarts the app; whether the open page then refreshes by itself depends on `dotnet watch` finding the restarted app on the same address. That case was not reliable in the check (the page stayed on the old style until reloaded); a plain reload shows the edit.
+- A saved **template** or **stylesheet** is compiled into code (the style sheet text is a method's result), so `dotnet watch` applies it as a code change, with no restart. The package's metadata-update handler then mounts each element's component again from the changed code, in place: the page is not loaded again, because a new runtime would start from the assemblies on disk, which do not have the change. State is not kept; a component is rebuilt.
 
 ## The seam, for contributors
 

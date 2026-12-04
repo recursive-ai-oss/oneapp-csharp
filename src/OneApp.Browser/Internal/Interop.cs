@@ -54,7 +54,7 @@ internal static partial class Interop
     [JSImport("startTimer", Module)]
     internal static partial void StartTimer(int timer, int milliseconds);
 
-    /// <summary>Loads the page again, so the running components are made from the changed build.</summary>
+    /// <summary>Mounts every element's component again in place, so the running components are made from the changed code.</summary>
     [JSImport("reloadPage", Module)]
     internal static partial void ReloadPage();
 

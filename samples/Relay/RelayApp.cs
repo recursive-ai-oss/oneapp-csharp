@@ -24,8 +24,7 @@ public partial class RelayApp
         new("settings", "Settings", "settings"),
     ];
 
-    /// <summary>The palette's commands.</summary>
-    public static readonly Command[] Commands =
+    private static readonly Command[] Base =
     [
         new("go-overview", "Go to Overview", "Navigate", "overview"),
         new("go-deployments", "Go to Deployments", "Navigate", "deployments"),
@@ -34,6 +33,10 @@ public partial class RelayApp
         new("new-deployment", "New deployment", "Action", "plus"),
         new("toggle-theme", "Toggle dark mode", "Action", "moon"),
     ];
+
+    /// <summary>The palette's commands.</summary>
+    public static readonly Command[] Commands =
+    [.. Base, .. SampleData.Services.Select(s => new Command("deploy:" + s, "Deploy " + s + " to staging", "Action", "bolt"))];
 
     /// <summary>The deployments every screen shares.</summary>
     public DeploymentStore Store { get; } = new();
@@ -109,6 +112,9 @@ public partial class RelayApp
                 break;
             case "toggle-theme":
                 Dark = !Dark;
+                break;
+            case var d when d.StartsWith("deploy:", StringComparison.Ordinal):
+                QuickDeploy(d["deploy:".Length..]);
                 break;
             default:
                 Screen = id["go-".Length..];

@@ -6,6 +6,7 @@
         <li role="option" aria-selected='{c.Id == ActiveId() ? "true" : "false"}'>
           <button class="cmd" type="button" id='{"cmd-" + c.Id}' tabindex="-1" class:active="{c.Id == ActiveId()}" on:click="{Run(c.Id)}" on:mousemove="{Hover(c.Id)}">
             <Icon Name="{c.Icon}" /><span class="name">{c.Label}</span><span class="hint">{c.Hint}</span>
+            <template if="{c.Id == ActiveId()}"><span class="follow" ref="{Follow}" aria-hidden="true"></span></template>
           </button>
         </li>
       </template>

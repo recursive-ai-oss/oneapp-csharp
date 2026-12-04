@@ -39,6 +39,9 @@ public partial class CommandPalette
         Query = "";
     }
 
+    // Covers the highlighted row, so scrolling it into view scrolls the row (a list row's own reference would point at the last row).
+    private ElementRef Follow { get; } = new();
+
     private List<Command> Matches() => Commands.Where(c => c.Label.Contains(Query.Trim(), StringComparison.OrdinalIgnoreCase)).ToList();
 
     private string ActiveId()
@@ -51,6 +54,16 @@ public partial class CommandPalette
     {
         Query = text;
         Active = 0;
+    }
+
+    // Called after a keyboard move: the list scrolls just far enough to show the highlighted row, as arrowing through a native list does.
+    private void KeepActiveInView()
+    {
+        Context.Commit();
+        if (Follow.IsBound)
+        {
+            Follow.ScrollIntoView(ScrollAlignment.Nearest, ScrollAlignment.Nearest);
+        }
     }
 
     private void Hover(string id) => Active = Math.Max(0, Matches().FindIndex(c => c.Id == id));
@@ -77,10 +90,12 @@ public partial class CommandPalette
             case "ArrowDown" when list.Count > 0:
                 e.PreventDefault();
                 Active = (Math.Clamp(Active, 0, list.Count - 1) + 1) % list.Count;
+                KeepActiveInView();
                 break;
             case "ArrowUp" when list.Count > 0:
                 e.PreventDefault();
                 Active = (Math.Clamp(Active, 0, list.Count - 1) + list.Count - 1) % list.Count;
+                KeepActiveInView();
                 break;
             case "Enter" when list.Count > 0:
                 e.PreventDefault();

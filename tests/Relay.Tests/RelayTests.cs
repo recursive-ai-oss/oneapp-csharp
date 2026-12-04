@@ -180,6 +180,32 @@ public sealed class RelayTests
     }
 
     [Fact]
+    public void ArrowingPastTheVisibleRowsScrollsThePaletteListAndKeepsTheHighlightInView()
+    {
+        using var host = Open();
+        host.Platform.Injector.Key(host.Window.Id, Key.LeftControl, true);
+        Press(host, Key.K);
+        host.Platform.Injector.Key(host.Window.Id, Key.LeftControl, false);
+        var list = host.BoundsOf("palette-list")!.Value;
+        Assert.True(Count(host, "#palette-list li") > 10);
+        for (int i = 0; i < 12; i++)
+        {
+            Press(host, Key.ArrowDown);
+            var row = host.BoundsOf("cmd-" + RelayApp.Commands[i + 1].Id)!.Value;
+            Assert.True(row.Y >= list.Y - 0.5 && row.Y + row.H <= list.Y + list.H + 0.5, $"row {i + 1} at {row.Y}+{row.H} is outside the list {list.Y}+{list.H}");
+        }
+
+        // Wrapping from the last row back to the first scrolls up again.
+        for (int i = 0; i < RelayApp.Commands.Length - 12; i++)
+        {
+            Press(host, Key.ArrowDown);
+        }
+
+        var first = host.BoundsOf("cmd-" + RelayApp.Commands[0].Id)!.Value;
+        Assert.True(first.Y >= list.Y - 0.5 && first.Y + first.H <= list.Y + list.H + 0.5);
+    }
+
+    [Fact]
     public void TheThemeButtonSwitchesTheTokenSet()
     {
         using var host = Open();
