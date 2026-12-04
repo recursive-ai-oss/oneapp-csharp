@@ -7,13 +7,14 @@
 //   await boot();
 
 const FORMAT = 1;           // layout of a packed commit
-const MIN_PROTOCOL = 1, MAX_PROTOCOL = 2; // OneUI change-set protocol versions this bridge applies (2 adds CreateElementNS and Focus)
+const MIN_PROTOCOL = 1, MAX_PROTOCOL = 3; // OneUI change-set protocol versions this bridge applies (2 adds CreateElementNS and Focus, 3 the scroll changes)
 const ROOT = 1;             // id of the container node each element owns
 
 // Change kinds, in the order of OneUI.Components.ChangeKind.
 const CreateElement = 0, CreateText = 1, Insert = 2, Move = 3, Remove = 4, SetAttribute = 5, RemoveAttribute = 6, SetText = 7,
   AddClass = 8, RemoveClass = 9, SetStyle = 10, RemoveStyle = 11, SetProperty = 12, AddListener = 13, RemoveListener = 14,
-  AddStyleSheet = 15, CreateElementNS = 16, Focus = 17;
+  AddStyleSheet = 15, CreateElementNS = 16, Focus = 17, ScrollIntoView = 18, ScrollTo = 19, ScrollBy = 20;
+const BEHAVIORS = ['auto', 'instant', 'smooth']; // ScrollBehavior, by number
 
 const decoder = new TextDecoder();
 const hosts = new Map();    // host id -> Host, for every connected custom element
@@ -264,6 +265,23 @@ function apply(hostId, view) {
           node.removeEventListener(type, fn);
           host.listeners.get(id).delete(type);
         }
+        break;
+      }
+      case ScrollIntoView: {
+        const node = host.node(r.int()), block = strings[r.int()], inline = strings[r.int()], behavior = BEHAVIORS[r.int()] ?? 'auto';
+        // A text node or a detached element has nothing to scroll to; the DOM call is skipped for it.
+        if (node.nodeType === 1) node.scrollIntoView({ block, inline, behavior });
+        break;
+      }
+      case ScrollTo:
+      case ScrollBy: {
+        const node = host.node(r.int()), a = r.int(), b = r.int(), behavior = BEHAVIORS[r.int()] ?? 'auto';
+        // 0 is null (an axis left alone); a non-finite number counts as 0, as ScrollToOptions normalisation does.
+        const num = (i) => { const v = Number(strings[i - 1]); return Number.isFinite(v) ? v : 0; };
+        const o = { behavior };
+        if (a !== 0) o.left = num(a);
+        if (b !== 0) o.top = num(b);
+        if (node.nodeType === 1) { if (kind === ScrollTo) node.scrollTo(o); else node.scrollBy(o); }
         break;
       }
       case AddStyleSheet: {

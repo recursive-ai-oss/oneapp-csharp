@@ -5,6 +5,11 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- The bridge script, so the tests can run it under Node. -->
+    <Content Include="../../src/OneApp.Browser/js/oneui-browser.js" Link="oneui-browser.js" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="../../src/OneApp.Browser/OneApp.Browser.csproj" />
   </ItemGroup>
 

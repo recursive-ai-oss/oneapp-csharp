@@ -89,6 +89,21 @@ internal sealed class ChangeEncoder
             case ChangeKind.Focus:
                 _ops.Varint(Id(c.Node));
                 break;
+            case ChangeKind.ScrollIntoView:
+                // Block and inline alignment as pooled text, then the behavior number.
+                _ops.Varint(Id(c.Node));
+                _ops.Varint(Str(c.Name));
+                _ops.Varint(Str(c.Value));
+                _ops.Varint(checked((uint)c.Other));
+                break;
+            case ChangeKind.ScrollTo:
+            case ChangeKind.ScrollBy:
+                // The two numbers are pooled text; 0 means null (an axis left alone) and n + 1 is pool entry n.
+                _ops.Varint(Id(c.Node));
+                _ops.Varint(c.Name is null ? 0 : Str(c.Name) + 1);
+                _ops.Varint(c.Value is null ? 0 : Str(c.Value) + 1);
+                _ops.Varint(checked((uint)c.Other));
+                break;
             case ChangeKind.CreateText:
             case ChangeKind.SetText:
                 _ops.Varint(Id(c.Node));

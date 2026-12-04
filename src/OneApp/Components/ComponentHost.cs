@@ -23,6 +23,7 @@ namespace OneApp.Components;
 /// </para>
 /// <para>
 /// Focus: a <c>Focus</c> change runs the HTML focusing steps once the whole commit is applied.
+/// Scrolling: the three scroll changes run in order against the layout the earlier changes left (see <c>ComponentHost.Scroll.cs</c>).
 /// Everything here runs on the UI thread.
 /// </para>
 /// </remarks>
@@ -319,6 +320,11 @@ internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries
                     _sheets[c.Name!] = text;
                 }
 
+                break;
+            case ChangeKind.ScrollIntoView:
+            case ChangeKind.ScrollTo:
+            case ChangeKind.ScrollBy:
+                ApplyScroll(c);
                 break;
             default:
                 throw new ChangeSetException($"Change kind {c.Kind} is not known.");
