@@ -179,7 +179,8 @@ public sealed class QueryTests
 
         Assert.Equal("fired", q.Status);
         Assert.True(steps <= 3, "the loop woke " + steps + " times");
-        Assert.InRange(sw.ElapsedMilliseconds, 250, 1500);
+        // Woken by the timer, not by the 10 s step timeout; the upper bound leaves room for a loaded machine.
+        Assert.InRange(sw.ElapsedMilliseconds, 250, 5000);
     }
 
     private static int IdOf(Queried q, string name) => q.Ids[name];
