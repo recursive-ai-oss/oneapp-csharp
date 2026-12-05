@@ -44,8 +44,9 @@ public interface IElementInterop
     /// Makes the typed proxy for one custom element, for templates that use a script element through a proxy class (<c>ref</c> and <c>on:</c> events;
     /// see OneUI's <c>docs/markup.md</c>). The proxy is the document's element as the hook sees it: build it around <paramref name="element"/>, which
     /// the host has already created. Called on the UI thread, once per element: the host asks only after the commit that created the
-    /// element has been applied, the object, and hands it to every later request
-    /// for the same element. The default throws, so a hook without proxies leaves typed elements failing with a clear message.
+    /// element has been applied. The host keeps the object and hands it to every later request for the same element until the element is removed
+    /// from the document; then it drops it and, when the proxy is <see cref="IDisposable"/>, disposes it (so a proxy can release what it holds).
+    /// The default throws, so a hook without proxies leaves typed elements failing with a clear message.
     /// </summary>
     /// <param name="element">The element in the window's document.</param>
     /// <param name="tag">The element's tag name, which selects the proxy class.</param>

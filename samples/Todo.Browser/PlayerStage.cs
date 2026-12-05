@@ -33,21 +33,11 @@ namespace TodoSample
         public string TagName => host.NodeOf(node)?.GetPropertyAsString("tagName") ?? "(none)";
     }
 
-    /// <summary>What a script runtime would provide: one proxy per node of one element.</summary>
+    /// <summary>What a script runtime would provide. It makes a proxy when asked; the bridge keeps one per node and drops it when the node is removed.</summary>
     [SupportedOSPlatform("browser")]
     public sealed class PlayerProxies(ElementHost host) : IElementProxyHost
     {
-        private readonly Dictionary<int, PlayerProxy> _proxies = [];
-
-        public object GetProxy(int node, string tag)
-        {
-            if (!_proxies.TryGetValue(node, out PlayerProxy? p))
-            {
-                _proxies[node] = p = new PlayerProxy(host, node);
-            }
-
-            return p;
-        }
+        public object GetProxy(int node, string tag) => new PlayerProxy(host, node);
     }
 
     /// <summary>A template with a typed script element (properties as typed values, <c>ref</c> to its proxy) and one without (events of any type).</summary>

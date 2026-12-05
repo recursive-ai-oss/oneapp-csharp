@@ -4,6 +4,23 @@ using OneUI.Components;
 
 namespace OneApp.Tests;
 
+/// <summary>A proxy that counts how many are alive: made by the hook, disposed by the host when its element goes.</summary>
+[RecursiveAI.OneWebRuntime.Proxies.JsElement("x-row")]
+public sealed class RowProxy : IDisposable
+{
+    public static int Live { get; set; }
+
+    public RowProxy() => Live++;
+
+    public int Volume { get; set; }
+
+    public event Action? Ready;
+
+    public void RaiseReady() => Ready?.Invoke();
+
+    public void Dispose() => Live--;
+}
+
 /// <summary>Typed property values and typed element proxies reach a window's custom-element hook.</summary>
 public sealed class ElementProxyTests
 {
@@ -118,6 +135,52 @@ public sealed class ElementProxyTests
     }
 
     private static string Flatten(Exception e) => e.InnerException is null ? e.Message : e.Message + " / " + Flatten(e.InnerException);
+
+    /// <summary>A proxy that counts how many are alive: made by the hook, disposed by the host when its element goes.</summary>
+
+    private sealed class RowHook : IElementInterop
+    {
+        public void Attach(IElementEvents events)
+        {
+        }
+
+        public void SetProperty(MutableNode element, string name, object? value)
+        {
+        }
+
+        public void AddListener(MutableNode element, string type)
+        {
+        }
+
+        public void RemoveListener(MutableNode element, string type)
+        {
+        }
+
+        public object GetProxy(MutableNode element, string tag) => new RowProxy();
+    }
+
+    [Fact]
+    public void ProxiesOfRemovedElementsAreDroppedSoAKeyedListDoesNotGrowTheCache()
+    {
+        RowProxy.Live = 0;
+        var rows = new Rows();
+        using var host = AppHost.Create(new AppOptions(rows) { Backend = PlatformBackendKind.Headless, UseGpu = false, ElementInterop = new RowHook() });
+        host.Step(0);
+        var peak = 0;
+        for (var i = 0; i < 40; i++)
+        {
+            // Three rows on screen at any time; each step adds one new row and removes the oldest.
+            rows.Items = [i, i + 1, i + 2];
+            host.Step(0);
+            peak = Math.Max(peak, RowProxy.Live);
+        }
+
+        Assert.Equal(3, RowProxy.Live);
+        Assert.True(peak <= 4, $"peak {peak}");
+        rows.Items = [];
+        host.Step(0);
+        Assert.Equal(0, RowProxy.Live);
+    }
 
     private sealed class PlainHook : IElementInterop
     {

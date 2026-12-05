@@ -53,7 +53,7 @@ registers the tags, and returns when `Main` has returned. Elements already in th
   app: the browser host cannot know a consumer's generated classes, so set `options.ElementProxies = host => new MyProxyHost(host)` (an
   `IElementProxyHost` per element; it is called before the component is made). `ElementHost.NodeOf(node)` returns the real DOM node of a node id, for a
   proxy that calls the element's methods or reads its properties; `oneui-browser.js` exports the same lookup as `nodeOf(host, node)`.
-  Without `ElementProxies` a template that needs a proxy fails when it mounts, with the component model's message. `samples/Todo.Browser` (`PlayerStage`,
+  The bridge keeps one proxy per node (the host is asked once) and, when a commit removes nodes, drops the proxies of the nodes that are gone, disposing those that are `IDisposable`, so a list that adds and removes rows does not grow it. Without `ElementProxies` a template that needs a proxy fails when it mounts, with the component model's message. `samples/Todo.Browser` (`PlayerStage`,
   `wwwroot/players.html`) does all of this against a hand-written vanilla element; `tools/web/run-players.mjs` drives it.
 - **Events out.** `ElementHost.Emit(type, detail)` dispatches a bubbling, composed `CustomEvent` on the element.
 - **Shadow DOM** (default) renders into an open shadow root, so the component's scoped CSS cannot leak out and page CSS cannot leak

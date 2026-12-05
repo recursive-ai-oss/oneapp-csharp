@@ -177,3 +177,51 @@ public class ChangeEncoderTests
         }
     }
 }
+
+public class ProxyCacheTests
+{
+    private sealed class Proxy : IDisposable
+    {
+        public bool Disposed;
+
+        public void Dispose() => Disposed = true;
+    }
+
+    private sealed class Host : IElementProxyHost
+    {
+        public int Asked;
+
+        public object GetProxy(int node, string tag)
+        {
+            Asked++;
+            return new Proxy();
+        }
+    }
+
+    [Fact]
+    public void OneProxyPerNodeAndRemovedNodesAreDroppedAndDisposed()
+    {
+        var host = new Host();
+        var alive = new HashSet<int>();
+        var cache = new ProxyCache(host, alive.Contains);
+        var kept = new List<Proxy>();
+        for (int round = 0; round < 50; round++)
+        {
+            int node = round + 2;
+            alive.Add(node);
+            var p = (Proxy)cache.GetProxy(node, "x-a");
+            Assert.Same(p, cache.GetProxy(node, "x-a"));
+            kept.Add(p);
+            if (round >= 3)
+            {
+                alive.Remove(node - 3);
+                cache.Prune();
+            }
+        }
+
+        Assert.Equal(50, host.Asked);
+        Assert.True(cache.Count <= 4, $"count {cache.Count}");
+        Assert.True(kept[0].Disposed);
+        Assert.False(kept[^1].Disposed);
+    }
+}

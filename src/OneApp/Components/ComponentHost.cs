@@ -30,6 +30,7 @@ namespace OneApp.Components;
 internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries, IElementEvents
 {
     private readonly IElementInterop? _interop;
+    private readonly ProxyAdapter? _proxies;
     private readonly MutableDocument _document;
     private readonly MutableNode _body;
     private readonly MutableNode _head;
@@ -63,7 +64,7 @@ internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries, IEl
         _body = _document.DocumentElement.LastChild;
         _nodes[ChangeSetProtocol.RootNode] = _body;
         _ids[_body.Key] = ChangeSetProtocol.RootNode;
-        Context = new UiContext(this) { Scheduler = scheduler, ElementProxies = interop is null ? null : new ProxyAdapter(this) };
+        Context = new UiContext(this) { Scheduler = scheduler, ElementProxies = _proxies = interop is null ? null : new ProxyAdapter(this) };
         interop?.Attach(this);
         Context.Mount(root);
     }
@@ -239,6 +240,15 @@ internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries, IEl
     {
         private readonly Dictionary<int, object> _proxies = [];
 
+        /// <summary>The element is gone: drops its proxy, and disposes it when it is disposable, so a list that adds and removes rows does not grow this table.</summary>
+        public void Forget(int node)
+        {
+            if (_proxies.Remove(node, out var proxy) && proxy is IDisposable d)
+            {
+                d.Dispose();
+            }
+        }
+
         public object GetProxy(int node, string tag)
         {
             if (_proxies.TryGetValue(node, out var known))
@@ -411,6 +421,7 @@ internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries, IEl
             {
                 _nodes[nid] = default;
                 _listening.Remove(nid);
+                _proxies?.Forget(nid);
             }
 
             _staleNodes.Add(n);

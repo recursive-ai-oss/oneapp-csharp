@@ -20,7 +20,13 @@ internal sealed class Definition<T>(Func<ElementHost, T> create, ElementOptions<
         var context = new UiContext(sink) { Scheduler = BrowserScheduler.Instance, Diagnostics = static message => ContextDiagnostics.Report(message, Console.Error) };
         var element = new ElementHost(host);
         // Set before the component is made or mounted: a template that reads a typed proxy asks for it at mount time.
-        context.ElementProxies = options.ElementProxies?.Invoke(element);
+        if (options.ElementProxies?.Invoke(element) is { } proxies)
+        {
+            var cache = new ProxyCache(proxies, node => Interop.HasNode(host, node));
+            context.ElementProxies = cache;
+            sink.AfterRemove = cache.Prune;
+        }
+
         T component = create(element);
         var setters = options.Params;
         return new Instance(context, component, (name, value) =>
@@ -75,4 +81,57 @@ internal static class Registry
         Instances.TryGetValue(host, out Instance? i) ? i : throw new InvalidOperationException($"Element {host} does not exist.");
 
     public static void Destroy(int host) => Instances.Remove(host);
+}
+
+/// <summary>
+/// One proxy per node for the component model, whatever the app's proxy host does: it asks the host once per node, hands the same object back
+/// afterwards, and drops it (disposing it when it is <see cref="IDisposable"/>) once the node is gone from the document, so a list that adds and
+/// removes rows does not grow it.
+/// </summary>
+internal sealed class ProxyCache(IElementProxyHost inner, Func<int, bool> exists) : IElementProxyHost
+{
+    private readonly Dictionary<int, object> _proxies = [];
+
+    public int Count => _proxies.Count;
+
+    public object GetProxy(int node, string tag)
+    {
+        if (!_proxies.TryGetValue(node, out object? p))
+        {
+            _proxies[node] = p = inner.GetProxy(node, tag);
+        }
+
+        return p;
+    }
+
+    /// <summary>Drops the proxies of nodes that no longer exist. Called after a commit that removed nodes.</summary>
+    public void Prune()
+    {
+        if (_proxies.Count == 0)
+        {
+            return;
+        }
+
+        List<int>? gone = null;
+        foreach (int node in _proxies.Keys)
+        {
+            if (!exists(node))
+            {
+                (gone ??= []).Add(node);
+            }
+        }
+
+        if (gone is null)
+        {
+            return;
+        }
+
+        foreach (int node in gone)
+        {
+            if (_proxies.Remove(node, out object? p) && p is IDisposable d)
+            {
+                d.Dispose();
+            }
+        }
+    }
 }

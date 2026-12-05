@@ -66,6 +66,10 @@ internal static partial class Interop
     [JSImport("nodeOf", Module)]
     internal static partial JSObject? NodeOf(int host, int node);
 
+    /// <summary>Whether a host still knows a node id (false once the node was removed).</summary>
+    [JSImport("hasNode", Module)]
+    internal static partial bool HasNode(int host, int node);
+
     /// <summary>Dispatches a <c>CustomEvent</c> on an element.</summary>
     [JSImport("emit", Module)]
     internal static partial void Emit(int host, string type, string? detail);

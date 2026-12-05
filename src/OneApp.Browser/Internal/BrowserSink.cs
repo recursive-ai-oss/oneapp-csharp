@@ -11,7 +11,24 @@ internal sealed class BrowserSink(int host) : IChangeSink, IDocumentQueries
 
     private readonly BrowserQueries _queries = new(host);
 
-    public void Apply(ChangeSet changes) => Interop.Apply(host, _encoder.Encode(changes));
+    /// <summary>Called after a commit that removed nodes has been applied, so the element's proxies can drop the ones that went with them.</summary>
+    public Action? AfterRemove { get; set; }
+
+    public void Apply(ChangeSet changes)
+    {
+        Interop.Apply(host, _encoder.Encode(changes));
+        if (AfterRemove is { } after)
+        {
+            foreach (Change c in changes.Changes)
+            {
+                if (c.Kind == ChangeKind.Remove)
+                {
+                    after();
+                    break;
+                }
+            }
+        }
+    }
 
     public DomSize GetViewportSize() => _queries.GetViewportSize();
 

@@ -148,6 +148,11 @@ export function nodeOf(hostId, nodeId) {
   return hosts.get(hostId)?.nodes.get(nodeId) ?? null;
 }
 
+/** Whether an element still knows a node id: false once the node was removed. */
+function hasNode(hostId, nodeId) {
+  return hosts.get(hostId)?.nodes.has(nodeId) ?? false;
+}
+
 /** Applies one packed commit (see ChangeEncoder) to a host's DOM. */
 function apply(hostId, view) {
   const host = hosts.get(hostId);
@@ -557,7 +562,7 @@ export async function boot(options = {}) {
   const { dotnet: loader } = await import(url);
   const runtime = await loader.create();
   runtime.setModuleImports('oneui-bridge', {
-    define, apply, emit, emitJson, hostFetch, nodeOf, queryRect, queryViewport, queryScroll, queryTabbable, queryActive, queryContains, queryInert, startTimer, stopTimer, reloadPage,
+    define, apply, emit, emitJson, hostFetch, nodeOf, hasNode, queryRect, queryViewport, queryScroll, queryTabbable, queryActive, queryContains, queryInert, startTimer, stopTimer, reloadPage,
   });
   const exports = await runtime.getAssemblyExports('OneApp.Browser.dll');
   dotnet = exports.OneApp.Browser.Internal.Exports;
