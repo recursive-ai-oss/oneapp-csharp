@@ -70,6 +70,28 @@ public sealed class LayoutVerbTests : IDisposable
         });
     }
 
+    // Inline siblings that wrap: the first span's bounding box spans two lines and so covers the place where the second one sits on the
+    // last line, though no line fragment of one touches a fragment of the other (CSS 2.1 section 9.4.2).
+    private const string Wrapping = """
+        <body style="margin:0;font:14px/20px sans-serif">
+        <ul id="activity" style="margin:0;padding:0;list-style:none;width:110px"><li id="row"><span id="who" class="who">Alexandria Montgomery-Smith</span> <span id="svc" class="svc">api</span></li></ul>
+        </body>
+        """;
+
+    [Fact]
+    public void LayoutCheckComparesTheLinesOfWrappingInlineSiblingsNotTheirBoundingBoxes()
+    {
+        using var host = _harness.Start(html: Wrapping);
+        HarnessTests.Drive(host, null, async s =>
+        {
+            var who = (await s.Call("layout", """{"selector":"#who"}""")).Json.GetProperty("matches")[0].GetProperty("borderBox");
+            Assert.True(who.GetProperty("height").GetDouble() > 30, "the first span should wrap onto two lines: " + who);
+            var check = (await s.Call("layout_check")).Json;
+            Assert.True(check.GetProperty("count").GetInt32() == 0, check.GetProperty("findings").ToString());
+            return 0;
+        });
+    }
+
     [Fact]
     public void LayoutGivesTheBoxesTheInsetsAndTheOverflowOfAnElement()
     {

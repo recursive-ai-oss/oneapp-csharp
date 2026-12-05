@@ -131,7 +131,7 @@ internal static class AndroidPackager
             var restoreTargets = Path.Combine(work, "android-restore.targets");
             File.WriteAllText(restoreTargets, RestoreTargets);
             var args = new List<string> { "publish", project, "-p:CustomAfterMicrosoftCommonTargets=" + restoreTargets, "-c", configuration, "-r", rid, "-o", publish, "-p:OneAppSiblingSources=" + (Environment.GetEnvironmentVariable("OneAppSiblingSources") ?? "false"), "-p:AndroidNdkPath=" + sdk.Ndk, "-p:DebugType=none", "-p:StripSymbols=true", "-nologo", "-v:q", "-clp:NoSummary" };
-            await Tool("dotnet", args, projectDir, "publish_failed", new() { ["ANDROID_NDK"] = sdk.Ndk! }).ConfigureAwait(false);
+            await Tool(DotnetHost.Path(), args, projectDir, "publish_failed", new() { ["ANDROID_NDK"] = sdk.Ndk! }).ConfigureAwait(false);
             var built = Directory.GetFiles(publish, "*.so").FirstOrDefault(f => Path.GetFileNameWithoutExtension(f).Equals(assembly, StringComparison.OrdinalIgnoreCase))
                 ?? throw new CliException("publish_no_library", $"The publish for {abi} left no {assembly}.so in {publish}. Is the project an app with a Main method (OneAppAndroidMain names it)?", 1);
             libraries.Add((abi, built));
