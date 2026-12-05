@@ -18,6 +18,7 @@ namespace OneApp.Kit;
 public partial class Dialog
 {
     private int _opener;
+    private int _lastInside;
 
     /// <summary>Whether the dialog is showing.</summary>
     [Param]
@@ -89,7 +90,26 @@ public partial class Dialog
         {
             SetOpen(false);
         }
+        else if (Context.HasQueries && Content.IsBound)
+        {
+            // The press on the backdrop took focus away from the dialog; the dialog is modal, so put it back where it was. Without this,
+            // keys go to the page and Escape no longer reaches the dialog (WAI-ARIA authoring practices, dialog (modal): focus stays inside).
+            int active = Context.GetActiveElement();
+            if (active == 0 || !Content.Contains(active))
+            {
+                if (_lastInside != 0 && Content.Contains(_lastInside))
+                {
+                    Context.Focus(_lastInside);
+                }
+                else
+                {
+                    FocusIn();
+                }
+            }
+        }
     }
+
+    private void Inside(FocusEvent e) => _lastInside = e.Target;
 
     private void Close() => SetOpen(false);
 

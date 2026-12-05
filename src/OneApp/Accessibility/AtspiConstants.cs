@@ -33,7 +33,7 @@ internal static class Atspi
     // Roles.
     public const uint Alert = 2, CheckBox = 7, CheckMenuItem = 8, ColumnHeader = 10, ComboBox = 11, Dialog = 16, Frame = 23, Image = 27, Label = 29,
         List = 31, ListItem = 32, Menu = 33, MenuBar = 34, MenuItem = 35, PageTab = 37, PageTabList = 38, Panel = 39, PasswordText = 40,
-        PopupMenu = 41, ProgressBar = 42, PushButton = 43, RadioButton = 44, RadioMenuItem = 45, RowHeader = 47, Separator = 50, Slider = 51,
+        PopupMenu = 41, ProgressBar = 42, PushButton = 43, RadioButton = 44, RadioMenuItem = 45, RowHeader = 47, ScrollBar = 48, Separator = 50, Slider = 51,
         SpinButton = 52, StatusBar = 54, Table = 55, TableCell = 56, TableColumnHeader = 57, TableRowHeader = 58, ToggleButton = 62, ToolBar = 63,
         ToolTip = 64, Tree = 65, Unknown = 67, Window = 69, Header = 71, Footer = 72, Paragraph = 73, Application = 75, Entry = 79, Caption = 81,
         DocumentFrame = 82, Heading = 83, Section = 85, Form = 87, Link = 88, TableRow = 90, TreeItem = 91, DocumentWeb = 95, ListBox = 98,

@@ -113,7 +113,9 @@ public sealed class TabsModel
 
         if (next >= 0)
         {
+            // Automatic activation: the arrow selects the tab and keyboard focus goes with it (WAI-ARIA authoring practices, tabs pattern).
             Value = _triggers[next].Value;
+            _triggers[next].FocusButton();
         }
 
         return true;

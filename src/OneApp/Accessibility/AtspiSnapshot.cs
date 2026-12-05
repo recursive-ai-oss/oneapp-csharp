@@ -573,7 +573,10 @@ internal sealed partial class AtspiSnapshot
             case "log": return (Atspi.Log, "log");
             case "timer": return (Atspi.Timer, "timer");
             case "marquee": return (Atspi.Marquee, "marquee");
-            case "group" or "figure" or "radiogroup": return (Atspi.Grouping, "grouping");
+            // Core-AAM 1.2 maps group and radiogroup to ROLE_PANEL; a figure has no closer role than the grouping.
+            case "group" or "radiogroup": return (Atspi.Panel, "panel");
+            case "figure": return (Atspi.Grouping, "grouping");
+            case "scrollbar": return (Atspi.ScrollBar, "scroll bar");
             case "blockquote": return (Atspi.BlockQuote, "block quote");
             case "caption" or "figcaption": return (Atspi.Caption, "caption");
             case "term": return (Atspi.DescriptionTerm, "description term");

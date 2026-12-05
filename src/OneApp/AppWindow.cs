@@ -580,7 +580,7 @@ public sealed class AppWindow
             var status = Presenter;
             throw new PresenterUnavailableException(status,
                 "No presenter can draw this window: the GPU is not used (" + status.Reason + (status.Detail is null ? "" : ": " + status.Detail) + ") and the " + _host.Platform.Backend +
-                " backend cannot show CPU pixels (Window.CanPresentPixels is false). Expected a working GPU device, or a backend with CPU presentation (Windows today).");
+                " backend cannot show CPU pixels (Window.CanPresentPixels is false). Expected a working GPU device, or a backend with CPU presentation (Windows, Wayland, Android, iOS).");
         }
     }
 
@@ -691,7 +691,7 @@ public sealed class AppWindow
         {
             throw new PresenterUnavailableException(status,
                 "The GPU failed for this window (" + ex.Message + ") and the " + _host.Platform.Backend +
-                " backend cannot show CPU pixels (Window.CanPresentPixels is false). Expected a working GPU swapchain, or a backend with CPU presentation (Windows today).", ex);
+                " backend cannot show CPU pixels (Window.CanPresentPixels is false). Expected a working GPU swapchain, or a backend with CPU presentation (Windows, Wayland, Android, iOS).", ex);
         }
 
         _fallback = status;

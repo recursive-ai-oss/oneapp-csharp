@@ -9,6 +9,8 @@ namespace OneApp.Kit;
 /// <remarks>Triggers must be present from the start and in display order; this kit does not support adding or reordering them at run time. All members are for the UI thread.</remarks>
 public partial class TabsTrigger
 {
+    private ElementRef Button { get; } = new();
+
     private Action? _modelChanged;
     private TabsModel? _subscribed;
 
@@ -60,6 +62,8 @@ public partial class TabsTrigger
             _subscribed.Unregister(this);
         }
     }
+
+    internal void FocusButton() => Button.Focus();
 
     private void Choose()
     {

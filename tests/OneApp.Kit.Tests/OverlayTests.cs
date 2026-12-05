@@ -140,6 +140,25 @@ public class DialogTests
     }
 
     [Fact]
+    public void AlertDialogKeepsFocusAndEscapeStillClosesItAfterABackdropClick()
+    {
+        var page = Open("alert-dialog");
+        DomNode d = page.Q("[data-slot=dialog-content]");
+        DomNode before = page.Dom.ActiveElement!;
+
+        // A press on the backdrop takes focus off the focused button (a pointer press on a non-focusable element blurs it) before the click arrives.
+        page.Dom.Blur("[data-slot=dialog-content] button");
+        Assert.Null(page.Dom.ActiveElement);
+        page.Dom.Click("[data-slot=dialog-overlay]");
+
+        Assert.NotNull(page.Dom.Query("[data-slot=dialog-content]"));
+        Assert.Same(before, page.Dom.ActiveElement);
+        Assert.True(IsInside(d, page.Dom.ActiveElement!));
+        page.Dom.Press("Escape");
+        Assert.Null(page.Dom.Query("[data-slot=dialog-content]"));
+    }
+
+    [Fact]
     public void AlertDialogTabWrapsBetweenItsButtons()
     {
         var page = Open("alert-dialog");

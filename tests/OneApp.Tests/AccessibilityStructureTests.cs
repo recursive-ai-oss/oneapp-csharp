@@ -39,6 +39,24 @@ public sealed partial class AccessibilityBridgeTests
         Call(o, Rel, "GetRelationSet").Body[0].Items.ToDictionary(r => r.Items[0].GetUInt32(), r => r.Items[1].Items.Select(Ref).ToList());
 
     [Fact]
+    public void GroupsAreAPanelAndScrollBarsAreAScrollBarWithAValue()
+    {
+        Start(html: Doc("""
+            <div role="group" aria-label="Options"><button id="b">Go</button></div>
+            <div role="radiogroup" aria-label="Size"><div role="radio" aria-checked="true" aria-label="Small"></div></div>
+            <div id="live" style="height:40px;overflow:auto">text</div>
+            <div role="scrollbar" aria-label="Live scroll" aria-controls="live" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100" tabindex="0" style="width:10px;height:40px"></div>
+            """));
+        var frame = Children(Connected())[0];
+        // Core-AAM 1.2: group and radiogroup are ROLE_PANEL, scrollbar is ROLE_SCROLL_BAR, which is one of the Value holders.
+        Assert.Equal(39u, RoleOf(FindNamed(frame, "Options")));
+        Assert.Equal(39u, RoleOf(FindNamed(frame, "Size")));
+        var bar = FindNamed(frame, "Live scroll");
+        Assert.Equal(48u, RoleOf(bar));
+        Assert.Contains("org.a11y.atspi.Value", Call(bar, Rel, "GetInterfaces").Body[0].GetStrings());
+    }
+
+    [Fact]
     public void RelationsComeFromLabelsDescriptionsAndControls()
     {
         Start(html: Doc("""

@@ -24,7 +24,7 @@ The markup compiler and the build step that makes each `.html` file and its `.cs
 
 | Option | Default | |
 |---|---|---|
-| `-n`, `--name` | `MyApp` | Project, namespace and window title. |
+| `-n`, `--name` | the output folder's name (`MyApp` in the sample above, where `-n` names the folder) | Project, namespace and window title. `dotnet new` names a project after its output folder whenever `-n` is absent, so `-o DIR` alone gives a project called `DIR`. |
 | `--appId` | `dev.example.myapp` | Application id: the desktop entry name on Linux, the bundle identifier on macOS. Use your own reverse-DNS name. |
 | `--oneappVersion` | the version of the template package (set when it is packed) | The version of the three OneApp packages to reference. |
 

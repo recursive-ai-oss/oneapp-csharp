@@ -2,7 +2,7 @@
 <template if="{Open}">
   <div class="overlay" data-slot="dialog-overlay" on:click="OutsideClicked"></div>
   <div class="dialog-content" data-slot="dialog-content" role="{Role}" aria-modal="true" aria-label="{AriaLabel}" aria-labelledby="{LabelledBy}" aria-describedby="{DescribedBy}"
-    tabindex="-1" ref="{Content}" class:alert="{Alert}" style:max-width="{MaxWidth}" on:keydown="Keys">
+    tabindex="-1" ref="{Content}" class:alert="{Alert}" style:max-width="{MaxWidth}" on:keydown="Keys" on:focusin="Inside">
     <slot />
     <template if="{ShowCloseButton}">
       <button class="close" type="button" data-slot="dialog-close" aria-label="Close" on:click="Close">

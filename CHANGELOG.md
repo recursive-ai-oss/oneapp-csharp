@@ -10,11 +10,18 @@ All notable changes to this project are documented in this file. The format foll
   - `AppHost.Invalidate()` now picks up edits to every window's document and draws them (it handled the first window only); `AppWindow.Invalidate()` does it for one window.
   - `AppOptions.ElementInterop` and `AppWindowOptions.ElementInterop` take an `IElementInterop`: property sets and listener changes of custom elements (hyphenated tags) in a component's template go to it, and it raises events back into the components' handlers through `IElementEvents`.
 
-### Fixed
-- The harness's `click` on a menu item or dialog button of an HTML window that closes the window no longer fails with `no_window` while it describes the element.
-
 ### Changed
 - A page made from an HTML string is built over a `MutableDocument`, as a component page is: `InteractivePage.MutableDocument` is no longer null for it, and an edit made through it shows in the window after `Invalidate()`. `AppWindow.Page` is documented as the way to reach a window's document.
+
+### Fixed
+- The harness's `click` on a menu item or dialog button of an HTML window that closes the window no longer fails with `no_window` while it describes the element.
+- Kit `AlertDialog` (and a `Dialog` with `CloseOnOutsideClick` off): a click on the backdrop no longer leaves the dialog without keyboard focus, so Escape still closes it; focus returns to the control that had it.
+- Kit `Tabs`: the arrow keys, Home and End move keyboard focus to the newly selected tab along with the selection (automatic activation, as the WAI-ARIA tabs pattern asks).
+- AT-SPI: `role="group"` and `role="radiogroup"` are exposed as `panel` and `role="scrollbar"` as `scroll bar` (with the Value interface), as Core-AAM 1.2 maps them.
+
+### Documentation
+- `dotnet new oneapp -o DIR` without `--name` names the project after the folder, as `dotnet new` does; the options table says so.
+- The CPU presenter works on Wayland (through `wl_shm`) as well as on Windows, Android and iOS; `shell.md` and the `PresenterUnavailableException` message list them.
 
 ## [1.1.1] - 2026-12-04
 

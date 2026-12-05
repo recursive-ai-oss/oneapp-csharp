@@ -315,6 +315,19 @@ public class TabsTests
     }
 
     [Fact]
+    public void KeyboardFocusMovesWithTheSelectedTab()
+    {
+        var p = new Page<TabsHost>(new TabsHost());
+        p.Dom.Focus("[role=tab]:nth-child(1)");
+        foreach ((string key, string tab) in new[] { ("ArrowRight", "C"), ("ArrowRight", "D"), ("ArrowRight", "A"), ("ArrowLeft", "D"), ("Home", "A"), ("End", "D") })
+        {
+            p.Key("[role=tab][aria-selected=true]", key);
+            Assert.Equal(tab, Selected(p));
+            Assert.Equal(tab, p.Dom.ActiveElement?.TextContent);
+        }
+    }
+
+    [Fact]
     public void HomeAndEndGoToTheFirstAndLastEnabledTab()
     {
         var p = new Page<TabsHost>(new TabsHost());
