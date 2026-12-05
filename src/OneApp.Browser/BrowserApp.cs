@@ -25,30 +25,47 @@ public static class BrowserApp
     {
         ArgumentNullException.ThrowIfNull(tagName);
         ArgumentNullException.ThrowIfNull(create);
-        if (!IsCustomElementName(tagName))
-        {
-            throw new ArgumentException($"'{tagName}' is not a valid custom element name: it needs a lower case letter first, a hyphen, and only lower case letters, digits, hyphens, dots and underscores.", nameof(tagName));
-        }
-
         var options = new ElementOptions<T>();
         configure?.Invoke(options);
         Registry.Add(tagName, new Definition<T>(create, options));
         Interop.Define(tagName, options.ShadowDom, [.. options.Params.Keys]);
     }
 
-    private static bool IsCustomElementName(string name)
+    /// <summary>
+    /// Defines a top-level component once, for every host: in <paramref name="registry"/>, from which a native host offers it to a script runtime
+    /// or a window, and as a browser custom element, as <see cref="Define{T}(string, Func{ElementHost, T}, Action{ElementOptions{T}}?)"/> does.
+    /// The component is made without an <see cref="ElementHost"/>, so it cannot send events to the page; use the other overload for that.
+    /// Must be called on the UI thread, once per tag.
+    /// </summary>
+    /// <typeparam name="T">The component type.</typeparam>
+    /// <param name="registry">The registry that checks the tag (a valid custom element name, not yet defined) and keeps the factory.</param>
+    /// <param name="tagName">The custom element's tag, <c>"oneui-todo"</c>.</param>
+    /// <param name="create">Makes a component for one element.</param>
+    /// <param name="configure">Maps attributes to parameters and chooses shadow or light DOM; <see langword="null"/> for the defaults.</param>
+    /// <exception cref="ArgumentException">The tag is not a valid custom element name, or is already defined in the registry or in the page.</exception>
+    /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
+    public static void Define<T>(ComponentRegistry registry, string tagName, Func<T> create, Action<ElementOptions<T>>? configure = null)
+        where T : Component
     {
-        if (name.Length == 0 || name[0] is not (>= 'a' and <= 'z') || !name.Contains('-'))
-        {
-            return false;
-        }
+        ArgumentNullException.ThrowIfNull(registry);
+        ArgumentNullException.ThrowIfNull(tagName);
+        ArgumentNullException.ThrowIfNull(create);
+        registry.Define(tagName, create);
+        Define(tagName, _ => create(), configure);
+    }
 
-        // The reserved names of the HTML specification.
-        if (name is "annotation-xml" or "color-profile" or "font-face" or "font-face-src" or "font-face-uri" or "font-face-format" or "font-face-name" or "missing-glyph")
+    /// <summary>
+    /// Defines every component of <paramref name="registry"/> as a browser custom element with the defaults (shadow DOM, no parameters), for
+    /// the tags not yet defined in the page. Must be called on the UI thread.
+    /// </summary>
+    /// <param name="registry">The registry, usually filled by shared code that also runs natively.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="registry"/> is <see langword="null"/>.</exception>
+    public static void DefineAll(ComponentRegistry registry)
+    {
+        ArgumentNullException.ThrowIfNull(registry);
+        foreach (string tag in registry.Tags)
         {
-            return false;
+            Define(tag, _ => registry.Create(tag));
         }
-
-        return name.All(ch => ch is >= 'a' and <= 'z' or >= '0' and <= '9' or '-' or '.' or '_');
     }
 }

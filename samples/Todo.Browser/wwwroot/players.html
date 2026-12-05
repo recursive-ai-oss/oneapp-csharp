@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <link rel="icon" href="data:,">
+  <title>oneui-player</title>
+  <style>
+    body { font: 14px system-ui, sans-serif; margin: 24px; }
+    oneui-player { display: block; width: 360px; border: 1px solid #e5e5e5; border-radius: 8px; }
+  </style>
+</head>
+<body>
+  <oneui-player id="stage"></oneui-player>
+  <oneui-roving2 id="reg"></oneui-roving2>
+  <script>
+    // Vanilla custom elements, defined before the components render, standing in for any script-defined element. Properties arrive as typed
+    // values; the element reports them as text so the page shows what it received.
+    class XPlayer extends HTMLElement {
+      static get observedAttributes() { return []; }
+      #volume = 0; #muted = null; #label = null;
+      get volume() { return this.#volume; } set volume(v) { this.#volume = v; this.#paint(); }
+      get muted() { return this.#muted; } set muted(v) { this.#muted = v; this.#paint(); }
+      get label() { return this.#label; } set label(v) { this.#label = v; this.#paint(); }
+      #paint() { this.textContent = `player ${typeof this.#volume}:${this.#volume} ${typeof this.#muted}:${this.#muted} ${typeof this.#label}:${this.#label}`; }
+    }
+    customElements.define('x-player', XPlayer);
+    class XPinger extends HTMLElement { connectedCallback() { this.textContent = 'pinger'; } }
+    customElements.define('x-pinger', XPinger);
+  </script>
+  <script type="module">
+    import { boot } from './oneui-browser.js';
+    await boot();
+    window.ready = true;
+  </script>
+</body>
+</html>

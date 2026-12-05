@@ -37,10 +37,10 @@ public sealed class ScrollBridgeTests
         const bytes = Uint8Array.from(Buffer.from(readFileSync(hexFile, 'utf8').trim(), 'hex'));
         let error = null;
         try { apply(1, bytes); } catch (e) { error = e.message; }
-        console.log(JSON.stringify({ calls, error }));
+        console.log(JSON.stringify({ calls, error, node: hosts.get(1).nodes.get(2) ?? null }));
         """;
 
-    private static (JsonElement Calls, string? Error)? RunNode(byte[] packed)
+    private static (JsonElement Calls, string? Error, JsonElement Node)? RunNode(byte[] packed)
     {
         string? node = NodePaths.FirstOrDefault(File.Exists);
         if (node is null)
@@ -69,7 +69,7 @@ public sealed class ScrollBridgeTests
             Assert.True(p.ExitCode == 0, err);
             using var doc = JsonDocument.Parse(output);
             var root = doc.RootElement;
-            return (root.GetProperty("calls").Clone(), root.GetProperty("error").ValueKind == JsonValueKind.Null ? null : root.GetProperty("error").GetString());
+            return (root.GetProperty("calls").Clone(), root.GetProperty("error").ValueKind == JsonValueKind.Null ? null : root.GetProperty("error").GetString(), root.GetProperty("node").Clone());
         }
         finally
         {
@@ -113,11 +113,12 @@ public sealed class ScrollBridgeTests
     }
 
     [Fact]
-    public void VersionThreeIsAcceptedAndFourIsRefusedWithTheTypedMessage()
+    public void VersionFourIsAcceptedAndFiveIsRefusedWithTheTypedMessage()
     {
         byte[] ok = new ChangeEncoder().Encode(MakeSet(1, Create)).ToArray();
         Assert.Equal(1, ok[0]);
-        Assert.Equal(3, ok[1]); // format, then protocol version
+        Assert.Equal((int)ChangeSetProtocol.Version, ok[1]); // format, then protocol version
+        Assert.Equal(4, ok[1]);
         var accepted = RunNode(ok);
         if (accepted is null)
         {
@@ -127,9 +128,53 @@ public sealed class ScrollBridgeTests
         Assert.Null(accepted.Value.Error);
 
         byte[] four = (byte[])ok.Clone();
-        four[1] = 4;
+        four[1] = 5;
         var refused = RunNode(four);
-        Assert.Contains("change-set protocol version 4 is not supported (this bridge applies 1 to 3)", refused!.Value.Error);
+        Assert.Contains("change-set protocol version 5 is not supported (this bridge applies 1 to 4)", refused!.Value.Error);
+    }
+
+    [Fact]
+    public void ATypedPropertyIsSetOnTheElementAsNullTextBooleanOrNumber()
+    {
+        var set = MakeSet(1, [.. Create,
+            new Change(ChangeKind.SetProperty, 2, Name: "volume", Value: "0.5") { ValueKind = PropertyKind.Number, Number = 0.5 },
+            new Change(ChangeKind.SetProperty, 2, Name: "muted", Value: "false") { ValueKind = PropertyKind.Boolean },
+            new Change(ChangeKind.SetProperty, 2, Name: "armed", Value: "true") { ValueKind = PropertyKind.Boolean, Number = 1 },
+            new Change(ChangeKind.SetProperty, 2, Name: "label", Value: "7") { ValueKind = PropertyKind.Text },
+            new Change(ChangeKind.SetProperty, 2, Name: "gone", Value: null) { ValueKind = PropertyKind.Null },
+            new Change(ChangeKind.SetProperty, 2, Name: "legacy", Value: "text")]);
+        var result = RunNode(new ChangeEncoder().Encode(set).ToArray());
+        if (result is null)
+        {
+            return;
+        }
+
+        Assert.Null(result.Value.Error);
+        var node = result.Value.Node;
+        Assert.Equal(JsonValueKind.Number, node.GetProperty("volume").ValueKind);
+        Assert.Equal(0.5, node.GetProperty("volume").GetDouble());
+        Assert.Equal(JsonValueKind.False, node.GetProperty("muted").ValueKind);
+        Assert.Equal(JsonValueKind.True, node.GetProperty("armed").ValueKind);
+        Assert.Equal("7", node.GetProperty("label").GetString());
+        Assert.Equal(JsonValueKind.Null, node.GetProperty("gone").ValueKind);
+        Assert.Equal("text", node.GetProperty("legacy").GetString());
+    }
+
+    [Fact]
+    public void ACommitOfProtocolThreeStillAppliesItsPropertyAsText()
+    {
+        // A version 3 producer writes SetProperty without the kind byte; the typed form of an untyped value is one trailing 0 byte, so drop it.
+        byte[] v4 = new ChangeEncoder().Encode(MakeSet(1, [.. Create, new Change(ChangeKind.SetProperty, 2, Name: "value", Value: "abc")])).ToArray();
+        byte[] v3 = v4[..^1];
+        v3[1] = 3;
+        var result = RunNode(v3);
+        if (result is null)
+        {
+            return;
+        }
+
+        Assert.Null(result.Value.Error);
+        Assert.Equal("abc", result.Value.Node.GetProperty("value").GetString());
     }
 
     [Fact]

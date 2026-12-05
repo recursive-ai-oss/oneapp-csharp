@@ -1,4 +1,5 @@
 using System.Runtime.Versioning;
+using System.Runtime.InteropServices.JavaScript;
 using OneApp.Browser.Internal;
 
 namespace OneApp.Browser;
@@ -12,7 +13,16 @@ public sealed class ElementHost
 {
     internal ElementHost(int id) => Id = id;
 
-    internal int Id { get; }
+    /// <summary>The id the bridge gave this element; the first argument of <c>nodeOf(host, node)</c> exported by <c>oneui-browser.js</c>.</summary>
+    public int Id { get; }
+
+    /// <summary>
+    /// The real DOM node a component's change set named by <paramref name="node"/> (the id a template's <c>ref</c> or an <c>IElementProxyHost</c> sees), for a
+    /// proxy that calls methods or reads properties of a script-defined element. Call on the UI thread.
+    /// </summary>
+    /// <param name="node">The node id.</param>
+    /// <returns>The node, or <see langword="null"/> when it does not exist (not created yet, or removed).</returns>
+    public JSObject? NodeOf(int node) => Interop.NodeOf(Id, node);
 
     /// <summary>
     /// Dispatches a <c>CustomEvent</c> on the custom element. It bubbles and is composed, so it crosses the shadow root and a page can

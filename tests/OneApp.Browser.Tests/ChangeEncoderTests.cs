@@ -14,6 +14,7 @@ public class ChangeEncoderTests
         public long Sequence;
         public List<string> Strings = [];
         public List<(ChangeKind Kind, int[] Ints)> Ops = [];
+        public List<object?> Typed = [];
 
         public static Decoded Read(ReadOnlySpan<byte> packed)
         {
@@ -32,6 +33,13 @@ public class ChangeEncoderTests
                 }
                 while ((x & 0x80) != 0);
                 return r;
+            }
+
+            double ReadDouble()
+            {
+                double v = BitConverter.ToDouble(b, p);
+                p += 8;
+                return v;
             }
 
             var d = new Decoded { Format = (int)V(), Version = (int)V(), Sequence = (long)V() };
@@ -58,6 +66,17 @@ public class ChangeEncoderTests
                     _ => 2,
                 };
                 d.Ops.Add((kind, [.. Enumerable.Range(0, n).Select(_ => (int)V())]));
+                if (kind == ChangeKind.SetProperty && d.Version >= 4)
+                {
+                    var pk = (PropertyKind)b[p++];
+                    d.Typed.Add(pk switch
+                    {
+                        PropertyKind.Boolean => b[p++] != 0,
+                        PropertyKind.Number => ReadDouble(),
+                        PropertyKind.Null => null,
+                        _ => pk.ToString(),
+                    });
+                }
             }
 
             return d;
@@ -93,6 +112,27 @@ public class ChangeEncoderTests
         Assert.Equal(d.Strings.Count, d.Strings.Distinct().Count());
         Assert.Equal("div", d.Strings[d.Ops[0].Ints[1]]);
         Assert.Equal([1, 2, 0], d.Ops[3].Ints);
+    }
+
+    [Fact]
+    public void ATypedPropertyCrossesWithItsKindAndExactNumber()
+    {
+        var changes = new List<Change>
+        {
+            new(ChangeKind.SetProperty, 2, Name: "volume", Value: "0.1") { ValueKind = PropertyKind.Number, Number = 0.1 },
+            new(ChangeKind.SetProperty, 2, Name: "muted", Value: "false") { ValueKind = PropertyKind.Boolean, Number = 0 },
+            new(ChangeKind.SetProperty, 2, Name: "src", Value: null) { ValueKind = PropertyKind.Null },
+            new(ChangeKind.SetProperty, 2, Name: "title", Value: "t") { ValueKind = PropertyKind.Text },
+            new(ChangeKind.SetProperty, 2, Name: "big", Value: "NaN") { ValueKind = PropertyKind.Number, Number = double.NaN },
+            new(ChangeKind.Remove, 2),
+        };
+        Decoded d = Decoded.Read(new ChangeEncoder().Encode(MakeSet(1, changes)));
+        Assert.Equal(changes.Select(c => c.Kind), d.Ops.Select(o => o.Kind));
+        Assert.Equal(0.1, d.Typed[0]);
+        Assert.Equal(false, d.Typed[1]);
+        Assert.Null(d.Typed[2]);
+        Assert.Equal("Text", d.Typed[3]);
+        Assert.True(double.IsNaN((double)d.Typed[4]!));
     }
 
     [Fact]

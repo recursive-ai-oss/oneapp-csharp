@@ -6,7 +6,7 @@ namespace OneApp.Browser;
 /// <summary>
 /// How a component is exposed as a custom element: which attributes (and the matching camel-case properties) set which
 /// <c>[Param]</c> of the component, and whether it renders into a shadow root. Built by the callback passed to
-/// <see cref="BrowserApp.Define{T}"/>.
+/// <see cref="BrowserApp.Define{T}(string, Func{ElementHost, T}, Action{ElementOptions{T}}?)"/>.
 /// </summary>
 /// <typeparam name="T">The component type.</typeparam>
 public sealed class ElementOptions<T>
@@ -20,6 +20,14 @@ public sealed class ElementOptions<T>
     /// are <c>&lt;style&gt;</c> elements inside the element, which still apply to the whole document.
     /// </summary>
     public bool ShadowDom { get; set; } = true;
+
+    /// <summary>
+    /// Gives each element's component the typed proxies for script-defined custom elements in its template (see <c>IElementProxyHost</c>). It is called
+    /// once per element, before the component is made, with that element's <see cref="ElementHost"/>; the host it returns is assigned to the element's
+    /// <see cref="UiContext.ElementProxies"/>. The browser has the real elements, so a proxy library resolves a node with <see cref="ElementHost.NodeOf"/>.
+    /// <see langword="null"/> (the default) offers none, and a template that needs one fails when it mounts.
+    /// </summary>
+    public Func<ElementHost, IElementProxyHost>? ElementProxies { get; set; }
 
     internal IReadOnlyDictionary<string, Action<T, string?>> Params => _params;
 

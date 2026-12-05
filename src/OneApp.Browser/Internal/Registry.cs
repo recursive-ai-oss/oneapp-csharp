@@ -18,7 +18,10 @@ internal sealed class Definition<T>(Func<ElementHost, T> create, ElementOptions<
     {
         var sink = new BrowserSink(host);
         var context = new UiContext(sink) { Scheduler = BrowserScheduler.Instance, Diagnostics = static message => ContextDiagnostics.Report(message, Console.Error) };
-        T component = create(new ElementHost(host));
+        var element = new ElementHost(host);
+        // Set before the component is made or mounted: a template that reads a typed proxy asks for it at mount time.
+        context.ElementProxies = options.ElementProxies?.Invoke(element);
+        T component = create(element);
         var setters = options.Params;
         return new Instance(context, component, (name, value) =>
         {
@@ -47,14 +50,15 @@ internal sealed class Instance(UiContext context, Component component, Action<st
 internal static class Registry
 {
     private static readonly Dictionary<string, Definition> Definitions = new(StringComparer.Ordinal);
+
+    // Tag names are validated, and duplicates found, by OneUI's registry, so the browser and a native host agree on what a tag may be.
+    private static readonly ComponentRegistry Names = new();
     private static readonly Dictionary<int, Instance> Instances = [];
 
     public static void Add(string tag, Definition definition)
     {
-        if (!Definitions.TryAdd(tag, definition))
-        {
-            throw new ArgumentException($"The tag '{tag}' is already defined.", nameof(tag));
-        }
+        Names.Define(tag, static () => throw new InvalidOperationException("Created through the bridge, not the registry."));
+        Definitions.Add(tag, definition);
     }
 
     public static void Create(string tag, int host)

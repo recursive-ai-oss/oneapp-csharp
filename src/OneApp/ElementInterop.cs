@@ -17,6 +17,11 @@ namespace OneApp;
 /// All members are called on the UI thread, while a change set is being applied: they must not edit the component tree or call back into the
 /// window's page; queue such work for the next frame instead (see <see cref="AppWindow.BeforeFrame"/>). A hook that throws fails the commit.
 /// </para>
+/// <para>
+/// A hook that also implements <see cref="OneUI.Components.IElementProxyHost"/> is assigned to the window's <see cref="OneUI.Components.UiContext.ElementProxies"/>
+/// before the first component is mounted, so templates can use script elements that have a typed proxy (<c>ref</c> and <c>on:</c> events). Without it, such a
+/// template fails at mount with the component model's own error.
+/// </para>
 /// </remarks>
 public interface IElementInterop
 {
@@ -29,8 +34,21 @@ public interface IElementInterop
     /// <summary>A component set a DOM property on a custom element (<c>&lt;x-tabs selected="{n}"&gt;</c> compiles to a property set, not an attribute).</summary>
     /// <param name="element">The element in the window's document.</param>
     /// <param name="name">The property name as the component wrote it.</param>
-    /// <param name="value">The value as text; null when the component cleared it.</param>
-    void SetProperty(MutableNode element, string name, string? value);
+    /// <param name="value">
+    /// The typed value: <see langword="null"/> (the component cleared it), a <see cref="string"/>, a <see cref="bool"/> or a <see cref="double"/>
+    /// (every number type the component set arrives as a double). A producer that states no type gives the text form as a string.
+    /// </param>
+    void SetProperty(MutableNode element, string name, object? value);
+
+    /// <summary>
+    /// A custom element was created, before it is inserted into the document. Called once per element, so a hook that keeps a typed proxy per node
+    /// (see <see cref="OneUI.Components.IElementProxyHost"/>) can tie the proxy to the element: <see cref="IElementEvents.TargetOf"/> gives the node id the proxy was
+    /// asked for. The default does nothing.
+    /// </summary>
+    /// <param name="element">The new element.</param>
+    void ElementCreated(MutableNode element)
+    {
+    }
 
     /// <summary>A component started listening for an event type on a custom element. May be called again for a type already listened to.</summary>
     /// <param name="element">The element.</param>

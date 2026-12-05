@@ -42,6 +42,19 @@ registers the tags, and returns when `Main` has returned. Elements already in th
   attribute, and the camel-case property of the same name (`due-date` and `dueDate`), to a setter on the component. The attribute is
   observed. A property set before the element was defined or mounted is applied when it mounts. A removed attribute or a `null`
   property passes `null`, which the typed helpers turn into `""`, `false` or `0`.
+- **Registry.** `BrowserApp.Define(registry, tag, () => new T(), configure)` defines a component once for every host: the OneUI `ComponentRegistry`
+  checks the tag (the same custom element name rules for a native host and the page) and keeps the factory, which a native window or a script
+  runtime reads with `registry.Create(tag)`, and the page gets the custom element. `BrowserApp.DefineAll(registry)` defines every entry of a
+  registry as a custom element with the defaults. A component made this way has no `ElementHost`, so it cannot `Emit`; use the other overload for that.
+- **Script elements in a template.** A template can use an element the page defined with its own `customElements.define`. Without a typed
+  proxy its attributes are strings and its events are DOM listeners of any type (a `CustomEvent` named `ping` reaches `on:ping`). With one (a class
+  marked `JsElement`, see OneUI's `docs/markup.md`), a property is set on the element itself as a typed value, `el.volume = 0.5`, `el.muted = false`,
+  `el.label = "x"`, `el.src = null` (a number, a boolean, a string or null, not their text), and `ref` gives the proxy. The proxy objects come from the
+  app: the browser host cannot know a consumer's generated classes, so set `options.ElementProxies = host => new MyProxyHost(host)` (an
+  `IElementProxyHost` per element; it is called before the component is made). `ElementHost.NodeOf(node)` returns the real DOM node of a node id, for a
+  proxy that calls the element's methods or reads its properties; `oneui-browser.js` exports the same lookup as `nodeOf(host, node)`.
+  Without `ElementProxies` a template that needs a proxy fails when it mounts, with the component model's message. `samples/Todo.Browser` (`PlayerStage`,
+  `wwwroot/players.html`) does all of this against a hand-written vanilla element; `tools/web/run-players.mjs` drives it.
 - **Events out.** `ElementHost.Emit(type, detail)` dispatches a bubbling, composed `CustomEvent` on the element.
 - **Shadow DOM** (default) renders into an open shadow root, so the component's scoped CSS cannot leak out and page CSS cannot leak
   in. Its style sheets are constructable sheets adopted by the root (one `CSSStyleSheet` per distinct text, shared by all instances),
@@ -61,7 +74,7 @@ registers the tags, and returns when `Main` has returned. Elements already in th
 JavaScript to .NET, by `[JSExport]` on `OneApp.Browser.Internal.Exports`: `Create(tag, host)`, `SetParam(host, name, value)`,
 `Mount(host)`, `Unmount(host)`, `Destroy(host)` and `Dispatch(...)`. Host ids are allocated by the bridge, one per connected element.
 
-**Commits** (change-set protocol versions 1 and 2, see OneUI's `docs/change-sets.md`) cross as one packed buffer per `ChangeSet`, one call
+**Commits** (change-set protocol versions 1 to 4, see OneUI's `docs/change-sets.md`) cross as one packed buffer per `ChangeSet`, one call
 per commit, applied in order and synchronously inside the .NET batch that produced them. All integers are unsigned LEB128 varints:
 
 ```
@@ -71,16 +84,17 @@ pool                             the strings, UTF-8, back to back (decoded with 
 ops...                           kind (1 byte, the ChangeKind number), then:
   CreateElement  node name               CreateText   node text          SetText         node text
   Insert / Move  parent child before     Remove       node
-  SetAttribute / SetStyle / SetProperty  node name value
+  SetAttribute / SetStyle  node name value
+  SetProperty    node name value [kind [boolean byte | number float64 LE]]   (the part in brackets from protocol 4)
   RemoveAttribute / AddClass / RemoveClass / RemoveStyle / AddListener / RemoveListener   node name
   AddStyleSheet  key css
   CreateElementNS (16)  node name namespace      Focus (17)   node
 ```
 
 Strings are indexes into the pool, so a repeated tag, class or property name travels once per commit. A bridge refuses an unknown
-format, a protocol version above 2 and a gap in `sequence`; versions 1 and 2 are both applied. Node ids are never reused; the root container (id 1) is the shadow root, or the
+format, a protocol version above 4 and a gap in `sequence`; versions 1 to 4 are all applied. Node ids are never reused; the root container (id 1) is the shadow root, or the
 element in light DOM. `Move` uses `moveBefore` where the browser has it (focus and selection survive a keyed reorder) and
-`insertBefore` otherwise. `SetProperty` for `value` skips an assignment that would not change the control, so the caret stays put.
+`insertBefore` otherwise. **Typed properties (protocol 4).** `SetProperty` carries the value's kind (0 untyped, 1 null, 2 text, 3 boolean, 4 number) after its text, then one byte for a boolean or the eight bytes of a number (IEEE 754, little endian, exact), and the bridge assigns `el[name]` the null, string, boolean or number; an untyped value (protocol 1 to 3, or a producer that states none) is the text, as before. `SetProperty` for `value` skips an assignment that would not change the control, so the caret stays put.
 
 **SVG and focus (protocol 2).** `CreateElementNS` calls `document.createElementNS(namespace, name)` with the name's case kept, so inline SVG
 (`viewBox`, `linearGradient`) works; attributes, classes and styles on it go through `setAttribute`, `classList` and `style.setProperty`, never

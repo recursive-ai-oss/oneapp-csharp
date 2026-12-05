@@ -62,6 +62,10 @@ internal static partial class Interop
     [JSImport("stopTimer", Module)]
     internal static partial void StopTimer(int timer);
 
+    /// <summary>The DOM node a host knows by id, or null.</summary>
+    [JSImport("nodeOf", Module)]
+    internal static partial JSObject? NodeOf(int host, int node);
+
     /// <summary>Dispatches a <c>CustomEvent</c> on an element.</summary>
     [JSImport("emit", Module)]
     internal static partial void Emit(int host, string type, string? detail);

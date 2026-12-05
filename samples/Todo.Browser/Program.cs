@@ -20,3 +20,9 @@ BrowserApp.Define("oneui-todo-light", _ => new TodoApp(), o =>
 
 // A tab strip with roving focus and an inline SVG icon: exercises focus from code and SVG elements in the bridge.
 BrowserApp.Define("oneui-roving", _ => new RovingTabs());
+
+// A typed script element in a template: the page's own x-player gets typed property values, and the component reaches the element's proxy.
+BrowserApp.Define("oneui-player", _ => new PlayerStage(), o => o.ElementProxies = host => new PlayerProxies(host));
+
+// Defined once in a registry (which a native host reads too) and as a custom element.
+BrowserApp.Define(OneUI.Components.ComponentRegistry.Default, "oneui-roving2", () => new RovingTabs());

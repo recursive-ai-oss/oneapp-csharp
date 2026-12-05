@@ -7,7 +7,7 @@
 //   await boot();
 
 const FORMAT = 1;           // layout of a packed commit
-const MIN_PROTOCOL = 1, MAX_PROTOCOL = 3; // OneUI change-set protocol versions this bridge applies (2 adds CreateElementNS and Focus, 3 the scroll changes)
+const MIN_PROTOCOL = 1, MAX_PROTOCOL = 4; // OneUI change-set protocol versions this bridge applies (2 adds CreateElementNS and Focus, 3 the scroll changes, 4 typed property values)
 const ROOT = 1;             // id of the container node each element owns
 
 // Change kinds, in the order of OneUI.Components.ChangeKind.
@@ -68,6 +68,17 @@ class Host {
 /** Reads the varints and strings of one packed commit. */
 class Reader {
   constructor(bytes) { this.b = bytes; this.p = 0; }
+  byte() {
+    const v = this.b[this.p++];
+    if (v === undefined) throw new Error('oneui: truncated commit');
+    return v;
+  }
+  double() {
+    if (this.p + 8 > this.b.length) throw new Error('oneui: truncated commit');
+    const v = new DataView(this.b.buffer, this.b.byteOffset + this.p, 8).getFloat64(0, true);
+    this.p += 8;
+    return v;
+  }
   int() {
     let r = 0, scale = 1, byte;
     do {
@@ -130,6 +141,11 @@ function flushDeferred() {
   // Dispatching can commit again and raise more events; those append to the same queue and run in order.
   for (let i = 0; i < deferred.length; i++) dotnet.Dispatch(...deferred[i]);
   deferred.length = 0;
+}
+
+/** The DOM node an element's component knows by id (for a script-element proxy), or null. */
+export function nodeOf(hostId, nodeId) {
+  return hosts.get(hostId)?.nodes.get(nodeId) ?? null;
 }
 
 /** Applies one packed commit (see ChangeEncoder) to a host's DOM. */
@@ -238,8 +254,16 @@ function apply(hostId, view) {
         break;
       }
       case SetProperty: {
-        const node = host.node(r.int()), name = strings[r.int()], value = strings[r.int()];
-        if (name === 'checked') {
+        const node = host.node(r.int()), name = strings[r.int()], text = strings[r.int()];
+        // Protocol 4 types the value: 0 none (the text form), 1 null, 2 text, 3 boolean, 4 number.
+        let value = text;
+        if (version >= 4) {
+          const k = r.byte();
+          if (k === 1) value = null;
+          else if (k === 3) value = r.byte() !== 0;
+          else if (k === 4) value = r.double();
+        }
+        if (name === 'checked' && typeof value !== 'boolean') {
           node.checked = value === 'true';
         } else if (node[name] !== value) {
           // Assigning the value a control already has would move its caret.
@@ -533,7 +557,7 @@ export async function boot(options = {}) {
   const { dotnet: loader } = await import(url);
   const runtime = await loader.create();
   runtime.setModuleImports('oneui-bridge', {
-    define, apply, emit, emitJson, hostFetch, queryRect, queryViewport, queryScroll, queryTabbable, queryActive, queryContains, queryInert, startTimer, stopTimer, reloadPage,
+    define, apply, emit, emitJson, hostFetch, nodeOf, queryRect, queryViewport, queryScroll, queryTabbable, queryActive, queryContains, queryInert, startTimer, stopTimer, reloadPage,
   });
   const exports = await runtime.getAssemblyExports('OneApp.Browser.dll');
   dotnet = exports.OneApp.Browser.Internal.Exports;

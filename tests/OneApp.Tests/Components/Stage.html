@@ -1,0 +1,4 @@
+<div id="stage">
+  <x-player id="player" ref="{Player}" src="{Source}" volume="{Volume}" muted="{Muted}" cap="{Cap}" on:time-changed="OnTime" on:ready="{IsReady = true}" />
+  <x-raw id="raw" count="{Raw}" on:thing-happened="{Raw++}" />
+</div>

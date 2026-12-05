@@ -23,6 +23,7 @@ internal sealed class ChangeEncoder
     private readonly Buf _lengths = new(256);
     private readonly Buf _head = new(32);
     private byte[] _out = new byte[2048];
+    private int _version;
 
     /// <summary>Encodes a commit. The returned span is valid until the next call.</summary>
     /// <param name="set">The commit.</param>
@@ -37,6 +38,7 @@ internal sealed class ChangeEncoder
         _lengths.Clear();
         _head.Clear();
 
+        _version = set.Version;
         IReadOnlyList<Change> changes = set.Changes;
         for (int i = 0; i < changes.Count; i++)
         {
@@ -120,10 +122,28 @@ internal sealed class ChangeEncoder
                 break;
             case ChangeKind.SetAttribute:
             case ChangeKind.SetStyle:
+                _ops.Varint(Id(c.Node));
+                _ops.Varint(Str(c.Name));
+                _ops.Varint(Str(c.Value));
+                break;
             case ChangeKind.SetProperty:
                 _ops.Varint(Id(c.Node));
                 _ops.Varint(Str(c.Name));
                 _ops.Varint(Str(c.Value));
+                if (_version >= 4)
+                {
+                    // Protocol 4 types the value: a kind byte, then one byte for a boolean or eight (little-endian IEEE 754) for a number.
+                    _ops.Byte((byte)c.ValueKind);
+                    if (c.ValueKind == PropertyKind.Boolean)
+                    {
+                        _ops.Byte(c.Number != 0 ? (byte)1 : (byte)0);
+                    }
+                    else if (c.ValueKind == PropertyKind.Number)
+                    {
+                        _ops.Double(c.Number);
+                    }
+                }
+
                 break;
             case ChangeKind.RemoveAttribute:
             case ChangeKind.AddClass:
@@ -187,6 +207,13 @@ internal sealed class ChangeEncoder
             }
 
             _data[Length++] = (byte)v;
+        }
+
+        public void Double(double v)
+        {
+            Ensure(8);
+            System.Buffers.Binary.BinaryPrimitives.WriteDoubleLittleEndian(_data.AsSpan(Length), v);
+            Length += 8;
         }
 
         public void Utf8(string s)

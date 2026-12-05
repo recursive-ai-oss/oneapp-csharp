@@ -63,7 +63,7 @@ internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries, IEl
         _body = _document.DocumentElement.LastChild;
         _nodes[ChangeSetProtocol.RootNode] = _body;
         _ids[_body.Key] = ChangeSetProtocol.RootNode;
-        Context = new UiContext(this) { Scheduler = scheduler };
+        Context = new UiContext(this) { Scheduler = scheduler, ElementProxies = interop as IElementProxyHost };
         interop?.Attach(this);
         Context.Mount(root);
     }
@@ -240,6 +240,11 @@ internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries, IEl
         {
             case ChangeKind.CreateElement:
                 Add(c.Node, _document.CreateElement(c.Name!));
+                if (_interop is not null && c.Name!.Contains('-', StringComparison.Ordinal))
+                {
+                    _interop.ElementCreated(_nodes[c.Node]);
+                }
+
                 break;
             case ChangeKind.CreateElementNS:
                 if (c.Value != ChangeSetProtocol.SvgNamespace)
@@ -433,13 +438,21 @@ internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries, IEl
         if (IsCustom(c.Node))
         {
             // The hook's element owns its properties, including ones named value or checked.
-            _interop!.SetProperty(node, c.Name!, c.Value);
+            _interop!.SetProperty(node, c.Name!, c.ValueKind switch
+            {
+                PropertyKind.Null => null,
+                PropertyKind.Boolean => c.Number != 0,
+                PropertyKind.Number => c.Number,
+                _ => c.Value,
+            });
             return;
         }
 
         if (c.Name is not ("value" or "checked"))
         {
-            throw new ChangeSetException($"Property '{c.Name}' is not supported (value and checked are).");
+            throw new ChangeSetException(c.Node < _nodes.Count && !_nodes[c.Node].IsNull && _nodes[c.Node].LocalName.Contains('-', StringComparison.Ordinal)
+                ? $"Property '{c.Name}' of a custom element needs a hook: set AppOptions.ElementInterop (or AppWindowOptions.ElementInterop)."
+                : $"Property '{c.Name}' is not supported (value and checked are).");
         }
 
         var isChecked = c.Name == "checked" && value == "true";

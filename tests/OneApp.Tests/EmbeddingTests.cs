@@ -142,7 +142,7 @@ public sealed class EmbeddingTests
     }
 
     // A hand-written component with a custom element: a property, a listener for a type the page never raises, and an ordinary click listener.
-    private sealed class Tabs : Component
+    private sealed class TabStrip : Component
     {
         public int Raised;
 
@@ -169,7 +169,7 @@ public sealed class EmbeddingTests
 
         public void Attach(IElementEvents events) => Events = events;
 
-        public void SetProperty(MutableNode element, string name, string? value) => Log.Add($"set {element.LocalName}.{name}={value}");
+        public void SetProperty(MutableNode element, string name, object? value) => Log.Add($"set {element.LocalName}.{name}={value}");
 
         public void AddListener(MutableNode element, string type) => Log.Add($"on {element.LocalName} {type}");
 
@@ -180,7 +180,7 @@ public sealed class EmbeddingTests
     public void ACustomElementsPropertiesAndListenersGoToTheHookAndItsEventsComeBack()
     {
         var hook = new Hook();
-        var tabs = new Tabs();
+        var tabs = new TabStrip();
         using var host = AppHost.Create(new AppOptions(tabs) { Backend = PlatformBackendKind.Headless, UseGpu = false, ElementInterop = hook });
         host.Step(0);
         Assert.Contains("set x-tabs.selected=2", hook.Log);
@@ -207,7 +207,7 @@ public sealed class EmbeddingTests
     [Fact]
     public void WithoutAHookAPropertyOtherThanValueOrCheckedIsStillRefused()
     {
-        var tabs = new Tabs();
+        var tabs = new TabStrip();
         // The component sets "selected" on a custom element; with no hook that is the error it always was.
         Assert.ThrowsAny<Exception>(() =>
         {

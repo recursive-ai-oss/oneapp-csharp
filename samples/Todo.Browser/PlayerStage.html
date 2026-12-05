@@ -1,0 +1,6 @@
+<section class="stage">
+  <x-player id="player" ref="{Player}" volume="{Volume}" muted="{Muted}" label="{Label}" />
+  <x-pinger id="pinger" on:ping="OnPing" on:flash="{Flashes++}" />
+  <p id="status">{Status}</p>
+  <button id="louder" on:click="Louder">Louder</button>
+</section>
