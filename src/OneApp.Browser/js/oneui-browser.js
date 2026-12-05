@@ -148,6 +148,16 @@ export function nodeOf(hostId, nodeId) {
   return hosts.get(hostId)?.nodes.get(nodeId) ?? null;
 }
 
+/** The custom element of a host, or null once it was unmounted. */
+function hostElement(hostId) {
+  return hosts.get(hostId)?.element ?? null;
+}
+
+/** The node the host's component renders into: the shadow root, or the element without one. Null once unmounted. */
+function hostRoot(hostId) {
+  return hosts.get(hostId)?.root ?? null;
+}
+
 /** Whether an element still knows a node id: false once the node was removed. */
 function hasNode(hostId, nodeId) {
   return hosts.get(hostId)?.nodes.has(nodeId) ?? false;
@@ -562,7 +572,7 @@ export async function boot(options = {}) {
   const { dotnet: loader } = await import(url);
   const runtime = await loader.create();
   runtime.setModuleImports('oneui-bridge', {
-    define, apply, emit, emitJson, hostFetch, nodeOf, hasNode, queryRect, queryViewport, queryScroll, queryTabbable, queryActive, queryContains, queryInert, startTimer, stopTimer, reloadPage,
+    define, apply, emit, emitJson, hostFetch, nodeOf, hostElement, hostRoot, hasNode, queryRect, queryViewport, queryScroll, queryTabbable, queryActive, queryContains, queryInert, startTimer, stopTimer, reloadPage,
   });
   const exports = await runtime.getAssemblyExports('OneApp.Browser.dll');
   dotnet = exports.OneApp.Browser.Internal.Exports;

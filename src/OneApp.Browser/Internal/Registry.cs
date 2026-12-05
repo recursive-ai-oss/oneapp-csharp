@@ -29,7 +29,7 @@ internal sealed class Definition<T>(Func<ElementHost, T> create, ElementOptions<
 
         T component = create(element);
         var setters = options.Params;
-        return new Instance(context, component, (name, value) =>
+        return new Instance(context, component, element, (name, value) =>
         {
             if (setters.TryGetValue(name, out Action<T, string?>? set))
             {
@@ -40,8 +40,10 @@ internal sealed class Definition<T>(Func<ElementHost, T> create, ElementOptions<
 }
 
 /// <summary>The state of one custom element: its context and its component.</summary>
-internal sealed class Instance(UiContext context, Component component, Action<string, string?> setParam)
+internal sealed class Instance(UiContext context, Component component, ElementHost element, Action<string, string?> setParam)
 {
+    public ElementHost Element { get; } = element;
+
     public UiContext Context { get; } = context;
 
     public Component Component { get; } = component;
@@ -80,7 +82,13 @@ internal static class Registry
     public static Instance Get(int host) =>
         Instances.TryGetValue(host, out Instance? i) ? i : throw new InvalidOperationException($"Element {host} does not exist.");
 
-    public static void Destroy(int host) => Instances.Remove(host);
+    public static void Destroy(int host)
+    {
+        if (Instances.Remove(host, out Instance? i))
+        {
+            i.Element.Invalidate();
+        }
+    }
 }
 
 /// <summary>

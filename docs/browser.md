@@ -34,10 +34,20 @@ registers the tags, and returns when `Main` has returned. Elements already in th
 - `BrowserApp.Define<T>(tag, create, configure)` calls `customElements.define`. The tag follows the HTML custom element name rules.
   `create` runs once per element and gets an `ElementHost`; every element has its own `UiContext` and component, so several instances
   on one page are independent.
-- **Lifecycle.** `connectedCallback` creates the component, applies the attributes and properties present, and mounts it (the first
-  commit is applied before the callback returns). `disconnectedCallback` unmounts it (`OnDisposed` runs, its nodes are removed) unless
-  the element is connected again in the same task, so moving an element keeps its state. An element that stays disconnected and is
-  attached again mounts a fresh component.
+- **Lifecycle.** `connectedCallback` creates the component (the `create` factory runs, after `ElementProxies`), applies the attributes and
+  properties present, and mounts it (the first commit is applied before the callback returns). `disconnectedCallback` waits one microtask:
+  if the element is connected again by then (a move within the document) nothing happens and the same component keeps its state; if it
+  stays disconnected the component is unmounted (`OnDisposed` runs, its nodes are removed) and the host disposes it and forgets the element. Attaching the
+  element again mounts a fresh component from a new `create` call with a new `ElementHost`; the attributes and properties are applied again.
+  Hot reload does the same in place.
+- **Reaching the element.** `ElementHost.Element` is the custom element and `ElementHost.RenderRoot` the node the component's nodes go
+  into: the shadow root (`ShadowDom`, the default) or the element. Both work from the moment the host exists, inside `ElementOptions.ElementProxies`
+  and the `create` factory included, through `OnDisposed`. When the element is unmounted they are disposed and throw `InvalidOperationException`; a
+  reconnected element has a new `ElementHost`. A library that runs its own code against the page's DOM reads them there.
+  `samples/Todo.Browser/HostProbe.cs` and `tools/web/run-hostprobe.mjs` exercise this in headless Chrome.
+- **Defining after initialisation.** Elements already in the page connect while `BrowserApp.Define` runs, and mount at once. Call `Define`
+  and `DefineAll` after any asynchronous initialisation your `Main` does (a script runtime starting up, configuration loading), so a component
+  that needs it finds it ready.
 - **Parameters.** `options.Param(attribute, set)` and the typed `StringParam`, `BoolParam`, `Int32Param`, `DoubleParam` map an
   attribute, and the camel-case property of the same name (`due-date` and `dueDate`), to a setter on the component. The attribute is
   observed. A property set before the element was defined or mounted is applied when it mounts. A removed attribute or a `null`

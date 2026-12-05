@@ -66,6 +66,14 @@ internal static partial class Interop
     [JSImport("nodeOf", Module)]
     internal static partial JSObject? NodeOf(int host, int node);
 
+    /// <summary>The custom element of a host, or null once it was unmounted.</summary>
+    [JSImport("hostElement", Module)]
+    internal static partial JSObject? HostElement(int host);
+
+    /// <summary>The element's shadow root, or the element itself without one; null once it was unmounted.</summary>
+    [JSImport("hostRoot", Module)]
+    internal static partial JSObject? HostRoot(int host);
+
     /// <summary>Whether a host still knows a node id (false once the node was removed).</summary>
     [JSImport("hasNode", Module)]
     internal static partial bool HasNode(int host, int node);

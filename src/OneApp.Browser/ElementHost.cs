@@ -11,7 +11,40 @@ namespace OneApp.Browser;
 [SupportedOSPlatform("browser")]
 public sealed class ElementHost
 {
+    private JSObject? _element;
+    private JSObject? _root;
+    private bool _invalid;
+
     internal ElementHost(int id) => Id = id;
+
+    /// <summary>
+    /// The custom element this component instance lives in (<c>document.createElement(tag)</c>'s result, the object <c>customElements.define</c> upgraded).
+    /// Valid from the moment this host exists, so inside <see cref="ElementOptions{T}.ElementProxies"/> and the <c>create</c> factory too, until the
+    /// element is unmounted: it has stayed disconnected from the document, or hot reload mounted it again. Then it is disposed and this throws.
+    /// The element is not unmounted by a move within the document (the custom elements spec disconnects and reconnects it).
+    /// Reconnecting an unmounted element mounts a new component with a new <see cref="ElementHost"/> (and a new <see cref="Id"/>); this one stays invalid.
+    /// Call on the UI thread.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The element was unmounted.</exception>
+    public JSObject Element => _element ??= Live(Interop.HostElement(Id));
+
+    /// <summary>
+    /// The node this component's nodes are added to: the element's shadow root when <see cref="ElementOptions{T}.ShadowDom"/> is
+    /// <see langword="true"/> (the default), otherwise the element itself. Valid and invalidated exactly like <see cref="Element"/>. Call on the UI thread.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The element was unmounted.</exception>
+    public JSObject RenderRoot => _root ??= Live(Interop.HostRoot(Id));
+
+    private JSObject Live(JSObject? value) =>
+        value is not null && !_invalid ? value : throw new InvalidOperationException("The element was unmounted; a reconnected element has a new ElementHost.");
+
+    internal void Invalidate()
+    {
+        _invalid = true;
+        _element?.Dispose();
+        _root?.Dispose();
+        _element = _root = null;
+    }
 
     /// <summary>The id the bridge gave this element; the first argument of <c>nodeOf(host, node)</c> exported by <c>oneui-browser.js</c>.</summary>
     public int Id { get; }
