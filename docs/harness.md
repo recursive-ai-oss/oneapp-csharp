@@ -97,7 +97,7 @@ The private folder is `oneapp-harness-<user>` under the temp folder (`TMPDIR`), 
 | Verb | Arguments | What it does |
 |---|---|---|
 | `wait` | `selector?`, `index`, `until` (present, absent, visible, hidden, focused, enabled, disabled), `text`, `textContains`, `ms`, `timeoutMs` (5000) | Runs the app until the condition holds. `text` must equal the element's text (the page text without a selector); `textContains` is a substring test. `ms` alone just lets the app run (transitions, timers). On timeout: `timeout`, with what was last seen. |
-| `resize` | `width`, `height`, `id?` | Resizes the window and runs the app until it has. The page lays out again in place. |
+| `resize` | `width`, `height`, `id?` | Resizes the window to a size in physical window pixels (what `windows` reports as `width`/`height`; divide by the scale for CSS px) and runs the app until it has. The page lays out again in place. |
 | `close_window` | `id?` | Closes a window as its close button does |
 | `keep_above` | `value?`, `window?` | Reads, or with `value` sets, whether the window is kept above ordinary windows. Result `{keepAbove, canKeepAbove, pending, failure?}`; `pending` while a request waits for the window to be shown. `unavailable` when the window system cannot do it. |
 | `quit` | | Asks the app to quit; the reply is sent first |

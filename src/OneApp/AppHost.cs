@@ -378,6 +378,8 @@ public sealed partial class AppHost : IDisposable
             MaxHeight = options.MaxHeight,
             Parent = options.Parent?.Window,
             Overlay = options.Overlay,
+            // Sizes are logical units (like CSS pixels) on every system; the platform multiplies by the display scale.
+            SizeInLogicalUnits = true,
         });
         if (Icon is { } icon)
         {

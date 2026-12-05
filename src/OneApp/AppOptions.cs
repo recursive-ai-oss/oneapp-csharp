@@ -55,10 +55,10 @@ public sealed class AppOptions
     /// <summary>The window's title. Default <c>"OneApp"</c>.</summary>
     public string Title { get; init; } = "OneApp";
 
-    /// <summary>The window's initial width in pixels. Default 960.</summary>
+    /// <summary>The window's initial width in logical units (like CSS pixels; multiplied by the display's scale to get window pixels). Default 960.</summary>
     public int Width { get; init; } = 960;
 
-    /// <summary>The window's initial height in pixels. Default 640.</summary>
+    /// <summary>The window's initial height in logical units (like CSS pixels; multiplied by the display's scale to get window pixels). Default 640.</summary>
     public int Height { get; init; } = 640;
 
     /// <summary>
@@ -132,10 +132,10 @@ public sealed class AppOptions
     /// <summary>Who draws the main window's frame. Default: the window system where it can, otherwise the platform layer.</summary>
     public DecorationPreference Decorations { get; init; } = DecorationPreference.Auto;
 
-    /// <summary>Smallest width in pixels the user can resize the main window to; 0 for no limit.</summary>
+    /// <summary>Smallest width in logical units (like CSS pixels) the user can resize the main window to; 0 for no limit.</summary>
     public int MinWidth { get; init; }
 
-    /// <summary>Smallest height in pixels the user can resize the main window to; 0 for no limit.</summary>
+    /// <summary>Smallest height in logical units (like CSS pixels) the user can resize the main window to; 0 for no limit.</summary>
     public int MinHeight { get; init; }
 
     /// <summary>Asks for the main window to be kept above ordinary windows once it is shown; see <see cref="AppWindow.KeepAbove"/>.</summary>

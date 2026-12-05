@@ -45,22 +45,22 @@ public sealed class AppWindowOptions
     /// <summary>The window's title. Default is the app's title.</summary>
     public string? Title { get; init; }
 
-    /// <summary>Initial width in pixels. Default 480.</summary>
+    /// <summary>Initial width in logical units (like CSS pixels; multiplied by the display's scale to get window pixels). Default 480.</summary>
     public int Width { get; init; } = 480;
 
-    /// <summary>Initial height in pixels. Default 320.</summary>
+    /// <summary>Initial height in logical units (like CSS pixels; multiplied by the display's scale to get window pixels). Default 320.</summary>
     public int Height { get; init; } = 320;
 
-    /// <summary>Smallest width in pixels the user can resize to; 0 for no limit.</summary>
+    /// <summary>Smallest width in logical units (like CSS pixels) the user can resize to; 0 for no limit.</summary>
     public int MinWidth { get; init; }
 
-    /// <summary>Smallest height in pixels the user can resize to; 0 for no limit.</summary>
+    /// <summary>Smallest height in logical units (like CSS pixels) the user can resize to; 0 for no limit.</summary>
     public int MinHeight { get; init; }
 
-    /// <summary>Largest width in pixels the user can resize to; 0 for no limit.</summary>
+    /// <summary>Largest width in logical units (like CSS pixels) the user can resize to; 0 for no limit.</summary>
     public int MaxWidth { get; init; }
 
-    /// <summary>Largest height in pixels the user can resize to; 0 for no limit.</summary>
+    /// <summary>Largest height in logical units (like CSS pixels) the user can resize to; 0 for no limit.</summary>
     public int MaxHeight { get; init; }
 
     /// <summary>Whether the user can resize the window. Default true.</summary>

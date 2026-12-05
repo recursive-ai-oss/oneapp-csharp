@@ -38,6 +38,17 @@ public sealed class QueryTests
     }
 
     [Fact]
+    public void ADefaultSizedWindowHasA960By640ViewportAtScaleOne()
+    {
+        var q = new Queried();
+        using var host = AppHost.Create(new AppOptions(q) { Backend = OnePlatform.PlatformBackendKind.Headless, UseGpu = false });
+        host.Step(0);
+        Assert.Equal(1f, host.Window.Scale);
+        Assert.Equal((960, 640), (host.Window.Width, host.Window.Height));
+        Assert.Equal(new DomSize(960, 640), q.Context.GetViewportSize());
+    }
+
+    [Fact]
     public void ABoxExistsRightAfterTheElementIsCreatedAndFollowsAResize()
     {
         var q = new Queried();

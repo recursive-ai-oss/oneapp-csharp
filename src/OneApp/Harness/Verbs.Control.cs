@@ -253,7 +253,7 @@ internal sealed partial class Verbs
         (text is null || string.Equals(actual, text, StringComparison.Ordinal)) && (contains is null || actual.Contains(contains, StringComparison.Ordinal));
 
     private Verb Resize => new("resize",
-        "Asks the window to take a new size in window pixels and runs the app until it has (up to a second). The page lays out again at the new size.",
+        "Asks the window to take a new size in window pixels (physical pixels, not logical units: a window of 960 logical units on a scale-2 display is 1920 pixels) and runs the app until it has (up to a second). The page lays out again at the new size.",
         Schema(Props(
             Prop("width", "integer", "New width.", ",\"minimum\":1,\"maximum\":16384"),
             Prop("height", "integer", "New height.", ",\"minimum\":1,\"maximum\":16384"),
