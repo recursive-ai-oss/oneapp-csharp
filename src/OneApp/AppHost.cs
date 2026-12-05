@@ -391,8 +391,9 @@ public sealed partial class AppHost : IDisposable
 
         Components.ComponentHost? components = options.Root is { } root ? new Components.ComponentHost(root, new Components.HostScheduler(this), options.ElementInterop) : null;
         var scrollbars = RunningOn.Phone ? options.TouchScrollbars : options.Scrollbars;
+        var imageSource = options.ImageSource ?? _options.ImageSource;
         var sheets = StylesheetSource.For(options.BaseUrl ?? _options.BaseUrl, options.StylesheetBytes ?? _options.StylesheetBytes);
-        var screen = components is not null ? _drawer.CreateScreen(components, options.Setup, scrollbars, sheets) : _drawer.CreateScreen(options.Html, options.Setup, scrollbars, sheets);
+        var screen = components is not null ? _drawer.CreateScreen(components, options.Setup, scrollbars, sheets, imageSource) : _drawer.CreateScreen(options.Html, options.Setup, scrollbars, sheets, imageSource);
         var opened = Register(window, screen, options.IsMain ?? (options.Parent is null && options.Overlay is null), options.Parent);
         opened.SystemBarStyle = options.SystemBarStyle;
         if (options.KeepAbove)

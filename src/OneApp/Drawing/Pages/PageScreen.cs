@@ -27,6 +27,9 @@ internal sealed class PageOptions
     /// <summary>The images the page can name; none when <see langword="null"/>.</summary>
     public PageImages? Images { get; init; }
 
+    /// <summary>A host's image source, asked after <see cref="Images"/>; see <see cref="AppOptions.ImageSource"/>. Null for none.</summary>
+    public IImageSource? ImageSource { get; init; }
+
     /// <summary>The address the page is deemed to have; relative <c>href</c>s of linked style sheets resolve against it. Null for none.</summary>
     public string? BaseUrl { get; init; }
 
@@ -78,6 +81,7 @@ internal sealed partial class PageScreen
     private PaintOptions _paint;
     private int _generation = -1;
     private bool _changed = true;
+    private WindowImages? _windowImages;
 
     private PageScreen(string? html, StyledTree? tree, PageOptions options, ComponentHost? components = null)
     {
@@ -157,6 +161,32 @@ internal sealed partial class PageScreen
     internal PageDraw? Draw { get; private set; }
 
     /// <summary>True when something that shows changed since the last call, then false until the next change.</summary>
+    // What the page asks for images: the app's set, with the host's source chained after it when there is one.
+    private IImageSource? PageImageSource =>
+        _options.Images is { } own && _options.ImageSource is { } host ? _windowImages ??= new WindowImages(own, host) : _options.Images;
+
+    /// <summary>
+    /// The pixels behind a handle of the host image source changed and kept their size: takes them again and repaints what shows them.
+    /// </summary>
+    internal void InvalidateImage(ImageHandle outside)
+    {
+        if (_windowImages is not { } images || !images.Refresh(outside, out var mirrored))
+        {
+            return;
+        }
+
+        if (Interactive is not null)
+        {
+            _list.InvalidateImage(mirrored);
+        }
+        else
+        {
+            Live?.InvalidateImage(mirrored);
+        }
+
+        _changed = true;
+    }
+
     internal bool TakeChanged()
     {
         var changed = _changed;
@@ -216,7 +246,7 @@ internal sealed partial class PageScreen
         {
             // Same page, new size: listeners, focus, typed values, scroll positions and running transitions carry over.
             var outcome = existing.SetViewport(w, h, scale);
-            _paint = new PaintOptions(w, h) { Scroll = existing.Page.Scroll, Images = _options.Images, Fonts = _options.Fonts.Provider, DevicePixelRatio = scale };
+            _paint = new PaintOptions(w, h) { Scroll = existing.Page.Scroll, Images = PageImageSource, Fonts = _options.Fonts.Provider, DevicePixelRatio = scale };
             Apply(outcome | InputOutcome.Relaid);
             _changed = true;
             return;
@@ -229,7 +259,7 @@ internal sealed partial class PageScreen
             {
                 ViewportWidth = w,
                 ViewportHeight = h,
-                Images = _options.Images,
+                Images = PageImageSource,
                 DevicePixelRatio = scale,
                 Scrollbars = _options.Scrollbars,
                 BaseUrl = _options.BaseUrl,
@@ -241,7 +271,7 @@ internal sealed partial class PageScreen
                 : InteractivePage.Create(MutableDocument.Parse(_html!), hp, interaction);
             Interactive = made;
             _now = nowMs;
-            _paint = new PaintOptions(w, h) { Scroll = made.Page.Scroll, Images = _options.Images, Fonts = _options.Fonts.Provider, DevicePixelRatio = scale };
+            _paint = new PaintOptions(w, h) { Scroll = made.Page.Scroll, Images = PageImageSource, Fonts = _options.Fonts.Provider, DevicePixelRatio = scale };
             _painter.Paint(made.Page.Fragments, _list, _paint);
             _components?.Attach(this, made);
         }
@@ -249,7 +279,7 @@ internal sealed partial class PageScreen
         {
             if (Live is null)
             {
-                Live = new LivePage(_tree!, new LivePageOptions(_options.Fonts.Provider) { ViewportWidth = w, ViewportHeight = h, Images = _options.Images, DevicePixelRatio = scale });
+                Live = new LivePage(_tree!, new LivePageOptions(_options.Fonts.Provider) { ViewportWidth = w, ViewportHeight = h, Images = PageImageSource, DevicePixelRatio = scale });
             }
             else
             {

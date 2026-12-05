@@ -1,5 +1,6 @@
 using OnePlatform;
 using OneRender.Interaction;
+using OneRender.Painting;
 
 namespace OneApp;
 
@@ -52,6 +53,7 @@ public sealed class AppOptions
         Setup = other.Setup;
         ElementInterop = other.ElementInterop;
         BaseUrl = other.BaseUrl;
+        ImageSource = other.ImageSource;
         StylesheetBytes = other.StylesheetBytes;
         Scrollbars = other.Scrollbars;
         TouchScrollbars = other.TouchScrollbars;
@@ -137,6 +139,16 @@ public sealed class AppOptions
     /// See <see cref="IElementInterop"/>. It has to be set here, before the first component is mounted.
     /// </summary>
     public IElementInterop? ElementInterop { get; init; }
+
+    /// <summary>
+    /// Supplies images and <c>canvas</c> bitmaps the page's own images (<c>data:</c> URLs and the ones the app registers) do not have, for
+    /// a library that draws into bitmaps, such as a script runtime. It is asked after the app's own images, on the UI thread, for <c>img</c>, <c>url()</c> and
+    /// <c>canvas</c> (OneRender's <c>IImageSource</c>: <c>TryGetImage</c>, <c>TryGetElementSource</c>, <c>TryGetCanvas</c>). The handles it returns are its own; the pixels
+    /// behind them come from the same object when it also implements OneRender.Image's <c>IImageResolver</c> (straight-alpha RGBA, at least 1 x 1), and a handle
+    /// it cannot resolve shows nothing. After it changes the pixels behind a handle and keeps their size, call <see cref="AppWindow.InvalidateImage"/>. A window can
+    /// set its own (<see cref="AppWindowOptions.ImageSource"/>), which wins. Null, the default, is no host images: a canvas is an empty, transparent box.
+    /// </summary>
+    public IImageSource? ImageSource { get; init; }
 
     /// <summary>
     /// The address the app's pages are deemed to have: a relative <c>href</c> of <c>&lt;link rel="stylesheet"&gt;</c> or <c>@import</c> resolves against it

@@ -1,6 +1,7 @@
 using OnePlatform;
 using OneApp.Rendering;
 using OneRender.Interaction;
+using OneRender.Painting;
 using RecursiveAI.OneGpu;
 using EventKind = OnePlatform.PlatformEventKind;
 using DomModifiers = OneRender.Interaction.KeyModifiers;
@@ -241,6 +242,19 @@ public sealed class AppWindow
         }
 
         _host.NoteAccessibilityChange();
+    }
+
+    /// <summary>
+    /// Tells the window that the pixels behind a handle of its host image source (<see cref="AppOptions.ImageSource"/>) changed and kept their size, such as a
+    /// canvas the script drew into: it asks the source's <c>IImageResolver</c> for them again and draws them in the next frame. Nothing is laid out again. A new
+    /// size, or another canvas for an element, needs the page rebuilt (change the document, or <see cref="Invalidate"/> after the source answers differently).
+    /// A handle the page does not show is ignored. UI thread only.
+    /// </summary>
+    /// <param name="image">The source's own handle, as <c>TryGetCanvas</c> or <c>TryGetImage</c> returned it.</param>
+    public void InvalidateImage(ImageHandle image)
+    {
+        _screen.InvalidateImage(image);
+        DrawPending = true;
     }
 
     private bool _inFrame;

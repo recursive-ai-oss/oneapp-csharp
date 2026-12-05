@@ -82,6 +82,38 @@ internal sealed class PageImages : IImageSource, IImageResolver
         return new ImageHandle(handle);
     }
 
+    private readonly Dictionary<(object Owner, int Handle), ImageHandle> _mirrors = [];
+
+    /// <summary>
+    /// Registers, or replaces, the pixels a host image source holds behind one of its handles. The pixels go through the atlas as a PNG, so the same
+    /// entry serves the GPU and the rasterizer.
+    /// </summary>
+    /// <param name="owner">The source's window-local wrapper; handles of different sources do not clash.</param>
+    /// <param name="outside">The source's handle.</param>
+    /// <param name="pixels">The current pixels.</param>
+    /// <returns>The handle the display list uses.</returns>
+    /// <exception cref="AtlasAssetException">The set is full or the bitmap is too large.</exception>
+    internal ImageHandle SetMirror(object owner, ImageHandle outside, RgbaImage pixels)
+    {
+        var png = new CapturedFrame(pixels.Width, pixels.Height, pixels.Pixels, "image").ToPng();
+        if (_mirrors.TryGetValue((owner, outside.Value), out var known))
+        {
+            _entries[known.Value - 1] = Register("page-img:" + known.Value, png);
+            _decoded.Remove(known.Value);
+            return known;
+        }
+
+        if (_entries.Count >= MaxImages)
+        {
+            throw new AtlasAssetException($"A page image set holds at most {MaxImages} images.");
+        }
+
+        var handle = _entries.Count + 1;
+        _entries.Add(Register("page-img:" + handle, png));
+        _addresses.Add("host-image:" + handle);
+        return _mirrors[(owner, outside.Value)] = new ImageHandle(handle);
+    }
+
     /// <summary>The handle of an address, if it is registered.</summary>
     /// <param name="address">The address.</param>
     /// <param name="handle">The handle.</param>

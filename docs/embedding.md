@@ -62,3 +62,23 @@ new AppOptions(html)
 A window's own `AppWindowOptions.StylesheetBytes` wins over the app's. A resolver that returns null or throws leaves the page without that sheet, as a failed fetch does. It runs on the UI thread when the page is styled, so keep it quick and answer from memory or a local file.
 
 With neither option set the base is the folder of the running program and the lookup reads `file:` addresses from disk, but only files inside the base folder (a sheet named `../x.css` or `file:///etc/x.css` is not read), and nothing for other schemes. A `site.css` copied next to the program and linked as `href="site.css"` just works. The same lookup serves `@font-face` files the sheets name.
+
+## Canvas bitmaps and host images
+
+A library that draws into bitmaps (a script runtime's `canvas`) supplies them through `AppOptions.ImageSource` or, for one window, `AppWindowOptions.ImageSource` (the window's wins). It is OneRender's `IImageSource`: `TryGetCanvas(Node, out ImageInfo)` names the bitmap of a `<canvas>` (HTML §4.12.5; its size on the page comes from the `width` and `height` attributes), `TryGetImage` and `TryGetElementSource` serve `img` and `url()` addresses the page's own images do not have. The page's own images (`data:` URLs, registered images) are asked first.
+
+The handles the source returns are its own. The pixels behind them come from the same object when it also implements `OneRender.Image.IImageResolver` (`Resolve(handle)`: straight-alpha RGBA, at least 1 x 1); without that, or when it returns null, the canvas stays an empty transparent box and nothing throws. OneApp copies the pixels into the window's image set (as a PNG, so the GPU and the rasterizer draw the same thing) when the page asks and again on `InvalidateImage`.
+
+```csharp
+sealed class Charts : IImageSource, IImageResolver
+{
+    public bool TryGetImage(string address, out ImageInfo image) { image = default; return false; }
+    public bool TryGetCanvas(Node canvas, out ImageInfo image) { image = new(chartHandle, 300, 150); return true; }
+    public RgbaImage? Resolve(ImageHandle handle) => new RgbaImage(300, 150, bitmap);
+}
+
+// after drawing into the bitmap, on the UI thread:
+window.InvalidateImage(chartHandle);   // same size: repaint, no layout
+```
+
+`AppWindow.InvalidateImage` is for pixels that changed and kept their size. A different size, or another bitmap for the element, needs the page to be built again (change the document, then `Invalidate()`). The copy costs a PNG encode and decode per invalidation, which suits charts and dashboards; a per-frame full-window canvas is not what it is made for yet.

@@ -1,3 +1,4 @@
+using OneRender.Painting;
 using OnePlatform;
 using OneRender.Interaction;
 
@@ -87,6 +88,9 @@ public sealed class AppWindowOptions
     /// <summary>Takes part in custom elements the components use in this window; see <see cref="AppOptions.ElementInterop"/>.</summary>
     public IElementInterop? ElementInterop { get; init; }
 
+    /// <summary>A host's image and canvas source for this window's pages; null uses <see cref="AppOptions.ImageSource"/>. When set it wins. See there.</summary>
+    public IImageSource? ImageSource { get; init; }
+
     /// <summary>The address this window's pages are deemed to have; null uses <see cref="AppOptions.BaseUrl"/>. See there.</summary>
     public string? BaseUrl { get; init; }
 
@@ -149,6 +153,7 @@ public sealed class AppWindowOptions
         Setup = from.Setup;
         ElementInterop = from.ElementInterop;
         BaseUrl = from.BaseUrl;
+        ImageSource = from.ImageSource;
         StylesheetBytes = from.StylesheetBytes;
         Scrollbars = from.Scrollbars;
         TouchScrollbars = from.TouchScrollbars;
