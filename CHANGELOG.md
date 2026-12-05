@@ -12,7 +12,7 @@ All notable changes to this project are documented in this file. The format foll
 - The harness `menu_bar` verb lists the tray item on Windows (`tray`: `visible`, `frame`, `items`) and chooses its entries with `tray > ...` paths, as it does on macOS.
 
 ### Changed
-- Pins RecursiveAI.OneRender, .Fonts and .Image 1.7.0-preview.8 and RecursiveAI.OneHtml(.Accessibility) 1.8.0 (the OneRender preview needs it); no OneApp source change was needed for the pin.
+- Pins RecursiveAI.OneRender, .Fonts and .Image 1.7.0-preview.11 and RecursiveAI.OneHtml(.Accessibility) 1.9.0-preview.1 (the OneRender preview needs it); no OneApp source change was needed for the pin.
 - Disposing a host (or replacing page resources) after the GPU device was lost no longer throws from the wait for the GPU to finish.
 
 ### Fixed
