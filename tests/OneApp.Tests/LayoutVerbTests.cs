@@ -70,6 +70,54 @@ public sealed class LayoutVerbTests : IDisposable
         });
     }
 
+    // Inline siblings that wrap: the first span's bounding box spans two lines and so covers the place where the second one sits on the
+    // last line, though no line fragment of one touches a fragment of the other (CSS 2.1 section 9.4.2).
+    private const string Wrapping = """
+        <body style="margin:0;font:14px/20px sans-serif">
+        <ul id="activity" style="margin:0;padding:0;list-style:none;width:110px"><li id="row"><span id="who" class="who">Alexandria Montgomery-Smith</span> <span id="svc" class="svc">api</span></li></ul>
+        </body>
+        """;
+
+    [Fact]
+    public void LayoutCheckComparesTheLinesOfWrappingInlineSiblingsNotTheirBoundingBoxes()
+    {
+        using var host = _harness.Start(html: Wrapping);
+        HarnessTests.Drive(host, null, async s =>
+        {
+            var who = (await s.Call("layout", """{"selector":"#who"}""")).Json.GetProperty("matches")[0].GetProperty("borderBox");
+            Assert.True(who.GetProperty("height").GetDouble() > 30, "the first span should wrap onto two lines: " + who);
+            var check = (await s.Call("layout_check")).Json;
+            Assert.True(check.GetProperty("count").GetInt32() == 0, check.GetProperty("findings").ToString());
+            return 0;
+        });
+    }
+
+    private const string Pointed = """
+        <body style="margin:0;font:14px sans-serif"><button id="go" style="position:absolute;left:20px;top:30px;width:90px;height:30px">Go now</button></body>
+        """;
+
+    [Theory]
+    [InlineData("click", """{"selector":"#go"}""")]
+    [InlineData("click", """{"x":60,"y":45}""")]
+    [InlineData("tap", """{"x":60,"y":45}""")]
+    [InlineData("hover", """{"x":60,"y":45}""")]
+    [InlineData("double_click", """{"x":60,"y":45}""")]
+    public void AClickOrTapReplyDescribesTheElementItHitWhetherGivenBySelectorOrPoint(string verb, string args)
+    {
+        using var host = _harness.Start(html: Pointed);
+        HarnessTests.Drive(host, null, async s =>
+        {
+            var reply = await s.Call(verb, args);
+            Assert.False(reply.IsError, reply.Json.ToString());
+            var element = reply.Json.GetProperty("element");
+            Assert.Equal("button", element.GetProperty("tag").GetString());
+            Assert.Equal("Go now", element.GetProperty("text").GetString());
+            Assert.Equal(90, element.GetProperty("bounds").GetProperty("width").GetDouble());
+            Assert.Equal(20, element.GetProperty("bounds").GetProperty("x").GetDouble());
+            return 0;
+        });
+    }
+
     [Fact]
     public void LayoutGivesTheBoxesTheInsetsAndTheOverflowOfAnElement()
     {

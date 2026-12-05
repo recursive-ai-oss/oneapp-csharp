@@ -366,23 +366,29 @@ internal sealed partial class Verbs
                 }
             }
 
-            // Overlap: siblings in normal flow whose boxes cross by more than a pixel each way.
+            // Overlap: siblings in normal flow whose boxes cross by more than a pixel each way. An inline box that wraps is several line
+            // fragments (CSS 2.1 section 9.4.2), and its bounding box also covers the space beside them, so fragments are compared, not bounding boxes.
+            var fragments = new List<OneRender.Layout.Rect[]?>(kids.Count);
+            foreach (var kid in kids)
+            {
+                fragments.Add(InFlow(kid) ? FragmentsOf(kid) : null);
+            }
+
             for (var i = 0; i < kids.Count; i++)
             {
-                if (BoxOf(kids[i]) is not { } a || !InFlow(kids[i]))
+                if (fragments[i] is not { Length: > 0 } fa)
                 {
                     continue;
                 }
 
                 for (var j = i + 1; j < kids.Count; j++)
                 {
-                    if (BoxOf(kids[j]) is not { } c || !InFlow(kids[j]))
+                    if (fragments[j] is not { Length: > 0 } fc)
                     {
                         continue;
                     }
 
-                    var w = Math.Min(a.X + a.Width, c.X + c.Width) - Math.Max(a.X, c.X);
-                    var h = Math.Min(a.Y + a.Height, c.Y + c.Height) - Math.Max(a.Y, c.Y);
+                    var (w, h) = Crossing(fa, fc);
                     if (w > 1 && h > 1)
                     {
                         findings.Add(new Finding("overlap", kids[i], $"crosses its sibling by {w:0.#} x {h:0.#} px", kids[j]));
@@ -497,6 +503,43 @@ internal sealed partial class Verbs
         }
 
         return (reachX > 0.5 ? reachX : 0, reachY > 0.5 ? reachY : 0);
+    }
+
+    // The boxes an element occupies: one for a block, one per line for an inline that wraps. Empty when it has no box.
+    private OneRender.Layout.Rect[] FragmentsOf(Node n)
+    {
+        var buffer = new OneRender.Layout.Rect[64];
+        var count = Page.Layout.GetClientRects(n, buffer);
+        var list = new List<OneRender.Layout.Rect>(count);
+        for (var i = 0; i < Math.Min(count, buffer.Length); i++)
+        {
+            if (buffer[i].Width > 0 && buffer[i].Height > 0)
+            {
+                list.Add(buffer[i]);
+            }
+        }
+
+        return list.Count > 0 ? [.. list] : BoxOf(n) is { } b ? [b] : [];
+    }
+
+    // The largest crossing of any fragment of one element with any fragment of the other.
+    private static (double W, double H) Crossing(OneRender.Layout.Rect[] a, OneRender.Layout.Rect[] c)
+    {
+        double bestW = 0, bestH = 0;
+        foreach (var x in a)
+        {
+            foreach (var y in c)
+            {
+                var w = Math.Min(x.X + x.Width, y.X + y.Width) - Math.Max(x.X, y.X);
+                var h = Math.Min(x.Y + x.Height, y.Y + y.Height) - Math.Max(x.Y, y.Y);
+                if (w > 1 && h > 1 && w * h > bestW * bestH)
+                {
+                    (bestW, bestH) = (w, h);
+                }
+            }
+        }
+
+        return (bestW, bestH);
     }
 
     private bool InFlow(Node n)

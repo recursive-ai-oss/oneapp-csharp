@@ -56,8 +56,15 @@ internal sealed partial class Verbs
             throw HarnessException.Invalid($"Pass 'selector', or both 'x' and 'y'.");
         }
 
-        Snapshot(default);
-        return (x.Value, y.Value, default);
+        // The element under that point is what a person would be clicking, so the result describes it as it does for a selector.
+        var under = Page.ElementFromPoint(x.Value, y.Value);
+        if (!under.IsNull)
+        {
+            Pin(under);
+        }
+
+        Snapshot(under);
+        return (x.Value, y.Value, under);
     }
 
     // A component page is edited in place, and each flush hands out fresh node handles; the one a verb found before its input ran is stale

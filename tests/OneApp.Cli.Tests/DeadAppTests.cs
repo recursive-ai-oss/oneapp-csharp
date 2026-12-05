@@ -3,6 +3,7 @@ using System.Net.Sockets;
 
 namespace OneApp.Cli.Tests;
 
+[Collection("Console output")]
 public sealed class DeadAppTests
 {
     // A port that accepts a connection and closes it stands in for an app that has stopped behind a forwarded port.

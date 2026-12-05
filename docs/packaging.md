@@ -17,7 +17,7 @@ The version of every target is `OneAppVersion` in the project, written once. Ins
 
 The Linux packages are not signed. macOS bundles and images are signed, and notarized when notary settings exist; Windows packages are signed when a certificate exists. Nothing is published for you; accounts, certificates and package repositories belong to whoever owns them. [Set up signing once](#set-up-signing-once) below.
 
-`oneapp` starts `dotnet` for `publish`, `run` and for reading the project. It looks in `DOTNET_ROOT`, on `PATH`, beside the runtime the tool itself runs on and in the usual install folders (`~/.dotnet`, `/usr/share/dotnet`, `/usr/lib/dotnet`, `/usr/local/share/dotnet`, `C:\Program Files\dotnet`), and when it finds none says which places it looked. The launcher that `dotnet tool install` creates needs `DOTNET_ROOT` set when .NET is not in a standard place; that is .NET's rule, not the tool's.
+`oneapp` starts `dotnet` for `publish`, `run` and for reading the project. It looks in `DOTNET_ROOT_<ARCH>` (such as `DOTNET_ROOT_X64`), `DOTNET_ROOT`, on `PATH`, beside the runtime the tool itself runs on and in the usual install folders (`~/.dotnet`, `/usr/share/dotnet`, `/usr/lib/dotnet`, `/usr/local/share/dotnet`, `C:\Program Files\dotnet`), and when it finds none says which places it looked. The launcher that `dotnet tool install` creates needs `DOTNET_ROOT` set when .NET is not in a standard place; that is .NET's rule, not the tool's.
 
 ## macOS: app bundle and disk image
 

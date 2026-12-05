@@ -22,13 +22,17 @@ public sealed class LayoutTests : IDisposable
     public static TheoryData<int, int, bool, string> Cases()
     {
         var data = new TheoryData<int, int, bool, string>();
-        foreach (var (w, h) in new[] { (960, 996), (1280, 800) })
+        foreach (var (w, h) in new[] { (960, 996), (1280, 800), (1200, 800), (390, 844) })
         {
             foreach (var dark in new[] { false, true })
             {
                 foreach (var screen in new[] { "overview", "deployments", "services", "settings", "dialog", "palette" })
                 {
-                    data.Add(w, h, dark, screen);
+                    // The button that opens the deploy dialog is not shown on a phone-width window.
+                    if (w > 400 || screen != "dialog")
+                    {
+                        data.Add(w, h, dark, screen);
+                    }
                 }
             }
         }
