@@ -43,7 +43,7 @@ internal sealed class PageTextures : IDisposable
             if (_standalone.Remove(handle, out var tex))
             {
                 // A frame in flight may still sample it; the next frames' bind groups no longer name it.
-                _gpu.Device.WaitIdle();
+                _gpu.Device.WaitIdleUnlessLost();
                 tex.Texture.Dispose();
             }
         }
@@ -95,7 +95,7 @@ internal sealed class PageTextures : IDisposable
 
     public void Dispose()
     {
-        _gpu.Device.WaitIdle();
+        _gpu.Device.WaitIdleUnlessLost();
         foreach (var t in _standalone.Values)
         {
             t.Texture.Dispose();

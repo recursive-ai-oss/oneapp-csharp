@@ -261,7 +261,7 @@ internal sealed class PageRenderer : IDisposable
     /// <inheritdoc />
     public void Dispose()
     {
-        _device.WaitIdle();
+        _device.WaitIdleUnlessLost();
         foreach (var p in _plans)
         {
             p.InstanceBuffer?.Dispose();
@@ -322,7 +322,7 @@ internal sealed class PageRenderer : IDisposable
         {
             if (plan.InstanceBuffer is not null)
             {
-                _device.WaitIdle();
+                _device.WaitIdleUnlessLost();
                 plan.InstanceBuffer.Dispose();
             }
 
@@ -337,7 +337,7 @@ internal sealed class PageRenderer : IDisposable
         {
             if (plan.ClipBuffer is not null)
             {
-                _device.WaitIdle();
+                _device.WaitIdleUnlessLost();
                 Gpu.ForgetFrame(plan.ClipBuffer);
                 plan.ClipBuffer.Dispose();
             }

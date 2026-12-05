@@ -598,7 +598,7 @@ public sealed partial class AppHost : IDisposable
             w.ReleaseGpu();
         }
 
-        _device?.WaitIdle();
+        _device?.WaitIdleUnlessLost();
         _drawer.Dispose();
         _device?.Dispose();
         _device = null;

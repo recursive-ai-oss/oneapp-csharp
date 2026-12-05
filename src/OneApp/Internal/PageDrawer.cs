@@ -143,6 +143,6 @@ internal sealed class PageDrawer : IDisposable
             renderer.Dispose();
         }
 
-        Device?.WaitIdle();
+        Device?.WaitIdleUnlessLost();
     }
 }

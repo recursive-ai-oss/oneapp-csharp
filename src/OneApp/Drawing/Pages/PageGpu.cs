@@ -148,7 +148,7 @@ internal sealed class PageGpu : IDisposable
             if (_groups.Count + _nearestGroups.Count > 2048)
             {
                 // Pooled layer textures are stable in a steady frame, so this only happens when the app keeps making new textures.
-                Device.WaitIdle();
+                Device.WaitIdleUnlessLost();
                 foreach (var g in _groups.Values.Concat(_nearestGroups.Values))
                 {
                     g.Dispose();
@@ -180,7 +180,7 @@ internal sealed class PageGpu : IDisposable
 
         if (entry.Group is not null)
         {
-            Device.WaitIdle();
+            Device.WaitIdleUnlessLost();
             entry.Group.Dispose();
             entry.Buffer.Dispose();
         }
@@ -224,7 +224,7 @@ internal sealed class PageGpu : IDisposable
     {
         if (_frames.Remove(clips, out var entry))
         {
-            Device.WaitIdle();
+            Device.WaitIdleUnlessLost();
             entry.Group.Dispose();
             entry.Buffer.Dispose();
         }
@@ -232,7 +232,7 @@ internal sealed class PageGpu : IDisposable
 
     public void Dispose()
     {
-        Device.WaitIdle();
+        Device.WaitIdleUnlessLost();
         foreach (var g in _groups.Values.Concat(_nearestGroups.Values))
         {
             g.Dispose();

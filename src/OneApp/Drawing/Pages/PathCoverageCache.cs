@@ -78,7 +78,7 @@ internal sealed class PathCoverageCache : IDisposable
             return;
         }
 
-        _gpu.Device.WaitIdle();
+        _gpu.Device.WaitIdleUnlessLost();
         foreach (var key in _dead)
         {
             var e = _entries[key];
@@ -133,7 +133,7 @@ internal sealed class PathCoverageCache : IDisposable
 
     public void Dispose()
     {
-        _gpu.Device.WaitIdle();
+        _gpu.Device.WaitIdleUnlessLost();
         foreach (var e in _entries.Values)
         {
             e.Texture.Dispose();

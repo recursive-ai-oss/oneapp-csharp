@@ -25,21 +25,28 @@ public sealed class StylesheetTests : IDisposable
         return (frame.Rgba[i], frame.Rgba[i + 1], frame.Rgba[i + 2]);
     }
 
-    private static (byte R, byte G, byte B) Paint(AppOptions options, Func<AppHost, AppWindow>? window = null)
+    private static (byte R, byte G, byte B) Paint(AppOptions options, string? save = null)
     {
         using var host = AppHost.Create(options);
         host.Step(0);
-        return BoxPixel((window?.Invoke(host) ?? host.MainWindow).CaptureRasterized());
+        var frame = host.MainWindow.CaptureRasterized();
+        if (save is not null && Environment.GetEnvironmentVariable("ONEAPP_TEST_CAPTURES") is { Length: > 0 } dir)
+        {
+            Directory.CreateDirectory(dir);
+            frame.SavePng(Path.Combine(dir, save));
+        }
+
+        return BoxPixel(frame);
     }
 
     [Fact]
     public void ALinkedSheetPaintsAndTheAddressIsResolvedAgainstTheBase()
     {
         var asked = new List<string>();
-        var painted = Paint(Options(url => { asked.Add(url); return Sheet("rgb(255,0,0)"); }));
+        var painted = Paint(Options(url => { asked.Add(url); return Sheet("rgb(255,0,0)"); }), "linked-sheet-after.png");
         Assert.Equal(["https://example.test/app/site.css"], asked.Distinct());
         Assert.Equal((255, 0, 0), painted);
-        var without = Paint(Options(null, baseUrl: "https://example.test/app/"));
+        var without = Paint(Options(null, baseUrl: "https://example.test/app/"), "linked-sheet-before.png");
         Assert.Equal((255, 255, 255), without);
     }
 
