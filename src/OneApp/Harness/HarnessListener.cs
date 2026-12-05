@@ -54,6 +54,9 @@ internal sealed class HarnessListener : IDisposable
     private readonly List<Socket> _clients = [];
     private readonly CancellationTokenSource _stop = new();
     private readonly byte[]? _token;
+    private readonly object _replyLock = new();
+    private long _linesWritten;
+    private long _linesOwed;
     private readonly Action? _wake;
     private Socket? _listener;
     private Thread? _acceptor;
@@ -224,7 +227,7 @@ internal sealed class HarnessListener : IDisposable
     {
         try
         {
-            await using var stream = new NetworkStream(client, ownsSocket: false);
+            await using var stream = new CountingStream(new NetworkStream(client, ownsSocket: false), CountLines);
             if (_token is not null && !await CheckTokenAsync(stream).ConfigureAwait(false))
             {
                 return;
@@ -300,11 +303,56 @@ internal sealed class HarnessListener : IDisposable
         var count = 0;
         while (_queue.TryDequeue(out var request))
         {
-            request.Done.SetResult(Execute(request));
+            var result = Execute(request);
+            lock (_replyLock)
+            {
+                // The reply is one line, written by a connection thread after this returns. Note which line it will be, so a quit can wait for it.
+                _linesOwed = Math.Max(_linesOwed, _linesWritten) + 1;
+            }
+
+            request.Done.SetResult(result);
             count++;
         }
 
         return count;
+    }
+
+    private void CountLines(long lines)
+    {
+        lock (_replyLock)
+        {
+            _linesWritten += lines;
+        }
+    }
+
+    /// <summary>
+    /// Waits, up to <paramref name="timeout"/>, until the replies to the verbs that have run are written to their connections. Call it before
+    /// <see cref="Dispose"/> when the app is quitting: a verb whose effect ends the app (a click on a Quit button) would otherwise lose its
+    /// reply to the socket closing. Returns at once when no client is connected.
+    /// </summary>
+    public void DrainReplies(TimeSpan timeout)
+    {
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        while (clock.Elapsed < timeout)
+        {
+            lock (_replyLock)
+            {
+                if (_linesWritten >= _linesOwed)
+                {
+                    return;
+                }
+            }
+
+            lock (_clients)
+            {
+                if (_clients.Count == 0)
+                {
+                    return;
+                }
+            }
+
+            Thread.Sleep(1);
+        }
     }
 
     private static CallToolResult Execute(Pending request)
@@ -386,6 +434,57 @@ internal sealed class HarnessListener : IDisposable
         catch (IOException)
         {
             // A leftover file only misleads discovery; the next run replaces it.
+        }
+    }
+
+    // Counts the lines written, so the host can tell when the replies it queued have left the process.
+    private sealed class CountingStream(Stream inner, Action<long> onLines) : Stream
+    {
+        public override bool CanRead => inner.CanRead;
+
+        public override bool CanSeek => false;
+
+        public override bool CanWrite => inner.CanWrite;
+
+        public override long Length => throw new NotSupportedException();
+
+        public override long Position
+        {
+            get => throw new NotSupportedException();
+            set => throw new NotSupportedException();
+        }
+
+        public override void Flush() => inner.Flush();
+
+        public override Task FlushAsync(CancellationToken cancellationToken) => inner.FlushAsync(cancellationToken);
+
+        public override int Read(byte[] buffer, int offset, int count) => inner.Read(buffer, offset, count);
+
+        public override int Read(Span<byte> buffer) => inner.Read(buffer);
+
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) => inner.ReadAsync(buffer, cancellationToken);
+
+        public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) => inner.ReadAsync(buffer, offset, count, cancellationToken);
+
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        public override void Write(byte[] buffer, int offset, int count) => Write(buffer.AsSpan(offset, count));
+
+        public override void Write(ReadOnlySpan<byte> buffer)
+        {
+            inner.Write(buffer);
+            onLines(buffer.Count((byte)'\n'));
+        }
+
+        public override Task WriteAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) =>
+            WriteAsync(buffer.AsMemory(offset, count), cancellationToken).AsTask();
+
+        public override async ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            await inner.WriteAsync(buffer, cancellationToken).ConfigureAwait(false);
+            onLines(buffer.Span.Count((byte)'\n'));
         }
     }
 

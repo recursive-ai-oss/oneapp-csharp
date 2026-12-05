@@ -341,7 +341,6 @@ internal sealed partial class Verbs
         a =>
         {
             _host.Platform.RequestQuit();
-            _host.NoteHarnessQuit();
             Settle();
             using var o = new JsonOut();
             o.Writer.WriteStartObject();

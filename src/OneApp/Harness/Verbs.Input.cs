@@ -85,7 +85,7 @@ internal sealed partial class Verbs
             return el;
         }
 
-        if (W.IsClosed)
+        if (W.IsClosed || _host.IsClosed)
         {
             // The input closed the window (a menu item, a dialog's button): its page can no longer be asked for the element.
             return default;
@@ -190,8 +190,8 @@ internal sealed partial class Verbs
         }
 
         w.WriteStartObject("effect");
-        // A click that picks a menu item or closes a dialog closes the window it was sent to, so there is no element left to describe.
-        if (W.IsClosed)
+        // A click that picks a menu item, closes a dialog or quits the app closes the window it was sent to, so there is no element left to describe.
+        if (W.IsClosed || _host.IsClosed)
         {
             w.WriteBoolean("windowClosed", true);
         }

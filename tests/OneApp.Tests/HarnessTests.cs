@@ -376,6 +376,43 @@ public sealed class HarnessTests : IDisposable
         Assert.True(host.IsClosed);
     }
 
+    // A verb whose effect quits the app (a click on a Quit button) still gets its reply: the host is disposed as soon as the loop ends, as Run's caller does.
+    [Theory]
+    [InlineData("click")]
+    [InlineData("close_window")]
+    public async Task TheReplyToACallThatQuitsTheAppIsDelivered(string verb)
+    {
+        for (var i = 0; i < 15; i++)
+        {
+            AppHost? host = null;
+            host = AppHost.Create(new AppOptions(HelloApp.LoadHtml())
+            {
+                Title = "Hello",
+                Width = 800,
+                Height = 560,
+                Backend = PlatformBackendKind.Headless,
+                UseGpu = false,
+                Setup = page => page.Events.AddEventListener(OneRender.Interaction.EventTarget.Of(page.FindElement("count")), "click", _ => host!.Quit()),
+                Harness = "unix:" + Path.Combine(_dir, "q" + i + ".sock"),
+            });
+            var task = Task.Run(async () =>
+            {
+                await using var client = await ConnectAsync(host.HarnessAddress!, null);
+                var session = new Session(client);
+                return verb == "click" ? await session.Call("click", """{"selector":"#count"}""") : await session.Call("close_window");
+            });
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            while (host.Step(5))
+            {
+                Assert.True(clock.Elapsed < TimeSpan.FromSeconds(60), "the app did not quit");
+            }
+
+            host.Dispose();
+            var reply = await task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+            Assert.False(reply.IsError, reply.Json.ToString());
+        }
+    }
+
     [Fact]
     public void TcpNeedsTheToken()
     {

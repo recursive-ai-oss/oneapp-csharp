@@ -27,6 +27,7 @@ All notable changes to this project are documented in this file. The format foll
 ### Fixed
 - `KeyboardEvent.code` was always empty in a native window. It is now the UI Events code of the physical key ("KeyA", "Digit1", "ArrowRight", "ShiftLeft", "NumpadEnter", ...), on key down and key up, for real and harness-injected keys. Numpad keys also carry the right `key` ("5", "+", ".") instead of the key's name.
 - The harness's `click` on a menu item or dialog button of an HTML window that closes the window no longer fails with `no_window` while it describes the element.
+- The harness's reply to a call that quits the app (a click on a Quit button, closing the last window) is delivered before the listener closes; a client used to see the connection drop instead of the result. The wait is bounded (2 s). The `quit` verb is unchanged.
 - Kit `AlertDialog` (and a `Dialog` with `CloseOnOutsideClick` off): a click on the backdrop no longer leaves the dialog without keyboard focus, so Escape still closes it; focus returns to the control that had it.
 - Kit `Tabs`: the arrow keys, Home and End move keyboard focus to the newly selected tab along with the selection (automatic activation, as the WAI-ARIA tabs pattern asks).
 - AT-SPI: `role="group"` and `role="radiogroup"` are exposed as `panel` and `role="scrollbar"` as `scroll bar` (with the Value interface), as Core-AAM 1.2 maps them.

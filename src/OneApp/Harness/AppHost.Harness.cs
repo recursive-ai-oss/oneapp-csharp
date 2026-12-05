@@ -10,7 +10,6 @@ public sealed partial class AppHost
 {
     private Harness.HarnessListener? _harness;
     private bool _harnessBusy;
-    private bool _quitRequestedByHarness;
 
     /// <summary>Where the listener of a development build is, as <c>unix:PATH</c> or <c>tcp:127.0.0.1:PORT</c>; null when none is running.</summary>
     internal string? HarnessAddress => _harness?.Address;
@@ -117,16 +116,11 @@ public sealed partial class AppHost
             return;
         }
 
-        // The answer to a quit is written by another thread just after the verb returns; give it a moment before the socket closes.
-        if (_quitRequestedByHarness)
-        {
-            Thread.Sleep(150);
-        }
+        // The reply to the call that ended the app (the quit verb, a click on a Quit button, closing the last window) is written by another
+        // thread just after the verb returns; wait for it, within a bound, before the socket closes.
+        _harness.DrainReplies(TimeSpan.FromSeconds(2));
 
         _harness.Dispose();
         _harness = null;
     }
-
-    internal void NoteHarnessQuit() => _quitRequestedByHarness = true;
-
 }
