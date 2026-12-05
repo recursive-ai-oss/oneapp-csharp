@@ -115,7 +115,8 @@ public sealed class ScrollBridgeTests
     [Fact]
     public void VersionFourIsAcceptedAndFiveIsRefusedWithTheTypedMessage()
     {
-        byte[] ok = new ChangeEncoder().Encode(MakeSet(1, Create)).ToArray();
+        // A typed property needs protocol 4, so the set is written at 4 whichever version the producer would pick for the rest.
+        byte[] ok = new ChangeEncoder().Encode(MakeSet(1, [.. Create, new Change(ChangeKind.SetProperty, 2, Name: "volume", Value: "0.5") { ValueKind = PropertyKind.Number, Number = 0.5 }])).ToArray();
         Assert.Equal(1, ok[0]);
         Assert.Equal((int)ChangeSetProtocol.Version, ok[1]); // format, then protocol version
         Assert.Equal(4, ok[1]);
@@ -164,8 +165,9 @@ public sealed class ScrollBridgeTests
     public void ACommitOfProtocolThreeStillAppliesItsPropertyAsText()
     {
         // A version 3 producer writes SetProperty without the kind byte; the typed form of an untyped value is one trailing 0 byte, so drop it.
-        byte[] v4 = new ChangeEncoder().Encode(MakeSet(1, [.. Create, new Change(ChangeKind.SetProperty, 2, Name: "value", Value: "abc")])).ToArray();
-        byte[] v3 = v4[..^1];
+        // A set written at 4 carries that byte; one written at the lowest version that expresses it (1 here) has none.
+        byte[] written = new ChangeEncoder().Encode(MakeSet(1, [.. Create, new Change(ChangeKind.SetProperty, 2, Name: "value", Value: "abc")])).ToArray();
+        byte[] v3 = written[1] >= 4 ? written[..^1] : written;
         v3[1] = 3;
         var result = RunNode(v3);
         if (result is null)

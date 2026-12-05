@@ -85,6 +85,12 @@ public sealed class DotnetLookupTests : IDisposable
         start.ArgumentList.Add("--timeout");
         start.ArgumentList.Add("20");
         start.Environment["PATH"] = string.Empty;
+        // The SDK starts test hosts with DOTNET_ROOT_<ARCH> set, and that variable wins over DOTNET_ROOT, as it does for the .NET host.
+        foreach (var key in start.Environment.Keys.Where(k => k.StartsWith("DOTNET_ROOT_", StringComparison.Ordinal)).ToList())
+        {
+            start.Environment.Remove(key);
+        }
+
         start.Environment["DOTNET_ROOT"] = root;
         start.Environment["TMPDIR"] = _dir;
         start.Environment["HOME"] = _dir;

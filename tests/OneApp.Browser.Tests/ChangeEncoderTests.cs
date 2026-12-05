@@ -105,7 +105,7 @@ public class ChangeEncoderTests
         Decoded d = Decoded.Read(enc.Encode(set));
 
         Assert.Equal(ChangeEncoder.Format, d.Format);
-        Assert.Equal(ChangeSetProtocol.Version, d.Version);
+        Assert.Equal(set.Version, d.Version);
         Assert.Equal(7, d.Sequence);
         Assert.Equal(changes.Select(c => c.Kind), d.Ops.Select(o => o.Kind));
         Assert.Contains("héllo 🙂 \ufffd", d.Strings);
