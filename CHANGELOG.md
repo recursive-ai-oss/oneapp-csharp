@@ -4,6 +4,8 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-05
+
 ### Added
 - Seams for a library that puts its own document layer (a script runtime, a web-component layer) on a window's page; see [docs/embedding.md](docs/embedding.md).
   - `AppWindow.BeforeFrame`: raised on the UI thread once per frame the window draws, before the page is painted; an idle window raises nothing.
@@ -20,7 +22,7 @@ All notable changes to this project are documented in this file. The format foll
 
 ### Changed
 - **Behaviour change from 1.1: window sizes are logical units**, like CSS pixels, on every system. `AppOptions.Width/Height/MinWidth/MinHeight` and `AppWindowOptions.Width/Height/Min*/Max*` are multiplied by the display's scale (a 960 x 640 window is 1920 x 1280 pixels on a scale-2 display and its page viewport is 960 x 640 CSS px). Windows, macOS and X11 apps on a display scale above 1 get larger windows than in 1.1, which read these as physical pixels there; Wayland, which already read them as logical, is unchanged, and so is any window at scale 1. To keep 1.1 sizes, set `new AppOptions(html) { SizeInLogicalUnits = false }` (per window: `AppWindowOptions.SizeInLogicalUnits`). `Window.Width`, `Window.Height`, `Window.RequestSize` and the harness `resize` verb stay in physical window pixels; menu popups take pixels of the parent's scale.
-- Pins RecursiveAI.OneUI 1.2.0-preview.5 and RecursiveAI.OnePlatform 1.2.0-preview.6.
+- Built on OnePlatform 1.2.0, OneUI 1.2.0, OneRender 1.6.5 (with its Fonts and Image packages), OneFont 1.6.0, OneGpu 1.1.0 and OneImage 1.11.3.
 - **Breaking (unreleased seam):** `IElementInterop.SetProperty(MutableNode, string, string?)` is now `SetProperty(MutableNode, string, object?)`.
 - A page made from an HTML string is built over a `MutableDocument`, as a component page is: `InteractivePage.MutableDocument` is no longer null for it, and an edit made through it shows in the window after `Invalidate()`. `AppWindow.Page` is documented as the way to reach a window's document.
 

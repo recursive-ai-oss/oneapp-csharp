@@ -4,8 +4,8 @@
   </PropertyGroup>
   <PropertyGroup>
     <!-- The sibling libraries as packages (OneAppSiblingSources=false). Override on the command line to build against a local feed. -->
-    <OnePlatformVersion Condition="'$(OnePlatformVersion)' == ''">1.2.0-preview.6</OnePlatformVersion>
-    <OneUIVersion Condition="'$(OneUIVersion)' == ''">1.2.0-preview.5</OneUIVersion>
+    <OnePlatformVersion Condition="'$(OnePlatformVersion)' == ''">1.2.0</OnePlatformVersion>
+    <OneUIVersion Condition="'$(OneUIVersion)' == ''">1.2.0</OneUIVersion>
   </PropertyGroup>
   <ItemGroup>
     <PackageVersion Include="RecursiveAI.OnePlatform" Version="$(OnePlatformVersion)" />
@@ -15,9 +15,9 @@
     <!-- The engine, from nuget.org. -->
     <PackageVersion Include="RecursiveAI.OneHtml" Version="1.7.0" />
     <PackageVersion Include="RecursiveAI.OneHtml.Accessibility" Version="1.7.0" />
-    <PackageVersion Include="RecursiveAI.OneRender" Version="1.6.4" />
-    <PackageVersion Include="RecursiveAI.OneRender.Fonts" Version="1.6.4" />
-    <PackageVersion Include="RecursiveAI.OneRender.Image" Version="1.6.4" />
+    <PackageVersion Include="RecursiveAI.OneRender" Version="1.6.5" />
+    <PackageVersion Include="RecursiveAI.OneRender.Fonts" Version="1.6.5" />
+    <PackageVersion Include="RecursiveAI.OneRender.Image" Version="1.6.5" />
     <PackageVersion Include="RecursiveAI.OneFont" Version="1.6.0" />
     <PackageVersion Include="RecursiveAI.OneImage" Version="1.11.3" />
     <PackageVersion Include="RecursiveAI.OneImage.Svg" Version="1.11.3" />
