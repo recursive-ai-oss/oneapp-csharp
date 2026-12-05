@@ -128,8 +128,10 @@ public sealed partial class AccessibilityBridgeTests
                 }
                 else
                 {
-                    var on = page.GetAttribute(el, "aria-selected") == "true";
-                    page.SetAttribute(el, "aria-selected", on ? "false" : "true", TestContext.Current.CancellationToken);
+                    // A node found before an edit belongs to the earlier layout: look it up again.
+                    var now = page.FindElement(id);
+                    var on = page.GetAttribute(now, "aria-selected") == "true";
+                    page.SetAttribute(now, "aria-selected", on ? "false" : "true", TestContext.Current.CancellationToken);
                 }
             });
         }

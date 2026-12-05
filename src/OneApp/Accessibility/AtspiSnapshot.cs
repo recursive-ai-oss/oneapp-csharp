@@ -2,6 +2,7 @@ using System.Text;
 using OneApp.Rendering;
 using OneRender.Interaction;
 using RecursiveAI.OneHtml;
+using RecursiveAI.OneHtml.Mutation;
 using RecursiveAI.OneHtml.Accessibility;
 using RecursiveAI.OneHtml.Css;
 
@@ -46,6 +47,9 @@ internal sealed class AtspiNode
     public readonly List<AtspiNode> Children = [];
     public AppWindow? Window;
     public Node Dom;
+
+    // The same element as an editable-document handle: a page node belongs to one snapshot and the page takes a new one with each edit, this stays valid.
+    public MutableNode Source;
     public bool IsApplication;
     public bool IsFrame;
     public uint Role;
@@ -234,6 +238,7 @@ internal sealed partial class AtspiSnapshot
         var n = Make(key, parent);
         n.Window = c.Window;
         n.Dom = dom;
+        n.Source = dom.IsNull ? default : c.Page.MutableNodeOf(dom);
         n.AriaRole = role;
         n.IsTextControl = textControl;
         (n.Role, n.RoleName) = RoleOf(role, ax, dom);

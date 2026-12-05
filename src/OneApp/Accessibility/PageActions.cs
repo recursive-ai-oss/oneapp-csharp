@@ -1,3 +1,6 @@
+using RecursiveAI.OneHtml;
+using OneRender.Interaction;
+
 namespace OneApp.Accessibility;
 
 /// <summary>
@@ -6,6 +9,11 @@ namespace OneApp.Accessibility;
 /// </summary>
 internal static class PageActions
 {
+    // The element in the page's current snapshot. A press, a typed value or a selection edits the page, which then takes a new snapshot, so the node
+    // the accessibility tree kept from before is out of date for the next request; its editable-document handle is not.
+    private static Node Current(AtspiNode n, InteractivePage page) =>
+        ReferenceEquals(n.Dom.Document, page.Page.Document) || n.Source.IsNull ? n.Dom : page.NodeOf(n.Source);
+
     /// <summary>Moves keyboard focus to an element, the way a script's <c>focus()</c> does.</summary>
     public static bool GrabFocus(AtspiNode n, Action changed)
     {
@@ -14,7 +22,7 @@ internal static class PageActions
             return false;
         }
 
-        var ok = w.Screen.FocusNode(n.Dom);
+        var ok = w.Screen.FocusNode(Current(n, w.Page));
         w.Invalidate();
         changed();
         return ok;
@@ -32,13 +40,14 @@ internal static class PageActions
             return false;
         }
 
+        var dom = Current(n, page);
         var scale = w.Screen.Size.Scale;
-        var r = page.Layout.GetBoundingClientRect(n.Dom);
+        var r = page.Layout.GetBoundingClientRect(dom);
         var cx = r.X + r.Width / 2;
         var cy = r.Y + r.Height / 2;
         var vw = w.Screen.Viewport;
         var hit = r.Width > 0 && r.Height > 0 && cx >= 0 && cy >= 0 && cx < vw.Width && cy < vw.Height ? page.ElementFromPoint(cx, cy) : default;
-        if (!hit.IsNull && (hit == n.Dom || n.Dom.Contains(hit)))
+        if (!hit.IsNull && (hit == dom || dom.Contains(hit)))
         {
             var (px, py) = ((float)(cx * scale), (float)(cy * scale));
             w.Screen.Pointer(OneRender.Interaction.PointerAction.Move, px, py, 0);
@@ -47,7 +56,7 @@ internal static class PageActions
         }
         else
         {
-            w.Screen.ClickNode(n.Dom);
+            w.Screen.ClickNode(dom);
         }
 
         w.Invalidate();
@@ -64,7 +73,8 @@ internal static class PageActions
         }
 
         var screen = w.Screen;
-        if (page.FocusedElement != n.Dom && !screen.FocusNode(n.Dom))
+        var dom = Current(n, page);
+        if (page.FocusedElement != dom && !screen.FocusNode(dom))
         {
             return false;
         }
@@ -82,7 +92,7 @@ internal static class PageActions
 
         if (caret >= 0)
         {
-            screen.SetSelection(n.Dom, caret, caret);
+            screen.SetSelection(dom, caret, caret);
         }
 
         w.Invalidate();
@@ -97,7 +107,7 @@ internal static class PageActions
             return false;
         }
 
-        var ok = w.Screen.SetSelection(n.Dom, start, end);
+        var ok = w.Page is { } own && w.Screen.SetSelection(Current(n, own), start, end);
         w.Invalidate();
         changed();
         return ok;
@@ -115,7 +125,8 @@ internal static class PageActions
         }
 
         var screen = w.Screen;
-        if (page.FocusedElement != n.Dom && !screen.FocusNode(n.Dom))
+        var dom = Current(n, page);
+        if (page.FocusedElement != dom && !screen.FocusNode(dom))
         {
             return false;
         }

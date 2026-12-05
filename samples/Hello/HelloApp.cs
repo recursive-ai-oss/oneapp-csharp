@@ -18,12 +18,12 @@ internal sealed class HelloApp
     /// <summary>Runs every time the page is made (the page is made again when the window is resized), so the count survives.</summary>
     public void Wire(InteractivePage page)
     {
-        var counter = page.FindElement("counter");
-        page.SetTextContent(counter, $"Clicked {_count} times");
+        // An edit lays the page out again, and a node found before it belongs to the earlier layout: look the element up each time.
+        page.SetTextContent(page.FindElement("counter"), $"Clicked {_count} times");
         page.Events.AddEventListener(EventTarget.Of(page.FindElement("count")), "click", _ =>
         {
             _count++;
-            page.SetTextContent(counter, $"Clicked {_count} times");
+            page.SetTextContent(page.FindElement("counter"), $"Clicked {_count} times");
         });
         page.Events.AddEventListener(EventTarget.Of(page.FindElement("name")), "input", _ =>
             page.SetTextContent(page.FindElement("echo"), "Hello, " + page.GetValue(page.FindElement("name")) + "!"));
