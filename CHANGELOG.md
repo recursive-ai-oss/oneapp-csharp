@@ -16,7 +16,7 @@ All notable changes to this project are documented in this file. The format foll
   - `BrowserApp.Define(registry, tag, create, configure)` and `BrowserApp.DefineAll(registry)` define components through OneUI's `ComponentRegistry`, whose tag rules the browser registry now uses too.
 
 ### Changed
-- Pins RecursiveAI.OneUI 1.2.0-preview.3.
+- Pins RecursiveAI.OneUI 1.2.0-preview.4.
 - **Breaking (unreleased seam):** `IElementInterop.SetProperty(MutableNode, string, string?)` is now `SetProperty(MutableNode, string, object?)`.
 - A page made from an HTML string is built over a `MutableDocument`, as a component page is: `InteractivePage.MutableDocument` is no longer null for it, and an edit made through it shows in the window after `Invalidate()`. `AppWindow.Page` is documented as the way to reach a window's document.
 

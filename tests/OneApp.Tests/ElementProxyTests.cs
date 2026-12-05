@@ -80,10 +80,12 @@ public sealed class ElementProxyTests
         Assert.Same(proxy, stage.Player.Proxy);
         Assert.Equal(1, hook.ProxiesMade);
 
-        // A C# event of the proxy reaches a handler of the component.
-        proxy.TimeChanged += stage.OnTime;
+        // The template subscribed to the proxy's C# events: they reach the component's handlers.
         proxy.RaiseTime(42.5);
         Assert.Equal(42.5, stage.Seconds);
+        Assert.False(stage.IsReady);
+        proxy.RaiseReady();
+        Assert.True(stage.IsReady);
 
         // An element without a typed proxy still takes DOM-style events through the hook.
         int raw = hook.Events.TargetOf(page.MutableNodeOf(page.FindElement("raw")));
@@ -106,11 +108,13 @@ public sealed class ElementProxyTests
     [Fact]
     public void AHookThatLeavesGetProxyAtItsDefaultLeavesTypedElementsFailingWithAClearMessage()
     {
-        var stage = new Stage();
-        using var host = Open(stage, new PlainHook());
-        host.Step(0);
-        var ex = Assert.Throws<InvalidOperationException>(() => stage.Player.Proxy);
-        Assert.Contains("provides no element proxies", ex.Message);
+        // The template subscribes to the proxy's events, so the window fails when it mounts.
+        var ex = Assert.ThrowsAny<Exception>(() =>
+        {
+            using var host = Open(new Stage(), new PlainHook());
+            host.Step(0);
+        });
+        Assert.Contains("provides no element proxies", Flatten(ex));
     }
 
     private static string Flatten(Exception e) => e.InnerException is null ? e.Message : e.Message + " / " + Flatten(e.InnerException);

@@ -74,6 +74,6 @@ namespace OneApp.Tests
 
         public ElementRef<PlayerProxy> Player { get; } = new();
 
-        public void OnTime(TimeEventArgs a) => Seconds = a.Seconds;
+        private void OnTime(TimeEventArgs a) => Seconds = a.Seconds;
     }
 }
