@@ -73,7 +73,7 @@ The same `AppHost` runs on Apple silicon macOS: pages draw through OneGpu's Meta
 | `TakeScreenshotAsync` | none | throws `ShellUnavailableException`: capturing the screen needs the user's Screen Recording permission, which an app cannot grant itself |
 | `AppHost.CreateOrActivate` | a Unix socket in a private per-user folder | the first launch listens; a later launch (from a terminal, say) hands over its arguments and exits. The first copy raises `host.LaunchedAgain`, after bringing its main window forward (`Window.Activate`: `activateIgnoringOtherApps`, un-minimize). A launch through LaunchServices (`open`, Finder, the Dock) never starts a second copy: the system activates the running one |
 
-`host.LaunchedAgain` (the second launch's arguments) is raised on every desktop; `host.Activated` carries the same launch with the D-Bus activation details on Linux only.
+`host.LaunchedAgain` (the second launch's arguments) is raised on every desktop; `host.Activated` carries the same launch on every desktop, with the D-Bus activation details on Linux.
 
 ### App bundles and disk images
 

@@ -592,6 +592,30 @@ public sealed class AppShell : IDisposable
         }
 
         var done = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
+        if ((OnWindows || OnMac) && !_host.IsOnUiThread)
+        {
+            // The Win32 and Cocoa services create windows and hooks on the calling thread, so a caller on a thread that never pumps would bind
+            // a hotkey nothing delivers. Start the call on the UI thread instead; the result still comes back there.
+            if (cancellationToken.CanBeCanceled)
+            {
+                cancellationToken.Register(() => _host.Post(() => done.TrySetCanceled(cancellationToken)));
+            }
+
+            _host.Post(() => Start(call, discard, done, cancellationToken));
+            return done.Task;
+        }
+
+        Start(call, discard, done, cancellationToken);
+        return done.Task;
+    }
+
+    private void Start<T>(Func<CancellationToken, Task<T>> call, Action<T>? discard, TaskCompletionSource<T> done, CancellationToken cancellationToken)
+    {
+        if (done.Task.IsCompleted)
+        {
+            return;
+        }
+
         Task<T> task;
         try
         {
@@ -599,8 +623,8 @@ public sealed class AppShell : IDisposable
         }
         catch (Exception ex)
         {
-            done.SetException(ex);
-            return done.Task;
+            done.TrySetException(ex);
+            return;
         }
 
         var registration = cancellationToken.CanBeCanceled
@@ -624,7 +648,6 @@ public sealed class AppShell : IDisposable
                 }
             }),
             TaskScheduler.Default);
-        return done.Task;
     }
 }
 

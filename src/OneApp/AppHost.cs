@@ -43,6 +43,7 @@ public sealed partial class AppHost : IDisposable
     private bool _quit;
     private bool _disposed;
     private HostSynchronizationContext? _context;
+    private readonly int _uiThreadId = Environment.CurrentManagedThreadId;
 
     private AppHost(AppOptions options, DBusConnection? bus, SingleInstance? single)
     {
@@ -229,18 +230,17 @@ public sealed partial class AppHost : IDisposable
     // Without a session bus (macOS) the running copy listens on a private Unix socket; a later launch's arguments arrive there.
     private static AppHost? CreateOrActivateLocal(AppOptions options, IReadOnlyList<string> arguments)
     {
-        var pending = new ConcurrentQueue<IReadOnlyList<string>>();
+        var pending = new ConcurrentQueue<ActivationRequest>();
         AppHost? host = null;
         var local = LocalSingleInstance.Acquire(options.AppId, arguments, request =>
         {
-            var a = request.Arguments;
             if (host is { } h)
             {
-                h.Post(() => h.HandleSecondLaunch(a, null));
+                h.Post(() => h.HandleActivation(request));
             }
             else
             {
-                pending.Enqueue(a);
+                pending.Enqueue(request);
             }
         });
         if (!local.IsPrimary)
@@ -259,10 +259,10 @@ public sealed partial class AppHost : IDisposable
             throw;
         }
 
-        while (pending.TryDequeue(out var a))
+        while (pending.TryDequeue(out var queued))
         {
-            var args = a;
-            host.Post(() => host.HandleSecondLaunch(args, null));
+            var request = queued;
+            host.Post(() => host.HandleActivation(request));
         }
 
         return host;
@@ -442,6 +442,9 @@ public sealed partial class AppHost : IDisposable
         _posted.Enqueue(action);
         _app.Wake();
     }
+
+    /// <summary>True on the thread that created the host, which runs its loop.</summary>
+    internal bool IsOnUiThread => Environment.CurrentManagedThreadId == _uiThreadId;
 
     /// <summary>Ends the loop's wait so it looks at its work again. Safe to call from any thread.</summary>
     internal void Wake() => _app.Wake();
