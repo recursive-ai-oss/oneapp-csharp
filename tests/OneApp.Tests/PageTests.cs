@@ -169,6 +169,62 @@ public sealed class PageTests
     }
 
     [Fact]
+    public void KeyboardEventsCarryTheKeyAndItsCode()
+    {
+        // UI Events: key is what the key types, code is where the key is, so left and right modifiers and the numpad differ.
+        var seen = new List<string>();
+        using var host = Headless("<input id=f>", page =>
+        {
+            var f = EventTarget.Of(page.FindElement("f"));
+            page.Events.AddEventListener(f, "keydown", e => seen.Add("down " + ((KeyboardEvent)e).Key + "/" + ((KeyboardEvent)e).Code));
+            page.Events.AddEventListener(f, "keyup", e => seen.Add("up " + ((KeyboardEvent)e).Key + "/" + ((KeyboardEvent)e).Code));
+        });
+        host.Step(0);
+        var b = host.BoundsOf("f")!.Value;
+        var injector = host.Platform.Injector;
+        var id = host.Window.Id;
+        injector.PointerMove(id, b.X + 5, b.Y + 5);
+        injector.PointerButton(id, MouseButton.Left, true);
+        injector.PointerButton(id, MouseButton.Left, false);
+        foreach (var key in new[] { Key.ArrowRight, Key.A, Key.Digit1, Key.LeftShift, Key.RightShift, Key.RightControl, Key.Keypad5, Key.KeypadEnter, Key.F5, Key.Space, Key.Minus })
+        {
+            injector.KeyPress(id, key);
+        }
+
+        host.Step(0);
+        string[] expected =
+        [
+            "ArrowRight/ArrowRight", "a/KeyA", "1/Digit1", "Shift/ShiftLeft", "Shift/ShiftRight", "Control/ControlRight",
+            "5/Numpad5", "Enter/NumpadEnter", "F5/F5", " /Space", "-/Minus",
+        ];
+        foreach (var e in expected)
+        {
+            Assert.Contains("down " + e, seen);
+            Assert.Contains("up " + e, seen);
+        }
+    }
+
+    [Fact]
+    public void ACopyOfTheOptionsChangesOnlyWhatItSets()
+    {
+        Action<InteractivePage> setup = _ => { };
+        var original = new AppOptions("<p>x</p>") { Title = "One", Width = 300, Setup = setup, AppId = "copy.test" };
+        var copy = new AppOptions(original) { Title = "Two" };
+        Assert.Equal("Two", copy.Title);
+        Assert.Equal("One", original.Title);
+        Assert.Equal("<p>x</p>", copy.Html);
+        Assert.Equal(300, copy.Width);
+        Assert.Same(setup, copy.Setup);
+        Assert.Equal("copy.test", copy.AppId);
+        var window = new AppWindowOptions("<p>w</p>") { Title = "W", Resizable = false };
+        var wcopy = new AppWindowOptions(window) { Width = 50 };
+        Assert.Equal("W", wcopy.Title);
+        Assert.False(wcopy.Resizable);
+        Assert.Equal(50, wcopy.Width);
+        Assert.Equal("<p>w</p>", wcopy.Html);
+    }
+
+    [Fact]
     public void AKeyWithNoTextStillTypes()
     {
         // The harness presses keys without text: the key is the only source of the character.

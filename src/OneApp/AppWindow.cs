@@ -561,7 +561,7 @@ public sealed class AppWindow
             modifiers |= DomModifiers.Meta;
         }
 
-        _screen.Key(KeyNames.ToDomKey(e.Key, shift), null, e.Kind == EventKind.KeyDown, modifiers, textFollows);
+        _screen.Key(KeyNames.ToDomKey(e.Key, shift), KeyNames.ToDomCode(e.Key), e.Kind == EventKind.KeyDown, modifiers, textFollows);
     }
 
     /// <summary>

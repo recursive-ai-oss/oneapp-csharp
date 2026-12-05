@@ -8,6 +8,8 @@ Every window's page is an `InteractivePage` over a `MutableDocument`, whether th
 
 - `AppOptions.Setup` (and `AppWindowOptions.Setup`) runs on the UI thread when the page is made, before the first frame. It is the place to attach: `Setup = page => runtime.Attach(page)`.
 - `AppWindow.Page` (and `AppHost.Page` for the first window) returns the page once it exists, and `page.MutableDocument` is the document. Reading `Page` brings the page up to date with edits made to the document, so what you read includes them.
+- A library that configures an app copies the caller's options: `new AppOptions(options) { ElementInterop = hook, Setup = page => hook.Attach(page) }` (likewise `AppWindowOptions`).
+- Keyboard events reach the page with both `key` and `code` (UI Events): `code` names the physical key ("KeyA", "ArrowRight", "ShiftLeft", "NumpadEnter") and is empty only for a key the platform could not identify.
 - A page is resized in place, so what you attached in `Setup` survives size and scale changes.
 
 Edit the document on the UI thread. From another thread, use `AppHost.Post`.

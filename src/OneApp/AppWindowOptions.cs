@@ -114,9 +114,31 @@ public sealed class AppWindowOptions
         IsMain = true,
     };
 
-    private AppWindowOptions(AppWindowOptions from)
+    /// <summary>Copies another set of window options, to be changed with an object initializer: <c>new AppWindowOptions(options) { Title = ... }</c>. The copy shows the same page or component.</summary>
+    /// <param name="from">The options to copy.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="from"/> is null.</exception>
+    public AppWindowOptions(AppWindowOptions from)
     {
+        ArgumentNullException.ThrowIfNull(from);
         Html = from.Html;
         Root = from.Root;
+        Title = from.Title;
+        Width = from.Width;
+        Height = from.Height;
+        MinWidth = from.MinWidth;
+        MinHeight = from.MinHeight;
+        MaxWidth = from.MaxWidth;
+        MaxHeight = from.MaxHeight;
+        Resizable = from.Resizable;
+        Decorations = from.Decorations;
+        Parent = from.Parent;
+        Overlay = from.Overlay;
+        KeepAbove = from.KeepAbove;
+        IsMain = from.IsMain;
+        Setup = from.Setup;
+        ElementInterop = from.ElementInterop;
+        Scrollbars = from.Scrollbars;
+        TouchScrollbars = from.TouchScrollbars;
+        SystemBarStyle = from.SystemBarStyle;
     }
 }

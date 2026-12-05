@@ -31,6 +31,41 @@ public sealed class AppOptions
         Html = "";
     }
 
+    /// <summary>Copies another set of options, to be changed with an object initializer: <c>new AppOptions(options) { Setup = ... }</c>. The copy shows the same page or component.</summary>
+    /// <param name="other">The options to copy.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="other"/> is null.</exception>
+    public AppOptions(AppOptions other)
+    {
+        ArgumentNullException.ThrowIfNull(other);
+        Html = other.Html;
+        Root = other.Root;
+        Icon = other.Icon;
+        IconFile = other.IconFile;
+        Title = other.Title;
+        Width = other.Width;
+        Height = other.Height;
+        Backend = other.Backend;
+        DisplayName = other.DisplayName;
+        Fonts = other.Fonts;
+        UseGpu = other.UseGpu;
+        Setup = other.Setup;
+        ElementInterop = other.ElementInterop;
+        Scrollbars = other.Scrollbars;
+        TouchScrollbars = other.TouchScrollbars;
+        SystemBarStyle = other.SystemBarStyle;
+        Harness = other.Harness;
+        AppId = other.AppId;
+        Decorations = other.Decorations;
+        MinWidth = other.MinWidth;
+        MinHeight = other.MinHeight;
+        KeepAbove = other.KeepAbove;
+        Exit = other.Exit;
+        SingleInstance = other.SingleInstance;
+        ActivateOnSecondLaunch = other.ActivateOnSecondLaunch;
+        Accessibility = other.Accessibility;
+        SessionBusAddress = other.SessionBusAddress;
+    }
+
     /// <summary>The document to show; empty exactly when the app shows a component (<see cref="Root"/>). The constructors make the two sources exclusive: one of them is always set, never both.</summary>
     public string Html { get; }
 

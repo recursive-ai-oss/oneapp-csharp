@@ -15,6 +15,8 @@ All notable changes to this project are documented in this file. The format foll
   - The browser bridge applies protocol 4 (`el[name]` gets null, a string, a boolean or a number; versions 1 to 3 still apply), `ElementOptions<T>.ElementProxies` offers the proxies for a browser element, `ElementHost.Id` is public and `ElementHost.NodeOf(node)` / `nodeOf(host, node)` return the real DOM node of a node id.
   - `BrowserApp.Define(registry, tag, create, configure)` and `BrowserApp.DefineAll(registry)` define components through OneUI's `ComponentRegistry`, whose tag rules the browser registry now uses too.
 
+- `new AppOptions(other) { ... }` and `new AppWindowOptions(other) { ... }` copy a set of options so a library that configures an app can change it (set `ElementInterop` and `Setup` together) and leave the caller's object alone.
+
 ### Changed
 - Window sizes are logical units, like CSS pixels, on every system: `AppOptions.Width/Height/MinWidth/MinHeight` and `AppWindowOptions.Width/Height/Min*/Max*` are multiplied by the display's scale (a 960 x 640 window is 1920 x 1280 pixels on a scale-2 display and its page viewport is 960 x 640 CSS px). OneApp sets `WindowOptions.SizeInLogicalUnits` on every window it opens. Before, Wayland read these as logical and the other systems as physical pixels. `Window.Width`, `Window.Height`, `Window.RequestSize` and the harness `resize` verb stay in physical window pixels,; menu popups take pixels of the parent's scale.
 - Pins RecursiveAI.OneUI 1.2.0-preview.5 and RecursiveAI.OnePlatform 1.2.0-preview.6.
@@ -22,6 +24,7 @@ All notable changes to this project are documented in this file. The format foll
 - A page made from an HTML string is built over a `MutableDocument`, as a component page is: `InteractivePage.MutableDocument` is no longer null for it, and an edit made through it shows in the window after `Invalidate()`. `AppWindow.Page` is documented as the way to reach a window's document.
 
 ### Fixed
+- `KeyboardEvent.code` was always empty in a native window. It is now the UI Events code of the physical key ("KeyA", "Digit1", "ArrowRight", "ShiftLeft", "NumpadEnter", ...), on key down and key up, for real and harness-injected keys. Numpad keys also carry the right `key` ("5", "+", ".") instead of the key's name.
 - The harness's `click` on a menu item or dialog button of an HTML window that closes the window no longer fails with `no_window` while it describes the element.
 - Kit `AlertDialog` (and a `Dialog` with `CloseOnOutsideClick` off): a click on the backdrop no longer leaves the dialog without keyboard focus, so Escape still closes it; focus returns to the control that had it.
 - Kit `Tabs`: the arrow keys, Home and End move keyboard focus to the newly selected tab along with the selection (automatic activation, as the WAI-ARIA tabs pattern asks).
