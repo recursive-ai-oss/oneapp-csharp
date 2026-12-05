@@ -13,6 +13,9 @@ All notable changes to this project are documented in this file. The format foll
 ### Changed
 - Disposing a host (or replacing page resources) after the GPU device was lost no longer throws from the wait for the GPU to finish.
 
+### Fixed
+- `font-family: monospace`, `sans-serif`, `serif` and the other generic families, and common names such as Arial, Helvetica, Times New Roman and Courier New, resolved to the first packaged face (Liberation Sans) in every window, so text in them was measured and drawn with the wrong face. They now resolve to the packaged Liberation faces, as in OneRender's own default catalog. A family the app registers still wins over an alias of the same name.
+
 ## [1.2.0] - 2026-12-05
 
 ### Added
