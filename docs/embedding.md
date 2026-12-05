@@ -46,3 +46,19 @@ sealed class Runtime : IElementInterop
     // Attach, AddListener, RemoveListener ...
 }
 ```
+
+## Linked style sheets
+
+`<link rel="stylesheet" href="…">` and `@import` are fetched through the app, because the engine never fetches anything itself (HTML, "link type stylesheet"; CSS Cascading, `@import`). The `href` is resolved against `AppOptions.BaseUrl` (a window's `AppWindowOptions.BaseUrl` wins), and the absolute address goes to `StylesheetBytes`, which returns the sheet's UTF-8 bytes or null:
+
+```csharp
+new AppOptions(html)
+{
+    BaseUrl = "https://app.example/ui/",
+    StylesheetBytes = url => bundle.TryGetValue(url, out var css) ? css : null,
+}
+```
+
+A window's own `AppWindowOptions.StylesheetBytes` wins over the app's. A resolver that returns null or throws leaves the page without that sheet, as a failed fetch does. It runs on the UI thread when the page is styled, so keep it quick and answer from memory or a local file.
+
+With neither option set the base is the folder of the running program and the lookup reads `file:` addresses from disk, but only files inside the base folder (a sheet named `../x.css` or `file:///etc/x.css` is not read), and nothing for other schemes. A `site.css` copied next to the program and linked as `href="site.css"` just works. The same lookup serves `@font-face` files the sheets name.

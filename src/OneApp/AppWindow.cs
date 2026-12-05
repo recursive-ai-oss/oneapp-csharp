@@ -570,6 +570,13 @@ public sealed class AppWindow
     /// </summary>
     public PresenterStatus Presenter => PresenterStatus.For(_host.Device is not null, _host.PresenterReason, _host.PresenterDetail, Window.CanPresentPixels, _fallback);
 
+    /// <summary>
+    /// The GPU device this window draws with, or null when it is drawn on the CPU (no device could be made, <see cref="AppOptions.UseGpu"/> is false, or the GPU failed for this
+    /// window). The device is shared by the app's windows. It is for diagnostics and tests, such as <c>GpuDevice.SimulateLoss()</c> to see the window fall back to the CPU
+    /// presenter (<see cref="Presenter"/> then reports <see cref="PresenterReason.GpuFailed"/>); do not dispose it. Read it on the UI thread.
+    /// </summary>
+    public GpuDevice? GpuDevice => _fallback is null ? _host.Device : null;
+
     private PresenterStatus? _fallback;
 
     // Called for a window made without a GPU device: if it is a real window that cannot show CPU pixels, nothing can ever draw it.

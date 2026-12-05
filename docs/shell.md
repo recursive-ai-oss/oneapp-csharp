@@ -136,7 +136,7 @@ When no graphics device is available (a virtual machine, a remote session) the p
 | `Requested` | `AppOptions.UseGpu = false` |
 | `Environment` | the user set `ONEAPP_PRESENTER=cpu` (it wins over `UseGpu`) |
 | `NoGpuDevice` | no GPU device could be made |
-| `GpuFailed` | creating the swapchain, drawing or presenting failed for one window: that window moves to the CPU once, with one line on standard error, and does not go back |
+| `GpuFailed` | creating the swapchain, drawing or presenting failed for one window: that window moves to the CPU once, with one line on standard error, and does not go back. To see it happen, call `GpuDevice.SimulateLoss()` on `AppWindow.GpuDevice` (null once the window is on the CPU) or send the harness verb `gpu_simulate_loss` |
 
 On Wayland a protocol error ends the whole connection, so a driver whose first GPU frame the compositor refuses cannot fall back in place: the app stops with a `PresenterUnavailableException` (reason `GpuFailed`) instead of a bare platform error.
 

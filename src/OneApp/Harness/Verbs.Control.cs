@@ -335,6 +335,47 @@ internal sealed partial class Verbs
             return new VerbResult(o.Finish());
         });
 
+    private Verb GpuSimulateLoss => new("gpu_simulate_loss",
+        "Marks the window's GPU device lost, as a driver reset would, then runs the app so the window's next frame fails on the GPU and the window falls back to the CPU presenter. "
+        + "Returns {before, after}, each {presenter, reason, detail?}. The device is shared, so every window of the app falls back as it next draws. "
+        + "Errors: unavailable (the window is already on the CPU presenter; the message names the reason).",
+        Schema(string.Empty), true,
+        a =>
+        {
+            var window = W;
+            if (window.GpuDevice is not { } device)
+            {
+                var now = window.Presenter;
+                throw new HarnessException("unavailable", "This window is drawn on the " + now.Kind.ToString().ToLowerInvariant() + " presenter (" + now.Reason + (now.Detail is null ? "" : ": " + now.Detail) + "), so there is no GPU device to lose.");
+            }
+
+            var before = window.Presenter;
+            device.SimulateLoss();
+            window.Invalidate();
+            Settle();
+            var after = window.Presenter;
+            using var o = new JsonOut();
+            var w = o.Writer;
+            w.WriteStartObject();
+            WritePresenter(w, "before", before);
+            WritePresenter(w, "after", after);
+            w.WriteEndObject();
+            return new VerbResult(o.Finish());
+        });
+
+    private static void WritePresenter(Utf8JsonWriter w, string name, PresenterStatus status)
+    {
+        w.WriteStartObject(name);
+        w.WriteString("presenter", status.Kind.ToString().ToLowerInvariant());
+        w.WriteString("reason", status.Reason.ToString());
+        if (status.Detail is not null)
+        {
+            w.WriteString("detail", status.Detail);
+        }
+
+        w.WriteEndObject();
+    }
+
     private Verb Quit => new("quit",
         "Asks the app to quit, as the OS's quit request does. The reply is sent before the process exits.",
         Schema(string.Empty), true,

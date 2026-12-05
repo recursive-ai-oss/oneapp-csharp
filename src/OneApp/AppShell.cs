@@ -499,6 +499,12 @@ public sealed class AppShell : IDisposable
     // The menus last given to SetMenuBar and the hotkeys last bound, for the harness.
     internal IReadOnlyList<MenuBarMenu> MenuBarModel => _menuBar;
 
+    // The tray item's screen rectangle on Windows, or null when no item is shown or the shell keeps it in the overflow flyout.
+    internal (int X, int Y, int Width, int Height)? TrayBounds() => OnWindows && Tray is not null ? Windows.GetTrayBounds() : null;
+
+    // Runs the tray menu item at a label path without opening the menu (Windows); the item's label, or null when no enabled item is there.
+    internal string? ChooseTrayItem(IReadOnlyList<string> path) => OnWindows && Tray is not null ? Windows.ChooseTrayItem(path) : null;
+
     internal bool PressHotkeyById(string id)
     {
         if (!_hotkeys.TryGetValue(id, out var pressed))
@@ -652,6 +658,9 @@ public sealed class TrayHandle : IDisposable
 
     /// <summary>True once <see cref="Dispose"/> has removed the item.</summary>
     public bool IsDisposed => _disposed;
+
+    // The menu last given, for the harness.
+    internal IReadOnlyList<TrayMenuItem> Menu => _menu;
 
     /// <summary>Replaces the menu shown when the icon is clicked. On macOS and Windows the item is removed and shown again with the new menu.</summary>
     /// <param name="menu">The new menu.</param>

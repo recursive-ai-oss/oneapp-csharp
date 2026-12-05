@@ -126,6 +126,21 @@ internal sealed partial class Verbs
         if (path is not null)
         {
             var parts = path.Split(" > ", StringSplitOptions.TrimEntries);
+            if (parts.Length > 1 && parts[0] == "tray")
+            {
+                var chosenTray = _host.Shell.ChooseTrayItem(parts[1..].Select(Label).ToArray());
+                if (chosenTray is null)
+                {
+                    throw new HarnessException("no_match", $"No enabled menu item at '{path}'.");
+                }
+
+                _host.Step(50);
+                Settle();
+                w.WriteString("chosen", path);
+                w.WriteEndObject();
+                return new VerbResult(o.Finish());
+            }
+
             var menu = _host.Shell.MenuBarModel.FirstOrDefault(m => Label(m.Title) == parts[0]);
             var item = parts.Length == 2 ? menu?.Menu.Items.FirstOrDefault(i => Label(i.Label) == parts[1]) : null;
             if (item is null || !item.Enabled || item.Click is null)
@@ -165,10 +180,68 @@ internal sealed partial class Verbs
             }
 
             w.WriteEndArray();
+            if (_host.Shell.Tray is { IsDisposed: false } tray)
+            {
+                // Same shape as the macOS status item: visible, the item's screen rectangle (null while the shell keeps it in the overflow flyout), the menu.
+                var bounds = _host.Shell.TrayBounds();
+                w.WriteStartObject("tray");
+                w.WriteBoolean("visible", bounds is not null);
+                if (bounds is { } b)
+                {
+                    w.WriteStartArray("frame");
+                    w.WriteNumberValue(b.X);
+                    w.WriteNumberValue(b.Y);
+                    w.WriteNumberValue(b.Width);
+                    w.WriteNumberValue(b.Height);
+                    w.WriteEndArray();
+                }
+                else
+                {
+                    w.WriteNull("frame");
+                }
+
+                w.WritePropertyName("items");
+                WriteTrayItems(w, tray.Menu);
+                w.WriteEndObject();
+            }
         }
 
         w.WriteEndObject();
         return new VerbResult(o.Finish());
+    }
+
+    private static void WriteTrayItems(System.Text.Json.Utf8JsonWriter w, IReadOnlyList<TrayMenuItem> items)
+    {
+        w.WriteStartArray();
+        foreach (var i in items.Where(i => i.IsSeparator || i.Visible))
+        {
+            w.WriteStartObject();
+            w.WriteBoolean("separator", i.IsSeparator);
+            if (!i.IsSeparator)
+            {
+                w.WriteString("title", Label(i.Label));
+                w.WriteBoolean("enabled", i.Enabled && (i.Click is not null || i.Children.Count > 0));
+                if (i.Shortcut is { } key)
+                {
+                    w.WriteString("key", key);
+                }
+
+                if (i.Checked == true)
+                {
+                    w.WriteBoolean("checked", true);
+                }
+
+                if (i.Children.Count > 0)
+                {
+                    w.WritePropertyName("items");
+                    WriteTrayItems(w, i.Children);
+                }
+            }
+
+            w.WriteEndObject();
+        }
+
+        w.WriteEndArray();
     }
 
     // Titles are matched without the & that marks a mnemonic letter.

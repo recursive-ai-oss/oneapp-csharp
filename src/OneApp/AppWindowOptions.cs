@@ -87,6 +87,12 @@ public sealed class AppWindowOptions
     /// <summary>Takes part in custom elements the components use in this window; see <see cref="AppOptions.ElementInterop"/>.</summary>
     public IElementInterop? ElementInterop { get; init; }
 
+    /// <summary>The address this window's pages are deemed to have; null uses <see cref="AppOptions.BaseUrl"/>. See there.</summary>
+    public string? BaseUrl { get; init; }
+
+    /// <summary>Supplies linked style sheets for this window's pages; null uses <see cref="AppOptions.StylesheetBytes"/>. When set it wins over the app's, and replaces the default disk lookup. See there.</summary>
+    public Func<string, byte[]?>? StylesheetBytes { get; init; }
+
     /// <summary>Scrollbar layout for this window's page; see <see cref="AppOptions.Scrollbars"/>.</summary>
     public OneRender.Layout.ScrollbarMode Scrollbars { get; init; } = OneRender.Layout.ScrollbarMode.Classic;
 
@@ -142,6 +148,8 @@ public sealed class AppWindowOptions
         IsMain = from.IsMain;
         Setup = from.Setup;
         ElementInterop = from.ElementInterop;
+        BaseUrl = from.BaseUrl;
+        StylesheetBytes = from.StylesheetBytes;
         Scrollbars = from.Scrollbars;
         TouchScrollbars = from.TouchScrollbars;
         SystemBarStyle = from.SystemBarStyle;

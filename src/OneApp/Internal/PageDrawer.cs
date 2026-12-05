@@ -58,19 +58,23 @@ internal sealed class PageDrawer : IDisposable
     /// <summary>Frames drawn on the GPU so far.</summary>
     public int GpuFrames => _frame - 1;
 
-    public PageScreen CreateScreen(string html, Action<InteractivePage>? setup, ScrollbarMode scrollbars = ScrollbarMode.Classic) =>
+    public PageScreen CreateScreen(string html, Action<InteractivePage>? setup, ScrollbarMode scrollbars = ScrollbarMode.Classic, StylesheetSource? sheets = null) =>
         PageScreen.FromHtml(html, new PageOptions(Fonts)
         {
             Images = Images,
             Scrollbars = scrollbars,
+            BaseUrl = sheets?.BaseUrl,
+            StylesheetBytes = sheets?.Bytes,
             Setup = setup is null ? null : s => setup(s.Interactive!),
         });
 
-    public PageScreen CreateScreen(OneApp.Components.ComponentHost components, Action<InteractivePage>? setup, ScrollbarMode scrollbars = ScrollbarMode.Classic) =>
+    public PageScreen CreateScreen(OneApp.Components.ComponentHost components, Action<InteractivePage>? setup, ScrollbarMode scrollbars = ScrollbarMode.Classic, StylesheetSource? sheets = null) =>
         PageScreen.FromComponents(components, new PageOptions(Fonts)
         {
             Images = Images,
             Scrollbars = scrollbars,
+            BaseUrl = sheets?.BaseUrl,
+            StylesheetBytes = sheets?.Bytes,
             Setup = setup is null ? null : s => setup(s.Interactive!),
         });
 

@@ -51,6 +51,8 @@ public sealed class AppOptions
         UseGpu = other.UseGpu;
         Setup = other.Setup;
         ElementInterop = other.ElementInterop;
+        BaseUrl = other.BaseUrl;
+        StylesheetBytes = other.StylesheetBytes;
         Scrollbars = other.Scrollbars;
         TouchScrollbars = other.TouchScrollbars;
         SystemBarStyle = other.SystemBarStyle;
@@ -135,6 +137,21 @@ public sealed class AppOptions
     /// See <see cref="IElementInterop"/>. It has to be set here, before the first component is mounted.
     /// </summary>
     public IElementInterop? ElementInterop { get; init; }
+
+    /// <summary>
+    /// The address the app's pages are deemed to have: a relative <c>href</c> of <c>&lt;link rel="stylesheet"&gt;</c> or <c>@import</c> resolves against it
+    /// (the HTML and CSS specifications' base URL). Null, the default, is the folder of the running application (<see cref="AppContext.BaseDirectory"/>) as a
+    /// <c>file:</c> address, so a <c>.css</c> file copied next to the program is found. A window can set its own (<see cref="AppWindowOptions.BaseUrl"/>).
+    /// </summary>
+    public string? BaseUrl { get; init; }
+
+    /// <summary>
+    /// Supplies the bytes of a linked or imported style sheet. It is called on the UI thread with the absolute address (the <c>href</c> resolved against
+    /// <see cref="BaseUrl"/>) and returns the UTF-8 sheet, or null when there is none: a sheet that is null or throws is skipped, as a failed fetch is, and the
+    /// page paints without it. Null, the default, reads <c>file:</c> addresses from disk, but only files inside the base address's folder, and loads nothing for other
+    /// schemes. A window can set its own (<see cref="AppWindowOptions.StylesheetBytes"/>), which wins over this one.
+    /// </summary>
+    public Func<string, byte[]?>? StylesheetBytes { get; init; }
 
     /// <summary>
     /// How scroll containers and the document are laid out: <c>ScrollbarMode.Classic</c> (the default) gives a box with <c>overflow: scroll</c>, or

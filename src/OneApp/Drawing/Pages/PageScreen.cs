@@ -27,6 +27,12 @@ internal sealed class PageOptions
     /// <summary>The images the page can name; none when <see langword="null"/>.</summary>
     public PageImages? Images { get; init; }
 
+    /// <summary>The address the page is deemed to have; relative <c>href</c>s of linked style sheets resolve against it. Null for none.</summary>
+    public string? BaseUrl { get; init; }
+
+    /// <summary>Returns the bytes of a linked or imported style sheet for an absolute address, or null when there is none. Null means no sheet can be loaded.</summary>
+    public Func<string, byte[]?>? StylesheetBytes { get; init; }
+
     /// <summary>
     /// Whether scroll containers and the document get classic scrollbars with their space (<see cref="ScrollbarMode.Classic"/>, the default), as Chrome
     /// lays out a page with classic scrollbars, or none (<see cref="ScrollbarMode.Hidden"/>).
@@ -226,6 +232,8 @@ internal sealed partial class PageScreen
                 Images = _options.Images,
                 DevicePixelRatio = scale,
                 Scrollbars = _options.Scrollbars,
+                BaseUrl = _options.BaseUrl,
+                StylesheetBytes = _options.StylesheetBytes,
             };
             var interaction = new InteractionOptions { AnimationStartTime = nowMs };
             var made = _components is not null
