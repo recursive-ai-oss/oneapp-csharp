@@ -4,12 +4,17 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
-## [1.2.0] - 2026-12-05
-
 ### Added
 - Linked style sheets paint in a window (`<link rel="stylesheet">` and `@import` were never fetched; the same CSS in a `<style>` painted). `AppOptions.StylesheetBytes` / `AppWindowOptions.StylesheetBytes` (a `Func<string, byte[]?>` from an absolute address to the sheet; the window's wins) and `AppOptions.BaseUrl` / `AppWindowOptions.BaseUrl` (what relative references resolve against). With neither set, a sheet beside the program is read from disk, only inside the base folder; see [docs/embedding.md](docs/embedding.md).
 - `AppWindow.GpuDevice`: the window's GPU device (null on the CPU presenter), so a test can call `GpuDevice.SimulateLoss()`; and the harness verb `gpu_simulate_loss`, which does it and reports the presenter before and after (the window falls back to the CPU presenter with reason `GpuFailed` and keeps drawing).
 - The harness `menu_bar` verb lists the tray item on Windows (`tray`: `visible`, `frame`, `items`) and chooses its entries with `tray > ...` paths, as it does on macOS.
+
+### Changed
+- Disposing a host (or replacing page resources) after the GPU device was lost no longer throws from the wait for the GPU to finish.
+
+## [1.2.0] - 2026-12-05
+
+### Added
 - Seams for a library that puts its own document layer (a script runtime, a web-component layer) on a window's page; see [docs/embedding.md](docs/embedding.md).
   - `AppWindow.BeforeFrame`: raised on the UI thread once per frame the window draws, before the page is painted; an idle window raises nothing.
   - `AppHost.Invalidate()` now picks up edits to every window's document and draws them (it handled the first window only); `AppWindow.Invalidate()` does it for one window.
@@ -24,7 +29,6 @@ All notable changes to this project are documented in this file. The format foll
 - `new AppOptions(other) { ... }` and `new AppWindowOptions(other) { ... }` copy a set of options so a library that configures an app can change it (set `ElementInterop` and `Setup` together) and leave the caller's object alone.
 
 ### Changed
-- Disposing a host (or replacing page resources) after the GPU device was lost no longer throws from the wait for the GPU to finish.
 - **Behaviour change from 1.1: window sizes are logical units**, like CSS pixels, on every system. `AppOptions.Width/Height/MinWidth/MinHeight` and `AppWindowOptions.Width/Height/Min*/Max*` are multiplied by the display's scale (a 960 x 640 window is 1920 x 1280 pixels on a scale-2 display and its page viewport is 960 x 640 CSS px). Windows, macOS and X11 apps on a display scale above 1 get larger windows than in 1.1, which read these as physical pixels there; Wayland, which already read them as logical, is unchanged, and so is any window at scale 1. To keep 1.1 sizes, set `new AppOptions(html) { SizeInLogicalUnits = false }` (per window: `AppWindowOptions.SizeInLogicalUnits`). `Window.Width`, `Window.Height`, `Window.RequestSize` and the harness `resize` verb stay in physical window pixels; menu popups take pixels of the parent's scale.
 - Built on OnePlatform 1.2.0, OneUI 1.2.0, OneRender 1.6.5 (with its Fonts and Image packages), OneFont 1.6.0, OneGpu 1.1.0 and OneImage 1.11.3.
 - **Breaking (unreleased seam):** `IElementInterop.SetProperty(MutableNode, string, string?)` is now `SetProperty(MutableNode, string, object?)`.
