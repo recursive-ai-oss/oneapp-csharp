@@ -56,18 +56,18 @@ public sealed class AppWindow
     /// </summary>
     public bool IsMain { get; }
 
-    /// <summary>The page, or null until the first <see cref="AppHost.Step"/> has laid it out. </summary>
+    /// <summary>
+    /// The page, or null until the first <see cref="AppHost.Step"/> has laid it out. Every page, whether the window shows HTML or a component tree,
+    /// is made over a <see cref="InteractivePage.MutableDocument"/>, which is the supported way to reach the window's document: edit it, then
+    /// call <see cref="Invalidate"/> when the edit did not come from input handling. Read it on the UI thread.
+    /// </summary>
     public InteractivePage? Page
     {
         get
         {
             var page = _screen.Interactive;
-            if (_screen.Components is not null)
-            {
-                // A component page shows its edits at the next flush; whoever reads the page sees them now.
-                page?.Flush();
-            }
-
+            // A page shows edits to its document at the next flush; whoever reads the page sees them now.
+            page?.Flush();
             return page;
         }
     }
@@ -213,12 +213,65 @@ public sealed class AppWindow
     /// <param name="title">The new title.</param>
     public void SetTitle(string title) => Window.SetTitle(title);
 
-    /// <summary>Tells the host the page was changed outside input handling (from a timer or a task, say): it picks the change up and draws it.</summary>
+    /// <summary>
+    /// Raised on the UI thread once per frame this window draws, after the window is ready to show it and before the page is painted into it:
+    /// the place to run work that belongs to a frame (a script runtime's rendering opportunity, animation callbacks). Edits the handler makes to
+    /// <see cref="Page"/>'s document show in that frame. A frame happens only when something changed or <see cref="Invalidate"/> was called, so an
+    /// idle window raises nothing; a handler that wants another frame (an animation still running) calls <see cref="Invalidate"/>, which
+    /// schedules the next one rather than recursing, and the frame rate is then the window system's. It is also raised for
+    /// <see cref="CaptureWindow"/> and, with <see cref="AppHost.PresentedFrames"/> unchanged, by a window with no surface to show (a headless one); a
+    /// minimized window draws nothing and raises nothing. The rasterizer and GPU captures draw offscreen and do not raise it.
+    /// </summary>
+    public event Action? BeforeFrame;
+
+    /// <summary>
+    /// Tells the host the page's document was changed outside input handling (from a timer, a task or a script runtime, say): it picks the change up
+    /// and draws it in the next frame. Call it on the UI thread; from another thread post the call with <see cref="AppHost.Post"/>.
+    /// </summary>
     public void Invalidate()
     {
         _screen.Sync();
-        DrawPending = true;
+        if (_inFrame)
+        {
+            _again = true;
+        }
+        else
+        {
+            DrawPending = true;
+        }
+
         _host.NoteAccessibilityChange();
+    }
+
+    private bool _inFrame;
+    private bool _again;
+
+    // The frame is being made now: the handler's edits join it, and a request it makes starts the next one.
+    private void RaiseBeforeFrame()
+    {
+        if (BeforeFrame is not { } handler || _screen.Interactive is null)
+        {
+            return;
+        }
+
+        _inFrame = true;
+        try
+        {
+            handler();
+            _screen.Sync();
+            // What the handler changed is drawn by this frame, so it must not ask for another.
+            _screen.TakeChanged();
+        }
+        finally
+        {
+            _inFrame = false;
+        }
+    }
+
+    private void FrameDone()
+    {
+        DrawPending = _again;
+        _again = false;
     }
 
     /// <summary>Closes the window. Closing a window leaves the others open. Does nothing when it is already closed.</summary>
@@ -570,7 +623,13 @@ public sealed class AppWindow
         if (device is null || Window.IsClosed || Window.NativeHandle.Kind == NativeWindowKind.None || Window.IsMinimized)
         {
             // Nothing to show it on: the change stays recorded as drawn, since the next window or capture draws the page afresh.
-            DrawPending = false;
+            // A window with no surface (headless) still runs its frame hook, so a headless run does what a shown window does; a minimized one does not.
+            if (!Window.IsClosed && !Window.IsMinimized)
+            {
+                RaiseBeforeFrame();
+            }
+
+            FrameDone();
             return;
         }
 
@@ -608,6 +667,7 @@ public sealed class AppWindow
             return;
         }
 
+        RaiseBeforeFrame();
         Window.OnPresenting();
         var drawer = _host.Drawer;
         drawer.Draw(_screen, backbuffer, _screen.Size.Scale);
@@ -618,7 +678,7 @@ public sealed class AppWindow
 
         swapchain.Present();
         PresentedFrames++;
-        DrawPending = false;
+        FrameDone();
         SyncTextInput();
     }
 
@@ -652,6 +712,7 @@ public sealed class AppWindow
             return;
         }
 
+        RaiseBeforeFrame();
         var frame = PageDrawer.Rasterize(_screen, w, h, scale);
         var rgba = frame.Rgba;
         var bgra = new byte[rgba.Length];
@@ -667,7 +728,7 @@ public sealed class AppWindow
         Window.PresentPixels(bgra, w, h);
         grab?.Invoke(new CapturedFrame(w, h, rgba.ToArray(), "window: cpu rasterizer"));
         PresentedFrames++;
-        DrawPending = false;
+        FrameDone();
         _throttled = false;
         SyncTextInput();
     }

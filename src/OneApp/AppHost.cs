@@ -385,7 +385,7 @@ public sealed partial class AppHost : IDisposable
             window.SetIcon(icon, AppIcon.IsInstalled(_options.AppId) ? _options.AppId : null);
         }
 
-        Components.ComponentHost? components = options.Root is { } root ? new Components.ComponentHost(root, new Components.HostScheduler(this)) : null;
+        Components.ComponentHost? components = options.Root is { } root ? new Components.ComponentHost(root, new Components.HostScheduler(this), options.ElementInterop) : null;
         var scrollbars = RunningOn.Phone ? options.TouchScrollbars : options.Scrollbars;
         var screen = components is not null ? _drawer.CreateScreen(components, options.Setup, scrollbars) : _drawer.CreateScreen(options.Html, options.Setup, scrollbars);
         var opened = Register(window, screen, options.IsMain ?? (options.Parent is null && options.Overlay is null), options.Parent);
@@ -444,8 +444,20 @@ public sealed partial class AppHost : IDisposable
     /// <summary>Ends the app: <see cref="IsClosed"/> becomes true and <see cref="Run"/> returns.</summary>
     public void Quit() => _quit = true;
 
-    /// <summary>Tells the host the first window's page was changed outside input handling (from a timer, say): it picks the change up and draws it.</summary>
-    public void Invalidate() => _first!.Invalidate();
+    /// <summary>
+    /// Tells the host the pages' documents were changed outside input handling (from a timer, a task or a script runtime, say): every window picks the
+    /// change up and draws it in its next frame. See <see cref="AppWindow.Invalidate"/> for one window. UI thread only; use <see cref="Post"/> from another.
+    /// </summary>
+    public void Invalidate()
+    {
+        foreach (var w in _windows.ToArray())
+        {
+            if (!w.IsClosed && !w.IsPopup)
+            {
+                w.Invalidate();
+            }
+        }
+    }
 
     /// <summary>Runs until the app ends (see <see cref="IsClosed"/>).</summary>
     public void Run()

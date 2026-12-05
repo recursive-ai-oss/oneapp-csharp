@@ -27,8 +27,9 @@ namespace OneApp.Components;
 /// Everything here runs on the UI thread.
 /// </para>
 /// </remarks>
-internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries
+internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries, IElementEvents
 {
+    private readonly IElementInterop? _interop;
     private readonly MutableDocument _document;
     private readonly MutableNode _body;
     private readonly MutableNode _head;
@@ -50,10 +51,12 @@ internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries
     /// <summary>Creates a host with an empty document and mounts <paramref name="root"/> into its body.</summary>
     /// <param name="root">The top-level component.</param>
     /// <param name="scheduler">The clock the components' timers use; null when the host has none.</param>
-    public ComponentHost(Component root, IUiScheduler? scheduler = null)
+    /// <param name="interop">Takes part in custom elements' properties and listeners; null for none.</param>
+    public ComponentHost(Component root, IUiScheduler? scheduler = null, IElementInterop? interop = null)
     {
         ArgumentNullException.ThrowIfNull(root);
         Root = root;
+        _interop = interop;
         // The body is the container the component model calls node 1. Windows have no body margin: the app's own styles decide the spacing.
         _document = MutableDocument.Parse("<!DOCTYPE html><html><head><style>html,body{margin:0}</style></head><body></body></html>");
         _head = _document.DocumentElement.FirstChild;
@@ -61,6 +64,7 @@ internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries
         _nodes[ChangeSetProtocol.RootNode] = _body;
         _ids[_body.Key] = ChangeSetProtocol.RootNode;
         Context = new UiContext(this) { Scheduler = scheduler };
+        interop?.Attach(this);
         Context.Mount(root);
     }
 
@@ -300,6 +304,11 @@ internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries
 
                     set.Add(c.Name!);
                     Register(c.Name!);
+                    if (IsCustom(c.Node))
+                    {
+                        _interop!.AddListener(_nodes[c.Node], c.Name!);
+                    }
+
                     break;
                 }
 
@@ -307,6 +316,11 @@ internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries
                 if (_listening.TryGetValue(c.Node, out var types))
                 {
                     types.Remove(c.Name!);
+                }
+
+                if (IsCustom(c.Node))
+                {
+                    _interop!.RemoveListener(_nodes[c.Node], c.Name!);
                 }
 
                 break;
@@ -416,6 +430,13 @@ internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries
     {
         var node = Get(c.Node);
         var value = c.Value ?? "";
+        if (IsCustom(c.Node))
+        {
+            // The hook's element owns its properties, including ones named value or checked.
+            _interop!.SetProperty(node, c.Name!, c.Value);
+            return;
+        }
+
         if (c.Name is not ("value" or "checked"))
         {
             throw new ChangeSetException($"Property '{c.Name}' is not supported (value and checked are).");
@@ -459,6 +480,43 @@ internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries
         {
             _page.SetChecked(n, isChecked);
         }
+    }
+
+    // A hyphen in the tag name is what HTML requires of a custom element; the hook only hears about those.
+    private bool IsCustom(int id) =>
+        _interop is not null && id > 0 && id < _nodes.Count && !_nodes[id].IsNull && _nodes[id].Kind == NodeKind.Element && _nodes[id].LocalName.Contains('-', StringComparison.Ordinal);
+
+    /// <inheritdoc/>
+    public int TargetOf(MutableNode element) => !element.IsNull && _ids.TryGetValue(element.Key, out var id) ? id : 0;
+
+    /// <inheritdoc/>
+    public bool Raise(UiEvent e, bool bubbles = true)
+    {
+        ArgumentNullException.ThrowIfNull(e);
+        if (e.Target <= 0 || e.Target >= _nodes.Count || _nodes[e.Target].IsNull)
+        {
+            return true;
+        }
+
+        var path = new List<int>();
+        for (var n = _nodes[e.Target]; !n.IsNull; n = bubbles ? n.Parent : default)
+        {
+            if (_ids.TryGetValue(n.Key, out var id))
+            {
+                path.Add(id);
+            }
+        }
+
+        if (_applying > 0)
+        {
+            // The component model is not re-entered while a commit is applied; the event follows when it is done.
+            _held.Enqueue(([.. path], e));
+            return true;
+        }
+
+        Deliver([.. path], e);
+        Changed?.Invoke();
+        return !e.DefaultPrevented;
     }
 
     private void Register(string type)

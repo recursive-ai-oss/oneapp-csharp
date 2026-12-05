@@ -85,6 +85,12 @@ internal sealed partial class Verbs
             return el;
         }
 
+        if (W.IsClosed)
+        {
+            // The input closed the window (a menu item, a dialog's button): its page can no longer be asked for the element.
+            return default;
+        }
+
         try
         {
             return pinned.IsStale ? default : Page.NodeOf(pinned);

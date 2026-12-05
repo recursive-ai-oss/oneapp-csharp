@@ -1,0 +1,66 @@
+using RecursiveAI.OneHtml.Mutation;
+
+namespace OneApp;
+
+/// <summary>
+/// Lets a library that owns custom elements (a script runtime, a web-component layer) take part in a window's component tree. Set it with
+/// <see cref="AppOptions.ElementInterop"/> or <see cref="AppWindowOptions.ElementInterop"/>. Without one, nothing changes: a property other than
+/// <c>value</c> and <c>checked</c> is an error, and listeners work for DOM events only.
+/// </summary>
+/// <remarks>
+/// <para>
+/// The component host forwards to the hook what a component sets on an element whose tag name has a hyphen (a custom element name,
+/// HTML "valid custom element name"): property sets and listener changes. It still creates the element, sets its attributes and
+/// registers DOM-event listeners as for any element, so the hook only adds to that.
+/// </para>
+/// <para>
+/// All members are called on the UI thread, while a change set is being applied: they must not edit the component tree or call back into the
+/// window's page; queue such work for the next frame instead (see <see cref="AppWindow.BeforeFrame"/>). A hook that throws fails the commit.
+/// </para>
+/// </remarks>
+public interface IElementInterop
+{
+    /// <summary>
+    /// Called once, before the window's first component is mounted. Keep <paramref name="events"/> to raise events from custom elements.
+    /// </summary>
+    /// <param name="events">The way back into the components' event handlers for this window.</param>
+    void Attach(IElementEvents events);
+
+    /// <summary>A component set a DOM property on a custom element (<c>&lt;x-tabs selected="{n}"&gt;</c> compiles to a property set, not an attribute).</summary>
+    /// <param name="element">The element in the window's document.</param>
+    /// <param name="name">The property name as the component wrote it.</param>
+    /// <param name="value">The value as text; null when the component cleared it.</param>
+    void SetProperty(MutableNode element, string name, string? value);
+
+    /// <summary>A component started listening for an event type on a custom element. May be called again for a type already listened to.</summary>
+    /// <param name="element">The element.</param>
+    /// <param name="type">The event type, such as <c>tab-change</c> or <c>click</c>.</param>
+    void AddListener(MutableNode element, string type);
+
+    /// <summary>A component stopped listening for an event type on a custom element.</summary>
+    /// <param name="element">The element.</param>
+    /// <param name="type">The event type.</param>
+    void RemoveListener(MutableNode element, string type);
+}
+
+/// <summary>Raises events from elements into the handlers of the components of one window.</summary>
+public interface IElementEvents
+{
+    /// <summary>The id the component model gives an element of this window's document, to put in <see cref="OneUI.Components.DomEvent.Target"/>.</summary>
+    /// <param name="element">The element.</param>
+    /// <returns>The id, or 0 when the element is not part of the component tree (the host's own nodes and removed ones).</returns>
+    int TargetOf(MutableNode element);
+
+    /// <summary>
+    /// Delivers an event to the handlers the components registered on the node <c>e.Target</c> names and, when <paramref name="bubbles"/> is true,
+    /// on its ancestors, in order, until a handler calls <c>StopPropagation</c>. It goes through the same dispatch as events the page raises,
+    /// so handlers see the same <see cref="OneUI.Components.DomEvent"/> classes; the payload class has to match
+    /// <see cref="OneUI.Components.DomEvents.PayloadOf(string)"/> (a plain <see cref="OneUI.Components.DomEvent"/> for an event type of the host's own).
+    /// The window draws what the handlers change. UI thread only.
+    /// </summary>
+    /// <param name="e">The event, with <c>Target</c> from <see cref="TargetOf"/>.</param>
+    /// <param name="bubbles">Whether the event goes up to ancestors, as <c>Event.bubbles</c>.</param>
+    /// <returns>True when no handler called <c>PreventDefault</c> (the result of <c>dispatchEvent</c>); also true when the target is not in the tree.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="e"/> is null.</exception>
+    bool Raise(OneUI.Components.DomEvent e, bool bubbles = true);
+}

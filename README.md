@@ -74,6 +74,7 @@ Native apps are NativeAOT- and trim-compatible. `AppHost` with HTML pages is nat
 
 ## Everything else
 
+- **Embedding.** A window's page is over a `MutableDocument`; a frame hook, `Invalidate` and a custom-element hook let another document layer attach. [docs/embedding.md](docs/embedding.md)
 - **Hot reload.** Saving a stylesheet restyles the running app; saving a template applies it in place, keeping state, focus and scroll, and a template that needs new code rebuilds and restarts the app; errors leave the app as it was. [docs/hot-reload.md](docs/hot-reload.md)
 - **Harness.** Debug builds listen for MCP on a local socket, so tests and automation tools can click, type, query the DOM and accessibility tree and capture pixels; Release builds contain no listener. [docs/harness.md](docs/harness.md)
 - **Accessibility.** AT-SPI on Linux, NSAccessibility on macOS, UI Automation on Windows, UIAccessibility on iOS and an accessibility node provider on Android, all from OneHtml's accessibility tree. [docs/accessibility.md](docs/accessibility.md)

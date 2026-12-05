@@ -4,6 +4,18 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+### Added
+- Seams for a library that puts its own document layer (a script runtime, a web-component layer) on a window's page; see [docs/embedding.md](docs/embedding.md).
+  - `AppWindow.BeforeFrame`: raised on the UI thread once per frame the window draws, before the page is painted; an idle window raises nothing.
+  - `AppHost.Invalidate()` now picks up edits to every window's document and draws them (it handled the first window only); `AppWindow.Invalidate()` does it for one window.
+  - `AppOptions.ElementInterop` and `AppWindowOptions.ElementInterop` take an `IElementInterop`: property sets and listener changes of custom elements (hyphenated tags) in a component's template go to it, and it raises events back into the components' handlers through `IElementEvents`.
+
+### Fixed
+- The harness's `click` on a menu item or dialog button of an HTML window that closes the window no longer fails with `no_window` while it describes the element.
+
+### Changed
+- A page made from an HTML string is built over a `MutableDocument`, as a component page is: `InteractivePage.MutableDocument` is no longer null for it, and an edit made through it shows in the window after `Invalidate()`. `AppWindow.Page` is documented as the way to reach a window's document.
+
 ## [1.1.1] - 2026-12-04
 
 ### Fixed

@@ -230,7 +230,7 @@ internal sealed partial class PageScreen
             var interaction = new InteractionOptions { AnimationStartTime = nowMs };
             var made = _components is not null
                 ? InteractivePage.Create(_components.Document, hp, interaction)
-                : InteractivePage.Create(_html!, hp, interaction);
+                : InteractivePage.Create(MutableDocument.Parse(_html!), hp, interaction);
             Interactive = made;
             _now = nowMs;
             _paint = new PaintOptions(w, h) { Scroll = made.Page.Scroll, Images = _options.Images, Fonts = _options.Fonts.Provider, DevicePixelRatio = scale };
@@ -316,11 +316,9 @@ internal sealed partial class PageScreen
     private void Apply(InputOutcome outcome)
     {
         var page = Interactive!;
-        if (_components is not null)
-        {
-            // Edits the components made (in a listener, a timer, a posted action) show now, with the focus and hover changes they cause.
-            outcome |= page.Flush();
-        }
+        // Edits made to the document (the components', or a host's through MutableDocument, from a listener, a timer or a posted action) show now,
+        // with the focus and hover changes they cause.
+        outcome |= page.Flush();
 
         // A listener that edits the page (SetTextContent and the like) lays it out again inside the dispatch; the generation shows it
         // even when the input's own outcome does not.

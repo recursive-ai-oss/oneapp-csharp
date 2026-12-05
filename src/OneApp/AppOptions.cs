@@ -88,6 +88,12 @@ public sealed class AppOptions
     public Action<InteractivePage>? Setup { get; init; }
 
     /// <summary>
+    /// Takes part in custom elements the components use (properties, listeners, events from the element) in this window; null for none.
+    /// See <see cref="IElementInterop"/>. It has to be set here, before the first component is mounted.
+    /// </summary>
+    public IElementInterop? ElementInterop { get; init; }
+
+    /// <summary>
     /// How scroll containers and the document are laid out: <c>ScrollbarMode.Classic</c> (the default) gives a box with <c>overflow: scroll</c>, or
     /// <c>overflow: auto</c> and content beyond its box, a 15 px scrollbar that narrows its content, and does the same for the document: the layout Chrome gives
     /// a page with classic scrollbars (Linux, Windows), which is what the same components get in a browser there. A box that does not overflow keeps its full width.
