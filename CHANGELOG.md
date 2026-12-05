@@ -14,11 +14,18 @@ All notable changes to this project are documented in this file. The format foll
 - Disposing a host (or replacing page resources) after the GPU device was lost no longer throws from the wait for the GPU to finish.
 
 ### Fixed
+- The harness `click`, `double_click`, `tap` and `hover` reply names the element under the point when the target is given as `x`,`y` (`element` with its text and bounds), as it does for a selector.
+
+## [1.2.1] - 2026-12-06
+
+### Changed
+- Depends on RecursiveAI.OneUI 1.2.1.
+
+### Fixed
 - `font-family: monospace`, `sans-serif`, `serif` and the other generic families, and common names such as Arial, Helvetica, Times New Roman and Courier New, resolved to the first packaged face (Liberation Sans) in every window, so text in them was measured and drawn with the wrong face. They now resolve to the packaged Liberation faces, as in OneRender's own default catalog. A family the app registers still wins over an alias of the same name.
 - A second launch of a single-instance app on Windows and macOS raises `AppHost.Activated` in the running copy with the launch's arguments, as on Linux (`LaunchedAgain` was always raised). With `ActivateOnSecondLaunch` false the window is left alone and `Activated` still follows.
 - `AppShell` calls on Windows and macOS (global hotkeys, tray, dialogs, notifications) start on the UI thread when called from another thread. A hotkey bound from a background thread never fired on Windows: its hidden window lived on a thread that does not pump messages.
 - `oneapp` looks for `dotnet` in `DOTNET_ROOT_<ARCH>` (such as `DOTNET_ROOT_X64`) as well as `DOTNET_ROOT`, and the Android and iOS publish steps use the same lookup instead of assuming `dotnet` is on `PATH`. When none is found the error names the places searched and how to fix it.
-- The harness `click`, `double_click`, `tap` and `hover` reply names the element under the point when the target is given as `x`,`y` (`element` with its text and bounds), as it does for a selector.
 - `layout_check` no longer reports an `overlap` between inline siblings that wrap onto separate lines: it compares the line fragments of each element, not their bounding boxes (CSS 2.1 section 9.4.2).
 
 ## [1.2.0] - 2026-12-05
