@@ -18,9 +18,9 @@ namespace OneApp;
 /// window's page; queue such work for the next frame instead (see <see cref="AppWindow.BeforeFrame"/>). A hook that throws fails the commit.
 /// </para>
 /// <para>
-/// A hook that also implements <see cref="OneUI.Components.IElementProxyHost"/> is assigned to the window's <see cref="OneUI.Components.UiContext.ElementProxies"/>
-/// before the first component is mounted, so templates can use script elements that have a typed proxy (<c>ref</c> and <c>on:</c> events). Without it, such a
-/// template fails at mount with the component model's own error.
+/// The host is the window's <see cref="OneUI.Components.UiContext.ElementProxies"/> from before the first component is built, and answers it from
+/// <see cref="GetProxy"/>, so templates can use script elements that have a typed proxy (<c>ref</c> and <c>on:</c> events). Without a hook such a template
+/// fails with the component model's own error.
 /// </para>
 /// </remarks>
 public interface IElementInterop
@@ -41,14 +41,18 @@ public interface IElementInterop
     void SetProperty(MutableNode element, string name, object? value);
 
     /// <summary>
-    /// A custom element was created, before it is inserted into the document. Called once per element, so a hook that keeps a typed proxy per node
-    /// (see <see cref="OneUI.Components.IElementProxyHost"/>) can tie the proxy to the element: <see cref="IElementEvents.TargetOf"/> gives the node id the proxy was
-    /// asked for. The default does nothing.
+    /// Makes the typed proxy for one custom element, for templates that use a script element through a proxy class (<c>ref</c> and <c>on:</c> events;
+    /// see OneUI's <c>docs/markup.md</c>). The proxy is the document's element as the hook sees it: build it around <paramref name="element"/>, which
+    /// the host has already created. Called on the UI thread, once per element: the host asks only after the commit that created the
+    /// element has been applied, the object, and hands it to every later request
+    /// for the same element. The default throws, so a hook without proxies leaves typed elements failing with a clear message.
     /// </summary>
-    /// <param name="element">The new element.</param>
-    void ElementCreated(MutableNode element)
-    {
-    }
+    /// <param name="element">The element in the window's document.</param>
+    /// <param name="tag">The element's tag name, which selects the proxy class.</param>
+    /// <returns>An instance of the proxy class registered for <paramref name="tag"/>.</returns>
+    /// <exception cref="InvalidOperationException">The hook provides no proxy for the tag (the default).</exception>
+    object GetProxy(MutableNode element, string tag) =>
+        throw new InvalidOperationException($"The template uses a typed script element ('<{tag}>') but the hook provides no element proxies; override IElementInterop.GetProxy.");
 
     /// <summary>A component started listening for an event type on a custom element. May be called again for a type already listened to.</summary>
     /// <param name="element">The element.</param>

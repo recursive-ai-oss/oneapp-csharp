@@ -25,7 +25,7 @@ An edit made outside input handling (a timer, a task, a script callback) is draw
 A component template can use elements whose tag has a hyphen. Set `AppOptions.ElementInterop` (or `AppWindowOptions.ElementInterop`) to an `IElementInterop` and the native component host forwards to it, for such elements:
 
 - `SetProperty(element, name, value)`: a property the component set (anything, not only `value` and `checked`). The value is typed: `null`, a `string`, a `bool` or a `double` (every number type arrives as a double); a producer that states no type gives the text as a string;
-- `ElementCreated(element)` (optional, does nothing by default): the element was made, before it is inserted, so a hook that keeps a typed proxy per node can tie it to the element (`TargetOf(element)` is the node id the proxy was asked for);
+- `GetProxy(element, tag)` (optional): the typed proxy for the element, see below;
 - `AddListener(element, type)` and `RemoveListener(element, type)`: the event types the component listens for.
 
 The element, its attributes and its DOM-event listeners are made as for any element; the hook adds to that. `Attach(IElementEvents)` is called once before the first component is mounted. `IElementEvents.Raise(e, bubbles)` delivers an event to the handlers the components registered on the node `e.Target` names (get the id with `TargetOf(element)`) and, if it bubbles, on its ancestors, through the same dispatch as page events. Hook members run while a change set is applied: do not edit the component tree from them, and queue work for `BeforeFrame`.
@@ -34,13 +34,13 @@ Without a hook nothing changes: a property other than `value` and `checked` is a
 
 ## Typed script elements: proxies
 
-A template can use a script-defined element through a typed proxy class (marked `JsElement`, see OneUI's `docs/markup.md`): attributes are checked at build time, `ref="{Player}"` gives an `ElementRef<PlayerProxy>` and `on:time-changed` subscribes to the proxy's C# event. The proxy objects come from the host, so **a hook that also implements `OneUI.Components.IElementProxyHost` is assigned to the window's `UiContext.ElementProxies` before the first component is mounted**. `GetProxy(node, tag)` must return the same object for the same node id, and a valid one before the element exists (the template subscribes while building); `ElementCreated` and `IElementEvents.TargetOf` connect that id to the `MutableNode` once it is made. The proxy raises its events itself, on the UI thread. A hook that is not a proxy host leaves typed elements failing at mount with the component model's error ("the host provides no element proxies").
+A template can use a script-defined element through a typed proxy class (marked `JsElement`, see OneUI's `docs/markup.md`): attributes are checked at build time, `ref="{Player}"` gives an `ElementRef<PlayerProxy>` and `on:time-changed` subscribes to the proxy's C# event. The host is the window's `UiContext.ElementProxies` before the first component is built, and answers from the hook: `IElementInterop.GetProxy(MutableNode element, string tag)` returns the proxy for an element OneApp has created, so the proxy can be the document's element itself (one C# object per node, wrapping the `MutableNode`). The host asks only once the commit that created the element has been applied (OneUI 1.2 preview with that ordering), keeps the object and returns it for every later request for the node. The proxy raises its events itself, on the UI thread. A hook that leaves `GetProxy` at its default makes typed elements fail with "the hook provides no element proxies".
 
 ```csharp
-sealed class Runtime : IElementInterop, IElementProxyHost
+sealed class Runtime : IElementInterop
 {
+    public object GetProxy(MutableNode element, string tag) => new PlayerProxy(element);
     public void SetProperty(MutableNode element, string name, object? value) { /* null, string, bool or double */ }
-    public object GetProxy(int node, string tag) => proxies.GetOrAdd(node, tag);
-    // Attach, ElementCreated, AddListener, RemoveListener ...
+    // Attach, AddListener, RemoveListener ...
 }
 ```

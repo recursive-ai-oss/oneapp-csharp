@@ -63,7 +63,7 @@ internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries, IEl
         _body = _document.DocumentElement.LastChild;
         _nodes[ChangeSetProtocol.RootNode] = _body;
         _ids[_body.Key] = ChangeSetProtocol.RootNode;
-        Context = new UiContext(this) { Scheduler = scheduler, ElementProxies = interop as IElementProxyHost };
+        Context = new UiContext(this) { Scheduler = scheduler, ElementProxies = interop is null ? null : new ProxyAdapter(this) };
         interop?.Attach(this);
         Context.Mount(root);
     }
@@ -234,17 +234,33 @@ internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries, IEl
         }
     }
 
+    /// <summary>Answers the component model's proxy requests from the hook, with the element the host made for the node; one object per node.</summary>
+    private sealed class ProxyAdapter(ComponentHost host) : IElementProxyHost
+    {
+        private readonly Dictionary<int, object> _proxies = [];
+
+        public object GetProxy(int node, string tag)
+        {
+            if (_proxies.TryGetValue(node, out var known))
+            {
+                return known;
+            }
+
+            if (node <= 0 || node >= host._nodes.Count || host._nodes[node].IsNull)
+            {
+                throw new InvalidOperationException($"A proxy for '<{tag}>' was asked for before its element was created (node {node}).");
+            }
+
+            return _proxies[node] = host._interop!.GetProxy(host._nodes[node], tag);
+        }
+    }
+
     private void ApplyOne(in Change c)
     {
         switch (c.Kind)
         {
             case ChangeKind.CreateElement:
                 Add(c.Node, _document.CreateElement(c.Name!));
-                if (_interop is not null && c.Name!.Contains('-', StringComparison.Ordinal))
-                {
-                    _interop.ElementCreated(_nodes[c.Node]);
-                }
-
                 break;
             case ChangeKind.CreateElementNS:
                 if (c.Value != ChangeSetProtocol.SvgNamespace)

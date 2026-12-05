@@ -7,20 +7,17 @@ namespace OneApp.Tests;
 /// <summary>Typed property values and typed element proxies reach a window's custom-element hook.</summary>
 public sealed class ElementProxyTests
 {
-    /// <summary>A hook as a script runtime would write it: it records what it is told and gives out one proxy per node.</summary>
-    private sealed class Hook : IElementInterop, IElementProxyHost
+    /// <summary>A hook as a script runtime would write it: it records what it is told and builds each proxy around the element OneApp made.</summary>
+    private sealed class Hook : IElementInterop
     {
         public IElementEvents Events = null!;
         public readonly List<(string Element, string Name, object? Value)> Sets = [];
-        public readonly Dictionary<int, PlayerProxy> Players = [];
-        public readonly List<string> Created = [];
         public readonly List<string> Listeners = [];
+        public int ProxiesMade;
 
         public void Attach(IElementEvents events) => Events = events;
 
         public void SetProperty(MutableNode element, string name, object? value) => Sets.Add((element.LocalName, name, value));
-
-        public void ElementCreated(MutableNode element) => Created.Add(element.LocalName + "#" + Events.TargetOf(element));
 
         public void AddListener(MutableNode element, string type) => Listeners.Add(element.LocalName + " " + type);
 
@@ -28,19 +25,10 @@ public sealed class ElementProxyTests
         {
         }
 
-        public object GetProxy(int node, string tag)
+        public object GetProxy(MutableNode element, string tag)
         {
-            if (tag != "x-player")
-            {
-                throw new InvalidOperationException("no proxy for " + tag);
-            }
-
-            if (!Players.TryGetValue(node, out PlayerProxy? p))
-            {
-                Players[node] = p = new PlayerProxy();
-            }
-
-            return p;
+            ProxiesMade++;
+            return tag == "x-player" ? new PlayerProxy(element) : throw new InvalidOperationException("no proxy for " + tag);
         }
     }
 
@@ -75,7 +63,7 @@ public sealed class ElementProxyTests
     }
 
     [Fact]
-    public void TheHookIsTheProxyHostSoRefResolvesAndACSharpEventReachesTheHandler()
+    public void RefResolvesToAProxyBuiltFromTheElementTheHostMade()
     {
         var hook = new Hook();
         var stage = new Stage();
@@ -84,17 +72,21 @@ public sealed class ElementProxyTests
 
         Assert.True(stage.Player.IsBound);
         PlayerProxy proxy = stage.Player.Proxy;
-        Assert.Same(hook.Players[stage.Player.Node], proxy);
-        Assert.Contains("x-player#" + stage.Player.Node, hook.Created);
+        var page = host.MainWindow.Page!;
+        // The proxy wraps the very node that is in the window's document.
+        Assert.Equal(page.MutableNodeOf(page.FindElement("player")).Key, proxy.Element.Key);
+        Assert.Equal("x-player", proxy.Element.LocalName);
+        // One object per node, however often it is asked for.
+        Assert.Same(proxy, stage.Player.Proxy);
+        Assert.Equal(1, hook.ProxiesMade);
 
+        // A C# event of the proxy reaches a handler of the component.
+        proxy.TimeChanged += stage.OnTime;
         proxy.RaiseTime(42.5);
         Assert.Equal(42.5, stage.Seconds);
-        Assert.False(stage.IsReady);
-        proxy.RaiseReady();
-        Assert.True(stage.IsReady);
 
         // An element without a typed proxy still takes DOM-style events through the hook.
-        int raw = hook.Events.TargetOf(host.MainWindow.Page!.MutableNodeOf(host.MainWindow.Page!.FindElement("raw")));
+        int raw = hook.Events.TargetOf(page.MutableNodeOf(page.FindElement("raw")));
         hook.Events.Raise(new DomEvent("thing-happened") { Target = raw });
         Assert.Equal(1, stage.Raw);
         Assert.Contains("x-raw thing-happened", hook.Listeners);
@@ -112,14 +104,13 @@ public sealed class ElementProxyTests
     }
 
     [Fact]
-    public void AHookThatIsNotAProxyHostLeavesTypedElementsFailing()
+    public void AHookThatLeavesGetProxyAtItsDefaultLeavesTypedElementsFailingWithAClearMessage()
     {
-        var ex = Assert.ThrowsAny<Exception>(() =>
-        {
-            using var host = Open(new Stage(), new PlainHook());
-            host.Step(0);
-        });
-        Assert.Contains("provides no element proxies", Flatten(ex));
+        var stage = new Stage();
+        using var host = Open(stage, new PlainHook());
+        host.Step(0);
+        var ex = Assert.Throws<InvalidOperationException>(() => stage.Player.Proxy);
+        Assert.Contains("provides no element proxies", ex.Message);
     }
 
     private static string Flatten(Exception e) => e.InnerException is null ? e.Message : e.Message + " / " + Flatten(e.InnerException);

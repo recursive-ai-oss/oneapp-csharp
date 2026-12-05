@@ -11,7 +11,7 @@ All notable changes to this project are documented in this file. The format foll
   - `AppOptions.ElementInterop` and `AppWindowOptions.ElementInterop` take an `IElementInterop`: property sets and listener changes of custom elements (hyphenated tags) in a component's template go to it, and it raises events back into the components' handlers through `IElementEvents`.
 
 - Custom elements end to end on both hosts (OneUI 1.2 change-set protocol 4):
-  - `IElementInterop.SetProperty` takes the typed value (`object?`: null, string, bool or double) instead of text; `IElementInterop.ElementCreated` (default: nothing) announces each custom element; a hook that also implements `IElementProxyHost` is assigned to the window's `UiContext.ElementProxies` before the first mount, so typed script elements (`ref`, `on:` events) work natively.
+  - `IElementInterop.SetProperty` takes the typed value (`object?`: null, string, bool or double) instead of text; `IElementInterop.GetProxy(MutableNode, string)` (default: throws) makes the typed proxy of a custom element from the element OneApp created; the native host is the window's `UiContext.ElementProxies` from before the first build, so typed script elements (`ref`, `on:` events) work natively.
   - The browser bridge applies protocol 4 (`el[name]` gets null, a string, a boolean or a number; versions 1 to 3 still apply), `ElementOptions<T>.ElementProxies` offers the proxies for a browser element, `ElementHost.Id` is public and `ElementHost.NodeOf(node)` / `nodeOf(host, node)` return the real DOM node of a node id.
   - `BrowserApp.Define(registry, tag, create, configure)` and `BrowserApp.DefineAll(registry)` define components through OneUI's `ComponentRegistry`, whose tag rules the browser registry now uses too.
 

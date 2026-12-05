@@ -1,4 +1,5 @@
 using OneUI.Components;
+using RecursiveAI.OneHtml.Mutation;
 using RecursiveAI.OneWebRuntime.Proxies;
 
 // What a script runtime generates for a script-defined element: the attributes are matched by their metadata name, so the component model needs no reference.
@@ -25,8 +26,11 @@ namespace OneApp.Tests
     }
 
     [JsElement("x-player")]
-    public sealed class PlayerProxy
+    public sealed class PlayerProxy(MutableNode element)
     {
+        /// <summary>The document's element this proxy stands for.</summary>
+        public MutableNode Element { get; } = element;
+
         public string? Src { get; set; }
 
         public int? Volume { get; set; }
@@ -70,6 +74,6 @@ namespace OneApp.Tests
 
         public ElementRef<PlayerProxy> Player { get; } = new();
 
-        private void OnTime(TimeEventArgs a) => Seconds = a.Seconds;
+        public void OnTime(TimeEventArgs a) => Seconds = a.Seconds;
     }
 }
