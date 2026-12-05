@@ -42,6 +42,7 @@ public sealed class AppOptions
         Icon = other.Icon;
         IconFile = other.IconFile;
         Title = other.Title;
+        SizeInLogicalUnits = other.SizeInLogicalUnits;
         Width = other.Width;
         Height = other.Height;
         Backend = other.Backend;
@@ -86,6 +87,13 @@ public sealed class AppOptions
     /// <see cref="AppHost.Create"/> throws <see cref="ArgumentException"/> when it cannot be read or decoded.
     /// </summary>
     public string? IconFile { get; init; }
+
+    /// <summary>
+    /// Whether <see cref="Width"/>, <see cref="Height"/>, <see cref="MinWidth"/>, <see cref="MinHeight"/> and the sizes of the app's other windows are logical
+    /// units (like CSS pixels, times the display's scale), the default, or physical window pixels as OneApp 1.1 treated them on Windows, macOS and X11.
+    /// Set false to keep 1.1 sizes; Wayland windows were always logical. <see cref="AppWindowOptions.SizeInLogicalUnits"/> overrides it per window.
+    /// </summary>
+    public bool SizeInLogicalUnits { get; init; } = true;
 
     /// <summary>The window's title. Default <c>"OneApp"</c>.</summary>
     public string Title { get; init; } = "OneApp";

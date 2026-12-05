@@ -205,6 +205,23 @@ public sealed class PageTests
     }
 
     [Fact]
+    public void TheLogicalSizeFlagReachesThePlatformWindowBothWays()
+    {
+        var app = new AppOptions("<p>x</p>");
+        Assert.True(AppHost.PlatformWindowOptions(new AppWindowOptions("<p>w</p>"), app).SizeInLogicalUnits);
+        var physical = new AppOptions(app) { SizeInLogicalUnits = false };
+        Assert.False(physical.SizeInLogicalUnits);
+        Assert.False(AppHost.PlatformWindowOptions(new AppWindowOptions("<p>w</p>"), physical).SizeInLogicalUnits);
+        Assert.True(AppHost.PlatformWindowOptions(new AppWindowOptions("<p>w</p>") { SizeInLogicalUnits = true }, physical).SizeInLogicalUnits);
+        Assert.False(AppHost.PlatformWindowOptions(new AppWindowOptions(new AppWindowOptions("<p>w</p>") { SizeInLogicalUnits = false }), app).SizeInLogicalUnits);
+        // The main window takes the app's setting.
+        var main = new AppWindowOptions("<p>m</p>").With(physical);
+        Assert.False(AppHost.PlatformWindowOptions(main, physical).SizeInLogicalUnits);
+        using var host = AppHost.Create(new AppOptions("<p>h</p>") { Backend = PlatformBackendKind.Headless, UseGpu = false, SizeInLogicalUnits = false });
+        host.Step(0);
+    }
+
+    [Fact]
     public void ACopyOfTheOptionsChangesOnlyWhatItSets()
     {
         Action<InteractivePage> setup = _ => { };

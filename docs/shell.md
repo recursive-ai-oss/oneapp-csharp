@@ -12,7 +12,7 @@ What an app can do around its page: several windows, menus, and the desktop's ow
 | `Parent = someWindow` | a dialog: the window system keeps it above the parent (`xdg_toplevel.set_parent`) |
 | `Overlay = new OverlayOptions { ... }` | a keep-on-top window without a frame: a `wlr-layer-shell` surface on Wayland, a dock-type window on X11. Throws `OverlayUnavailableException` when the compositor has no layer shell, unless `OverlayOptions.FallbackToToplevel` is set |
 
-Sizes in `AppOptions` and `AppWindowOptions` (`Width`, `Height`, `Min*`, `Max*`) are logical units, like CSS pixels: the window is that size times the display's scale in pixels, and its page viewport is that size in CSS px. `Window.Width`/`Height`, `RequestSize` and the harness `resize` and `windows` verbs use physical window pixels.
+Sizes in `AppOptions` and `AppWindowOptions` (`Width`, `Height`, `Min*`, `Max*`) are logical units, like CSS pixels: the window is that size times the display's scale in pixels, and its page viewport is that size in CSS px. `Window.Width`/`Height`, `RequestSize` and the harness `resize` and `windows` verbs use physical window pixels. Set `AppOptions.SizeInLogicalUnits = false` (or `AppWindowOptions.SizeInLogicalUnits` for one window) to give the sizes in physical pixels, as OneApp 1.1 did on Windows, macOS and X11.
 
 Every window carries `AppOptions.AppId` as its app id, which the window system matches to the app's `.desktop` file (icon, grouping, task switcher). Frames come from the compositor (server-side decorations) where it offers them and from the platform layer where it does not (`AppOptions.Decorations` and `AppWindowOptions.Decorations` override).
 

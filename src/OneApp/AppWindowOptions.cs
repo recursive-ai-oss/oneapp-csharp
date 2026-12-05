@@ -93,6 +93,9 @@ public sealed class AppWindowOptions
     /// <summary>Scrollbar layout on a phone or tablet; see <see cref="AppOptions.TouchScrollbars"/>.</summary>
     public OneRender.Layout.ScrollbarMode TouchScrollbars { get; init; } = OneRender.Layout.ScrollbarMode.Hidden;
 
+    /// <summary>Whether this window's sizes are logical units (true) or physical pixels (false); null, the default, follows <see cref="AppOptions.SizeInLogicalUnits"/>.</summary>
+    public bool? SizeInLogicalUnits { get; init; }
+
     /// <summary>Status bar icon colour on a phone or tablet; see <see cref="AppOptions.SystemBarStyle"/>.</summary>
     public SystemBarStyle SystemBarStyle { get; init; } = SystemBarStyle.Auto;
 
@@ -111,6 +114,7 @@ public sealed class AppWindowOptions
         Scrollbars = app.Scrollbars,
         TouchScrollbars = app.TouchScrollbars,
         SystemBarStyle = app.SystemBarStyle,
+        SizeInLogicalUnits = app.SizeInLogicalUnits,
         IsMain = true,
     };
 
@@ -123,6 +127,7 @@ public sealed class AppWindowOptions
         Html = from.Html;
         Root = from.Root;
         Title = from.Title;
+        SizeInLogicalUnits = from.SizeInLogicalUnits;
         Width = from.Width;
         Height = from.Height;
         MinWidth = from.MinWidth;

@@ -345,6 +345,24 @@ public sealed partial class AppHost : IDisposable
     /// <returns>The box.</returns>
     public (float X, float Y, float W, float H)? BoundsOf(string id) => _first!.BoundsOf(id);
 
+    // What the platform window is made from. Sizes are logical units (like CSS pixels) unless the window or the app opted out.
+    internal static WindowOptions PlatformWindowOptions(AppWindowOptions options, AppOptions app) => new()
+    {
+        Title = options.Title ?? app.Title,
+        Width = options.Width,
+        Height = options.Height,
+        Resizable = options.Resizable,
+        AppId = app.AppId,
+        Decorations = options.Decorations,
+        MinWidth = options.MinWidth,
+        MinHeight = options.MinHeight,
+        MaxWidth = options.MaxWidth,
+        MaxHeight = options.MaxHeight,
+        Parent = options.Parent?.Window,
+        Overlay = options.Overlay,
+        SizeInLogicalUnits = options.SizeInLogicalUnits ?? app.SizeInLogicalUnits,
+    };
+
     /// <summary>
     /// Opens another window of the app with its own page: an ordinary window, a dialog of a parent window, or a keep-on-top overlay, by
     /// <paramref name="options"/>.
@@ -364,23 +382,7 @@ public sealed partial class AppHost : IDisposable
             throw new ArgumentException("The parent window belongs to another host or is closed.", nameof(options));
         }
 
-        var window = _app.CreateWindow(new WindowOptions
-        {
-            Title = options.Title ?? _options.Title,
-            Width = options.Width,
-            Height = options.Height,
-            Resizable = options.Resizable,
-            AppId = _options.AppId,
-            Decorations = options.Decorations,
-            MinWidth = options.MinWidth,
-            MinHeight = options.MinHeight,
-            MaxWidth = options.MaxWidth,
-            MaxHeight = options.MaxHeight,
-            Parent = options.Parent?.Window,
-            Overlay = options.Overlay,
-            // Sizes are logical units (like CSS pixels) on every system; the platform multiplies by the display scale.
-            SizeInLogicalUnits = true,
-        });
+        var window = _app.CreateWindow(PlatformWindowOptions(options, _options));
         if (Icon is { } icon)
         {
             // Wayland and X11 draw the app's own pictures; the name only helps where the theme really has it. Other backends keep what they have.
