@@ -20,7 +20,9 @@ internal sealed class PageFonts
     {
         ArgumentNullException.ThrowIfNull(library);
         _library = library;
-        Catalog = new FontCatalog();
+        // Generic keywords (monospace, serif, ...) and common names (Arial, Courier New, ...) map onto the packaged faces as in OneRender's default catalog;
+        // families registered by the app are looked up first, so they win over an alias of the same name.
+        Catalog = new FontCatalog(aliases: new PackagedAliases());
         Provider = new TextFontProvider(Catalog);
     }
 
@@ -90,5 +92,10 @@ internal sealed class PageFonts
         var id = _library.Add(face, name);
         Catalog.AddFont(face, name, face.Weight, face.IsItalic ? FontStyleKind.Italic : FontStyleKind.Normal);
         return id;
+    }
+
+    private sealed class PackagedAliases : IFontFamilyAliases
+    {
+        public bool TryResolve(ReadOnlySpan<char> name, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out string? family) => DefaultFonts.TryResolveFamily(name, out family);
     }
 }
