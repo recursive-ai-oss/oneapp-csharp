@@ -19,6 +19,7 @@ All notable changes to this project are documented in this file. The format foll
 - The harness `click`, `double_click`, `tap` and `hover` reply names the element under the point when the target is given as `x`,`y` (`element` with its text and bounds), as it does for a selector.
 - Resizing a window right after the shared GPU device was lost (for instance a second window, after `gpu_simulate_loss`) threw `GpuDeviceLostException` to the caller. The window now drops its swapchain, falls back to the CPU presenter on its next draw (reason `GpuFailed`) and the resize succeeds.
 - Assistive technology actions (press, text, selection, step) keep working after an earlier action edited the page: the accessibility tree keeps an editable-document handle per element, because a page node belongs to one snapshot and the page takes a new snapshot with each edit. The Hello sample and a test helper looked nodes up once and held them across edits; they look them up each time now.
+- With the OneRender 1.7 previews, an `img` that has an `alt` attribute showed its alt text instead of its picture: the page never told the engine the natural size of the images it holds, so the engine took every one as missing. Pictures now draw, in windows and in captures (the kit `Avatar` picture was affected). A picture that cannot be shown is the alt text in a box; the kit `Avatar` keeps that text out of sight so its initials show alone.
 
 ## [1.2.1] - 2026-12-06
 

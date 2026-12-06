@@ -260,6 +260,7 @@ internal sealed partial class PageScreen
                 ViewportWidth = w,
                 ViewportHeight = h,
                 Images = PageImageSource,
+                Replaced = PageImageSource is { } known ? new PageImageSizes(known) : null,
                 DevicePixelRatio = scale,
                 Scrollbars = _options.Scrollbars,
                 BaseUrl = _options.BaseUrl,
