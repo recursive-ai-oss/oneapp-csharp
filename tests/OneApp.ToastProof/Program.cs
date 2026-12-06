@@ -32,32 +32,36 @@ host.Shell.NotificationActivated += (id, action) => Log($"ACTIVATED pid {Environ
 
 // A toast click that starts the app is not a start to notify from: the app was only opened to receive it.
 var fromToast = args.Any(a => a.StartsWith("oneplatform-toast=", StringComparison.Ordinal));
-if (!fromToast)
-{
-    host.Post(() => _ = Post());
-    async Task Post()
-    {
-        try
-        {
-            await host.Shell.NotifyAsync(new AppNotification("Toast proof")
-            {
-                Id = "proof",
-                Body = "Press a button.",
-                Buttons = [("Accept", () => Log($"HANDLED pid {Environment.ProcessId} accept")), ("Decline", () => Log($"HANDLED pid {Environment.ProcessId} decline"))],
-            });
-            Log($"NOTIFIED pid {Environment.ProcessId}");
-        }
-        catch (Exception e)
-        {
-            Log($"FAILED pid {Environment.ProcessId} {e.GetType().Name}: {e.Message}");
-        }
+// Windows keeps a toast back from an app whose window has the focus, so the notification waits for the caller to move the window away.
+var notifyAt = Environment.TickCount64 + 4000;
+var sent = fromToast;
 
+async Task Post()
+{
+    try
+    {
+        await host.Shell.NotifyAsync(new AppNotification("Toast proof")
+        {
+            Id = "proof",
+            Body = "Press a button.",
+            Buttons = [("Accept", () => Log($"HANDLED pid {Environment.ProcessId} accept")), ("Decline", () => Log($"HANDLED pid {Environment.ProcessId} decline"))],
+        });
+        Log($"NOTIFIED pid {Environment.ProcessId}");
+    }
+    catch (Exception e)
+    {
+        Log($"FAILED pid {Environment.ProcessId} {e.GetType().Name}: {e.Message}");
     }
 }
 
 var end = Environment.TickCount64 + (stay * 1000L);
 while (Environment.TickCount64 < end && host.Step(200))
 {
+    if (!sent && Environment.TickCount64 >= notifyAt)
+    {
+        sent = true;
+        _ = Post();
+    }
 }
 
 return 0;

@@ -28,7 +28,11 @@ function PressAccept {
   [W.M]::SetCursorPos($wa.Right - 283, $wa.Bottom - 45) | Out-Null; Start-Sleep -Milliseconds 400
   [W.M]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 80; [W.M]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero)
 }
-function StopApp { Get-Process OneApp.ToastProof -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep -Milliseconds 500 }
+# Windows keeps a toast back from an app whose window has the focus, so another program takes it.
+$script:other = $null
+function TakeFocus { $script:other = Start-Process notepad -PassThru; Start-Sleep -Seconds 2 }
+function StopApp {
+  if ($script:other) { Stop-Process -Id $script:other.Id -Force -ErrorAction SilentlyContinue; $script:other = $null } Get-Process OneApp.ToastProof -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep -Milliseconds 500 }
 try {
   Copy-Item "$repo\assets\icon.png" "$App\logo.png" -Force
   New-Item -ItemType Directory -Force $pkgDir | Out-Null
@@ -58,6 +62,7 @@ try {
   '== 1. the app is running when the button is pressed'
   Remove-Item $log -ErrorAction SilentlyContinue
   Start-Process "shell:AppsFolder\$aumid"
+  Start-Sleep 2; TakeFocus
   if (-not (WaitLog 'NOTIFIED|FAILED' 20)) { 'no NOTIFIED line' }
   Start-Sleep 1; Shot 'running-toast'
   PressAccept
@@ -68,6 +73,7 @@ try {
   '== 2. the app is closed when the button is pressed'
   Remove-Item $log -ErrorAction SilentlyContinue
   Start-Process "shell:AppsFolder\$aumid"
+  Start-Sleep 2; TakeFocus
   if (-not (WaitLog 'NOTIFIED|FAILED' 20)) { 'no NOTIFIED line' }
   Start-Sleep 1; Shot 'closed-toast'
   StopApp
