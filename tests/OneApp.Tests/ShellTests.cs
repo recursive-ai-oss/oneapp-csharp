@@ -264,6 +264,7 @@ public sealed class ShellTests(ITestOutputHelper output)
     public void ADBusReplyWakesTheSleepingLoop()
     {
         using var bus = new PrivateBus();
+        Assert.SkipUnless(OperatingSystem.IsLinux() || OperatingSystem.IsFreeBSD(), "the session bus path is Linux's; LocalSingleInstanceTests and the Windows and macOS shell tests cover the other systems");
         Assert.SkipUnless(bus.Address is not null, "dbus-daemon is not installed");
         using var host = Host();
         host.Step(0);
@@ -303,6 +304,7 @@ public sealed class ShellTests(ITestOutputHelper output)
     public async Task ASecondLaunchReachesTheRunningCopy(bool raise)
     {
         using var bus = new PrivateBus();
+        Assert.SkipUnless(OperatingSystem.IsLinux() || OperatingSystem.IsFreeBSD(), "the session bus path is Linux's; LocalSingleInstanceTests and the Windows and macOS shell tests cover the other systems");
         Assert.SkipUnless(bus.Address is not null, "dbus-daemon is not installed");
         var saved = Environment.GetEnvironmentVariable("DBUS_SESSION_BUS_ADDRESS");
         Environment.SetEnvironmentVariable("DBUS_SESSION_BUS_ADDRESS", bus.Address);
