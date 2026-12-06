@@ -20,6 +20,7 @@ All notable changes to this project are documented in this file. The format foll
 
 ### Changed
 - Depends on RecursiveAI.OneUI 1.2.1.
+- With the generic families resolved, text with no `font-family` anywhere above it now uses the initial value, serif (Liberation Serif), as browsers do; in 1.2.0 it fell to Liberation Sans. Pages inside the kit's `Theme` (as the `dotnet new oneapp` template is) are unaffected, since `Theme` sets the sans family. An app that sets no font and wants sans can set `font-family: sans-serif` on its root element.
 
 ### Fixed
 - `font-family: monospace`, `sans-serif`, `serif` and the other generic families, and common names such as Arial, Helvetica, Times New Roman and Courier New, resolved to the first packaged face (Liberation Sans) in every window, so text in them was measured and drawn with the wrong face. They now resolve to the packaged Liberation faces, as in OneRender's own default catalog. A family the app registers still wins over an alias of the same name.
