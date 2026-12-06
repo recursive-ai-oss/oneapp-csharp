@@ -145,11 +145,11 @@ public sealed class AppShell : IDisposable
     public static bool HasMenuBar => OperatingSystem.IsMacOS() || OperatingSystem.IsWindows();
 
     /// <summary>
-    /// True where every app's notifications can carry buttons (Linux and macOS). On Windows only a packaged app (an MSIX package or a sparse
-    /// package) gets a toast with buttons; an unpackaged app's notification with <see cref="AppNotification.Buttons"/> fails with
-    /// <see cref="ShellUnavailableException"/>, so this stays false there; use <see cref="AppNotification.Clicked"/> instead.
+    /// True where this app's notifications can carry buttons: Linux, macOS, and on Windows an app with a package identity (an MSIX or a sparse
+    /// package; see <see cref="WindowsDesktop.HasPackageIdentity"/>). An unpackaged Windows app's notification with <see cref="AppNotification.Buttons"/>
+    /// fails with <see cref="ShellUnavailableException"/>; use <see cref="AppNotification.Clicked"/> instead.
     /// </summary>
-    public static bool NotificationButtons => !OperatingSystem.IsWindows();
+    public static bool NotificationButtons => !OperatingSystem.IsWindows() || WindowsDesktop.HasPackageIdentity;
 
     /// <summary>True when the app runs on Android or iOS, where the desktop shell services (tray, global hotkeys, file portals, screenshots) do not exist and fail with <see cref="ShellUnavailableException"/>.</summary>
     public static bool OnPhone => OnePlatform.RunningOn.Phone;

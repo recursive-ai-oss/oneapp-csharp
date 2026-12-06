@@ -82,4 +82,8 @@ public sealed class ToastActivationTests
         host.Shell.RunNotificationAction("n", "button0");
         Assert.Equal(["n|button0", "n|button0"], seen);
     }
+
+    [Fact]
+    public void ButtonsFollowThePackageIdentityOnWindowsAndAreOfferedElsewhere() =>
+        Assert.Equal(!OperatingSystem.IsWindows() || OnePlatform.Shell.WindowsDesktop.HasPackageIdentity, AppShell.NotificationButtons);
 }
