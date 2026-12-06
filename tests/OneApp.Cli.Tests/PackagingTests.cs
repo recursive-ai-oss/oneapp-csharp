@@ -109,6 +109,16 @@ public sealed class PackagingTests : IDisposable
     }
 
     [Fact]
+    public void ProgramsAboveTheGlibcBaselineGetAWarning()
+    {
+        Assert.Null(Packager.FloorWarning(null));
+        Assert.Null(Packager.FloorWarning((2, 34)));
+        Assert.Null(Packager.FloorWarning((2, 17)));
+        Assert.Contains("glibc 2.43", Packager.FloorWarning((2, 43)));
+        Assert.Contains("OneAppGlibcCompat", Packager.FloorWarning((2, 38)));
+    }
+
+    [Fact]
     public void ElfReaderFindsNeededLibrariesInASystemBinary()
     {
         var sh = File.Exists("/bin/sh") ? Path.GetFullPath("/bin/sh") : null;

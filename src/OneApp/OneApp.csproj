@@ -41,6 +41,8 @@
     <!-- Compiled into apps, not into this library (the targets add it). -->
     <Compile Remove="build/AndroidEntry.cs" />
     <None Include="build/AndroidEntry.cs" Pack="true" PackagePath="buildTransitive/" />
+    <None Include="build/glibc-x64.s" Pack="true" PackagePath="buildTransitive/" />
+    <None Include="build/glibc-arm64.s" Pack="true" PackagePath="buildTransitive/" />
   </ItemGroup>
 
   <ItemGroup>

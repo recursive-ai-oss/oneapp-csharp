@@ -68,4 +68,15 @@
     <Copy SourceFiles="@(_OaActivityFile)" DestinationFolder="$(PublishDir)activity" />
   </Target>
 
+  <!-- A NativeAOT program for glibc Linux is linked against the glibc of the machine that builds it. Recent glibc releases gave a handful of libm
+       functions (atan2f, asinf, acosf, fmod, log10f and others, which MathF and Math reach through the runtime or the app's own calls) a new default
+       symbol version, so a program built on a current distribution would refuse to start on an older one. The two assembly files here bind those
+       functions to the versions every glibc has exported since the first release for the architecture; the C compiler driver that NativeAOT already
+       needs for linking assembles them. OneAppGlibcCompat=false turns it off. -->
+  <Target Name="OneAppGlibcCompat" BeforeTargets="LinkNative" Condition="'$(OneAppGlibcCompat)' != 'false' and '$(_targetOS)' == 'linux' and ('$(_targetArchitecture)' == 'x64' or '$(_targetArchitecture)' == 'arm64')">
+    <ItemGroup>
+      <LinkerArg Include="&quot;$(MSBuildThisFileDirectory)glibc-$(_targetArchitecture).s&quot;" />
+    </ItemGroup>
+  </Target>
+
 </Project>

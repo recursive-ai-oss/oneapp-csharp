@@ -310,8 +310,28 @@ internal static class Packager
             }
         }
 
+        if (FloorWarning(glibc) is { } warning)
+        {
+            Console.Error.WriteLine("oneapp: warning: " + warning);
+        }
+
         return Resolve(needed, glibc, extra);
     }
+
+    /// <summary>
+    /// The glibc a NativeAOT program needs on any machine built on glibc 2.34 or newer: the C library took over the thread and dynamic-loading
+    /// functions in 2.34, and a program linked after that binds to them there. A program needing more than this imports something a newer
+    /// glibc changed on purpose, so it will not start on the distributions in between.
+    /// </summary>
+    internal static readonly (int Major, int Minor) GlibcBaseline = (2, 34);
+
+    /// <summary>The message for a program whose glibc requirement is above <see cref="GlibcBaseline"/>, or null when it is not.</summary>
+    internal static string? FloorWarning((int Major, int Minor)? glibc) =>
+        glibc is { } g && g.CompareTo(GlibcBaseline) > 0
+            ? $"the program needs glibc {g.Major}.{g.Minor}, newer than the {GlibcBaseline.Major}.{GlibcBaseline.Minor} that current distributions share, so it will not start on older ones. " +
+              "Something it calls binds to a symbol version added after that. RecursiveAI.OneApp binds the math functions to older versions at link time " +
+              "(OneAppGlibcCompat, on by default); if that property is false, or the symbol is another one (find it with objdump -T program | grep GLIBC_" + $"{g.Major}.{g.Minor}" + "), build on the oldest distribution you want to support."
+            : null;
 
     internal static (List<string> Depends, List<string> Recommends) Resolve(IEnumerable<string> needed, (int Major, int Minor)? glibc, string? extra)
     {

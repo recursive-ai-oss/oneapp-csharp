@@ -6,6 +6,7 @@ All notable changes to this project are documented in this file. The format foll
 
 ### Fixed
 - A kit `Avatar` whose picture cannot be loaded (missing file, address nobody serves, undecodable data) showed a broken-image icon over its initials in windows. The host never told components that an `img` failed, so the avatar never gave up the picture. A window now fires `error` at an `img` whose address its image sources cannot supply, once per address, after the commit that set it, as the HTML specification describes for a failed load; the avatar then removes the image and the initials show.
+- A NativeAOT app published on a current Linux distribution no longer needs that distribution's glibc. Recent glibc releases gave `atan2f`, `asinf`, `acosf`, `fmod`, `log10f` and a few more libm functions a new default symbol version, so a program that called them (the engine's gradients, rotations and canvas arcs, or your own `MathF` calls) was linked to glibc 2.43 or 2.38 and its `.deb` said `Depends: libc6 (>= 2.43)`. The package now binds those functions to the versions every glibc has exported (`OneAppGlibcCompat`, on by default; two small assembly files assembled by the C compiler NativeAOT already uses for linking, x64 and arm64). The floor is now glibc 2.34 (Ubuntu 22.04, Debian 12, RHEL 9), which is what any build on a 2.34-or-newer machine needs for threads and `dlopen`. `oneapp package` warns when a program still needs more than that.
 
 ## [1.3.0] - 2026-12-06
 
