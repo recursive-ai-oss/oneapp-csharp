@@ -60,7 +60,11 @@ public sealed class PrivateBus : IDisposable
 
     public bool Available => Address is not null;
 
-    public void RequireBus() => Assert.SkipUnless(Available, "dbus-daemon is not installed");
+    public void RequireBus()
+    {
+        Assert.SkipUnless(OperatingSystem.IsLinux() || OperatingSystem.IsFreeBSD(), "the session bus path is Linux's; LocalSingleInstanceTests and the Windows and macOS shell tests cover the other systems");
+        Assert.SkipUnless(Available, "dbus-daemon is not installed");
+    }
 
     public DBusConnection Connect(Action<Action>? dispatcher = null)
     {

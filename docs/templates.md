@@ -14,6 +14,7 @@ dotnet run                 # the window
 |---|---|
 | `MyApp.csproj` | NativeAOT on, warnings as errors, the app's identity (`OneAppId`, `OneAppName`, `OneAppVersion`, `OneAppIcon`, see [packaging](packaging.md)). References `RecursiveAI.OneApp` and `RecursiveAI.OneApp.Kit` and nothing else. |
 | `Program.cs` | Creates the app host with the root component and runs it. `--headless` runs without a window or GPU, for driving through the harness. |
+| `Greeter.cs` | The app's logic as a plain class with no UI types (the greeting and the button's text). `Program.cs` creates it once and passes it to `MainPage` as a `[Param]`, the structure [app-structure.md](app-structure.md) describes. |
 | `MainPage.html`, `.css`, `.cs` | One component built from the kit: a card with a text field and a counter button. Every binding is checked when the project builds. The page's padding adds the `--safe-area-inset-*` properties, so on a phone the content stays clear of the status bar, cut-out and gesture bar ([mobile](mobile.md#safe-area)); on a desktop they are 0. |
 | `icon.png` | The launcher icon, 512 px square; replace it. A square PNG of 432 px or more stays sharp on every launcher, and `oneapp package` warns about a smaller one. |
 | `.config/dotnet-tools.json` | The `oneapp` tool, so a clone builds and drives the app with `dotnet oneapp ...`. |
@@ -44,3 +45,5 @@ See [harness](harness.md) for the verbs and [packaging](packaging.md) for instal
 ## Building the template from source
 
 `dotnet pack src/OneApp.Templates` writes the package; `dotnet new install <file.nupkg>` installs it from a folder. To try a generated app against unreleased packages, pack the OneApp packages into a folder, add that folder as a source in a `nuget.config` above the app, and pass `--oneappVersion` with the packed version.
+
+The sample follows [app-structure.md](app-structure.md): the logic is a plain class and the page gets it as a parameter. When an app grows, add classes beside `Greeter` the same way.

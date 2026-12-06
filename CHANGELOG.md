@@ -5,6 +5,7 @@ All notable changes to this project are documented in this file. The format foll
 ## [Unreleased]
 
 ### Added
+- [docs/app-structure.md](docs/app-structure.md): how to structure an app: logic in plain classes passed to components as `[Param]`s with callbacks back, following a shared service, testing without a window, and dependency injection (works for the root component; child components in markup are created with `new`, so they take services as parameters).
 - `OneApp.Browser.ElementHost.Element` and `ElementHost.RenderRoot`: the custom element and the node its component renders into (the shadow root, or the element when `ShadowDom` is false), for a library that runs its own code against the page's DOM. Valid from the moment the host exists, inside `ElementProxies` and `create`, until the element is unmounted; a reconnected element has a new `ElementHost`. The lifecycle a consumer relies on is written down in [docs/browser.md](docs/browser.md). The bridge script gains two functions the new .NET side calls; the packaged script and package are used together, as before.
 - `<canvas>` bitmaps (and host-supplied images) paint in windows. `AppOptions.ImageSource` / `AppWindowOptions.ImageSource` take an OneRender `IImageSource` (the window's wins) that is asked after the page's own images for `img`, `url()` and `canvas`; its pixels come from the same object when it also implements `IImageResolver`. `AppWindow.InvalidateImage(ImageHandle)` redraws a canvas whose pixels changed without laying the page out again. See [docs/embedding.md](docs/embedding.md).
 - Linked style sheets paint in a window (`<link rel="stylesheet">` and `@import` were never fetched; the same CSS in a `<style>` painted). `AppOptions.StylesheetBytes` / `AppWindowOptions.StylesheetBytes` (a `Func<string, byte[]?>` from an absolute address to the sheet; the window's wins) and `AppOptions.BaseUrl` / `AppWindowOptions.BaseUrl` (what relative references resolve against). With neither set, a sheet beside the program is read from disk, only inside the base folder; see [docs/embedding.md](docs/embedding.md).
@@ -12,7 +13,8 @@ All notable changes to this project are documented in this file. The format foll
 - The harness `menu_bar` verb lists the tray item on Windows (`tray`: `visible`, `frame`, `items`) and chooses its entries with `tray > ...` paths, as it does on macOS.
 
 ### Changed
-- Pins RecursiveAI.OneRender, .Fonts and .Image 1.7.0-preview.11 and RecursiveAI.OneHtml(.Accessibility) 1.9.0-preview.1 (the OneRender preview needs it); no OneApp source change was needed for the pin.
+- The `dotnet new oneapp` sample follows [docs/app-structure.md](docs/app-structure.md): a plain `Greeter` class holds the greeting and button text, `Program.cs` creates it and passes it to `MainPage` as a `[Param]`.
+- Pins RecursiveAI.OneRender, .Fonts and .Image 1.7.0-rc.3, RecursiveAI.OneHtml(.Accessibility) 1.9.1, RecursiveAI.OneFont 1.8.0 and RecursiveAI.OneImage(.Svg) 1.11.6.
 - Disposing a host (or replacing page resources) after the GPU device was lost no longer throws from the wait for the GPU to finish.
 
 ### Fixed
@@ -21,6 +23,14 @@ All notable changes to this project are documented in this file. The format foll
 - Resizing a window right after the shared GPU device was lost (for instance a second window, after `gpu_simulate_loss`) threw `GpuDeviceLostException` to the caller. The window now drops its swapchain, falls back to the CPU presenter on its next draw (reason `GpuFailed`) and the resize succeeds.
 - Assistive technology actions (press, text, selection, step) keep working after an earlier action edited the page: the accessibility tree keeps an editable-document handle per element, because a page node belongs to one snapshot and the page takes a new snapshot with each edit. The Hello sample and a test helper looked nodes up once and held them across edits; they look them up each time now.
 - With the OneRender 1.7 previews, an `img` that has an `alt` attribute showed its alt text instead of its picture: the page never told the engine the natural size of the images it holds, so the engine took every one as missing. Pictures now draw, in windows and in captures (the kit `Avatar` picture was affected). A picture that cannot be shown is the alt text in a box; the kit `Avatar` keeps that text out of sight so its initials show alone.
+
+## [1.2.2] - 2026-12-06
+
+### Changed
+- Depends on RecursiveAI.OneRender 1.6.6.
+
+### Fixed
+- A focused text field (`<input>`, `<textarea>`, the kit's `Input`) now shows its caret, blinking on the host clock, and a selection shows its highlight. Neither was painted in a window: the page's display list was updated without them.
 
 ## [1.2.1] - 2026-12-06
 
