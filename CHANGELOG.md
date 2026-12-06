@@ -4,6 +4,8 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-06
+
 ### Added
 - [docs/app-structure.md](docs/app-structure.md): how to structure an app: logic in plain classes passed to components as `[Param]`s with callbacks back, following a shared service, testing without a window, and dependency injection (works for the root component; child components in markup are created with `new`, so they take services as parameters).
 - `AppShell.NotificationActivated` (id, action): raised when a notification or one of its buttons is clicked (`default`, `button0`, `button1`…), on every system, after the callbacks on `AppNotification`.
@@ -15,16 +17,16 @@ All notable changes to this project are documented in this file. The format foll
 
 ### Changed
 - The `dotnet new oneapp` sample follows [docs/app-structure.md](docs/app-structure.md): a plain `Greeter` class holds the greeting and button text, `Program.cs` creates it and passes it to `MainPage` as a `[Param]`.
-- Pins RecursiveAI.OneRender, .Fonts and .Image 1.7.0-rc.3, RecursiveAI.OneHtml(.Accessibility) 1.9.1, RecursiveAI.OneFont 1.8.0 and RecursiveAI.OneImage(.Svg) 1.11.6.
+- Depends on RecursiveAI.OnePlatform 1.3.0, RecursiveAI.OneUI 1.3.0, RecursiveAI.OneRender 1.7.0 (with its Fonts and Image packages), RecursiveAI.OneHtml 1.9.1, RecursiveAI.OneFont 1.8.0 and RecursiveAI.OneImage 1.11.6.
 - Disposing a host (or replacing page resources) after the GPU device was lost no longer throws from the wait for the GPU to finish.
 
 ### Fixed
-- With the OneRender 1.7 previews, a finger press on a phone or tablet after the page had been scrolled by a finger could scroll it again before the press landed, so the button under the finger moved away and the tap missed (a dialog's Cancel stayed open). OneRender now pans a touch contact itself once it moves past the touch slop, measured from the contact's last press, and the pointer move OneApp reported just before each press was taken as such a move. A press is now reported as the press alone.
+- With OneRender 1.7, a finger press on a phone or tablet after the page had been scrolled by a finger could scroll it again before the press landed, so the button under the finger moved away and the tap missed (a dialog's Cancel stayed open). OneRender now pans a touch contact itself once it moves past the touch slop, measured from the contact's last press, and the pointer move OneApp reported just before each press was taken as such a move. A press is now reported as the press alone.
 - Windows: a button pressed on a packaged app's toast reaches the app. Windows starts the app with the toast's arguments, and the host reads them: a running single-instance copy gets them through the second launch's hand-over, a closed app gets them from its own launch arguments once its host is up, and either way `AppShell` runs the button's callback and raises `NotificationActivated` once, even when Windows also reports the click to the running process. `AppShell.NotificationButtons` is true on Windows for a packaged app (`WindowsDesktop.HasPackageIdentity`) and false for an unpackaged one.
 - The harness `click`, `double_click`, `tap` and `hover` reply names the element under the point when the target is given as `x`,`y` (`element` with its text and bounds), as it does for a selector.
 - Resizing a window right after the shared GPU device was lost (for instance a second window, after `gpu_simulate_loss`) threw `GpuDeviceLostException` to the caller. The window now drops its swapchain, falls back to the CPU presenter on its next draw (reason `GpuFailed`) and the resize succeeds.
 - Assistive technology actions (press, text, selection, step) keep working after an earlier action edited the page: the accessibility tree keeps an editable-document handle per element, because a page node belongs to one snapshot and the page takes a new snapshot with each edit. The Hello sample and a test helper looked nodes up once and held them across edits; they look them up each time now.
-- With the OneRender 1.7 previews, an `img` that has an `alt` attribute showed its alt text instead of its picture: the page never told the engine the natural size of the images it holds, so the engine took every one as missing. Pictures now draw, in windows and in captures (the kit `Avatar` picture was affected). A picture that cannot be shown is the alt text in a box; the kit `Avatar` keeps that text out of sight so its initials show alone.
+- With OneRender 1.7, an `img` that has an `alt` attribute showed its alt text instead of its picture: the page never told the engine the natural size of the images it holds, so the engine took every one as missing. Pictures now draw, in windows and in captures (the kit `Avatar` picture was affected). A picture that cannot be shown is the alt text in a box; the kit `Avatar` keeps that text out of sight so its initials show alone.
 
 ## [1.2.2] - 2026-12-06
 
