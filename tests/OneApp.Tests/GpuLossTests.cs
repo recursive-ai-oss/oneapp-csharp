@@ -77,5 +77,33 @@ public sealed class GpuLossTests : IDisposable
         var i = (150 * after.Width + 200) * 4;
         Assert.True(after.Rgba[i + 1] > after.Rgba[i] + 50, "the page is green after the focus");
     }
+
+    [Fact]
+    public void AResizeOfAnotherWindowRightAfterTheLossFallsBackWithoutAnError()
+    {
+        using var host = Start(PlatformBackendKind.Auto, useGpu: true);
+        host.Step(0);
+        var first = host.MainWindow;
+        Assert.SkipWhen(first.Presenter.Kind != PresenterKind.Gpu || first.Window.NativeHandle.Kind == NativeWindowKind.None || !first.Window.CanPresentPixels,
+            "needs a real window drawn on a GPU, on a backend that can also show CPU pixels (Wayland)");
+        var second = host.OpenWindow(new AppWindowOptions(Page) { Width = 320, Height = 200 });
+        host.Step(0);
+        host.Step(50);
+        Assert.Equal(PresenterKind.Gpu, second.Presenter.Kind);
+        HarnessTests.Drive(host, null, async s =>
+        {
+            var lost = await s.Call("gpu_simulate_loss");
+            Assert.False(lost.IsError, lost.Json.ToString());
+
+            // The second window has not drawn since the loss, so its swapchain still belongs to the lost device when the resize reaches it.
+            var resized = await s.Call("resize", "{\"id\":" + second.Window.Id + ",\"width\":400,\"height\":260}");
+            Assert.False(resized.IsError, resized.Json.ToString());
+            return 0;
+        });
+        host.Step(50);
+        Assert.Equal(PresenterKind.Cpu, second.Presenter.Kind);
+        Assert.Equal(PresenterReason.GpuFailed, second.Presenter.Reason);
+        Assert.Equal(400, second.Window.Width);
+    }
 }
 #endif

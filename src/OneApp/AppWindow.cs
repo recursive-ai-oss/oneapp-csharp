@@ -404,7 +404,7 @@ public sealed class AppWindow
 
                 break;
             case EventKind.WindowResized:
-                _swapchain?.Resize((uint)Math.Max(1, e.Width), (uint)Math.Max(1, e.Height));
+                ResizeSwapchain(e.Width, e.Height);
                 EnsurePage();
                 // A soft keyboard that opened shrank the window: the field being typed in must stay in view.
                 _screen.KeepFocusVisible();
@@ -749,6 +749,20 @@ public sealed class AppWindow
         MouseButton.Right => 2,
         _ => 3,
     };
+
+    // The device is shared, so another window's failure can have lost it before this window next drew. Resizing then throws; the swapchain is
+    // dropped instead and the next draw makes a new one, which fails the same way inside Present and puts the window on the CPU presenter.
+    private void ResizeSwapchain(int width, int height)
+    {
+        try
+        {
+            _swapchain?.Resize((uint)Math.Max(1, width), (uint)Math.Max(1, height));
+        }
+        catch (GpuException)
+        {
+            DropSwapchain();
+        }
+    }
 
     private void DropSwapchain(bool redraw = true)
     {
