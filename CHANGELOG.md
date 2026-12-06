@@ -19,6 +19,14 @@ All notable changes to this project are documented in this file. The format foll
 - The harness `click`, `double_click`, `tap` and `hover` reply names the element under the point when the target is given as `x`,`y` (`element` with its text and bounds), as it does for a selector.
 - Resizing a window right after the shared GPU device was lost (for instance a second window, after `gpu_simulate_loss`) threw `GpuDeviceLostException` to the caller. The window now drops its swapchain, falls back to the CPU presenter on its next draw (reason `GpuFailed`) and the resize succeeds.
 
+## [1.2.2] - 2026-12-06
+
+### Changed
+- Depends on RecursiveAI.OneRender 1.6.6.
+
+### Fixed
+- A focused text field (`<input>`, `<textarea>`, the kit's `Input`) now shows its caret, blinking on the host clock, and a selection shows its highlight. Neither was painted in a window: the page's display list was updated without them.
+
 ## [1.2.1] - 2026-12-06
 
 ### Changed
