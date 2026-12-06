@@ -5,6 +5,7 @@ All notable changes to this project are documented in this file. The format foll
 ## [Unreleased]
 
 ### Added
+- `AppShell.NotificationActivated` (id, action): raised when a notification or one of its buttons is clicked (`default`, `button0`, `button1`…), on every system, after the callbacks on `AppNotification`.
 - `OneApp.Browser.ElementHost.Element` and `ElementHost.RenderRoot`: the custom element and the node its component renders into (the shadow root, or the element when `ShadowDom` is false), for a library that runs its own code against the page's DOM. Valid from the moment the host exists, inside `ElementProxies` and `create`, until the element is unmounted; a reconnected element has a new `ElementHost`. The lifecycle a consumer relies on is written down in [docs/browser.md](docs/browser.md). The bridge script gains two functions the new .NET side calls; the packaged script and package are used together, as before.
 - Linked style sheets paint in a window (`<link rel="stylesheet">` and `@import` were never fetched; the same CSS in a `<style>` painted). `AppOptions.StylesheetBytes` / `AppWindowOptions.StylesheetBytes` (a `Func<string, byte[]?>` from an absolute address to the sheet; the window's wins) and `AppOptions.BaseUrl` / `AppWindowOptions.BaseUrl` (what relative references resolve against). With neither set, a sheet beside the program is read from disk, only inside the base folder; see [docs/embedding.md](docs/embedding.md).
 - `AppWindow.GpuDevice`: the window's GPU device (null on the CPU presenter), so a test can call `GpuDevice.SimulateLoss()`; and the harness verb `gpu_simulate_loss`, which does it and reports the presenter before and after (the window falls back to the CPU presenter with reason `GpuFailed` and keeps drawing).
@@ -14,6 +15,7 @@ All notable changes to this project are documented in this file. The format foll
 - Disposing a host (or replacing page resources) after the GPU device was lost no longer throws from the wait for the GPU to finish.
 
 ### Fixed
+- Windows: a button pressed on a packaged app's toast reaches the app. Windows starts the app with the toast's arguments, and the host reads them: a running single-instance copy gets them through the second launch's hand-over, a closed app gets them from its own launch arguments once its host is up, and either way `AppShell` runs the button's callback and raises `NotificationActivated` once, even when Windows also reports the click to the running process. `AppShell.NotificationButtons` stays false on Windows because only a packaged app can show buttons.
 - The harness `click`, `double_click`, `tap` and `hover` reply names the element under the point when the target is given as `x`,`y` (`element` with its text and bounds), as it does for a selector.
 - Resizing a window right after the shared GPU device was lost (for instance a second window, after `gpu_simulate_loss`) threw `GpuDeviceLostException` to the caller. The window now drops its swapchain, falls back to the CPU presenter on its next draw (reason `GpuFailed`) and the resize succeeds.
 

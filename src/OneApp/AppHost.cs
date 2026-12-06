@@ -171,7 +171,7 @@ public sealed partial class AppHost : IDisposable
         WaitForPredecessor();
         if (!options.SingleInstance)
         {
-            return new AppHost(options, null, null);
+            return WithLaunch(new AppHost(options, null, null), arguments);
         }
 
         if (OperatingSystem.IsMacOS() || OperatingSystem.IsWindows())
@@ -224,6 +224,8 @@ public sealed partial class AppHost : IDisposable
             host.Post(work);
         }
 
+        WithLaunch(host, arguments);
+
         return host;
     }
 
@@ -264,6 +266,8 @@ public sealed partial class AppHost : IDisposable
             var request = queued;
             host.Post(() => host.HandleActivation(request));
         }
+
+        WithLaunch(host, arguments);
 
         return host;
     }
@@ -733,6 +737,18 @@ public sealed partial class AppHost : IDisposable
         return true;
     }
 
+    // Windows starts a packaged app with a toast's arguments when the user presses one of its buttons and the app is not running. The click is
+    // delivered once the host is stepping, so a handler attached after this returns still sees it.
+    private static AppHost WithLaunch(AppHost host, IReadOnlyList<string> arguments)
+    {
+        if (WindowsDesktop.TryParseToastActivation(arguments, out var id, out var action))
+        {
+            host.Post(() => host.Shell.RunLaunchedNotificationAction(id, action));
+        }
+
+        return host;
+    }
+
     // A second launch of a single-instance app means the user wants the app: bring its main window forward, un-minimized and focused, using
     // the token the launcher gave that launch (without one, window systems may refuse and only flag the window).
     private void HandleActivation(ActivationRequest request)
@@ -740,7 +756,7 @@ public sealed partial class AppHost : IDisposable
         HandleSecondLaunch(request.Arguments, request);
     }
 
-    private void HandleSecondLaunch(IReadOnlyList<string> arguments, ActivationRequest? request)
+    internal void HandleSecondLaunch(IReadOnlyList<string> arguments, ActivationRequest? request)
     {
         LastActivationFailure = null;
         if (_options.ActivateOnSecondLaunch && !_disposed)
@@ -766,6 +782,10 @@ public sealed partial class AppHost : IDisposable
         }
 
         LaunchedAgain?.Invoke(arguments);
+        if (WindowsDesktop.TryParseToastActivation(arguments, out var toastId, out var toastAction))
+        {
+            Shell.RunLaunchedNotificationAction(toastId, toastAction);
+        }
     }
 
     private AppWindow Register(Window window, Rendering.PageScreen screen, bool isMain, AppWindow? parent)

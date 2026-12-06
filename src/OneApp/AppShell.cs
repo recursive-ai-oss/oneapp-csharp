@@ -145,9 +145,9 @@ public sealed class AppShell : IDisposable
     public static bool HasMenuBar => OperatingSystem.IsMacOS() || OperatingSystem.IsWindows();
 
     /// <summary>
-    /// True where a notification can carry buttons (Linux and macOS). Windows shows a balloon toast that can only be clicked as a whole, so a
-    /// notification with <see cref="AppNotification.Buttons"/> fails there with <see cref="ShellUnavailableException"/>; use
-    /// <see cref="AppNotification.Clicked"/> instead.
+    /// True where every app's notifications can carry buttons (Linux and macOS). On Windows only a packaged app (an MSIX package or a sparse
+    /// package) gets a toast with buttons; an unpackaged app's notification with <see cref="AppNotification.Buttons"/> fails with
+    /// <see cref="ShellUnavailableException"/>, so this stays false there; use <see cref="AppNotification.Clicked"/> instead.
     /// </summary>
     public static bool NotificationButtons => !OperatingSystem.IsWindows();
 
@@ -181,12 +181,41 @@ public sealed class AppShell : IDisposable
         return mac;
     }
 
-    private void RunNotificationAction(string id, string action)
+    /// <summary>
+    /// Raised on the UI thread when the user clicks a notification or one of its buttons: the notification's id and the action, which is
+    /// <c>default</c> for the notification itself and <c>button0</c>, <c>button1</c>… for <see cref="AppNotification.Buttons"/> in order. The
+    /// callbacks on <see cref="AppNotification"/> run first. On Windows the click can arrive in a newly started process (Windows starts the app with the
+    /// toast's arguments), so an app that was closed when the user clicked gets this event once its host is up, with no callback to run: give notifications
+    /// an <see cref="AppNotification.Id"/> of your own to tell them apart then. A click is delivered once, whichever way Windows reported it.
+    /// </summary>
+    public event Action<string, string>? NotificationActivated;
+
+    // Windows can report one click twice: to the running process through the toast's event, and as the launch arguments of a second process
+    // that hands over to it. The pair is delivered once; a second report of the same pair from the other route inside this window is dropped.
+    private const long SameClickMilliseconds = 5000;
+    private (string Id, string Action, long Tick, bool Launch)? _lastClick;
+
+    internal void RunNotificationAction(string id, string action) => DeliverAction(id, action, launch: false);
+
+    // A toast click that reached the app as launch arguments: this process's own, or a second launch handed over to it.
+    internal void RunLaunchedNotificationAction(string id, string action) => DeliverAction(id, action, launch: true);
+
+    private void DeliverAction(string id, string action, bool launch)
     {
+        var now = Environment.TickCount64;
+        if (_lastClick is { } last && last.Id == id && last.Action == action && last.Launch != launch && now - last.Tick < SameClickMilliseconds)
+        {
+            _lastClick = null;
+            return;
+        }
+
+        _lastClick = (id, action, now, launch);
         if (_notificationActions.TryGetValue(id + "\n" + action, out var click))
         {
             click();
         }
+
+        NotificationActivated?.Invoke(id, action);
     }
 
     private void RunHotkey(string id, ulong timestamp)
