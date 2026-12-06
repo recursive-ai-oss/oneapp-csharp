@@ -83,8 +83,8 @@ internal sealed class TouchGestures
         }
 
         _phase = Phase.Pending;
-        // A touch browser fires the enter and move before the press, so :hover and the pointer's target are right when it lands.
-        _surface.Pointer(PointerAction.Move, id, x, y);
+        // The press alone: OneRender takes a touch contact that moves past the touch slop as a pan of its own, measured from where its last press
+        // began, so a move reported before this press (a finger that is not down yet) would be taken for the end of the previous contact's pan.
         _surface.Pointer(PointerAction.Down, id, x, y);
     }
 

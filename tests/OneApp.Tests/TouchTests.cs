@@ -39,7 +39,7 @@ public sealed class TouchTests
         g.Down(1, 50, 50, 0);
         g.Move(1, 53, 52, 20);
         g.Up(1, 53, 52, 40);
-        Assert.Equal(["Move", "Down", "Move", "Up", "Leave"], r.Log);
+        Assert.Equal(["Down", "Move", "Up", "Leave"], r.Log);
     }
 
     [Fact]
@@ -50,7 +50,7 @@ public sealed class TouchTests
         g.Down(1, 50, 200, 0);
         g.Move(1, 50, 150, 16);
         g.Move(1, 50, 120, 32);
-        Assert.Equal(["Move", "Down", "Cancel", "Leave", "scroll", "scroll"], r.Log);
+        Assert.Equal(["Down", "Cancel", "Leave", "scroll", "scroll"], r.Log);
         Assert.Equal(80, r.Scrolled, 0.001);
     }
 
@@ -141,7 +141,7 @@ public sealed class TouchTests
         g.Down(2, 90, 90, 5);
         g.Up(2, 90, 90, 10);
         g.Up(1, 50, 50, 20);
-        Assert.Equal(["Move", "Down", "Cancel", "Leave"], r.Log);
+        Assert.Equal(["Down", "Cancel", "Leave"], r.Log);
     }
 
     // ---- through a real page ----
