@@ -2,6 +2,7 @@
 
 A OneUI component is the view: markup, a little state, and handlers that turn input into intent. The app's data and rules belong in
 plain C# classes that know nothing about OneUI. Components receive them as parameters and report what the person did through callbacks.
+The `dotnet new oneapp` template follows this structure: `Greeter.cs` is its plain logic class and `Program.cs` passes it to `MainPage`.
 Everything below is built and tested as one small notes app (a store, three components, a test project) against the released packages.
 
 ## Logic in a plain class

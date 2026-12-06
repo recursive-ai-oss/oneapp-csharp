@@ -12,6 +12,7 @@ All notable changes to this project are documented in this file. The format foll
 - The harness `menu_bar` verb lists the tray item on Windows (`tray`: `visible`, `frame`, `items`) and chooses its entries with `tray > ...` paths, as it does on macOS.
 
 ### Changed
+- The `dotnet new oneapp` sample follows [docs/app-structure.md](docs/app-structure.md): a plain `Greeter` class holds the greeting and button text, `Program.cs` creates it and passes it to `MainPage` as a `[Param]`.
 - Disposing a host (or replacing page resources) after the GPU device was lost no longer throws from the wait for the GPU to finish.
 
 ### Fixed

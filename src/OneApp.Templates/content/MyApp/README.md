@@ -1,6 +1,6 @@
 # MyApp
 
-A OneApp desktop app. The page is `MainPage.html` (markup), `MainPage.css` and `MainPage.cs`; `Program.cs` opens the window.
+A OneApp desktop app. The page is `MainPage.html` (markup), `MainPage.css` and `MainPage.cs`; `Greeter.cs` is the app's logic as a plain class, which `Program.cs` creates and passes to the page; `Program.cs` opens the window.
 
 ```
 dotnet tool restore                 # the oneapp tool

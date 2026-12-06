@@ -2,8 +2,8 @@
   <main class="page">
     <Card>
       <CardHeader>
-        <CardTitle>Hello, {Name}</CardTitle>
-        <CardDescription>Edit MainPage.html and MainPage.cs to change this window.</CardDescription>
+        <CardTitle>{Greeter.Greeting(Name)}</CardTitle>
+        <CardDescription>Edit MainPage.html, MainPage.cs and Greeter.cs to change this window.</CardDescription>
       </CardHeader>
       <CardContent>
         <div class="field">
@@ -12,7 +12,7 @@
         </div>
       </CardContent>
       <CardFooter>
-        <Button Id="count" OnClick="{() => Clicks++}">Clicked {Clicks} times</Button>
+        <Button Id="count" OnClick="{() => Clicks++}">{Greeter.ClickLabel(Clicks)}</Button>
       </CardFooter>
     </Card>
   </main>

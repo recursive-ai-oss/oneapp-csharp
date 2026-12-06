@@ -28,7 +28,7 @@ public sealed class TemplateReloadTests : IDisposable
         var content = Path.Combine(RepoRoot(), "src", "OneApp.Templates", "content", "MyApp");
         var app = Path.Combine(_root, "MyApp");
         Directory.CreateDirectory(app);
-        foreach (var f in new[] { "MainPage.cs", "MainPage.css", "MainPage.html", "Program.cs", "icon.png" })
+        foreach (var f in new[] { "Greeter.cs", "MainPage.cs", "MainPage.css", "MainPage.html", "Program.cs", "icon.png" })
         {
             File.Copy(Path.Combine(content, f), Path.Combine(app, f));
         }
@@ -56,7 +56,10 @@ public sealed class TemplateReloadTests : IDisposable
         Assert.True(first.Succeeded, first.Output);
 
         var asm = Assembly.LoadFrom(Path.Combine(work, "first", "MyApp.dll"));
-        var page = (OneUI.Components.Component)Activator.CreateInstance(asm.GetType("MyApp.MainPage")!)!;
+        // Program.cs does this with plain code; the test loads the assembly, so it sets the page's Greeter parameter the same way.
+        var pageType = asm.GetType("MyApp.MainPage")!;
+        var page = (OneUI.Components.Component)Activator.CreateInstance(pageType)!;
+        pageType.GetProperty("Greeter")!.SetValue(page, Activator.CreateInstance(asm.GetType("MyApp.Greeter")!));
         using var host = AppHost.Create(new AppOptions(page)
         {
             Backend = PlatformBackendKind.Headless,

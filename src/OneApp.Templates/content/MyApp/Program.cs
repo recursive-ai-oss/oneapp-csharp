@@ -11,9 +11,10 @@ public static class Program
     /// <summary>Shows the window until it closes.</summary>
     public static int Main(string[] args)
     {
+        // The logic is created once here and handed to the page; see docs/app-structure.md in the OneApp repository.
         bool headless = args.Contains("--headless");
 
-        using var host = AppHost.Create(new AppOptions(new MainPage())
+        using var host = AppHost.Create(new AppOptions(new MainPage { Greeter = new Greeter() })
         {
             Title = "MyApp",
             AppId = "dev.example.myapp",
