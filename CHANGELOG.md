@@ -4,8 +4,13 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+## [1.2.2] - 2026-12-06
+
+### Changed
+- Depends on RecursiveAI.OneRender 1.6.6.
+
 ### Fixed
-- A focused text field (`<input>`, `<textarea>`, the kit's `Input`) now shows its caret, blinking on the host clock, and a selection shows its highlight. Neither was painted in a window: the page's display list was updated without them. Needs RecursiveAI.OneRender 1.6.6, which paints them.
+- A focused text field (`<input>`, `<textarea>`, the kit's `Input`) now shows its caret, blinking on the host clock, and a selection shows its highlight. Neither was painted in a window: the page's display list was updated without them.
 
 ## [1.2.1] - 2026-12-06
 
