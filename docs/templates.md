@@ -44,3 +44,5 @@ See [harness](harness.md) for the verbs and [packaging](packaging.md) for instal
 ## Building the template from source
 
 `dotnet pack src/OneApp.Templates` writes the package; `dotnet new install <file.nupkg>` installs it from a folder. To try a generated app against unreleased packages, pack the OneApp packages into a folder, add that folder as a source in a `nuget.config` above the app, and pass `--oneappVersion` with the packed version.
+
+The sample keeps its one component small. When an app grows, move its data and rules into plain classes passed to components as parameters: [app-structure.md](app-structure.md).

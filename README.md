@@ -59,6 +59,8 @@ host.Run();
 
 `AppHost` opens the window, mounts the component and runs the loop until the window closes. The loop sleeps in the operating system until input, a timer the page asked for, or a posted action arrives, and it draws a frame only when the page changed, so an idle window uses no CPU. Pages written as plain HTML work the same way: `new AppOptions("<h1>Hello</h1>")`.
 
+Keep the app's data and rules in plain classes and hand them to components as parameters: [docs/app-structure.md](docs/app-structure.md) shows the structure, how a component follows a shared service, tests without a window, and what works with dependency injection containers.
+
 ## Platforms
 
 | Platform | Window and drawing | Desktop services | Accessibility | Packaging |
