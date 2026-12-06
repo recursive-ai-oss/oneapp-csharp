@@ -4,6 +4,9 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+### Fixed
+- A kit `Avatar` whose picture cannot be loaded (missing file, address nobody serves, undecodable data) showed a broken-image icon over its initials in windows. The host never told components that an `img` failed, so the avatar never gave up the picture. A window now fires `error` at an `img` whose address its image sources cannot supply, once per address, after the commit that set it, as the HTML specification describes for a failed load; the avatar then removes the image and the initials show.
+
 ## [1.3.0] - 2026-12-06
 
 ### Added

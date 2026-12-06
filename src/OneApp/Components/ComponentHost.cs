@@ -42,6 +42,7 @@ internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries, IEl
     private readonly HashSet<string> _registered = [];
     private readonly Queue<(int[] Path, UiEvent Event)> _held = new();
     private readonly Queue<MutableNode> _focus = new();
+    private readonly List<int> _imageChecks = [];
     private readonly List<MutableNode> _staleNodes = [];
     private readonly List<MutableNode> _staleRoots = [];
     private PageScreen? _screen;
@@ -118,7 +119,7 @@ internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries, IEl
     }
 
     /// <summary>True when events or focus changes are waiting for <see cref="Settle"/>.</summary>
-    public bool HasWork => _held.Count > 0 || _focus.Count > 0 || _staleRoots.Count > 0;
+    public bool HasWork => _held.Count > 0 || _focus.Count > 0 || _staleRoots.Count > 0 || (_imageChecks.Count > 0 && _screen is not null);
 
     /// <summary>Connects a (new) page: registers the event listeners the components asked for so far.</summary>
     public void Attach(PageScreen screen, InteractivePage page)
@@ -223,6 +224,10 @@ internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries, IEl
                 {
                     FreeRemoved();
                 }
+                else if (_imageChecks.Count > 0 && _screen is not null && _page is not null)
+                {
+                    CheckImages();
+                }
                 else
                 {
                     break;
@@ -297,6 +302,11 @@ internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries, IEl
                 break;
             case ChangeKind.SetAttribute:
                 Get(c.Node).SetAttribute(c.Name!, c.Value ?? "");
+                if (c.Name == "src" && Get(c.Node).LocalName == "img" && !_imageChecks.Contains(c.Node))
+                {
+                    _imageChecks.Add(c.Node);
+                }
+
                 break;
             case ChangeKind.RemoveAttribute:
                 Get(c.Node).RemoveAttribute(c.Name!);
@@ -384,6 +394,29 @@ internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries, IEl
         }
 
         return _nodes[id];
+    }
+
+    // HTML ("update the image data"): an img whose picture cannot be had fires error at it, so a component can swap in its fallback. The engine
+    // only draws images, it never reports a failed one, so the host does: once per address, after the commit that set it has been shown.
+    private void CheckImages()
+    {
+        var ids = _imageChecks.ToArray();
+        _imageChecks.Clear();
+        foreach (var id in ids)
+        {
+            if (id <= 0 || id >= _nodes.Count || _nodes[id].IsNull || _nodes[id].LocalName != "img")
+            {
+                continue;
+            }
+
+            var src = _nodes[id].GetAttribute("src");
+            if (string.IsNullOrEmpty(src) || _screen!.HasImage(src))
+            {
+                continue;
+            }
+
+            Raise(new UiEvent("error") { Target = id }, bubbles: false);
+        }
     }
 
     private void Add(int id, MutableNode node)

@@ -165,6 +165,9 @@ internal sealed partial class PageScreen
     private IImageSource? PageImageSource =>
         _options.Images is { } own && _options.ImageSource is { } host ? _windowImages ??= new WindowImages(own, host) : _options.Images;
 
+    /// <summary>Whether the page's image source can supply the picture at this address (registered, a decodable data: URL, or the host's).</summary>
+    internal bool HasImage(string address) => PageImageSource is { } images && images.TryGetImage(address, out _);
+
     /// <summary>
     /// The pixels behind a handle of the host image source changed and kept their size: takes them again and repaints what shows them.
     /// </summary>
