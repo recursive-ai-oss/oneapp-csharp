@@ -44,7 +44,7 @@ A OneApp app on Android is a NativeAOT shared library that the platform package'
 
 ### The app
 
-The activity calls `Program.Main(string[] args)` on the app's own thread. The class must be static-reachable as `Program.Main`, or named with `<OneAppAndroidMain>Namespace.Program.Main</OneAppAndroidMain>`. `Main` creates the `AppHost` and calls `Run` as on a desktop; `AppOptions.Backend` stays `Auto`.
+The activity calls `Program.Main(string[] args)` on the app's own thread. The class must be static-reachable as `Program.Main`, or named with `<OneAppMain>Namespace.Program.Main</OneAppMain>`. `Main` creates the `AppHost` and calls `Run` as on a desktop; `AppOptions.Backend` stays `Auto`.
 
 ```
 dotnet new oneapp -n Notes
@@ -69,7 +69,7 @@ dotnet oneapp run . --android                           # the same, then start i
 | `OneAppAndroidTargetSdk` | Default 34. From 35 the system draws windows edge to edge and the page needs `env(safe-area-inset-*)`, which the renderer does not have yet. Google Play asks for 35 or more. |
 | `OneAppAndroidPermissions` | `;`-separated permissions the app asks for. Nothing else is requested; Debug builds add `INTERNET` for the harness. |
 | `OneAppAndroidOrientation` | An `android:screenOrientation` value (default `unspecified`). |
-| `OneAppAndroidMain` | The entry method (default `Program.Main`). |
+| `OneAppMain` | The entry method for Android and iOS, `Namespace.Program.Main` (default `Program.Main`). `OneAppAndroidMain` still names the Android entry alone and wins there when set. |
 
 ### Signing
 
@@ -85,7 +85,7 @@ The back gesture closes an open dialog, menu or list box and otherwise leaves th
 
 ## iOS and iPadOS
 
-An app built for `ios-arm64` (devices) or `iossimulator-arm64` (the Simulator) is a NativeAOT executable inside an app bundle. UIKit owns the main thread; the app's own `Main` runs on a thread of its own once the window exists, so the program needs a class `Program` with `static int Main(string[] args)` (top-level statements cannot be called). Nothing but our code, the one* libraries, the runtime and Apple's frameworks ships. Building needs a Mac with Xcode; no .NET workload is installed (OnePlatform's build file adds the two identifiers to the compiler pack's list and writes the program entry; the compiler and runtime packs are ordinary packages).
+An app built for `ios-arm64` (devices) or `iossimulator-arm64` (the Simulator) is a NativeAOT executable inside an app bundle. UIKit owns the main thread; the app's own `Main` runs on a thread of its own once the window exists, so the program needs a class `Program` with `static int Main(string[] args)` (top-level statements cannot be called). If `Program` is in a namespace, name the entry with `<OneAppMain>Namespace.Program.Main</OneAppMain>` (as the template does). Nothing but our code, the one* libraries, the runtime and Apple's frameworks ships. Building needs a Mac with Xcode; no .NET workload is installed (OnePlatform's build file adds the two identifiers to the compiler pack's list and writes the program entry; the compiler and runtime packs are ordinary packages).
 
 `samples/Phone` is a small app laid out this way; `samples/Relay` runs on iOS too (`IosBundleId` and `OnePlatformMain` in its project).
 

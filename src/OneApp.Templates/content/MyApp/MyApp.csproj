@@ -13,8 +13,8 @@
     <OneAppName>MyApp</OneAppName>
     <OneAppVersion>1.0.0</OneAppVersion>
     <OneAppIcon>icon.png</OneAppIcon>
-    <!-- The Android entry calls this method. -->
-    <OneAppAndroidMain>MyApp.Program.Main</OneAppAndroidMain>
+    <!-- The Android and iOS entries call this method. -->
+    <OneAppMain>MyApp.Program.Main</OneAppMain>
   </PropertyGroup>
 
   <ItemGroup>

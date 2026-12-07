@@ -40,6 +40,7 @@
        The app needs a class Program with a static int Main(string[]); OneAppAndroidMain names another entry method. -->
   <Target Name="OneAppAndroidEntry" BeforeTargets="OnePlatformAndroidEntry" Condition="'$(OnePlatformAndroid)' == 'true'">
     <PropertyGroup>
+      <OneAppAndroidMain Condition="'$(OneAppAndroidMain)' == ''">$(OneAppMain)</OneAppAndroidMain>
       <OneAppAndroidMain Condition="'$(OneAppAndroidMain)' == ''">Program.Main</OneAppAndroidMain>
       <OnePlatformMain>global::OneAppAndroidEntry.Run</OnePlatformMain>
       <_OaEntryFile>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)', 'OneAppAndroidEntry.g.cs'))</_OaEntryFile>
@@ -49,6 +50,15 @@
     <ItemGroup>
       <Compile Include="$(_OaEntryFile)" Visible="false" />
     </ItemGroup>
+  </Target>
+
+  <!-- OneAppMain names the app's entry method (static int Main(string[]), for example MyApp.Program.Main) for both phone systems. Android reads it
+       through OneAppAndroidMain above (which still wins when set); the iOS entry the platform package generates calls OnePlatformMain, which
+       defaults to global::Program.Main, so an app whose Program sits in a namespace would not compile for iOS without it. -->
+  <Target Name="OneAppIosEntry" BeforeTargets="OnePlatformIosEntry" Condition="'$(OnePlatformIos)' == 'true' and '$(OneAppMain)' != ''">
+    <PropertyGroup>
+      <OnePlatformMain>global::$(OneAppMain)</OnePlatformMain>
+    </PropertyGroup>
   </Target>
 
   <!-- The activity class (soft keyboard, clipboard, share, open address) ships with the platform package, prebuilt as classes.dex or as Java source.

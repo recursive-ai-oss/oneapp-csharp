@@ -34,7 +34,7 @@ internal static class AndroidPackager
     internal const int DefaultTargetSdk = 34;
 
     internal static readonly string[] ProjectProperties =
-        ["OneAppAndroidTargetSdk", "OneAppAndroidPermissions", "OneAppAndroidOrientation", "OneAppAndroidIconBackground", "OneAppAndroidVersionCode", "OneAppAndroidMain", "OneAppAndroidInternet", .. AndroidSigning.ProjectProperties];
+        ["OneAppAndroidTargetSdk", "OneAppAndroidPermissions", "OneAppAndroidOrientation", "OneAppAndroidIconBackground", "OneAppAndroidVersionCode", "OneAppAndroidMain", "OneAppMain", "OneAppAndroidInternet", .. AndroidSigning.ProjectProperties];
 
     private const string RestoreTargets = """
         <Project>
@@ -133,7 +133,7 @@ internal static class AndroidPackager
             var args = new List<string> { "publish", project, "-p:CustomAfterMicrosoftCommonTargets=" + restoreTargets, "-c", configuration, "-r", rid, "-o", publish, "-p:OneAppSiblingSources=" + (Environment.GetEnvironmentVariable("OneAppSiblingSources") ?? "false"), "-p:AndroidNdkPath=" + sdk.Ndk, "-p:DebugType=none", "-p:StripSymbols=true", "-nologo", "-v:q", "-clp:NoSummary" };
             await Tool(DotnetHost.Path(), args, projectDir, "publish_failed", new() { ["ANDROID_NDK"] = sdk.Ndk! }).ConfigureAwait(false);
             var built = Directory.GetFiles(publish, "*.so").FirstOrDefault(f => Path.GetFileNameWithoutExtension(f).Equals(assembly, StringComparison.OrdinalIgnoreCase))
-                ?? throw new CliException("publish_no_library", $"The publish for {abi} left no {assembly}.so in {publish}. Is the project an app with a Main method (OneAppAndroidMain names it)?", 1);
+                ?? throw new CliException("publish_no_library", $"The publish for {abi} left no {assembly}.so in {publish}. Is the project an app with a Main method (OneAppMain names it)?", 1);
             libraries.Add((abi, built));
         }
 
