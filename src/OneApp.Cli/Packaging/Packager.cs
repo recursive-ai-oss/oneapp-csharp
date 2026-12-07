@@ -17,6 +17,11 @@ internal static class Packager
     internal static readonly string[] OpenedAtRunTime = ["libvulkan.so.1", "libwayland-client.so.0", "libX11.so.6", "libxkbcommon.so.0"];
 
     // Opened only when present, for the X11 session's keyboard handling.
+    // Libraries the .NET runtime opens only when they are installed, to feed a tracing tool. A file in a published folder that names one of them
+    // (the trace provider is removed before this point, but a runtime release may add another file that asks) must not become a hard Depends, or a
+    // failure for want of a package name: the name differs between distributions (liblttng-ust.so.0, .so.1) and the program runs without it.
+    internal static bool IsOptionalRuntimeLibrary(string soname) => soname.StartsWith("liblttng-ust.so", StringComparison.Ordinal);
+
     internal static readonly string[] OpenedWhenPresent = ["libX11-xcb.so.1", "libxkbcommon-x11.so.0"];
 
     // Debian package names for shared-library sonames (Debian and Ubuntu).
@@ -336,7 +341,7 @@ internal static class Packager
     internal static (List<string> Depends, List<string> Recommends) Resolve(IEnumerable<string> needed, (int Major, int Minor)? glibc, string? extra)
     {
         var depends = new SortedSet<string>(StringComparer.Ordinal);
-        foreach (var soname in needed.Concat(OpenedAtRunTime).Append("libc.so.6"))
+        foreach (var soname in needed.Where(n => !IsOptionalRuntimeLibrary(n)).Concat(OpenedAtRunTime).Append("libc.so.6"))
         {
             var pkg = SonameToPackage.GetValueOrDefault(soname)
                 ?? throw new CliException("unknown_library", $"The program needs {soname}, and oneapp does not know which Debian package provides it. Name the package that provides it in <OneAppDebDepends>.", 2);

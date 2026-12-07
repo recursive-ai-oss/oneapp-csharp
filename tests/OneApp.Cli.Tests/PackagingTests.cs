@@ -104,6 +104,10 @@ public sealed class PackagingTests : IDisposable
             ["libc6 (>= 2.34)", "libstdc++6", "libvulkan1", "libwayland-client0", "libx11-6", "libxkbcommon0", "zlib1g", "libfoo1 (>= 1.0)", "libbar2"],
             depends);
         Assert.Contains("xdg-desktop-portal", recommends);
+        // The runtime's optional tracing library is neither a dependency nor an error, whichever name the distribution gives it.
+        var (traced, _) = Packager.Resolve(["libc.so.6", "liblttng-ust.so.0", "liblttng-ust.so.1"], (2, 34), null);
+        Assert.DoesNotContain(traced, d => d.Contains("lttng", StringComparison.Ordinal));
+
         var ex = Assert.Throws<CliException>(() => Packager.Resolve(["libmystery.so.3"], null, null));
         Assert.Equal("unknown_library", ex.Code);
     }

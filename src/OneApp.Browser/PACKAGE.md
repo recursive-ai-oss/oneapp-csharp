@@ -16,6 +16,6 @@ BrowserApp.Define("oneui-todo", host => new TodoApp { Added = t => host.Emit("ad
 </script>
 ```
 
-The package's build targets copy `oneui-browser.js` into `wwwroot`; `dotnet publish -c Release` produces a static folder for any file server. Attributes map to component parameters through `ElementOptions`, components send events to the page with `ElementHost.Emit`, and `BrowserHost.Fetch` is the host interface for requests an app makes through its page. [docs/browser.md](https://github.com/recursive-ai-oss/oneapp-csharp/blob/main/docs/browser.md) has the API, the bridge protocol and how to host it.
+The package's build targets serve `oneui-browser.js` as a static web asset (from `dotnet run`, `dotnet watch` and the published site; nothing to copy into your project); `dotnet publish -c Release` produces a static folder for any file server. Attributes map to component parameters through `ElementOptions`, components send events to the page with `ElementHost.Emit`, and `BrowserHost.Fetch` is the host interface for requests an app makes through its page. [docs/browser.md](https://github.com/recursive-ai-oss/oneapp-csharp/blob/main/docs/browser.md) has the API, the bridge protocol and how to host it.
 
 Source and issues: <https://github.com/recursive-ai-oss/oneapp-csharp>. Licensed under MIT OR Apache-2.0.

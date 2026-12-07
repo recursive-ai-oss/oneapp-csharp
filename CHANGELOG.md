@@ -4,8 +4,12 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+### Changed
+- Text can sit up to a pixel lower or higher than in OneApp 1.2 (a dialog's "Cancel" label, a header glyph): the engine now rounds a font's ascent and descent to device pixels and puts each baseline on a whole pixel row, as Chrome does. A box at a fractional position (a dialog centred in an even-height window sits at y 200.5) used to get a baseline between rows and blurred glyphs; it now gets the same row Chrome picks. Nothing in OneApp changed; the difference arrives with OneRender 1.7.
+
 ### Fixed
 - Tab on the last focusable element of a window cleared focus instead of moving it to the first (and Shift+Tab on the first did not go to the last), because the engine's page option for it is off unless the host sets it. App windows now wrap, as a native window does; `AppOptions.WrapTabNavigation` / `AppWindowOptions.WrapTabNavigation` (default true) turns it off for an app that takes focus out to controls of its own.
+- `oneapp package --format deb --no-aot`: a library the .NET runtime opens only when it is installed (`liblttng-ust.so.*`, asked for by the tracing provider) is never listed in `Depends` and never stops the build with `unknown_library`, whichever file in the published folder asks for it. (The provider itself has been left out since 1.2.0.) `docs/packaging.md` names the rule.
 
 ## [1.3.1] - 2026-12-06
 
