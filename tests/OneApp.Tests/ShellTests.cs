@@ -312,7 +312,7 @@ public sealed class ShellTests(ITestOutputHelper output)
         Environment.SetEnvironmentVariable("DBUS_SESSION_BUS_ADDRESS", bus.Address);
         try
         {
-            var options = new AppOptions(Page) { Backend = PlatformBackendKind.Headless, UseGpu = false, AppId = "org.example.Second", SingleInstance = true, ActivateOnSecondLaunch = raise };
+            var options = new AppOptions(Page) { Backend = PlatformBackendKind.Headless, UseGpu = false, AppId = "org.example.Second", SingleInstance = true, DesktopServices = DesktopServicesMode.Real, ActivateOnSecondLaunch = raise };
             using var first = AppHost.CreateOrActivate(options, []);
             Assert.NotNull(first);
             var order = new List<string>();

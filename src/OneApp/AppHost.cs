@@ -161,7 +161,8 @@ public sealed partial class AppHost : IDisposable
     /// <param name="arguments">This launch's command-line arguments, passed to the running copy when there is one.</param>
     /// <returns>The running host, or null when another instance took over.</returns>
     /// <exception cref="ArgumentNullException">An argument is null.</exception>
-    /// <exception cref="DBusException">The session bus is missing or refused (single instance needs it), or the hand-over failed.</exception>
+    /// <exception cref="OnePlatform.Shell.ShellUnavailableException">Single instance needs a session bus (Linux) and there is none. A headless app (see <see cref="AppOptions.DesktopServices"/>) needs none and is always the only instance.</exception>
+    /// <exception cref="DBusException">The bus refused, or the hand-over failed.</exception>
     /// <exception cref="PlatformException">The window system refused.</exception>
     /// <exception cref="PresenterUnavailableException">The GPU is not used and the window cannot show CPU pixels either (see <see cref="PresenterStatus"/>).</exception>
     public static AppHost? CreateOrActivate(AppOptions options, IReadOnlyList<string> arguments)
@@ -179,11 +180,27 @@ public sealed partial class AppHost : IDisposable
             return CreateOrActivateLocal(options, arguments);
         }
 
+        if (WantsStandIns(options))
+        {
+            // On Linux a headless run is a test of the app, never a second copy of one on the desktop it was started from: it is the only instance and
+            // needs no bus, so the same program runs headless and on a desktop.
+            return WithLaunch(new AppHost(options, null, null), arguments);
+        }
+
         // The activation handler runs on the UI thread through the connection's dispatcher, which needs the host that does not exist yet:
         // the queue below holds work until the host's loop runs it.
         var pending = new ConcurrentQueue<Action>();
         AppHost? host = null;
-        var bus = DBusConnection.ConnectSession(a => { if (host is { } h) { h.Post(a); } else { pending.Enqueue(a); } });
+        DBusConnection bus;
+        try
+        {
+            bus = DBusConnection.ConnectSession(a => { if (host is { } h) { h.Post(a); } else { pending.Enqueue(a); } });
+        }
+        catch (DBusException ex) when (ex is not DBusServiceUnavailableException)
+        {
+            throw new OnePlatform.Shell.ShellUnavailableException("Single instance",
+                "a D-Bus session bus (DBUS_SESSION_BUS_ADDRESS is unset or unreachable), which one-copy-per-session rides on. Run inside a desktop session, or run the app headless, where it is the only instance", ex);
+        }
         SingleInstance single;
         try
         {
@@ -615,6 +632,19 @@ public sealed partial class AppHost : IDisposable
 
     // Hooks for the development harness (Harness/AppHost.Harness.cs). They do nothing when the app's build has the harness switched off.
     static partial void OverrideBackend(ref PlatformBackendKind backend);
+
+    // The same rule as AppShell.IsSimulated, decided before a host exists.
+    private static bool WantsStandIns(AppOptions options)
+    {
+        if (options.DesktopServices == DesktopServicesMode.Simulated)
+        {
+            return true;
+        }
+
+        var backend = options.Backend;
+        OverrideBackend(ref backend);
+        return options.DesktopServices == DesktopServicesMode.Auto && backend == PlatformBackendKind.Headless && options.SessionBusAddress is null;
+    }
 
     partial void AttachHarness(AppOptions options);
 

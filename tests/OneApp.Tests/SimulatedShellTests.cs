@@ -209,6 +209,46 @@ public sealed class SimulatedShellTests : IDisposable
         Assert.Contains("session bus", error.Message);
     }
 
+    [Fact]
+    public void ASingleInstanceAppRunsHeadlessWithoutABusAsTheOnlyInstance()
+    {
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "Linux's single instance rides on the session bus; the other systems use a local socket");
+        var saved = Environment.GetEnvironmentVariable("DBUS_SESSION_BUS_ADDRESS");
+        Environment.SetEnvironmentVariable("DBUS_SESSION_BUS_ADDRESS", "unix:path=" + Path.Combine(_dir, "none.sock"));
+        try
+        {
+            var options = new AppOptions("<p>x</p>") { Backend = PlatformBackendKind.Headless, UseGpu = false, SingleInstance = true, AppId = "org.example.HeadlessOnly" };
+            using var first = AppHost.CreateOrActivate(options, []);
+            using var second = AppHost.CreateOrActivate(options, []);
+            Assert.NotNull(first);
+            Assert.NotNull(second);
+            Assert.True(first.Shell.IsSimulated);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("DBUS_SESSION_BUS_ADDRESS", saved);
+        }
+    }
+
+    [Fact]
+    public void ASingleInstanceAppOnTheRealShellWithNoBusThrowsATypedError()
+    {
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "Linux's single instance rides on the session bus; the other systems use a local socket");
+        var saved = Environment.GetEnvironmentVariable("DBUS_SESSION_BUS_ADDRESS");
+        Environment.SetEnvironmentVariable("DBUS_SESSION_BUS_ADDRESS", "unix:path=" + Path.Combine(_dir, "none.sock"));
+        try
+        {
+            var options = new AppOptions("<p>x</p>") { Backend = PlatformBackendKind.Headless, UseGpu = false, SingleInstance = true, AppId = "org.example.NeedsBus", DesktopServices = DesktopServicesMode.Real };
+            var error = Assert.Throws<ShellUnavailableException>(() => AppHost.CreateOrActivate(options, []));
+            Assert.IsAssignableFrom<OnePlatform.DBus.DBusException>(error.InnerException);
+            Assert.Contains("session bus", error.Message);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("DBUS_SESSION_BUS_ADDRESS", saved);
+        }
+    }
+
     private static string JsonString(string action, params string[] paths) =>
         System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, object> { ["action"] = action, ["paths"] = paths });
 }
