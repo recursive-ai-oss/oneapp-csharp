@@ -35,12 +35,23 @@ internal static class Launcher
             command.AddRange(args.Rest);
         }
 
-        var start = detach ? Detached(command, log) : Attached(command);
-        start.Environment["ONEAPP_HARNESS"] = args.Flag("tcp") ? "tcp:0" : "unix:auto";
-        start.Environment["ONEAPP_HARNESS_INFO"] = info;
+        var environment = new List<KeyValuePair<string, string>>
+        {
+            new("ONEAPP_HARNESS", args.Flag("tcp") ? "tcp:0" : "unix:auto"),
+            new("ONEAPP_HARNESS_INFO", info),
+        };
         if (args.Flag("headless"))
         {
-            start.Environment["ONEAPP_BACKEND"] = "headless";
+            environment.Add(new("ONEAPP_BACKEND", "headless"));
+        }
+
+        var start = detach ? Detached(command, log, environment) : Attached(command);
+        if (!start.UseShellExecute)
+        {
+            foreach (var (key, value) in environment)
+            {
+                start.Environment[key] = value;
+            }
         }
 
         using var process = Process.Start(start) ?? throw new CliException("launch_failed", "dotnet could not be started.");
@@ -147,14 +158,22 @@ internal static class Launcher
     }
 
     // Detached, the app's output goes to a file, so nothing is left waiting on a pipe this process is about to close.
-    private static ProcessStartInfo Detached(List<string> command, string log)
+    private static ProcessStartInfo Detached(List<string> command, string log, List<KeyValuePair<string, string>> environment)
     {
         if (OperatingSystem.IsWindows())
         {
-            var start = new ProcessStartInfo("cmd.exe") { UseShellExecute = false, CreateNoWindow = true };
-            start.ArgumentList.Add("/c");
-            start.ArgumentList.Add(string.Join(' ', command.Select(Quote)) + " > " + Quote(log) + " 2>&1");
-            return start;
+            // Two things a plain start gets wrong here. cmd.exe does not read the backslash-escaped quotes that ArgumentList would put around one
+            // long argument, so the program never started (exit code 1, no output file): one raw command line with /s, which strips exactly the
+            // outer pair of quotes, is read as written. And a started process inherits this one's standard handles, so a caller that reads our
+            // output through a pipe (`app=$(oneapp run . --detach | jq ...)`) would wait until the app quit; the shell's own start does not pass
+            // them on. It cannot carry an environment block, so the variables are set in the command line.
+            var sets = string.Concat(environment.Select(e => "set \"" + e.Key + "=" + e.Value + "\"&& "));
+            return new ProcessStartInfo("cmd.exe")
+            {
+                UseShellExecute = true,
+                WindowStyle = ProcessWindowStyle.Hidden,
+                Arguments = "/s /c \"" + sets + string.Join(' ', command.Select(Quote)) + " > " + Quote(log) + " 2>&1\"",
+            };
         }
 
         var sh = new ProcessStartInfo("/bin/sh") { UseShellExecute = false };
