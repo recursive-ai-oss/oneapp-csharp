@@ -12,8 +12,8 @@ public sealed class CursorTests : IDisposable
     private const string Page = """
         <body style="margin:0;font:14px sans-serif">
         <style>
-          #hov { cursor: default; } #hov:hover { cursor: wait; }
-          #tall { height: 30px; }
+          div#hov { cursor: default; } div#hov:hover { cursor: wait; }
+          div#tall { height: 30px; }
         </style>
         <button id="btn" style="cursor:pointer;display:block;width:120px;height:30px">Go</button>
         <button id="plain" style="display:block;width:120px;height:30px">Plain</button>
