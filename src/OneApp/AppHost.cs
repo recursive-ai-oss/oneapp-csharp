@@ -680,7 +680,10 @@ public sealed partial class AppHost : IDisposable
 
     internal PageDrawer Drawer => _drawer;
 
-    internal double Now => _clock.Elapsed.TotalMilliseconds;
+    /// <summary>Replaces the real clock so tests can make time pass by exact amounts; null uses the stopwatch.</summary>
+    internal Func<double>? TimeSource { get; set; }
+
+    internal double Now => TimeSource?.Invoke() ?? _clock.Elapsed.TotalMilliseconds;
 
     internal DBusConnection Bus
     {

@@ -176,6 +176,8 @@ public sealed class TouchTests
     public void DraggingAScrollableBoxScrollsItAndFlingsOn()
     {
         using var host = Headless(Page);
+        var t = 1000.0;
+        host.TimeSource = () => t;
         host.Step(0);
         var inj = host.Platform.Injector;
         var id = host.Window.Id;
@@ -186,7 +188,7 @@ public sealed class TouchTests
         host.Step(0);
         for (var i = 1; i <= 6; i++)
         {
-            Thread.Sleep(10);
+            t += 10;
             inj.TouchMove(id, 1, x, y - (i * 12));
             host.Step(0);
         }
@@ -197,7 +199,7 @@ public sealed class TouchTests
         host.Step(0);
         for (var i = 0; i < 30; i++)
         {
-            Thread.Sleep(16);
+            t += 16;
             host.Step(0);
         }
 
