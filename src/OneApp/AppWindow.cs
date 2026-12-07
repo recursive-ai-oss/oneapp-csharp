@@ -390,6 +390,59 @@ public sealed class AppWindow
         {
             DrawPending = true;
             _host.NoteAccessibilityChange();
+            // Layout, scroll, a class or style edit or a transition can put different content under a pointer that did not move.
+            UpdateCursor();
+        }
+    }
+
+    // ---- cursor ---------------------------------------------------------------------------------------------------------------------
+
+    private float _pointerX;
+    private float _pointerY;
+    private bool _pointerKnown;
+    private bool _cursorHiddenByPage;
+
+    /// <summary>True while the page's <c>cursor: none</c> under the pointer keeps the cursor hidden.</summary>
+    internal bool CursorHiddenByPage => _cursorHiddenByPage;
+
+    private void NotePointer(float x, float y)
+    {
+        _pointerX = x;
+        _pointerY = y;
+        _pointerKnown = true;
+    }
+
+    // Shows the used cursor of the element under the pointer. The page answers from its hit test; the window sends nothing to the system when
+    // the shape is unchanged, so this is one hit test per pointer event or changed frame and nothing while idle. A url() cursor shows its
+    // fallback keyword. cursor: none hides the cursor only as long as the page asks, and never undoes a hide the app made itself.
+    private void UpdateCursor()
+    {
+        if (!_pointerKnown || Window.IsClosed || _screen.CursorAt(_pointerX, _pointerY) is not { } info)
+        {
+            return;
+        }
+
+        var hide = info.Kind == OneRender.Style.CursorKind.None;
+        if (hide != _cursorHiddenByPage)
+        {
+            if (hide)
+            {
+                if (!Window.CursorHidden)
+                {
+                    Window.SetCursorHidden(true);
+                    _cursorHiddenByPage = true;
+                }
+            }
+            else
+            {
+                Window.SetCursorHidden(false);
+                _cursorHiddenByPage = false;
+            }
+        }
+
+        if (!hide)
+        {
+            Window.SetCursor(CursorMapping.From(info.Kind));
         }
     }
 
@@ -452,12 +505,15 @@ public sealed class AppWindow
                 DropSwapchain();
                 break;
             case EventKind.PointerMoved:
+                NotePointer(e.X, e.Y);
                 _screen.Pointer(PointerAction.Move, e.X, e.Y, 0);
                 break;
             case EventKind.PointerButtonDown:
+                NotePointer(e.X, e.Y);
                 _screen.Pointer(PointerAction.Down, e.X, e.Y, DomButton(e.Button));
                 break;
             case EventKind.PointerButtonUp:
+                NotePointer(e.X, e.Y);
                 _screen.Pointer(PointerAction.Up, e.X, e.Y, DomButton(e.Button));
                 break;
             case EventKind.TouchDown:
@@ -520,6 +576,11 @@ public sealed class AppWindow
         if (changed)
         {
             DrawPending = true;
+        }
+
+        if (changed || e.Kind is EventKind.PointerMoved or EventKind.PointerButtonDown or EventKind.PointerButtonUp)
+        {
+            UpdateCursor();
         }
 
         // Pointer moves and wheel steps that change nothing the page shows cannot change what assistive technology sees.

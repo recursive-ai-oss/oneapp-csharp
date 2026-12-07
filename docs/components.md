@@ -54,6 +54,17 @@ A box with `overflow: scroll`, or `overflow: auto` and content beyond its box, g
 A window resize or scale change calls `InteractivePage.SetViewport`: the page, its listeners, focus, typed values, scroll positions and running
 transitions stay. `AppOptions.Setup` runs once when the page is created. This holds for HTML windows too.
 
+## Cursors
+
+CSS `cursor` works on any element of a window's page: the window shows the cursor of the element under the pointer, using the platform's own cursor theme. It follows pointer moves, and also changes that happen under a still pointer (layout, scroll, a class or style edit, `:hover`). Nothing runs while the app is idle, and nothing reaches the window system when the shape is unchanged.
+
+- All the keywords of CSS UI 4 section 5.1 are shown: `default`, `pointer`, `text`, `grab`, `grabbing`, `not-allowed`, `help`, `wait`, `progress`, `crosshair`, the resize family, `zoom-in` and the rest. `none` hides the cursor while the pointer is over the element and shows it again after; a hide the app made itself with `Window.SetCursorHidden` is left alone.
+- `auto`, the default, is the text beam over text and editable controls and the arrow elsewhere. So `<input>` (text types), `<textarea>`, `contenteditable` text and plain text show the beam with no CSS; buttons, checkboxes and the rest show the arrow.
+- A `url(...)` cursor shows its fallback keyword; image cursors are not drawn yet.
+- In the browser the page is the real DOM, so the browser applies `cursor` itself.
+- A host that draws a OneUI builder tree reads `UiTree.Cursor` and passes it through `CursorMapping.From` to `Window.SetCursor`.
+- Agents read the cursor through the harness: `effect.cursor` (the CSS keyword) and `effect.cursorHidden` after `hover`, `click` and the other pointer verbs, or the `cursor` verb.
+
 ## Harness
 
 `component` (no arguments) returns the mounted component tree with each component's state as text; with `path` (`TodoApp/Items`,

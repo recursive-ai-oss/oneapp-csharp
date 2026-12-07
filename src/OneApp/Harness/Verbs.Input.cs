@@ -235,6 +235,9 @@ internal sealed partial class Verbs
             closed.ForEach(w.WriteStringValue);
             w.WriteEndArray();
             w.WriteNumber("windowsOpened", Math.Max(0, _host.Windows.Count - (before?.Windows ?? 0)));
+            // The pointer shape the window shows now (the CSS keyword), as the page under the pointer asked for it.
+            w.WriteString("cursor", CursorMapping.Keyword(W.Window.Cursor));
+            w.WriteBoolean("cursorHidden", W.Window.CursorHidden);
             if (!el.IsNull)
             {
                 // The element after the input: gone, still there, or covered (by what).
@@ -271,6 +274,20 @@ internal sealed partial class Verbs
     private Verb DoubleClick => new("double_click",
         "Two quick clicks at the element's centre (or at x, y).",
         Schema(ClickSchemaProps), true, a => Clicks(a, 2));
+
+    private Verb CursorVerb => new("cursor",
+        "Reports the pointer shape the window shows now (the CSS cursor keyword the page under the pointer asked for) and whether the cursor is hidden, without moving the pointer. After click, hover and the other pointer verbs, the same two values are in effect.cursor and effect.cursorHidden.",
+        Schema(""), false,
+        _ =>
+        {
+            using var o = new JsonOut();
+            var w = o.Writer;
+            w.WriteStartObject();
+            w.WriteString("cursor", CursorMapping.Keyword(W.Window.Cursor));
+            w.WriteBoolean("cursorHidden", W.Window.CursorHidden);
+            w.WriteEndObject();
+            return new VerbResult(o.Finish());
+        });
 
     private Verb Hover => new("hover",
         "Moves the pointer to the element's centre (or to x, y) without pressing, so :hover styles, tooltips and transitions start. Use 'wait' to let a transition finish.",

@@ -567,6 +567,9 @@ internal sealed partial class PageScreen
         return !hit.IsNull && hit.LocalName is not ("html" or "body");
     }
 
+    /// <summary>The used <c>cursor</c> at a device position, or null when the screen has no interactive page.</summary>
+    internal CursorInfo? CursorAt(float x, float y) => Interactive?.GetCursor(x / _scale, y / _scale);
+
     /// <summary>Sends a pointer event at a device position. True when the page took it.</summary>
     internal bool Pointer(PointerAction action, float x, float y, int button)
     {
