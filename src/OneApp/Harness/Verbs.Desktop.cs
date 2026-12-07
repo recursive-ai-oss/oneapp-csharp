@@ -16,7 +16,7 @@ internal sealed partial class Verbs
         Schema(Prop("path", "string", "Titles from the bar down to the item, joined by ' > '.")), true,
         a =>
         {
-            if (OperatingSystem.IsWindows())
+            if (OperatingSystem.IsWindows() || _host.Shell.IsSimulated)
             {
                 return WindowsMenuBar(a.String("path"));
             }
@@ -51,10 +51,18 @@ internal sealed partial class Verbs
         });
 
     private Verb NativeDialog => new("native_dialog",
-        "The native file dialog the app opened (macOS): 'status' says whether one is open; 'cancel' presses its Cancel button and 'accept' its Open or Save button.",
-        Schema(OneOf("action", "What to do (default status).", "status", "cancel", "accept")), true,
+        "The native file dialog the app opened: 'status' says whether one is open; 'cancel' presses its Cancel button and 'accept' its Open or Save button (macOS). "
+        + "In a headless app the dialogs are stand-ins: 'status' lists each pending dialog (kind, title, folder, filters, multiple, suggested name), 'accept' answers one with 'paths', 'cancel' answers it as a user's cancel.",
+        Schema(Props(OneOf("action", "What to do (default status).", "status", "cancel", "accept"),
+            Prop("paths", "array", "Headless apps: with 'accept', the paths the user picks (one for a folder or a save dialog; several only if the dialog allows more than one).", ",\"items\":{\"type\":\"string\"}"),
+            Prop("index", "integer", "Headless apps: which pending dialog to answer, oldest first (default 0).", ",\"minimum\":0"))), true,
         a =>
         {
+            if (_host.Shell.IsSimulated)
+            {
+                return SimulatedDialogVerb(a);
+            }
+
             var mac = NativeShell();
             var action = a.Choice("action", "status", "cancel", "accept") ?? "status";
             var open = mac.IsPanelOpen;
@@ -79,11 +87,11 @@ internal sealed partial class Verbs
         });
 
     private Verb PressHotkey => new("press_hotkey",
-        "Sends the system's own 'hotkey pressed' event for a hotkey the app bound with Shell.BindHotkeysAsync (macOS), so the registration and the app's handler run without a keyboard.",
+        "Sends the system's own 'hotkey pressed' event for a hotkey the app bound with Shell.BindHotkeysAsync (macOS; Windows and headless apps call the handler directly), so the registration and the app's handler run without a keyboard.",
         Schema(Prop("id", "string", "The Hotkey id."), "\"id\""), true,
         a =>
         {
-            if (OperatingSystem.IsWindows())
+            if (OperatingSystem.IsWindows() || _host.Shell.IsSimulated)
             {
                 var hid = a.RequiredString("id");
                 if (!_host.Shell.PressHotkeyById(hid))
@@ -115,6 +123,167 @@ internal sealed partial class Verbs
             o.Writer.WriteEndObject();
             return new VerbResult(o.Finish());
         });
+
+    private Verb Notifications => new("notifications",
+        "The notifications a headless app showed through Shell.NotifyAsync (stand-ins; nothing reaches a desktop). With no 'action' or 'list' it returns them as JSON: id, title, body, icon, whether the notification itself is clickable, and the button labels. "
+        + "'click' presses the notification itself ('button' absent) or its button by index or label, running the app's callback and raising AppShell.NotificationActivated; 'close' dismisses it.",
+        Schema(Props(OneOf("action", "What to do (default list).", "list", "click", "close"),
+            Prop("id", "string", "The notification's id (AppNotification.Id, or the generated n1, n2…). Default: the newest."),
+            Prop("button", "string", "For 'click': the button's index (0 is the first) or its label."))), true,
+        a =>
+        {
+            var shell = _host.Shell;
+            if (!shell.IsSimulated)
+            {
+                throw new HarnessException("unavailable", "Notifications are listed only for a headless app, whose shell is a stand-in. This app shows them on the desktop.");
+            }
+
+            var action = a.Choice("action", "list", "click", "close") ?? "list";
+            var all = shell.Simulation.Notifications;
+            using var o = new JsonOut();
+            var w = o.Writer;
+            w.WriteStartObject();
+            if (action != "list")
+            {
+                var id = a.String("id") ?? (all.Count > 0 ? all[^1].Id : null) ?? throw new HarnessException("no_match", "No notification is showing.");
+                var n = all.FirstOrDefault(x => x.Id == id) ?? throw new HarnessException("no_match", $"No notification '{id}' is showing.");
+                if (action == "close")
+                {
+                    shell.Simulation.Close(id);
+                }
+                else
+                {
+                    var button = a.String("button");
+                    string press;
+                    if (button is null)
+                    {
+                        press = n.HasClick ? "default" : throw new HarnessException("no_match", $"Notification '{id}' has no click action; give 'button'.");
+                    }
+                    else
+                    {
+                        var index = int.TryParse(button, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var i) && i < n.Buttons.Count ? i : n.Buttons.ToList().IndexOf(button);
+                        press = index >= 0 ? "button" + index.ToString(System.Globalization.CultureInfo.InvariantCulture) : throw new HarnessException("no_match", $"Notification '{id}' has no button '{button}'.");
+                    }
+
+                    // The same path a click from the desktop takes: the notification's callbacks run, then NotificationActivated.
+                    shell.RunNotificationAction(id, press);
+                    w.WriteString("pressed", press);
+                }
+
+                w.WriteString("id", id);
+                _host.Step(50);
+                Settle();
+            }
+
+            w.WriteStartArray("notifications");
+            foreach (var n in shell.Simulation.Notifications)
+            {
+                w.WriteStartObject();
+                w.WriteString("id", n.Id);
+                w.WriteString("title", n.Title);
+                w.WriteString("body", n.Body);
+                w.WriteString("icon", n.Icon);
+                w.WriteBoolean("clickable", n.HasClick);
+                w.WriteStartArray("buttons");
+                foreach (var b in n.Buttons)
+                {
+                    w.WriteStringValue(b);
+                }
+
+                w.WriteEndArray();
+                w.WriteEndObject();
+            }
+
+            w.WriteEndArray();
+            w.WriteEndObject();
+            return new VerbResult(o.Finish());
+        });
+
+    private VerbResult SimulatedDialogVerb(HarnessArgs a)
+    {
+        var action = a.Choice("action", "status", "cancel", "accept") ?? "status";
+        var dialogs = _host.Shell.Simulation.Dialogs;
+        if (action != "status")
+        {
+            var index = a.Int("index", 0, int.MaxValue) ?? 0;
+            if (index >= dialogs.Count)
+            {
+                throw new HarnessException("no_match", dialogs.Count == 0 ? "No file dialog is open." : $"Only {dialogs.Count} file dialog(s) are open; 'index' {index} is out of range.");
+            }
+
+            var dialog = dialogs[index];
+            if (action == "cancel")
+            {
+                dialog.Complete(null);
+            }
+            else
+            {
+                var paths = a.StringList("paths") ?? throw HarnessException.Invalid("'native_dialog' with 'accept' needs 'paths' (an array of local paths).");
+                var count = dialog.Kind == SimulatedDialogKind.OpenFiles && dialog.Options.Multiple ? int.MaxValue : 1;
+                if (paths.Count == 0 || paths.Count > count)
+                {
+                    throw HarnessException.Invalid($"This dialog takes {(count == 1 ? "exactly one path" : "at least one path")}; 'paths' has {paths.Count}.");
+                }
+
+                foreach (var path in paths)
+                {
+                    var ok = dialog.Kind switch
+                    {
+                        SimulatedDialogKind.OpenFiles => File.Exists(path),
+                        SimulatedDialogKind.OpenFolder => Directory.Exists(path),
+                        _ => Path.GetDirectoryName(Path.GetFullPath(path)) is { } dir && Directory.Exists(dir),
+                    };
+                    if (!ok)
+                    {
+                        // A real dialog only returns what exists (or, saving, a place that exists), so a typo is the test's mistake, not an answer.
+                        throw HarnessException.Invalid($"'{path}' is not {(dialog.Kind == SimulatedDialogKind.OpenFolder ? "an existing folder" : dialog.Kind == SimulatedDialogKind.Save ? "in an existing folder" : "an existing file")}.");
+                    }
+                }
+
+                dialog.Complete([.. paths.Select(Path.GetFullPath)]);
+            }
+
+            _host.Step(50);
+            Settle();
+            dialogs = _host.Shell.Simulation.Dialogs;
+        }
+
+        using var o = new JsonOut();
+        var w = o.Writer;
+        w.WriteStartObject();
+        w.WriteBoolean("open", dialogs.Count > 0);
+        w.WriteStartArray("dialogs");
+        foreach (var d in dialogs)
+        {
+            w.WriteStartObject();
+            w.WriteString("kind", d.Kind switch { SimulatedDialogKind.OpenFiles => "open-files", SimulatedDialogKind.OpenFolder => "open-folder", _ => "save" });
+            w.WriteString("title", d.Options.Title);
+            w.WriteString("folder", d.Options.Folder);
+            w.WriteString("suggestedName", d.Options.SuggestedName);
+            w.WriteBoolean("multiple", d.Options.Multiple);
+            w.WriteStartArray("filters");
+            foreach (var (name, globs) in d.Options.Filters)
+            {
+                w.WriteStartObject();
+                w.WriteString("name", name);
+                w.WriteStartArray("globs");
+                foreach (var g in globs)
+                {
+                    w.WriteStringValue(g);
+                }
+
+                w.WriteEndArray();
+                w.WriteEndObject();
+            }
+
+            w.WriteEndArray();
+            w.WriteEndObject();
+        }
+
+        w.WriteEndArray();
+        w.WriteEndObject();
+        return new VerbResult(o.Finish());
+    }
 
     // Windows keeps the real menu bar in the window; the harness answers from the menus the app set and runs an item's callback the way a
     // click on it would (the hotkey verb likewise calls the app's handler: the system's own registration is exercised by real key presses).
@@ -185,7 +354,7 @@ internal sealed partial class Verbs
                 // Same shape as the macOS status item: visible, the item's screen rectangle (null while the shell keeps it in the overflow flyout), the menu.
                 var bounds = _host.Shell.TrayBounds();
                 w.WriteStartObject("tray");
-                w.WriteBoolean("visible", bounds is not null);
+                w.WriteBoolean("visible", bounds is not null || _host.Shell.IsSimulated);
                 if (bounds is { } b)
                 {
                     w.WriteStartArray("frame");

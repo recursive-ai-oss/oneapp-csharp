@@ -4,8 +4,12 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+### Added
+- A headless app's `Shell` is a stand-in the harness drives instead of failing, or exiting without a word, for want of a session bus: the tray menu is listed and chosen through `menu_bar`, notifications are recorded and listed, clicked and closed through the new `notifications` verb (callbacks and `AppShell.NotificationActivated` run), file and folder dialogs wait as pending dialogs that `native_dialog` answers with paths or cancels, and `press_hotkey` presses bound hotkeys. `AppShell.IsSimulated` says which shell an app has, and `AppOptions.DesktopServices` (`Auto`, `Real`, `Simulated`) overrides the choice. A screenshot in a headless app throws `ShellUnavailableException` that names the `capture` verb. See `docs/shell.md`.
+
 ### Changed
 - Text can sit up to a pixel lower or higher than in OneApp 1.2 (a dialog's "Cancel" label, a header glyph): the engine now rounds a font's ascent and descent to device pixels and puts each baseline on a whole pixel row, as Chrome does. A box at a fractional position (a dialog centred in an even-height window sits at y 200.5) used to get a baseline between rows and blurred glyphs; it now gets the same row Chrome picks. Nothing in OneApp changed; the difference arrives with OneRender 1.7.
+- `AppShell` surfaces OnePlatform's `PortalUnavailableException` (a `ShellUnavailableException` whose message says what to install) when a desktop has no file chooser, notification server, tray host, screenshot or shortcuts portal, and a `ShellUnavailableException` when there is no session bus at all (this was a bare `DBusException`). Code that caught `DBusServiceUnavailableException` around these calls should catch `ShellUnavailableException`. Needs OnePlatform 1.4.
 
 ### Fixed
 - The template (`dotnet new oneapp`) did not build for iOS (`CS0400: The type or namespace name 'Program' could not be found in the global namespace`): the iOS entry the platform package generates calls `global::Program.Main`, and the template's `Program` is in a namespace. One new property, `OneAppMain` (`MyApp.Program.Main` in the template), names the entry for Android and iOS; `OneAppAndroidMain` keeps working for Android and wins there when set. Existing iOS apps that set `OnePlatformMain` are unchanged unless they also set `OneAppMain`.

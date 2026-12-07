@@ -70,6 +70,7 @@ public sealed class AppOptions
         ActivateOnSecondLaunch = other.ActivateOnSecondLaunch;
         Accessibility = other.Accessibility;
         SessionBusAddress = other.SessionBusAddress;
+        DesktopServices = other.DesktopServices;
     }
 
     /// <summary>The document to show; empty exactly when the app shows a component (<see cref="Root"/>). The constructors make the two sources exclusive: one of them is always set, never both.</summary>
@@ -242,6 +243,13 @@ public sealed class AppOptions
     /// The default, <see cref="AccessibilityMode.Auto"/>, does it when the desktop asks for assistive technology and costs nothing otherwise.
     /// </summary>
     public AccessibilityMode Accessibility { get; init; } = AccessibilityMode.Auto;
+
+    /// <summary>
+    /// Whether <see cref="AppHost.Shell"/> uses the real desktop or stand-ins a test drives through the harness (notifications recorded, tray menu
+    /// listed, file dialogs answered by a verb). The default, <see cref="DesktopServicesMode.Auto"/>, uses stand-ins when the window backend is headless,
+    /// so a headless run never reaches the desktop it was started from. See <c>docs/shell.md</c>.
+    /// </summary>
+    public DesktopServicesMode DesktopServices { get; init; } = DesktopServicesMode.Auto;
 
     // For tests: the session bus to find the accessibility bus on, instead of the one the environment names.
     internal string? SessionBusAddress { get; init; }

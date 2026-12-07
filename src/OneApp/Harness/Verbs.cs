@@ -31,7 +31,7 @@ internal sealed partial class Verbs
             OnWindow(Click), OnWindow(DoubleClick), OnWindow(Hover), OnWindow(TypeText), OnWindow(Press), OnWindow(Wheel), OnWindow(Focus), OnWindow(Tap), OnWindow(Swipe),
             OnWindow(Capture), OnWindow(ComponentState),
             OnWindow(LayoutVerb), OnWindow(ComputedStyleVerb), OnWindow(LayoutCheck), Reload,
-            OnWindow(Wait), Resize, CloseWindow, OnWindow(KeepAbove), OnWindow(GpuSimulateLoss), Quit, MenuBar, NativeDialog, PressHotkey,
+            OnWindow(Wait), Resize, CloseWindow, OnWindow(KeepAbove), OnWindow(GpuSimulateLoss), Quit, MenuBar, NativeDialog, PressHotkey, Notifications,
         ];
     }
 

@@ -44,7 +44,7 @@ Linux has no global menu bar, so an app menu is part of the page: each title in 
 
 ## Desktop services: `host.Shell`
 
-Each call returns a task that completes on the UI thread. A service the session lacks throws `DBusServiceUnavailableException` through the task, naming the interface and the bus name; nothing is skipped silently.
+Each call returns a task that completes on the UI thread. A service the session lacks throws a `ShellUnavailableException` through the task, naming what is missing; nothing is skipped silently. On Linux a missing portal, notification server or tray host is the subclass `PortalUnavailableException`, whose message says what to install (`BusName`, `Interface`, and the D-Bus error as `InnerException`); a session with no bus at all is a plain `ShellUnavailableException`. OnePlatform's `FileChooserPortal.IsAvailableAsync()` (and the Screenshot and GlobalShortcuts equivalents) check ahead when an app wants to choose a fallback; an app with no portal has no built-in chooser, so offer the user a path field in the page.
 
 | Call | Service | Notes |
 |---|---|---|
@@ -55,6 +55,21 @@ Each call returns a task that completes on the UI thread. A service the session 
 | `TakeScreenshotAsync()` | `org.freedesktop.portal.Screenshot` | local path of the image |
 
 `ShowTrayAsync` returns a `TrayHandle` (also `Shell.Tray`): keep it to change the menu (`SetMenu`) or icon (`SetIcon`), and dispose it to remove the item; on Linux its `Icon` is the StatusNotifier `TrayIcon`. Every `…Async` method takes a `CancellationToken` as its last parameter: cancelling completes the task as canceled and, on Linux, closes the portal request (file dialogs, screenshot, shortcut binding); AppKit's and Windows' own dialogs and the region picker cannot be stopped, so they stay until the user closes them and their answer is dropped, and a notification already accepted stays shown. A service the system will not give the app as it is (a permission, an unsigned bundle) throws `ShellUnavailableException` through the task, with `Service` and `Requirement` saying what to do. On macOS see the section below.
+
+### Headless apps: stand-ins
+
+An app that runs headless (`oneapp run --headless`, `ONEAPP_BACKEND=headless`, or `AppOptions.Backend = Headless`) never reaches the desktop it was started from. `Shell.IsSimulated` is then true, and the shell is a stand-in the harness drives (`AppOptions.DesktopServices` overrides: `Real` keeps the portals, `Simulated` forces the stand-ins; tests that name a session bus of their own keep the real shell under `Auto`):
+
+| Service | Stand-in | Harness |
+|---|---|---|
+| `ShowTrayAsync` | the item and its menu exist as a model | `menu_bar` lists it (`tray`) and chooses an entry by path (`tray > More > Deep`), running its callback |
+| `NotifyAsync`, `CloseNotificationAsync` | recorded; the same `Id` replaces | `notifications` lists, clicks the notification or a button (callbacks and `NotificationActivated` run) and closes |
+| `OpenFilesAsync`, `OpenFolderAsync`, `SaveFileAsync` | the call waits as a pending dialog; cancelling its token withdraws it | `native_dialog` shows it and answers with `paths` or cancels |
+| `BindHotkeysAsync` | accepted, bound to the preferred trigger | `press_hotkey` |
+| `TakeScreenshotAsync` | throws `ShellUnavailableException` naming the `capture` verb | |
+| `SetMenuBar` | as on Linux: `ShellUnavailableException` | |
+
+An app that waits for a dialog in headless mode stays up until a verb answers it.
 
 The session bus connection is made on first use. Its signals and replies reach the UI thread through `DBusConnection.Dispatcher`, which the host points at `Post`. The host also tells the portal the app's id (`org.freedesktop.host.portal.Registry`), because a program that no sandbox names is anonymous to the portals, and the portals refuse requests that need an id.
 

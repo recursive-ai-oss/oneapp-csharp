@@ -172,7 +172,8 @@ public sealed class ShellTests(ITestOutputHelper output)
         Environment.SetEnvironmentVariable("DBUS_SESSION_BUS_ADDRESS", "unix:path=/nonexistent/oneapp-test-bus");
         try
         {
-            using var host = Host();
+            // A headless app's shell is a stand-in, so ask for the real one.
+            using var host = AppHost.Create(new AppOptions(Page) { Backend = PlatformBackendKind.Headless, UseGpu = false, DesktopServices = DesktopServicesMode.Real, AppId = "org.example.Tests" });
             var task = host.Shell.NotifyAsync(new AppNotification("x"), TestContext.Current.CancellationToken);
             // Bounded by time rather than a step count: a busy machine can take longer than a few hundred milliseconds to fail the connection and post the result back.
             var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(10);
@@ -182,7 +183,8 @@ public sealed class ShellTests(ITestOutputHelper output)
             }
 
             Assert.True(task.IsFaulted);
-            Assert.IsAssignableFrom<OnePlatform.DBus.DBusException>(task.Exception!.InnerException);
+            var error = Assert.IsAssignableFrom<OnePlatform.Shell.ShellUnavailableException>(task.Exception!.InnerException);
+            Assert.IsAssignableFrom<OnePlatform.DBus.DBusException>(error.InnerException);
         }
         finally
         {
