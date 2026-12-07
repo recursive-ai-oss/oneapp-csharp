@@ -42,6 +42,9 @@ internal sealed class PageOptions
     /// </summary>
     public ScrollbarMode Scrollbars { get; init; } = ScrollbarMode.Classic;
 
+    /// <summary>Whether Tab past the last focusable element goes to the first (and Shift+Tab past the first to the last). Default true: an app window has no browser chrome to move focus to.</summary>
+    public bool WrapTabNavigation { get; init; } = true;
+
     /// <summary>
     /// Runs when the page is created: once at the start, and again after <see cref="PageScreen.Refresh"/>. A size or scale change resizes the
     /// page in place, so listeners, focus, typed values and scroll positions stay. Register DOM listeners here: <c>s.Interactive!.Events.AddEventListener(...)</c>.
@@ -269,7 +272,7 @@ internal sealed partial class PageScreen
                 BaseUrl = _options.BaseUrl,
                 StylesheetBytes = _options.StylesheetBytes,
             };
-            var interaction = new InteractionOptions { AnimationStartTime = nowMs };
+            var interaction = new InteractionOptions { AnimationStartTime = nowMs, WrapTabNavigation = _options.WrapTabNavigation };
             var made = _components is not null
                 ? InteractivePage.Create(_components.Document, hp, interaction)
                 : InteractivePage.Create(MutableDocument.Parse(_html!), hp, interaction);

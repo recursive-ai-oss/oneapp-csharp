@@ -103,6 +103,9 @@ public sealed class AppWindowOptions
     /// <summary>Scrollbar layout on a phone or tablet; see <see cref="AppOptions.TouchScrollbars"/>.</summary>
     public OneRender.Layout.ScrollbarMode TouchScrollbars { get; init; } = OneRender.Layout.ScrollbarMode.Hidden;
 
+    /// <summary>Whether Tab and Shift+Tab wrap around at the ends of this window; see <see cref="AppOptions.WrapTabNavigation"/>.</summary>
+    public bool WrapTabNavigation { get; init; } = true;
+
     /// <summary>Whether this window's sizes are logical units (true) or physical pixels (false); null, the default, follows <see cref="AppOptions.SizeInLogicalUnits"/>.</summary>
     public bool? SizeInLogicalUnits { get; init; }
 
@@ -123,6 +126,7 @@ public sealed class AppWindowOptions
         ElementInterop = app.ElementInterop,
         Scrollbars = app.Scrollbars,
         TouchScrollbars = app.TouchScrollbars,
+        WrapTabNavigation = app.WrapTabNavigation,
         SystemBarStyle = app.SystemBarStyle,
         SizeInLogicalUnits = app.SizeInLogicalUnits,
         IsMain = true,
@@ -157,6 +161,7 @@ public sealed class AppWindowOptions
         StylesheetBytes = from.StylesheetBytes;
         Scrollbars = from.Scrollbars;
         TouchScrollbars = from.TouchScrollbars;
+        WrapTabNavigation = from.WrapTabNavigation;
         SystemBarStyle = from.SystemBarStyle;
     }
 }

@@ -4,6 +4,9 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+### Fixed
+- Tab on the last focusable element of a window cleared focus instead of moving it to the first (and Shift+Tab on the first did not go to the last), because the engine's page option for it is off unless the host sets it. App windows now wrap, as a native window does; `AppOptions.WrapTabNavigation` / `AppWindowOptions.WrapTabNavigation` (default true) turns it off for an app that takes focus out to controls of its own.
+
 ## [1.3.1] - 2026-12-06
 
 ### Fixed

@@ -23,7 +23,7 @@ public sealed class HarnessTests : IDisposable
     /// <summary>A socket path short enough for every platform, inside this test's own folder.</summary>
     internal string SocketPath(string name) => Path.Combine(_dir, name + ".sock");
 
-    internal AppHost Start(string? harness = null, string? html = null) =>
+    internal AppHost Start(string? harness = null, string? html = null, bool wrapTab = true) =>
         AppHost.Create(new AppOptions(html ?? HelloApp.LoadHtml())
         {
             Title = "Hello",
@@ -33,6 +33,7 @@ public sealed class HarnessTests : IDisposable
             UseGpu = false,
             Setup = html is null ? _hello.Wire : null,
             Harness = harness ?? "unix:" + Path.Combine(_dir, "app.sock"),
+            WrapTabNavigation = wrapTab,
         });
 
     internal static async Task<ContextClient> ConnectAsync(string address, string? token)
@@ -236,6 +237,35 @@ public sealed class HarnessTests : IDisposable
             Assert.Equal("a", (await s.Call("press", """{"keys":"Tab"}""")).Json.GetProperty("focused").GetProperty("id").GetString());
             Assert.Equal("b", (await s.Call("press", """{"keys":"Tab"}""")).Json.GetProperty("focused").GetProperty("id").GetString());
             Assert.Equal("a", (await s.Call("press", """{"keys":"Shift+Tab"}""")).Json.GetProperty("focused").GetProperty("id").GetString());
+            return 0;
+        });
+    }
+
+    [Fact]
+    public void TabCyclesFromTheLastControlToTheFirstAndShiftTabTheOtherWay()
+    {
+        using var host = Start(html: "<input id=a><input id=b><button id=c>Go</button>");
+        Drive(host, null, async s =>
+        {
+            for (var i = 0; i < 4; i++)
+            {
+                Assert.Equal("abca"[i].ToString(), (await s.Call("press", """{"keys":"Tab"}""")).Json.GetProperty("focused").GetProperty("id").GetString());
+            }
+
+            Assert.Equal("c", (await s.Call("press", """{"keys":"Shift+Tab"}""")).Json.GetProperty("focused").GetProperty("id").GetString());
+            return 0;
+        });
+    }
+
+    [Fact]
+    public void TabPastTheLastControlLeavesTheWindowWhenWrappingIsOff()
+    {
+        using var host = Start(html: "<input id=a><button id=c>Go</button>", wrapTab: false);
+        Drive(host, null, async s =>
+        {
+            Assert.Equal("a", (await s.Call("press", """{"keys":"Tab"}""")).Json.GetProperty("focused").GetProperty("id").GetString());
+            Assert.Equal("c", (await s.Call("press", """{"keys":"Tab"}""")).Json.GetProperty("focused").GetProperty("id").GetString());
+            Assert.True((await s.Call("press", """{"keys":"Tab"}""")).Json.GetProperty("focused").ValueKind is System.Text.Json.JsonValueKind.Null);
             return 0;
         });
     }
