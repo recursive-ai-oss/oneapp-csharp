@@ -64,7 +64,7 @@ CSS `cursor` works on any element of a window's page: the window shows the curso
 - In the browser the page is the real DOM, so the browser applies `cursor` itself.
 - OneApp's windows show markup pages only; a host that draws a OneUI builder tree itself reads `UiTree.Cursor` and passes it through `CursorMapping.From` to `Window.SetCursor`.
 - Text-like content inside an empty `contenteditable` box shows the arrow past its glyphs today (the engine's answer); a `<textarea>` shows the beam over its whole box.
-- Agents read the cursor through the harness: `effect.cursor` (the CSS keyword) and `effect.cursorHidden` after `hover`, `click` and the other pointer verbs, or the `cursor` verb.
+- Tests read the cursor through the harness: `effect.cursor` (the CSS keyword) and `effect.cursorHidden` after `hover`, `click` and the other pointer verbs, or the `cursor` verb.
 
 ## Harness
 
