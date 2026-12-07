@@ -4,7 +4,7 @@
   </PropertyGroup>
   <PropertyGroup>
     <!-- The sibling libraries as packages (OneAppSiblingSources=false). Override on the command line to build against a local feed. -->
-    <OnePlatformVersion Condition="'$(OnePlatformVersion)' == ''">1.4.0-preview.1</OnePlatformVersion>
+    <OnePlatformVersion Condition="'$(OnePlatformVersion)' == ''">1.4.0</OnePlatformVersion>
     <OneUIVersion Condition="'$(OneUIVersion)' == ''">1.3.0</OneUIVersion>
   </PropertyGroup>
   <ItemGroup>
