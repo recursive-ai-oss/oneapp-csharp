@@ -4,6 +4,8 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-07
+
 ### Added
 - A headless app's `Shell` is a stand-in the harness drives instead of failing, or exiting without a word, for want of a session bus: the tray menu is listed and chosen through `menu_bar`, notifications are recorded and listed, clicked and closed through the new `notifications` verb (callbacks and `AppShell.NotificationActivated` run), file and folder dialogs wait as pending dialogs that `native_dialog` answers with paths or cancels, and `press_hotkey` presses bound hotkeys. `AppShell.IsSimulated` says which shell an app has, and `AppOptions.DesktopServices` (`Auto`, `Real`, `Simulated`) overrides the choice. A screenshot in a headless app throws `ShellUnavailableException` that names the `capture` verb. A single-instance app (`AppHost.CreateOrActivate`) running headless on Linux is the only instance and needs no bus. See `docs/shell.md`.
 
