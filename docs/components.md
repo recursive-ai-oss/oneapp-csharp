@@ -62,7 +62,8 @@ CSS `cursor` works on any element of a window's page: the window shows the curso
 - `auto`, the default, is the text beam over text and editable controls and the arrow elsewhere. So `<input>` (text types), `<textarea>`, `contenteditable` text and plain text show the beam with no CSS; buttons, checkboxes and the rest show the arrow.
 - A `url(...)` cursor shows its fallback keyword; image cursors are not drawn yet.
 - In the browser the page is the real DOM, so the browser applies `cursor` itself.
-- A host that draws a OneUI builder tree reads `UiTree.Cursor` and passes it through `CursorMapping.From` to `Window.SetCursor`.
+- OneApp's windows show markup pages only; a host that draws a OneUI builder tree itself reads `UiTree.Cursor` and passes it through `CursorMapping.From` to `Window.SetCursor`.
+- Text-like content inside an empty `contenteditable` box shows the arrow past its glyphs today (the engine's answer); a `<textarea>` shows the beam over its whole box.
 - Agents read the cursor through the harness: `effect.cursor` (the CSS keyword) and `effect.cursorHidden` after `hover`, `click` and the other pointer verbs, or the `cursor` verb.
 
 ## Harness
