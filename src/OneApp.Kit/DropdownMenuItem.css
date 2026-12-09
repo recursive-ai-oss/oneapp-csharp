@@ -22,5 +22,5 @@
 .dark .item.destructive:focus { background-color: color-mix(in oklab, var(--destructive) 20%, transparent); }
 
 
-/* Not selectable, as in the rendered shadcn/ui component. */
+/* Not selectable, as in the design the kit follows. */
 .item { user-select: none; }

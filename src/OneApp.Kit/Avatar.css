@@ -33,5 +33,5 @@
 /* A hairline edge drawn over the picture, so a light picture does not melt into the page. */
 .ring { position: absolute; top: 0; left: 0; box-sizing: border-box; width: 100%; height: 100%; border: 1px solid var(--border); border-radius: 9999px; }
 
-/* Not selectable, as in the rendered shadcn/ui component. */
+/* Not selectable, as in the design the kit follows. */
 .avatar { user-select: none; }

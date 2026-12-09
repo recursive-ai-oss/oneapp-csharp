@@ -64,5 +64,5 @@
 }
 .dark .btn.variant-destructive:focus-visible { box-shadow: 0 0 0 3px color-mix(in oklab, var(--destructive) 40%, transparent); }
 
-/* Not selectable, as in the rendered shadcn/ui component. */
+/* Not selectable, as in the design the kit follows. */
 .btn { user-select: none; }

@@ -36,5 +36,5 @@
 /* The icon is drawn with the text colour, as an outline (Lucide's drawing style). */
 svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
-/* Not selectable, as in the rendered shadcn/ui component. */
+/* Not selectable, as in the design the kit follows. */
 .toast { user-select: none; }
