@@ -1,5 +1,7 @@
 using OneUI.Components;
 
+namespace InspectionApp;
+
 public partial class Inspection
 {
     [State]

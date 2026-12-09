@@ -32,7 +32,7 @@ public sealed class ReadmePdfTests
     public void TheInspectionSampleIsTheDocumentedProgram()
     {
         Assert.Equal(Read("tests", "OneApp.Tests", "Components", "Inspection.html"), Read("samples", "Inspection", "Inspection.html"));
-        Assert.Equal(Read("tests", "OneApp.Tests", "Components", "Inspection.cs").Replace("namespace OneApp.Tests;\n\n", ""), Read("samples", "Inspection", "Inspection.cs"));
+        Assert.Equal(Read("tests", "OneApp.Tests", "Components", "Inspection.cs").Replace("namespace OneApp.Tests;", "namespace InspectionApp;"), Read("samples", "Inspection", "Inspection.cs"));
         var text = Read("tests", "OneApp.Tests", "ReadmePdfProgram.cs");
         var a = text.IndexOf("// snippet:begin", StringComparison.Ordinal) + "// snippet:begin".Length;
         var b = text.IndexOf("// snippet:end", a, StringComparison.Ordinal);

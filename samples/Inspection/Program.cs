@@ -1,4 +1,5 @@
 using OneApp;
+using InspectionApp;
 using OnePlatform;
 
 // A report form whose filled values end up in a PDF: type into the fields, tick the box, press Export PDF.
