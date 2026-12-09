@@ -204,13 +204,13 @@ public sealed class PageSelectionTests
     }
 
     [Fact]
-    public void TextOfAButtonIsLeftOutOfASelectionThatCrossesIt()
+    public void AButtonsLabelIsSelectedWithTheTextAroundIt()
     {
         using var host = Open();
         host.Step(0);
         var (x0, y0, x1, y1) = Across(host, "b", "c");
         Drag(host, x0, y0, x1, y1);
-        Assert.Equal("Second paragraph there.\n\nThird paragraph ends it.", Selected(host));
+        Assert.Equal("Second paragraph there.\n\nToolbar button\nThird paragraph ends it.", Selected(host));
     }
 
     [Fact]
@@ -226,9 +226,9 @@ public sealed class PageSelectionTests
     }
 
     [Fact]
-    public void SelectAllSelectsTheSelectableText()
+    public void SelectAllSkipsTheInternalsOfFormControls()
     {
-        using var host = Open("<body style='margin:0;font:16px/20px sans-serif'><p>One</p><button>No</button><p>Two</p></body>");
+        using var host = Open("<body style='margin:0;font:16px/20px sans-serif'><p>One</p><select><option>No</option></select><textarea>no</textarea><p>Two</p></body>");
         host.Step(0);
         Click(host, 400, 200);
         Chord(host, CommandKey, Key.A);
@@ -423,55 +423,7 @@ public sealed class PageSelectionTests
         Assert.Equal((6, 7), PageScreen.WordAt("hello, world", 6));
     }
 
-    // user-select is applied by the used-value seam. These run with a stand-in for it, so the selection logic is checked while the engine does not
-    // compute the property; the same cases from real CSS are the skipped tests below.
     [Fact]
-    public void ElementsTheSeamCallsNoneAreSkippedAndAllIsSelectedWhole()
-    {
-        const string html = "<body style='margin:0;font:16px/20px sans-serif'><p id='p1'>alpha beta</p><p id='nope'>hidden words</p><p id='p3'>gamma delta</p>"
-            + "<p id='whole'>all of this <b>goes</b></p></body>";
-        using var host = Open(html);
-        host.Step(0);
-        var screen = host.Windows[0].Screen;
-        var page = screen.Interactive!;
-        screen.UserSelectOverride = el =>
-        {
-            for (var n = el; !n.IsNull; n = n.Parent)
-            {
-                var id = page.GetAttribute(n, "id");
-                if (id == "nope")
-                {
-                    return UserSelect.None;
-                }
-
-                if (id == "whole")
-                {
-                    return UserSelect.All;
-                }
-            }
-
-            return UserSelect.Auto;
-        };
-
-        var p1 = Box(host, "p1");
-        var p3 = Box(host, "p3");
-        Drag(host, p1.X + 1, p1.Y + 10, p3.X + p3.W - 1, p3.Y + 10);
-        Assert.Equal("alpha beta\n\ngamma delta", Selected(host));
-
-        var nope = Box(host, "nope");
-        Click(host, p1.X + 20, p1.Y + 10);
-        Assert.Equal("", Selected(host));
-        Drag(host, nope.X + 1, nope.Y + 10, nope.X + 60, nope.Y + 10);
-        Assert.Equal("", Selected(host));
-
-        var whole = Box(host, "whole");
-        Click(host, whole.X + 5, whole.Y + 10);
-        Assert.Equal("all of this goes", Selected(host));
-    }
-
-    private const string EngineReason = "The engine does not compute user-select yet (OneRender 1.7.1 adds it); turn this on when the resolver reads it.";
-
-    [Fact(Skip = EngineReason)]
     public void UserSelectNoneTextIsNotSelectedAndAPressInsideSelectsNothing()
     {
         using var host = Open("<body style='margin:0;font:16px/20px sans-serif'><p id='p1'>alpha</p><p id='nope' style='user-select:none'>hidden</p><p id='p3'>gamma</p></body>");
@@ -486,7 +438,7 @@ public sealed class PageSelectionTests
         Assert.Equal("", Selected(host));
     }
 
-    [Fact(Skip = EngineReason)]
+    [Fact]
     public void UserSelectAllSelectsTheWholeElementOnAClick()
     {
         using var host = Open("<body style='margin:0;font:16px/20px sans-serif'><p id='whole' style='user-select:all'>all of this <b>goes</b></p><p>other</p></body>");
@@ -496,7 +448,7 @@ public sealed class PageSelectionTests
         Assert.Equal("all of this goes", Selected(host));
     }
 
-    [Fact(Skip = EngineReason)]
+    [Fact]
     public void UserSelectAutoTakesTheParentsValueAndTextOverridesNone()
     {
         using var host = Open("<body style='margin:0;font:16px/20px sans-serif'><div style='user-select:none'><p id='inherits'>no</p><p id='opts' style='user-select:text'>yes</p><p id='auto' style='user-select:auto'>auto no</p></div></body>");
@@ -513,7 +465,7 @@ public sealed class PageSelectionTests
         Assert.Equal("", Selected(host));
     }
 
-    [Fact(Skip = EngineReason)]
+    [Fact]
     public void AutoCursorIsTheArrowOverUserSelectNoneText()
     {
         using var host = Open("<body style='margin:0;font:16px/20px sans-serif'><p id='nope' style='user-select:none'>hidden words</p><p id='yes'>plain words</p><p id='own' style='user-select:none;cursor:text'>own cursor</p></body>");

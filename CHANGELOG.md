@@ -8,6 +8,10 @@ All notable changes to this project are documented in this file. The format foll
 - Page text in a native window is selectable with the mouse and copyable: drag to select across elements and lines (forward or backward), double-click a word, triple-click a paragraph, Shift+click to extend, click elsewhere to clear. The selection is painted over the text, and Ctrl+C (Cmd+C on macOS) copies it through the platform clipboard after a cancelable `copy` event; Ctrl+A (Cmd+A) selects the page. CSS `user-select` (`none`, `text`, `all`, `auto`) controls which text takes part, and `cursor: auto` is the arrow over `user-select: none` text instead of the text beam. Text fields and `contenteditable` keep their own selection. `AppWindow.SelectedText` returns the selected text; the harness has `drag`, `selection` and `clipboard` verbs. Not yet: scrolling while dragging past the window edge, touch selection, `::selection` colors. See `docs/components.md`.
 - Ctrl+C, Ctrl+X and Ctrl+V in text fields now reach the platform clipboard (they did nothing before).
 - Pointer events carry the held modifier keys (`shiftKey` and the like).
+- `computed_style` reports `user-select`.
+
+### Changed
+- Needs `RecursiveAI.OneRender` 1.7.1 (and its `.Fonts`, `.Image` and `.Pdf` packages), which computes `user-select`.
 
 ## [1.6.1] - 2026-12-09
 

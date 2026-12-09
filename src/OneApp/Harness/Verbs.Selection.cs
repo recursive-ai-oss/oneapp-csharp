@@ -188,7 +188,7 @@ internal sealed partial class Verbs
         }
 
         w.WriteStartObject();
-        w.WriteString("node", node.Kind == NodeKind.Text ? Describe(node.Parent) + " (text)" : Describe(node));
+        w.WriteString("node", node.Kind == NodeKind.Text ? Describe(node.Parent) + " (text)" : node.Kind == NodeKind.Document ? "#document" : Describe(node));
         w.WriteNumber("offset", offset);
         w.WriteEndObject();
     }

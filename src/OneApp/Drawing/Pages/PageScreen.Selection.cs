@@ -50,14 +50,10 @@ internal sealed partial class PageScreen
 
     private ITextClipboard? _clipboard;
 
-    /// <summary>For tests: answers the used <c>user-select</c> of an element in place of <see cref="UserSelectResolver"/>.</summary>
-    internal Func<Node, UserSelect>? UserSelectOverride { get; set; }
-
     /// <summary>What the highlight of the selected page text is drawn from, or null when nothing is highlighted. It is drawn over the page's own list.</summary>
     internal DisplayList? Overlay { get; private set; }
 
-    internal UserSelect UsedUserSelect(Node element) =>
-        UserSelectOverride is { } over ? over(element) : Interactive is { } p ? UserSelectResolver.Used(p, element) : UserSelect.Auto;
+    internal UserSelect UsedUserSelect(Node element) => Interactive is { } p ? UserSelectResolver.Used(p, element) : UserSelect.Text;
 
     // ---- the pointer ------------------------------------------------------------------------------------------------------------------
 
@@ -517,7 +513,23 @@ internal sealed partial class PageScreen
         return sb.ToString();
     }
 
-    private bool Excluded(InteractivePage p, Node element) => UsedUserSelect(element) == UserSelect.None || InEditingHost(p, element);
+    private bool Excluded(InteractivePage p, Node element)
+    {
+        if (UsedUserSelect(element) == UserSelect.None || InEditingHost(p, element))
+        {
+            return true;
+        }
+
+        for (var n = element; !n.IsNull; n = n.Parent)
+        {
+            if (n.Kind == NodeKind.Element && UserSelectResolver.HoldsControlInternals(n.LocalName))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     // The first node, in tree order, that a range starting at a point can include.
     private static Node FirstNodeOf(Node container, int offset)
@@ -631,7 +643,7 @@ internal sealed partial class PageScreen
                 return "\t";
             }
 
-            if (previous.LocalName == "p" || current.LocalName == "p")
+            if (previous.LocalName == "p")
             {
                 return "\n\n";
             }
