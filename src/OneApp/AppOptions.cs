@@ -185,7 +185,7 @@ public sealed class AppOptions
     /// <summary>
     /// Whether Tab pressed on the last focusable element moves focus to the first, and Shift+Tab on the first to the last. The default is true: an
     /// application window has no browser toolbar for focus to move out to, so it cycles within the window, as native toolkits' windows do. When false,
-    /// focus is cleared after the last element, so a host that has controls of its own can take it from there.
+    /// focus is cleared after the last element going forward and before the first going backward, so a host that has controls of its own can take it from there.
     /// </summary>
     public bool WrapTabNavigation { get; init; } = true;
 

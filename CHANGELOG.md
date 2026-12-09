@@ -4,6 +4,9 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+### Fixed
+- `WrapTabNavigation = false` now also holds going backward: Shift+Tab on the first focusable element clears focus, as Tab on the last one does, instead of wrapping to the last element. With the default (true) nothing changes.
+
 ## [1.6.0] - 2026-12-09
 
 ### Added

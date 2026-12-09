@@ -628,9 +628,24 @@ internal sealed partial class PageScreen
         }
 
         var hadFocus = !p.FocusedElement.IsNull;
+
+        // With wrapping off, Shift+Tab on the first stop must leave the page as Tab on the last does. OneRender's page hands focus straight back at the
+        // last stop in that case (it assumes a host with no controls of its own), so note the case here and clear focus after the key has run.
+        var leavesAtStart = down && !_options.WrapTabNavigation && key == "Tab" && modifiers == KeyModifiers.Shift && hadFocus && IsFirstTabStop(p, p.FocusedElement);
         var outcome = p.HandleKey(new KeyInput { Down = down, Key = key, Code = code, Modifiers = modifiers, IsComposing = textFollows, Time = _now });
+        if (leavesAtStart && (outcome & InputOutcome.DefaultPrevented) == 0)
+        {
+            outcome |= p.Blur();
+        }
+
         Apply(outcome);
         return hadFocus || !p.FocusedElement.IsNull;
+    }
+
+    private static bool IsFirstTabStop(InteractivePage p, Node element)
+    {
+        var order = p.GetTabOrder();
+        return order.Length > 0 && order[0].Equals(element);
     }
 
     /// <summary>Inserts typed text into the focused editable element. True when one had focus.</summary>
