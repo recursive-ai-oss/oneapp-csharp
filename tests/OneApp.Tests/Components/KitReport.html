@@ -1,0 +1,20 @@
+<Theme Dark="{Dark}">
+  <Card>
+    <CardHeader>
+      <CardTitle>Kit report</CardTitle>
+      <CardDescription>Filled with the kit's controls</CardDescription>
+    </CardHeader>
+    <CardContent>
+      <Label For="kname">Name</Label>
+      <Input Id="kname" Value="{Name}" OnValueChange="{v => Name = v}" />
+      <Textarea Id="knotes" Value="{Notes}" OnValueChange="{v => Notes = v}" />
+      <Checkbox Id="kreviewed" AriaLabel="Reviewed" />
+      <Switch Id="knotify" AriaLabel="Notify" />
+      <SelectBox Model="{Fruit}" Placeholder="Pick one" TriggerId="kfruit">
+        <SelectItem Model="{Fruit}" Value="apple" Text="Apple" />
+        <SelectItem Model="{Fruit}" Value="pear" Text="Pear tree" />
+      </SelectBox>
+      <Button Id="ksave">Save</Button>
+    </CardContent>
+  </Card>
+</Theme>

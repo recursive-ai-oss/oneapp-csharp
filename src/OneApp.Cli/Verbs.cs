@@ -100,6 +100,26 @@ internal static class Verbs
                     w.WriteString("path", Path.GetFullPath(a.Option("out") ?? "capture.png"));
                     w.WriteBoolean("inline", false);
                     break;
+                case "export-pdf":
+                    verb = "export_pdf";
+                    Text(w, a, "selector", "selector");
+                    Number(w, a, "index", "index");
+                    Text(w, a, "page", "page");
+                    Number(w, a, "margin", "margin");
+                    Text(w, a, "title", "title");
+                    if (a.Flag("untagged"))
+                    {
+                        w.WriteBoolean("tagged", false);
+                    }
+
+                    if (a.Flag("no-print-styles"))
+                    {
+                        w.WriteBoolean("printStyles", false);
+                    }
+
+                    // The file is named on this side, so a relative name lands where the caller is.
+                    w.WriteString("path", Path.GetFullPath(a.Option("out") ?? "export.pdf"));
+                    break;
                 case "wait":
                     verb = "wait";
                     if (a.Positional.Count > 1)

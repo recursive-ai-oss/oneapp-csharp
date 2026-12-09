@@ -593,6 +593,29 @@ public sealed partial class AppHost : IDisposable
     /// <exception cref="InvalidOperationException">The window cannot present: it is headless, minimized, or has no GPU.</exception>
     public CapturedFrame CaptureWindow() => _first!.CaptureWindow();
 
+    /// <summary>Writes the first window's page to a PDF as it is now; see <see cref="AppWindow.ExportPdf(Stream, PdfExportOptions?)"/>.</summary>
+    /// <param name="output">Where the file goes; it is left open.</param>
+    /// <param name="options">Page, tagging and print rules; null for the defaults.</param>
+    /// <returns>The page count and what was approximated or left out.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="output"/> is null.</exception>
+    /// <exception cref="InvalidOperationException">The window is closed, or the call is not on the thread that runs the loop.</exception>
+    public PdfExportResult ExportPdf(Stream output, PdfExportOptions? options = null) => _first!.ExportPdf(output, options);
+
+    /// <summary>Writes the first window's page to a PDF file; see <see cref="AppWindow.ExportPdf(string, PdfExportOptions?)"/>.</summary>
+    /// <param name="path">The file to write; an existing file is replaced.</param>
+    /// <param name="options">Page, tagging and print rules; null for the defaults.</param>
+    /// <returns>The page count and what was approximated or left out.</returns>
+    /// <exception cref="ArgumentException"><paramref name="path"/> is empty.</exception>
+    /// <exception cref="IOException">The file could not be written.</exception>
+    /// <exception cref="InvalidOperationException">The window is closed, or the call is not on the thread that runs the loop.</exception>
+    public PdfExportResult ExportPdf(string path, PdfExportOptions? options = null) => _first!.ExportPdf(path, options);
+
+    /// <summary>Returns the first window's page as PDF bytes; see <see cref="AppWindow.ExportPdfBytes(PdfExportOptions?)"/>.</summary>
+    /// <param name="options">Page, tagging and print rules; null for the defaults.</param>
+    /// <returns>The file's bytes.</returns>
+    /// <exception cref="InvalidOperationException">The window is closed, or the call is not on the thread that runs the loop.</exception>
+    public byte[] ExportPdfBytes(PdfExportOptions? options = null) => _first!.ExportPdfBytes(options);
+
     /// <summary>Closes every window, the tray and the bus connection, and releases the GPU.</summary>
     public void Dispose()
     {

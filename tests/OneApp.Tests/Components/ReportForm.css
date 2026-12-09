@@ -1,0 +1,7 @@
+.report { font-family: sans-serif; font-size: 14px; color: var(--ink, #111); background: var(--paper, #fff); padding: 8px; }
+.row { margin: 6px 0; }
+label { display: inline-block; min-width: 70px; }
+.rich { border: 1px solid #999; padding: 4px; margin: 6px 0; }
+.flag { color: #b00020; font-weight: bold; }
+.screen-note { position: absolute; top: 0; right: 8px; margin: 0; }
+@media print { .screen-note { display: none; } }

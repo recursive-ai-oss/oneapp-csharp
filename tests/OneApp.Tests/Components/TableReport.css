@@ -1,0 +1,4 @@
+.report { font: 12px sans-serif; }
+table { width: 100%; border-collapse: collapse; }
+th, td { border-bottom: 1px solid #ccc; padding: 3px 6px; text-align: left; }
+.appendix { break-before: page; }

@@ -110,6 +110,9 @@ internal sealed partial class ComponentHost
         return true;
     }
 
+    /// <summary>The document node of an element a component bound, or false when the id is 0, unknown or the element was removed.</summary>
+    internal bool TryGetNode(int id, out MutableNode node) => TryNode(id, out node) && node.Kind == NodeKind.Element;
+
     private bool TryElement(int id, out MutableNode node, out OneRender.Interaction.InteractivePage page)
     {
         page = _page!;

@@ -1,0 +1,4 @@
+.shell { height: 100vh; display: flex; flex-direction: column; font: 14px sans-serif; }
+.bar { background: #eee; padding: 6px; flex: none; }
+.body { flex: 1; overflow-y: auto; min-height: 0; }
+.line { margin: 2px 0; }

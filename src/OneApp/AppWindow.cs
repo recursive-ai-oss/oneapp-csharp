@@ -13,7 +13,7 @@ namespace OneApp;
 /// atlases, and each draws only when its own page changed.
 /// </summary>
 /// <remarks>All members must be called on the host's UI thread.</remarks>
-public sealed class AppWindow
+public sealed partial class AppWindow
 {
     // Window presents that hit a compositor which is not drawing the window are retried this often (milliseconds).
     internal const int ThrottledRetryMilliseconds = 8;

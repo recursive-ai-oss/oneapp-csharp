@@ -1,0 +1,18 @@
+<main class="report">
+  <h1>Parts ledger</h1>
+  <table>
+    <thead>
+      <tr><th>No.</th><th>Part</th><th>Qty</th></tr>
+    </thead>
+    <tbody>
+      <template each="{Rows}" item="r" key="{r}">
+        <tr><td>{r}</td><td>Part {r}</td><td>{r}</td></tr>
+      </template>
+    </tbody>
+    <tfoot>
+      <tr><td colspan="3">End of ledger</td></tr>
+    </tfoot>
+  </table>
+  <h2 class="appendix">Appendix</h2>
+  <p>Appendix text starts a new page.</p>
+</main>

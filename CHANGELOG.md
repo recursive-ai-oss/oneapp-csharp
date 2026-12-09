@@ -4,6 +4,9 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+### Added
+- Export a window or one element to PDF as it is now: `AppWindow.ExportPdf` (to a `Stream` or a file), `ExportPdfBytes`, and the same for an `ElementRef`, plus `AppHost.ExportPdf` for the first window. The file is a tagged PDF of the live document with what people typed into fields and text areas, ticked, chose and edited in `contenteditable`, the component styles and the theme in effect, fonts and images; the whole page cut into pages, with scrolling boxes written at their full height. `PdfExportOptions` sets the page size and margins (Letter where the culture's region uses it, A4 elsewhere), tagging, title, language and whether print rules apply; `PdfExportResult` returns the page count and diagnostics. The harness has an `export_pdf` verb and the CLI `oneapp export-pdf`. Uses `RecursiveAI.OneRender.Pdf` 1.7.0, so OneApp now depends on it and on `RecursiveAI.OnePdf`. Fillable form fields and the browser path are not covered. See `docs/pdf.md`.
+
 ## [1.5.0] - 2026-12-07
 
 ### Added

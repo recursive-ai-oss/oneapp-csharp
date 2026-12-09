@@ -93,6 +93,8 @@ The private folder is `oneapp-harness-<user>` under the temp folder (`TMPDIR`), 
 |---|---|---|
 | `capture` | `source` (`auto`, `window`, `gpu`, `raster`), `selector?`+`index`, `path?`, `inline?` | PNG written to `path` (folders are created) and/or returned as an MCP image (inline is the default without a path). `window` is the frame the window shows, read from its back buffer; `gpu` is the same drawing offscreen; `raster` is OneRender's rasterizer and needs no GPU; `auto` tries them in that order. With `selector` the image is clipped to the element's box. Result `{source, width, height, bytes, path?}`; `source` says which drawing was used. |
 
+| `export_pdf` | `path`, `selector?`+`index`, `page` (`a4`, `letter`), `margin?` (CSS px, 0 to 600), `tagged` (true), `printStyles` (true), `title?` | The window's page, or the first element matching `selector` with everything inside it, as a PDF written to `path` (folders are created, an existing file is replaced), with the values typed into fields, the checked boxes and chosen options as they are now. Result `{path, pages, bytes, diagnostics[]}`. A bad margin is `invalid_argument`, no match `no_match`. See [pdf.md](pdf.md) |
+
 **Control**
 
 | Verb | Arguments | What it does |
@@ -121,11 +123,12 @@ oneapp click <selector> [--index N] [--button b]      oneapp click --at X,Y     
 oneapp type <text> [--into <selector>] [--clear]
 oneapp press <keys>
 oneapp capture [--selector S] [--source auto|window|gpu|raster] [--out FILE]
+oneapp export-pdf [--selector S] [--out FILE] [--page a4|letter] [--margin PX] [--untagged] [--no-print-styles] [--title T]
 oneapp wait <selector> [--until U] [--text T] [--contains T] [--timeout MS]     oneapp wait --ms N
 oneapp mcp                                    stdio MCP bridge for tools that speak MCP
 ```
 
-`run` starts `dotnet run -c Debug` with the listener on and prints `{"pid","launcherPid","address","info"}` once it listens, then relays the app's output to stderr until it exits (`--detach` prints and returns; the app's output goes to the `log` file named in the result; stop it with `quit`). Other commands take `--app <info file | unix:PATH | tcp:127.0.0.1:PORT>`; without it they use `ONEAPP_HARNESS_INFO`, then the only running app. Output is the verb's JSON. Exit codes: 0 done, 1 the app reported an error (or the launched app failed), 2 bad usage, 3 no app or no connection. `capture` writes `./capture.png` unless `--out` is given. Tools that speak MCP over stdio run `oneapp mcp`.
+`run` starts `dotnet run -c Debug` with the listener on and prints `{"pid","launcherPid","address","info"}` once it listens, then relays the app's output to stderr until it exits (`--detach` prints and returns; the app's output goes to the `log` file named in the result; stop it with `quit`). Other commands take `--app <info file | unix:PATH | tcp:127.0.0.1:PORT>`; without it they use `ONEAPP_HARNESS_INFO`, then the only running app. Output is the verb's JSON. Exit codes: 0 done, 1 the app reported an error (or the launched app failed), 2 bad usage, 3 no app or no connection. `capture` writes `./capture.png` unless `--out` is given, `export-pdf` writes `./export.pdf`. Tools that speak MCP over stdio run `oneapp mcp`.
 
 Run apps under a headless backend (`--headless`) or a session of your own; the tool does nothing to keep an app off the desktop it is started from.
 

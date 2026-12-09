@@ -42,6 +42,8 @@ internal static class Program
           oneapp type <text> [--into <selector>] [--clear]
           oneapp press <keys>              Tab, Enter, Shift+Tab, Ctrl+A ...
           oneapp capture [--selector S] [--source auto|window|gpu|raster] [--out FILE]
+          oneapp export-pdf [--selector S] [--out FILE] [--page a4|letter] [--margin PX] [--untagged] [--no-print-styles] [--title T]
+                                           the page, or one element, as a PDF with the current field values; the file is written where the app runs
           oneapp wait <selector> [--until present|absent|visible|hidden|focused|enabled|disabled] [--text T] [--contains T] [--timeout MS]
           oneapp wait --text T | --contains T | --ms N
           oneapp mcp                       a stdio MCP bridge to the running app, for tools that speak MCP

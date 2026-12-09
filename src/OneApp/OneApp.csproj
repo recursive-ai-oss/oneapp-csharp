@@ -25,6 +25,7 @@
     <PackageReference Include="RecursiveAI.OneHtml.Accessibility" />
     <PackageReference Include="RecursiveAI.OneRender" />
     <PackageReference Include="RecursiveAI.OneRender.Image" />
+    <PackageReference Include="RecursiveAI.OneRender.Pdf" />
     <PackageReference Include="RecursiveAI.OneFont" />
     <PackageReference Include="RecursiveAI.OneImage" />
     <PackageReference Include="RecursiveAI.OneImage.Svg" />

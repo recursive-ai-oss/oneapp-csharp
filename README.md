@@ -61,6 +61,64 @@ host.Run();
 
 Keep the app's data and rules in plain classes and hand them to components as parameters: [docs/app-structure.md](docs/app-structure.md) shows the structure, how a component follows a shared service, tests without a window, and what works with dependency injection containers.
 
+## Export to PDF
+
+`AppWindow.ExportPdf` writes the window's page to a PDF as it is now, so the report on screen with its current values is the file you get: what was typed into fields and text areas, which boxes are ticked, which option is chosen, text edited in `contenteditable`, the conditionals and lists as they render, the component styles and the theme in effect, your fonts and images. It writes the whole page cut into pages, not only the part the window shows. `ExportPdf(ElementRef, ...)` writes one element (a component's root element, bound with `ref`) instead.
+
+`Inspection.html`
+
+```html
+<main>
+  <h1>Inspection report</h1>
+  <p><label for="site">Site</label> <input id="site" type="text" bind:value="Site" /></p>
+  <p><label for="notes">Notes</label> <textarea id="notes" bind:value="Notes"></textarea></p>
+  <p><label><input id="passed" type="checkbox" bind:checked="Passed" /> Passed</label></p>
+  <button id="export" on:click="Export">Export PDF</button>
+</main>
+```
+
+`Inspection.cs`
+
+```csharp
+using OneUI.Components;
+
+public partial class Inspection
+{
+    [State]
+    public partial string Site { get; set; }
+
+    [State]
+    public partial string Notes { get; set; }
+
+    [State]
+    public partial bool Passed { get; set; }
+
+    public Action? ExportRequested { get; set; }
+
+    public Inspection()
+    {
+        Site = "";
+        Notes = "";
+    }
+
+    private void Export() => ExportRequested?.Invoke();
+}
+```
+
+`Program.cs`
+
+```csharp
+using OneApp;
+
+var report = new Inspection();
+using var host = AppHost.Create(new AppOptions(report) { Title = "Inspection", AppId = "org.example.Inspection" });
+report.ExportRequested = () => host.MainWindow.ExportPdf("inspection.pdf");
+host.Run();
+
+```
+
+The button writes `inspection.pdf` with the site, the notes, the ticked box and the heading, in tagged PDF that readers and screen readers can navigate. The same works from tests: `oneapp export-pdf --out report.pdf` (or the `export_pdf` verb) exports the running app's page after the harness has typed into it. Page size, margins, tagging and print rules are options; fillable form fields and the browser path are not covered. [docs/pdf.md](docs/pdf.md)
+
 ## Platforms
 
 | Platform | Window and drawing | Desktop services | Accessibility | Packaging |
@@ -81,6 +139,7 @@ Native apps are NativeAOT- and trim-compatible. `AppHost` with HTML pages is nat
 - **Harness.** Debug builds listen for MCP on a local socket, so tests and automation tools can click, type, query the DOM and accessibility tree and capture pixels; Release builds contain no listener. [docs/harness.md](docs/harness.md)
 - **Accessibility.** AT-SPI on Linux, NSAccessibility on macOS, UI Automation on Windows, UIAccessibility on iOS and an accessibility node provider on Android, all from OneHtml's accessibility tree. [docs/accessibility.md](docs/accessibility.md)
 - **Desktop shell.** Windows, dialogs, overlays, menus, tray, notifications, file dialogs, hotkeys, screenshots, single instance. [docs/shell.md](docs/shell.md)
+- **PDF.** Export a window or one element, with the values people typed, to tagged PDF. [docs/pdf.md](docs/pdf.md)
 - **Components in a native window.** [docs/components.md](docs/components.md)
 - **Kit.** Tokens, components and parameters; the look follows shadcn/ui's published design and is not affiliated with it. [docs/kit.md](docs/kit.md)
 - **Browser.** [docs/browser.md](docs/browser.md)

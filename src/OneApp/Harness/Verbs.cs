@@ -29,7 +29,7 @@ internal sealed partial class Verbs
         [
             OnWindow(Query), OnWindow(PageText), Windows, OnWindow(Status), OnWindow(Accessibility),
             OnWindow(Click), OnWindow(DoubleClick), OnWindow(Hover), OnWindow(CursorVerb), OnWindow(TypeText), OnWindow(Press), OnWindow(Wheel), OnWindow(Focus), OnWindow(Tap), OnWindow(Swipe),
-            OnWindow(Capture), OnWindow(ComponentState),
+            OnWindow(Capture), OnWindow(ExportPdf), OnWindow(ComponentState),
             OnWindow(LayoutVerb), OnWindow(ComputedStyleVerb), OnWindow(LayoutCheck), Reload,
             OnWindow(Wait), Resize, CloseWindow, OnWindow(KeepAbove), OnWindow(GpuSimulateLoss), Quit, MenuBar, NativeDialog, PressHotkey, Notifications,
         ];

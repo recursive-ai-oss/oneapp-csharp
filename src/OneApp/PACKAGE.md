@@ -65,6 +65,7 @@ On Linux an app's windows are exported to assistive technology such as Orca on t
 ## More
 
 - Desktop shell: several windows, dialogs, overlays, menus, tray, notifications, file dialogs, hotkeys: [shell](https://github.com/recursive-ai-oss/oneapp-csharp/blob/main/docs/shell.md).
+- Export a window or an element to PDF with the values people typed: [pdf](https://github.com/recursive-ai-oss/oneapp-csharp/blob/main/docs/pdf.md).
 - Components in a native window: [components](https://github.com/recursive-ai-oss/oneapp-csharp/blob/main/docs/components.md).
 - Default component kit with a shadcn/ui-style look: [RecursiveAI.OneApp.Kit](https://www.nuget.org/packages/RecursiveAI.OneApp.Kit).
 - Components in the browser: [RecursiveAI.OneApp.Browser](https://www.nuget.org/packages/RecursiveAI.OneApp.Browser).

@@ -1,0 +1,26 @@
+<div class="report" ref="{Root}">
+  <h1>Site report</h1>
+  <p class="screen-note">Screen only note</p>
+  <p class="row"><label for="name">Name</label> <input id="name" type="text" bind:value="Name" /></p>
+  <p class="row"><label for="code">Site code</label> <input id="code" type="text" /></p>
+  <p class="row"><label for="visits">Visits</label> <input id="visits" type="number" /></p>
+  <p class="row"><label for="region">Region</label>
+    <select id="region">
+      <option value="n">North</option>
+      <option value="s">South</option>
+      <option value="w">Westward</option>
+    </select>
+  </p>
+  <p class="row"><input id="ok" type="checkbox" /> <label for="ok">Inspected</label></p>
+  <p class="row"><input id="urgent" type="checkbox" bind:checked="Urgent" /> <label for="urgent">Urgent</label></p>
+  <p class="row"><input id="ka" type="radio" name="kind" value="a" /> <label for="ka">Kind A</label>
+    <input id="kb" type="radio" name="kind" value="b" /> <label for="kb">Kind B</label></p>
+  <textarea id="notes" rows="3" cols="40"></textarea>
+  <div id="rich" class="rich" contenteditable="true">Edit me</div>
+  <template if="{Urgent}"><p id="flag" class="flag">URGENT: escalate today</p></template>
+  <ul id="findings" ref="{List}">
+    <template each="{Findings}" item="f" key="{f}">
+      <li>{f}</li>
+    </template>
+  </ul>
+</div>
