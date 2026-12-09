@@ -92,7 +92,6 @@ The private folder is `oneapp-harness-<user>` under the temp folder (`TMPDIR`), 
 | Verb | Arguments | Result |
 |---|---|---|
 | `capture` | `source` (`auto`, `window`, `gpu`, `raster`), `selector?`+`index`, `path?`, `inline?` | PNG written to `path` (folders are created) and/or returned as an MCP image (inline is the default without a path). `window` is the frame the window shows, read from its back buffer; `gpu` is the same drawing offscreen; `raster` is OneRender's rasterizer and needs no GPU; `auto` tries them in that order. With `selector` the image is clipped to the element's box. Result `{source, width, height, bytes, path?}`; `source` says which drawing was used. |
-
 | `export_pdf` | `path`, `selector?`+`index`, `page` (`a4`, `letter`), `margin?` (CSS px, 0 to 600), `tagged` (true), `printStyles` (true), `title?` | The window's page, or the first element matching `selector` with everything inside it, as a PDF written to `path` (folders are created, an existing file is replaced), with the values typed into fields, the checked boxes and chosen options as they are now. Result `{path, pages, bytes, diagnostics[]}`. A bad margin is `invalid_argument`, no match `no_match`. See [pdf.md](pdf.md) |
 
 **Control**
