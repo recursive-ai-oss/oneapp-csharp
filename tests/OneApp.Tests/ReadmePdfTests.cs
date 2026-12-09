@@ -29,6 +29,18 @@ public sealed class ReadmePdfTests
     }
 
     [Fact]
+    public void TheInspectionSampleIsTheDocumentedProgram()
+    {
+        Assert.Equal(Read("tests", "OneApp.Tests", "Components", "Inspection.html"), Read("samples", "Inspection", "Inspection.html"));
+        Assert.Equal(Read("tests", "OneApp.Tests", "Components", "Inspection.cs").Replace("namespace OneApp.Tests;\n\n", ""), Read("samples", "Inspection", "Inspection.cs"));
+        var text = Read("tests", "OneApp.Tests", "ReadmePdfProgram.cs");
+        var a = text.IndexOf("// snippet:begin", StringComparison.Ordinal) + "// snippet:begin".Length;
+        var b = text.IndexOf("// snippet:end", a, StringComparison.Ordinal);
+        var snippet = string.Join("\n", text[a..b].Trim('\n').Split('\n').Select(l => l.Length >= 8 ? l[8..] : l.Trim()));
+        Assert.Contains(snippet, Read("samples", "Inspection", "Program.cs"), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void TheLedgerExampleInTheDocsIsTheTestedCode()
     {
         var doc = Read("docs", "pdf.md");

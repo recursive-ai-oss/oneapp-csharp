@@ -1,0 +1,7 @@
+<main>
+  <h1>Inspection report</h1>
+  <p><label for="site">Site</label> <input id="site" type="text" bind:value="Site" /></p>
+  <p><label for="notes">Notes</label> <textarea id="notes" bind:value="Notes"></textarea></p>
+  <p><label><input id="passed" type="checkbox" bind:checked="Passed" /> Passed</label></p>
+  <button id="export" on:click="Export">Export PDF</button>
+</main>
