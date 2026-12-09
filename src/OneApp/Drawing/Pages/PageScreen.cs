@@ -283,6 +283,8 @@ internal sealed partial class PageScreen
                 ? InteractivePage.Create(_components.Document, hp, interaction)
                 : InteractivePage.Create(MutableDocument.Parse(_html!), hp, interaction);
             Interactive = made;
+            ResetSelectionState();
+            WatchSelection(made);
             _now = nowMs;
             _paint = new PaintOptions(w, h) { Scroll = made.Page.Scroll, Images = PageImageSource, Fonts = _options.Fonts.Provider, DevicePixelRatio = scale };
             _painter.Paint(made.Page.Fragments, _list, _paint);
@@ -400,6 +402,7 @@ internal sealed partial class PageScreen
 
         _list.ClearDamage();
         Draw = new PageDraw(_list.Current, _options.Images);
+        UpdateSelectionOverlay(page, outcome);
         if (_components is { HasWork: true })
         {
             // Events held while a commit was applied, focus requests and freed nodes: run them, then show what they changed.
@@ -573,11 +576,8 @@ internal sealed partial class PageScreen
         return !hit.IsNull && hit.LocalName is not ("html" or "body");
     }
 
-    /// <summary>The used <c>cursor</c> at a device position, or null when the screen has no interactive page.</summary>
-    internal CursorInfo? CursorAt(float x, float y) => Interactive?.GetCursor(x / _scale, y / _scale);
-
     /// <summary>Sends a pointer event at a device position. True when the page took it.</summary>
-    internal bool Pointer(PointerAction action, float x, float y, int button)
+    internal bool Pointer(PointerAction action, float x, float y, int button, KeyModifiers modifiers = KeyModifiers.None)
     {
         if (Interactive is not { } p)
         {
@@ -598,7 +598,20 @@ internal sealed partial class PageScreen
         }
 
         var buttons = _buttonsDown;
-        var outcome = p.HandlePointer(new PointerInput { Action = action, X = x / _scale, Y = y / _scale, Button = button, Buttons = buttons, Time = _now, PointerType = "mouse" });
+        var outcome = p.HandlePointer(new PointerInput { Action = action, X = x / _scale, Y = y / _scale, Button = button, Buttons = buttons, Modifiers = modifiers, Time = _now, PointerType = "mouse" });
+        if (action == PointerAction.Down && button == 0)
+        {
+            SelectionPress(p, x, y, modifiers, outcome);
+        }
+        else if (action == PointerAction.Move && _selecting && (buttons & MouseButtons.Primary) != 0)
+        {
+            SelectionDrag(p, x, y);
+        }
+        else if (action == PointerAction.Up)
+        {
+            _selecting = false;
+        }
+
         Apply(outcome);
         return covers || action == PointerAction.Up && (outcome & InputOutcome.DefaultPrevented) != 0;
     }
@@ -636,6 +649,11 @@ internal sealed partial class PageScreen
         if (leavesAtStart && (outcome & InputOutcome.DefaultPrevented) == 0)
         {
             outcome |= p.Blur();
+        }
+
+        if (down && (outcome & InputOutcome.DefaultPrevented) == 0)
+        {
+            outcome |= SelectionKey(p, key, modifiers);
         }
 
         Apply(outcome);

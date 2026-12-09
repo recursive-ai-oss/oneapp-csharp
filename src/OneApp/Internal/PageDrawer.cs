@@ -125,6 +125,24 @@ internal sealed class PageDrawer : IDisposable
         return new CapturedFrame(width, height, Read(target), "gpu: " + device.Adapter.Name);
     }
 
+    // Source-over of straight-alpha RGBA onto an opaque page.
+    private static void BlendOver(byte[] page, byte[] over)
+    {
+        for (var i = 0; i + 3 < page.Length && i + 3 < over.Length; i += 4)
+        {
+            var a = over[i + 3];
+            if (a == 0)
+            {
+                continue;
+            }
+
+            for (var c = 0; c < 3; c++)
+            {
+                page[i + c] = (byte)(((over[i + c] * a) + (page[i + c] * (255 - a)) + 127) / 255);
+            }
+        }
+    }
+
     /// <summary>Paints the screen's current display list with OneRender's own rasterizer.</summary>
     public static CapturedFrame Rasterize(PageScreen screen, int width, int height, float scale)
     {
@@ -136,6 +154,13 @@ internal sealed class PageDrawer : IDisposable
         }
 
         var image = DisplayListRasterizer.Render(list, width, height, new RasterOptions { DevicePixelRatio = scale, Background = PaintColor.White, Images = images }, CancellationToken.None);
+        if (screen.Overlay is { } highlight)
+        {
+            // The selection highlight is a second list over the page: drawn on a clear surface, then blended onto the page's pixels.
+            var over = DisplayListRasterizer.Render(highlight, width, height, new RasterOptions { DevicePixelRatio = scale, Background = new PaintColor(0f, 0f, 0f, 0f) }, CancellationToken.None);
+            BlendOver(image.Pixels, over.Pixels);
+        }
+
         return new CapturedFrame(width, height, image.Pixels, "rasterizer");
     }
 
