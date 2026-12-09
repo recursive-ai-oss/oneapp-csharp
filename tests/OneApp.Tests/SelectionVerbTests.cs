@@ -1,7 +1,7 @@
 #if ONEAPP_HARNESS
 namespace OneApp.Tests;
 
-/// <summary>Selecting and copying page text over the harness: the drag, selection and clipboard verbs and the keys, as an agent drives them.</summary>
+/// <summary>Selecting and copying page text over the harness: the drag, selection and clipboard verbs and the keys, as a test drives them.</summary>
 [Collection("Harness listeners")]
 public sealed class SelectionVerbTests : IDisposable
 {
