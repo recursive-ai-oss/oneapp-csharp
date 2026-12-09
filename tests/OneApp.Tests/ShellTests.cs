@@ -5,7 +5,7 @@ using OnePlatform.DBus;
 
 namespace OneApp.Tests;
 
-// The window and menu behaviour that does not need a display: the headless backend gives every window kind.
+// The window and menu behavior that does not need a display: the headless backend gives every window kind.
 public sealed class ShellTests(ITestOutputHelper output)
 {
     private const string Page = "<html><body style=\"margin:0\"><button id=\"b\" style=\"width:100px;height:30px\">b</button></body></html>";

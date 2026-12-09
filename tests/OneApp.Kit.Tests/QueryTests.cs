@@ -3,7 +3,7 @@ using OneUI.Components.Reference;
 
 namespace OneApp.Kit.Tests;
 
-/// <summary>The kit on a host that answers layout, focus and timer questions: placement, focus and timed behaviour.</summary>
+/// <summary>The kit on a host that answers layout, focus and timer questions: placement, focus and timed behavior.</summary>
 public class QueryTests
 {
     private static Page<QueryHost> Open(OverlaySide side = OverlaySide.Bottom, OverlayAlign align = OverlayAlign.Start, double vw = 800, double vh = 600)

@@ -128,7 +128,7 @@ separate windows (`AppHost.ShowMenu` and `OpenWindow` remain the app's choice fo
 `Side` is `OverlaySide.Bottom`, `Top`, `Left` or `Right`; `Align` is `OverlayAlign.Start`, `Center` or `End`. The models (`MenuModel`, `SelectModel`, `ToastModel`) are not state of the
 page that owns them: bind a trigger's `AriaExpanded` to a model's `Open` by bumping a `[State]` counter from the model's `Changed`, as `samples/KitGallery/OverlayGallery.cs` does.
 
-**Behaviour** follows the WAI-ARIA Authoring Practices.
+**Behavior** follows the WAI-ARIA Authoring Practices.
 
 - *Dialog and alert dialog* (modal dialog, alert dialog): focus moves into the dialog when it opens, to `InitialFocus` or else to the first control Tab reaches (the close button comes last), falling back to the dialog itself. Tab and
   Shift+Tab wrap from the last control to the first and back, using the document's tab order, so disabled, hidden and inert controls are skipped. Escape closes; a click on the backdrop closes a dialog but not an alert dialog. Closing returns
@@ -169,7 +169,7 @@ Dates are `DateOnly`, so there is no time zone to get wrong. Also on the model: 
 mode (this repo's samples do) has no other culture; the calendar then shows English names with the United States' order and a Sunday start instead of the invariant culture's year-first caption. Set `Culture` to a culture from
 `CultureInfo.CreateSpecificCulture`, or to a modified copy of the invariant culture, to change that. Calendars whose year differs from the Gregorian one (Thai Buddhist, for instance) show the year of the culture's calendar in the captions and labels but pick by Gregorian `DateOnly`.
 
-**Behaviour** follows the WAI-ARIA Authoring Practices date picker dialog and grid patterns. The grid is `role="grid"` named by its month, with `role="row"`, `role="columnheader"` (with the full day name as its label) and `role="gridcell"` cells whose
+**Behavior** follows the WAI-ARIA Authoring Practices date picker dialog and grid patterns. The grid is `role="grid"` named by its month, with `role="row"`, `role="columnheader"` (with the full day name as its label) and `role="gridcell"` cells whose
 `aria-selected` is `true` for the selected date or every day of the range; each cell holds a button named by the date, and today has `aria-current="date"`. One day (the one the keys are on, else the selection, else the first of the month) has
 `tabindex="0"`; the arrow keys move a day or a week, Home and End go to the first and last day of the week, Page Up and Page Down a month, with Shift a year, and moving past the month on show shows the next. Enter and Space pick the focused day.
 The previous and next buttons are plain buttons named "Go to the previous month" and "Go to the next month". The date picker's button has `aria-haspopup="dialog"` and `aria-expanded`; its panel is a non-modal `role="dialog"` that opens with focus on the chosen
@@ -179,7 +179,7 @@ Not in the kit's Calendar yet: the month and year drop-downs of shadcn/ui's `cap
 
 ## Data
 
-`Table` and `ScrollArea` are the data components. They add no data-grid behaviour (sorting, paging, virtual rows, column resizing); the app owns the data and says which rows are selected.
+`Table` and `ScrollArea` are the data components. They add no data-grid behavior (sorting, paging, virtual rows, column resizing); the app owns the data and says which rows are selected.
 
 ```html
 <Table>

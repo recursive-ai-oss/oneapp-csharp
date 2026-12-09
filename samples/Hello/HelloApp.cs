@@ -2,7 +2,7 @@ using System.Reflection;
 using OneRender.Interaction;
 using OneRender.Tree;
 
-/// <summary>The Hello page's behaviour: the counter button and the echo line. Kept apart from Program so tests can run the same page.</summary>
+/// <summary>The Hello page's behavior: the counter button and the echo line. Kept apart from Program so tests can run the same page.</summary>
 internal sealed class HelloApp
 {
     private int _count;

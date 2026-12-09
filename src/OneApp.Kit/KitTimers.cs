@@ -1,7 +1,7 @@
 namespace OneApp.Kit;
 
 /// <summary>
-/// A fallback clock for the kit's timed behaviour (a tooltip's open delay, a toast's auto-dismiss) in a host that gives its
+/// A fallback clock for the kit's timed behavior (a tooltip's open delay, a toast's auto-dismiss) in a host that gives its
 /// <see cref="OneUI.Components.UiContext"/> no <see cref="OneUI.Components.UiContext.Scheduler"/>. The OneApp native host and the browser bridge
 /// set one, so apps there never need this; a tooltip then opens at once and a toast stays only when neither exists.
 /// </summary>

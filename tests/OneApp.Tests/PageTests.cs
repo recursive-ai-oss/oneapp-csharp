@@ -352,7 +352,7 @@ public sealed class PageTests
     }
 }
 
-/// <summary>The keep-on-top setting of a window, on the headless backend (the window system's own behaviour is tested in the platform layer).</summary>
+/// <summary>The keep-on-top setting of a window, on the headless backend (the window system's own behavior is tested in the platform layer).</summary>
 public sealed class KeepAboveWindowTests
 {
     private static AppHost Open(AppOptions? options = null) =>
