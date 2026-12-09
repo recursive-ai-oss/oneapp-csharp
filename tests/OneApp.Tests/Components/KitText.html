@@ -1,0 +1,20 @@
+<Theme>
+  <p id="plain">Plain page text</p>
+  <Label For="name">Name</Label>
+  <Avatar Fallback="CN" />
+  <Button Id="btn">Save</Button>
+  <Badge>New</Badge>
+  <Tabs Model="{Tab}">
+    <TabsList Model="{Tab}">
+      <TabsTrigger Model="{Tab}" Value="one">One</TabsTrigger>
+    </TabsList>
+  </Tabs>
+  <SelectBox Model="{Fruit}" Placeholder="Pick" TriggerId="fruit">
+    <SelectItem Model="{Fruit}" Value="apple" Text="Apple" />
+  </SelectBox>
+  <DropdownMenu Model="{Account}" Id="menu">
+    <template slot="trigger"><Button Id="menu-trigger">Menu</Button></template>
+    <DropdownMenuItem Model="{Account}" TextValue="Profile">Profile</DropdownMenuItem>
+  </DropdownMenu>
+  <Toaster Model="{Messages}" />
+</Theme>

@@ -8,3 +8,6 @@
   font-weight: 500;
   line-height: 14px;
 }
+
+/* Not selectable, as in the rendered shadcn/ui component. */
+.label { user-select: none; }

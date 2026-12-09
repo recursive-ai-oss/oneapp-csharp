@@ -26,3 +26,6 @@
 
 /* The dot is a filled circle in the text colour. */
 svg { fill: currentColor; stroke: currentColor; stroke-width: 2; }
+
+/* Not selectable, as in the rendered shadcn/ui component. */
+.item { user-select: none; }

@@ -78,21 +78,43 @@ Page text in a native window is selectable with the mouse and copyable, as in a 
 - Dragging past the edge of the window does not scroll it yet, touch selection (long press and handles) is not part of this, and `::selection` colors are not read: the highlight is the browser default blue.
 - Tests drive it with the harness: `drag` selects, `selection` reads or sets the selection, `press Ctrl+C` copies and `clipboard` reads the clipboard back (see [harness.md](harness.md)).
 
-A page with selectable text and a toolbar that is not selectable:
+A component with selectable text and a toolbar that is not selectable. `user-select` goes in the component's own stylesheet like any other property, and the build checks its value:
+
+`Notes.html`
+
+```html
+<main>
+  <div class="toolbar">
+    <span>Toolbar (not selectable)</span>
+    <button>Copy link</button>
+  </div>
+  <p>Drag across this sentence, double-click a word or triple-click the paragraph, then press Ctrl+C.</p>
+  <p>A second paragraph. Dragging from the first into this one copies both, with a blank line between.</p>
+</main>
+```
+
+`Notes.css`
+
+```css
+main { margin: 0; font: 16px/24px sans-serif; }
+.toolbar { user-select: none; padding: 8px; background: #eee; }
+p { margin: 16px; }
+```
+
+`Notes.cs`
+
+```csharp
+public partial class Notes
+{
+}
+```
+
+`Program.cs`
 
 ```csharp
 using OneApp;
 
-var html = """
-    <body style="margin:0;font:16px/24px sans-serif">
-      <div style="user-select:none;padding:8px;background:#eee">
-        <span>Toolbar (not selectable)</span> <button>Copy link</button>
-      </div>
-      <p style="margin:16px">Drag across this sentence, double-click a word or triple-click the paragraph, then press Ctrl+C.</p>
-      <p style="margin:16px">A second paragraph. Dragging from the first into this one copies both, with a blank line between.</p>
-    </body>
-    """;
-using var host = AppHost.Create(new AppOptions(html) { Title = "Selecting text", Width = 640, Height = 260 });
+using var host = AppHost.Create(new AppOptions(new Notes()) { Title = "Selecting text", Width = 640, Height = 260 });
 host.Run();
 ```
 
