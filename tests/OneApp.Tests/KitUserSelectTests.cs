@@ -3,7 +3,7 @@ using OnePlatform;
 
 namespace OneApp.Tests;
 
-/// <summary>The kit's components that are not selectable text in the shadcn/ui design say so in their own CSS: <c>user-select: none</c> on label, avatar, button, select trigger and items, menu items and toasts; badge, tabs and plain text stay selectable.</summary>
+/// <summary>The kit's components that are not selectable text in the design the kit follows say so in their own CSS: <c>user-select: none</c> on label, avatar, button, select trigger and items, menu items and toasts; badge, tabs and plain text stay selectable.</summary>
 [Collection("Harness listeners")]
 public sealed class KitUserSelectTests : IDisposable
 {
