@@ -9,9 +9,10 @@ All notable changes to this project are documented in this file. The format foll
 - Ctrl+C, Ctrl+X and Ctrl+V in text fields now reach the platform clipboard (they did nothing before).
 - Pointer events carry the held modifier keys (`shiftKey` and the like).
 - `computed_style` reports `user-select`.
+- Kit: label, avatar, button, the select trigger and items, menu items and toasts are `user-select: none`, as in their rendered shadcn/ui counterparts.
 
 ### Changed
-- Needs `RecursiveAI.OneRender` 1.7.1 (and its `.Fonts`, `.Image` and `.Pdf` packages), which computes `user-select`.
+- Needs `RecursiveAI.OneRender` 1.7.1 (and its `.Fonts`, `.Image` and `.Pdf` packages), which computes `user-select`, and `RecursiveAI.OneUI` 1.5.0, whose markup compiler accepts it in component CSS.
 
 ## [1.6.1] - 2026-12-09
 
