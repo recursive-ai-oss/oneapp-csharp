@@ -4,7 +4,7 @@ using Xunit;
 
 namespace OneApp.Tests;
 
-/// <summary>The <c>export_pdf</c> verb: an agent types into the page over the harness and gets a PDF with what it typed.</summary>
+/// <summary>The <c>export_pdf</c> verb: a test types into the page over the harness and gets a PDF with what it typed.</summary>
 [Collection("Harness listeners")]
 public sealed class PdfHarnessTests : IDisposable
 {
