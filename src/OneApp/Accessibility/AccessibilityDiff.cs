@@ -31,7 +31,7 @@ internal static class AccessibilityDiff
                 list.Add(new(AccessibilityNotificationKind.NameChanged, n.Id, n.Window));
             }
 
-            var textChanged = n.IsTextControl && AtspiBridge.TextOf(n) != AtspiBridge.TextOf(old);
+            var textChanged = (n.IsTextControl || n.IsEditingHost) && AtspiBridge.TextOf(n) != AtspiBridge.TextOf(old);
             var rangeChanged = (n.Interfaces & AtspiInterfaces.Value) != 0 && n.ValueNow != old.ValueNow;
             if (textChanged || rangeChanged)
             {
@@ -43,7 +43,7 @@ internal static class AccessibilityDiff
                 list.Add(new(AccessibilityNotificationKind.StatesChanged, n.Id, n.Window));
             }
 
-            if (n.IsTextControl && (n.SelectionStart != old.SelectionStart || n.SelectionEnd != old.SelectionEnd))
+            if ((n.IsTextControl || n.IsEditingHost) && (n.SelectionStart != old.SelectionStart || n.SelectionEnd != old.SelectionEnd))
             {
                 list.Add(new(AccessibilityNotificationKind.SelectionChanged, n.Id, n.Window));
             }

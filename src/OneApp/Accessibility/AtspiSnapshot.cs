@@ -70,6 +70,9 @@ internal sealed class AtspiNode
     public string? ActionName;
     public int Level;
     public bool IsTextControl;
+
+    /// <summary>An element with <c>contenteditable</c>: its text and caret are the document's, not a form field's.</summary>
+    public bool IsEditingHost;
     public int PosInSet;
     public int SetSize;
 
@@ -368,6 +371,10 @@ internal sealed partial class AtspiSnapshot
                 n.Caret = n.Text.Length;
                 n.SelectionStart = n.SelectionEnd = n.Caret;
             }
+        }
+        else if (!dom.IsNull && !disabled && IsHost(c.Page, n, dom))
+        {
+            AddEditingHost(n, dom, st, c);
         }
 
         if (st.ValueNow is { } now && role is "slider" or "spinbutton" or "progressbar" or "meter" or "scrollbar")

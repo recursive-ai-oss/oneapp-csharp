@@ -644,7 +644,7 @@ internal sealed class AtspiBridge : IDisposable
             }
         }
 
-        if (n.IsTextControl && n.Has(Atspi.Focused))
+        if ((n.IsTextControl || n.IsEditingHost) && n.Has(Atspi.Focused))
         {
             if (n.Caret != old.Caret || (n.Has(Atspi.Focused) && !old.Has(Atspi.Focused)))
             {
@@ -708,4 +708,8 @@ internal sealed class AtspiBridge : IDisposable
     public bool ReplaceText(AtspiNode n, string text, int caret) => PageActions.ReplaceText(n, text, caret, MarkDirty);
 
     public bool SetSelection(AtspiNode n, int start, int end) => PageActions.SetSelection(n, start, end, MarkDirty);
+
+    public bool Edit(AtspiNode n, int start, int end, string text, int caret) => PageActions.Edit(n, start, end, text, caret, MarkDirty);
+
+    public bool Clipboard(AtspiNode n, string action, int start, int end, int pos) => PageActions.Clipboard(n, action, start, end, pos, MarkDirty);
 }
