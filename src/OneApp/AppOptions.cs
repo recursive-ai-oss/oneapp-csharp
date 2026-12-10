@@ -73,6 +73,8 @@ public sealed class AppOptions
         Accessibility = other.Accessibility;
         SessionBusAddress = other.SessionBusAddress;
         DesktopServices = other.DesktopServices;
+        OpenLinks = other.OpenLinks;
+        UrlOpener = other.UrlOpener;
     }
 
     /// <summary>The document to show; empty exactly when the app shows a component (<see cref="Root"/>). The constructors make the two sources exclusive: one of them is always set, never both.</summary>
@@ -270,6 +272,18 @@ public sealed class AppOptions
     /// so a headless run never reaches the desktop it was started from. See <c>docs/shell.md</c>.
     /// </summary>
     public DesktopServicesMode DesktopServices { get; init; } = DesktopServicesMode.Auto;
+
+    /// <summary>
+    /// Whether following a link to an <c>http</c>, <c>https</c>, <c>mailto</c> or <c>tel</c> address opens it in the system's handler when no
+    /// <see cref="AppWindow.LinkActivated"/> handler took the link. Default true. Set it to false for an app that handles every link itself.
+    /// </summary>
+    public bool OpenLinks { get; init; } = true;
+
+    /// <summary>
+    /// Opens addresses instead of the system's handler, for <see cref="AppHost.OpenUrl"/> and followed links: an app that shows addresses in its own
+    /// window, or a test that records them. It gets the absolute address on the UI thread. Null (the default) uses the system's handler.
+    /// </summary>
+    public Action<string>? UrlOpener { get; init; }
 
     // For tests: the session bus to find the accessibility bus on, instead of the one the environment names.
     internal string? SessionBusAddress { get; init; }

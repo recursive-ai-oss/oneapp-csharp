@@ -621,6 +621,13 @@ internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries, IEl
             return;
         }
 
+        if (target == ChangeSetProtocol.RootNode && e is OneRender.Interaction.KeyboardEvent)
+        {
+            // With nothing focused a key goes to the body (UI Events), which no template can put a handler on. The components' top elements
+            // stand in for it, so a root element's on:keydown sees app-wide keys such as a palette shortcut.
+            AddRootListeners(path, e.Type);
+        }
+
         if (path.Count == 0 || target == 0)
         {
             return;
@@ -647,6 +654,17 @@ internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries, IEl
         if (ui.DefaultPrevented)
         {
             e.PreventDefault();
+        }
+    }
+
+    private void AddRootListeners(List<int> path, string type)
+    {
+        foreach (var child in _body.Children)
+        {
+            if (child.Kind == NodeKind.Element && _ids.TryGetValue(child.Key, out var id) && _listening.TryGetValue(id, out var set) && set.Contains(type))
+            {
+                path.Add(id);
+            }
         }
     }
 

@@ -1,0 +1,21 @@
+<div id="page">
+  <h1>Links and keys</h1>
+  <div><a id="web" href="https://example.com/docs">Open the docs</a></div>
+  <div><a id="mail" href="mailto:hello@example.com">Write to us</a></div>
+  <div><a id="down" href="#notes">Jump to the notes</a></div>
+  <div><a id="inbox" href="#deep">Jump into the log</a></div>
+  <div><a id="route" href="settings/profile">An app route</a></div>
+  <p>Last link: <b id="last">{Last}</b></p>
+  <p><button id="save" accesskey="s" on:click="Save">Save ({Saves})</button> <input id="find" type="text" accesskey="f" placeholder="Find (Alt+F)" /></p>
+  <p>Press Ctrl+K for the palette. <span id="palette" class="palette"><template if="{PaletteOpen}">Palette open</template></span></p>
+  <div class="filler">Scroll down</div>
+  <div id="log" class="log">
+    <div class="row">row 1</div><div class="row">row 2</div><div class="row">row 3</div><div class="row">row 4</div>
+    <div class="row">row 5</div><div class="row">row 6</div><div class="row">row 7</div><div class="row">row 8</div>
+    <p id="deep">The deep entry of the log.</p>
+    <div class="row">row 9</div><div class="row">row 10</div><div class="row">row 11</div><div class="row">row 12</div>
+  </div>
+  <h2 id="notes">Notes</h2>
+  <p>The notes section is where the first fragment link lands.</p>
+  <div class="filler">The end</div>
+</div>

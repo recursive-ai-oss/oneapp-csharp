@@ -38,6 +38,7 @@ public sealed partial class AppWindow
         IsMain = isMain;
         Parent = parent;
         DrawPending = true;
+        AttachLinks();
         if (screen.Components is { } components)
         {
             // A commit made outside input handling (a posted action, a timer) wakes the loop to draw it.
@@ -571,7 +572,10 @@ public sealed partial class AppWindow
                     // A keystroke that types a character arrives as a key and as the text it produced. The page gets the key for its
                     // listeners and the text for the field, and the key does not type a second copy.
                     _heldKey = null;
-                    KeyEvent(key, textFollows: true);
+                    if (KeyEvent(key, textFollows: true))
+                    {
+                        break;
+                    }
                 }
 
                 _screen.Text(e.Text);
@@ -648,12 +652,51 @@ public sealed partial class AppWindow
         return modifiers;
     }
 
-    internal void KeyEvent(in PlatformEvent e, bool textFollows)
+    // Returns true when a key hook took the key before the page saw it, so the character it types (if any) is not typed either.
+    internal bool KeyEvent(in PlatformEvent e, bool textFollows)
     {
         var shift = (e.Modifiers & OnePlatform.KeyModifiers.Shift) != 0;
         var modifiers = DomModifiersOf(e.Modifiers);
+        var domKey = KeyNames.ToDomKey(e.Key, shift);
+        var domCode = KeyNames.ToDomCode(e.Key);
+        var down = e.Kind == EventKind.KeyDown;
 
-        _screen.Key(KeyNames.ToDomKey(e.Key, shift), KeyNames.ToDomCode(e.Key), e.Kind == EventKind.KeyDown, modifiers, textFollows);
+        if (RaiseKey(PreviewKey, e, domKey, domCode, down))
+        {
+            return true;
+        }
+
+        _screen.Key(domKey, domCode, down, modifiers, textFollows);
+        if (_screen.LastKeyPrevented)
+        {
+            return false;
+        }
+
+        if (!RaiseKey(KeyUnhandled, e, domKey, domCode, down) && down && IsAccessKeyChord(e.Modifiers, OperatingSystem.IsMacOS()) && domKey.Length == 1)
+        {
+            _screen.RunAccessKey(domKey);
+        }
+
+        return false;
+    }
+
+    private bool RaiseKey(Action<WindowKey>? hook, in PlatformEvent e, string domKey, string domCode, bool down)
+    {
+        if (hook is null)
+        {
+            return false;
+        }
+
+        var args = new WindowKey(this, e.Key, domKey, domCode, down, e.Modifiers);
+        hook(args);
+        return args.Handled;
+    }
+
+    // HTML §6.7.3 leaves the chord to the user agent. Alt on Windows and Linux, Control+Option on macOS; Shift may be added on either, as browsers allow.
+    internal static bool IsAccessKeyChord(OnePlatform.KeyModifiers modifiers, bool mac)
+    {
+        var rest = modifiers & ~OnePlatform.KeyModifiers.Shift;
+        return mac ? rest == (OnePlatform.KeyModifiers.Control | OnePlatform.KeyModifiers.Alt) : rest == OnePlatform.KeyModifiers.Alt;
     }
 
     /// <summary>
