@@ -9,6 +9,7 @@
   <Folder Name="/samples/">
     <Project Path="samples/Hello/Hello.csproj" />
     <Project Path="samples/Inspection/Inspection.csproj" />
+    <Project Path="samples/Integration/Integration.csproj" />
     <Project Path="samples/Installable/Installable.csproj" />
     <Project Path="samples/KitGallery/KitGallery.csproj" />
     <Project Path="samples/Drops/Drops.csproj" />
