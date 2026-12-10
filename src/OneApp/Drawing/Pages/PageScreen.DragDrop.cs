@@ -330,7 +330,7 @@ internal sealed partial class PageScreen
         }
     }
 
-    private static void AddFile(DataTransfer data, string path)
+    internal static void AddFile(DataTransfer data, string path)
     {
         if (File.Exists(path))
         {

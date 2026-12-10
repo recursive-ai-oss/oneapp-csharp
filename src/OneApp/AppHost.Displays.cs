@@ -95,52 +95,49 @@ public sealed partial class AppHost
             work = [];
         }
 
-        IReadOnlyList<DisplayInfo> info = [];
-        // The screens are listed through the same window system the windows are on; on Wayland the only way is a screenshot portal, which tells nothing about layout.
-        var backend = Platform.Backend switch
-        {
-            PlatformBackendKind.X11 => ScreenCaptureBackend.X11,
-            PlatformBackendKind.Win32 => ScreenCaptureBackend.Windows,
-            PlatformBackendKind.Cocoa => ScreenCaptureBackend.Quartz,
-            _ => (ScreenCaptureBackend?)null,
-        };
-        if (backend is { } b)
-        {
-            try
-            {
-                info = ScreenCapture.GetDisplays(new ScreenCaptureOptions { Backend = b });
-            }
-            catch (Exception ex) when (ex is ShellUnavailableException or PlatformException or OsPermissionException)
-            {
-                info = [];
-            }
-        }
-
+        // The window system's own list: Wayland's outputs, X11's RandR monitors, Windows' monitors and macOS' screens, in the units window
+        // positions use. Where it has none (headless, phones), the screen-capture list and the bare work areas stand in.
         var list = new List<AppDisplay>();
-        if (info.Count == 0)
+        try
         {
-            // The window system's own list (Wayland's output objects), where there is one.
-            try
+            var own = Platform.GetDisplays();
+            for (var i = 0; i < own.Count; i++)
             {
-                var own = Platform.GetDisplays();
-                for (var i = 0; i < own.Count; i++)
+                var d = own[i];
+                if (d.Bounds.Width > 0 && d.Bounds.Height > 0)
                 {
-                    var d = own[i];
-                    if (d.Bounds.Width > 0 && d.Bounds.Height > 0)
-                    {
-                        list.Add(new AppDisplay(i, d.Name, d.Bounds, d.WorkArea ?? d.Bounds, d.Scale > 0 ? d.Scale : 1f, d.IsPrimary));
-                    }
+                    list.Add(new AppDisplay(i, d.Name, d.Bounds, d.WorkArea ?? WorkAreaFor(d.Bounds, work), d.Scale > 0 ? d.Scale : 1f, d.IsPrimary));
                 }
             }
-            catch (PlatformException)
-            {
-                list.Clear();
-            }
+        }
+        catch (PlatformException)
+        {
+            list.Clear();
         }
 
-        foreach (var d in info.Where(d => d.Bounds.Width > 0 && d.Bounds.Height > 0))
+        if (list.Count == 0)
         {
-            list.Add(new AppDisplay(d.Id, d.Name, d.Bounds, WorkAreaFor(d.Bounds, work), d.Scale > 0 ? d.Scale : 1f, d.IsPrimary));
+            var backend = Platform.Backend switch
+            {
+                PlatformBackendKind.X11 => ScreenCaptureBackend.X11,
+                PlatformBackendKind.Win32 => ScreenCaptureBackend.Windows,
+                PlatformBackendKind.Cocoa => ScreenCaptureBackend.Quartz,
+                _ => (ScreenCaptureBackend?)null,
+            };
+            if (backend is { } b)
+            {
+                try
+                {
+                    foreach (var d in ScreenCapture.GetDisplays(new ScreenCaptureOptions { Backend = b }).Where(d => d.Bounds.Width > 0 && d.Bounds.Height > 0))
+                    {
+                        list.Add(new AppDisplay(d.Id, d.Name, d.Bounds, WorkAreaFor(d.Bounds, work), d.Scale > 0 ? d.Scale : 1f, d.IsPrimary));
+                    }
+                }
+                catch (Exception ex) when (ex is ShellUnavailableException or PlatformException or OsPermissionException)
+                {
+                    list.Clear();
+                }
+            }
         }
 
         if (list.Count == 0)

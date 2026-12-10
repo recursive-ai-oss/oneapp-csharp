@@ -68,9 +68,11 @@ internal static class AccessibilityDiff
             }
         }
 
-        // Live regions: what they say now is spoken through the system's notification channel, which every screen reader listens to.
+        // Live regions: the region's own change event goes to clients that follow live regions (UI Automation), and what it says now goes through the
+        // system's notification channel, which every screen reader listens to.
         foreach (var (region, text) in LiveAnnouncements.Compute(prev, next))
         {
+            list.Add(new(AccessibilityNotificationKind.LiveRegionChanged, region.Id, region.Window));
             list.Add(new(AccessibilityNotificationKind.Announcement, region.Id, region.Window, text, region.Live == 2));
         }
 

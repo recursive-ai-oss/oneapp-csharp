@@ -194,12 +194,23 @@ internal sealed partial class Verbs
     }
 
     private Verb ClipboardVerb => new("clipboard",
-        "Reads the system clipboard's text (the run's own private clipboard when headless), after a copy for example. With 'set' it first puts that text on the clipboard, to set up a paste.",
-        Schema(Prop("set", "string", "Text to put on the clipboard before reading it.")), true,
+        "Reads the system clipboard's text, HTML and files (the run's own private clipboard when headless), after a copy for example. With 'set', 'setHtml' and 'setFiles' it first puts those on the clipboard together, to set up a paste.",
+        Schema(Props(Prop("set", "string", "Text to put on the clipboard before reading it."),
+            Prop("setHtml", "string", "An HTML fragment to offer beside the text."),
+            Prop("setFiles", "array", "Absolute paths of local files to offer, as a file manager's copy does.", ",\"items\":{\"type\":\"string\"}"))), true,
         a =>
         {
             var clipboard = _host.Platform.Clipboard;
-            if (a.String("set") is { } set && !clipboard.SetText(set))
+            var html = a.String("setHtml");
+            var setFiles = a.StringList("setFiles");
+            if (html is not null || setFiles is { Count: > 0 })
+            {
+                if (!clipboard.Set(new OnePlatform.ClipboardContent { Text = a.String("set"), Html = html, Files = setFiles is { Count: > 0 } ? setFiles : null }))
+                {
+                    throw new HarnessException("unavailable", "The clipboard refused the content.");
+                }
+            }
+            else if (a.String("set") is { } set && !clipboard.SetText(set))
             {
                 throw new HarnessException("unavailable", "The clipboard refused the text.");
             }
@@ -217,6 +228,23 @@ internal sealed partial class Verbs
                 o.Writer.WriteNullValue();
             }
 
+            o.Writer.WritePropertyName("html");
+            if (clipboard.IsAvailable && clipboard.GetHtml() is { } clipHtml)
+            {
+                o.Writer.WriteStringValue(clipHtml);
+            }
+            else
+            {
+                o.Writer.WriteNullValue();
+            }
+
+            o.Writer.WriteStartArray("files");
+            foreach (var file in (clipboard.IsAvailable ? clipboard.GetFiles() : null) ?? [])
+            {
+                o.Writer.WriteStringValue(file);
+            }
+
+            o.Writer.WriteEndArray();
             o.Writer.WriteEndObject();
             return new VerbResult(o.Finish());
         });

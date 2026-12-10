@@ -24,11 +24,22 @@ internal static class AccessibilityMap
             Bounds = new AccessibleRect(n.Box.X, n.Box.Y, n.Box.W, n.Box.H),
             Children = n.Children.Select(c => c.Id).ToArray(),
             Level = n.Level,
+            Live = LiveOf(n),
             Text = (n.IsTextControl || n.IsEditingHost) ? AtspiBridge.TextOf(n) : null,
             SelectionStart = (n.IsTextControl || n.IsEditingHost) ? n.SelectionStart : 0,
             SelectionEnd = (n.IsTextControl || n.IsEditingHost) ? n.SelectionEnd : 0,
         };
     }
+
+    // What the page's tree says about a live region, stated outright so a platform client never has to guess it from the role: the snapshot's
+    // Live already folds in aria-live and the implied settings of alert, status and log. A node with a live role that aria-live="off" switched off
+    // is Off; anything else not live leaves the choice to the role.
+    internal static AccessibleLive LiveOf(AtspiNode n) => n.Live switch
+    {
+        2 => AccessibleLive.Assertive,
+        1 => AccessibleLive.Polite,
+        _ => n.AriaRole is "alert" or "status" ? AccessibleLive.Off : AccessibleLive.Default,
+    };
 
     public static AccessibleStates StatesOf(AtspiNode n)
     {
@@ -168,7 +179,9 @@ internal static class AccessibilityMap
             "alert" => AccessibleRole.Alert,
             "status" => AccessibleRole.Status,
             "group" or "figure" => AccessibleRole.Group,
-            _ => AccessibleRole.Generic,
+            // A live region that has no role of its own (a div with aria-live, role log) is still a node of its own: a bare generic one is
+            // left out of the control tree by the platform bridges, and its change events would have nowhere to land.
+            _ => n.Live > 0 ? AccessibleRole.Group : AccessibleRole.Generic,
         };
     }
 

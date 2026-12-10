@@ -13,6 +13,16 @@ internal sealed partial class PageScreen
             return AppRegion.None;
         }
 
+        // The engine answers app-region (and -webkit-app-region) from boxes: the last element in document order whose border box holds the point.
+        switch (p.Layout.GetAppRegion(x / _scale, y / _scale))
+        {
+            case AppRegionKind.Drag:
+                return AppRegion.Drag;
+            case AppRegionKind.NoDrag:
+                return AppRegion.NoDrag;
+        }
+
+        // Pages written for the earlier spelling, the custom property --app-region, still work for one more release; it inherits as the region did.
         var hit = p.ElementFromPoint(x / _scale, y / _scale);
         if (hit.IsNull)
         {
@@ -25,17 +35,12 @@ internal sealed partial class PageScreen
             return AppRegion.None;
         }
 
-        // `app-region` and `-webkit-app-region` are read first, so a stylesheet that uses them starts working as soon as the engine computes them;
-        // the custom property `--app-region` is what the markup compiler and the engine accept today, and it inherits as the region does.
-        foreach (var name in (ReadOnlySpan<string>)["app-region", "-webkit-app-region", "--app-region"])
+        switch (ComputedStyleSerializer.Get(styled, "--app-region")?.Trim())
         {
-            switch (ComputedStyleSerializer.Get(styled, name)?.Trim())
-            {
-                case "drag":
-                    return AppRegion.Drag;
-                case "no-drag":
-                    return AppRegion.NoDrag;
-            }
+            case "drag":
+                return AppRegion.Drag;
+            case "no-drag":
+                return AppRegion.NoDrag;
         }
 
         return AppRegion.None;

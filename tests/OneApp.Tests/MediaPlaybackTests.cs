@@ -110,6 +110,27 @@ public sealed class MediaPlaybackTests : IDisposable
     }
 
     [Fact]
+    public void PlayingAndPausedPseudoClassesFollowTheElementIntoItsStyle()
+    {
+        using var host = Open("<style>#a { display: block; width: 300px } #a:paused { width: 280px } #a:playing { width: 200px } #a:muted { width: 150px }</style><audio id=a src='tone.mp3' controls></audio>");
+        host.Step(0);
+        var a = Media(host, "a");
+        Until(host, () => a.ReadyState >= MediaReadyState.EnoughData, "the file to load");
+        Assert.Equal(280, host.BoundsOf("a")!.Value.W, 0.5);
+        a.Play();
+        Until(host, () => !a.Paused && a.CurrentTime > 0.05, "playback to start");
+        host.Step(0);
+        Assert.Equal(200, host.BoundsOf("a")!.Value.W, 0.5);
+        a.Muted = true;
+        host.Step(0);
+        Assert.Equal(150, host.BoundsOf("a")!.Value.W, 0.5);
+        a.Pause();
+        a.Muted = false;
+        host.Step(0);
+        Assert.Equal(280, host.BoundsOf("a")!.Value.W, 0.5);
+    }
+
+    [Fact]
     public void SeekVolumeAndMuteReachThePlayer()
     {
         using var host = Open("<audio id=a src='tone.mp3'></audio>");

@@ -13,6 +13,9 @@ public sealed class LiveRegionChangeTests : IDisposable
         <div id="polite" aria-live="polite">ready</div>
         <div id="alert" role="alert"></div>
         <div id="plain">still</div>
+        <div id="quiet" role="status" aria-live="off">hush</div>
+        <div id="feed" role="log">first</div>
+        <div id="status" role="status">ok</div>
         </body></html>
         """;
 
@@ -64,6 +67,32 @@ public sealed class LiveRegionChangeTests : IDisposable
         Assert.Contains(said, c => c.Text == ", saved" && !c.Assertive);
         Assert.Contains(said, c => c.Text == "Disk full" && c.Assertive);
         Assert.DoesNotContain(said, c => c.Text!.Contains("changed", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void AChangedLiveRegionRaisesItsOwnChangeEventBesideTheAnnouncement()
+    {
+        var changes = Change(("polite", "ready, saved"), ("alert", "Disk full"), ("plain", "changed"), ("quiet", "shh"));
+        var regions = changes.Where(c => c.Kind == AccessibilityNotificationKind.LiveRegionChanged).Select(c => c.Id).ToHashSet();
+        var snap = _hub.Snapshot;
+        Assert.Equal(2, regions.Count);
+        Assert.All(regions, id => Assert.True(snap.ById[id].Live > 0));
+        Assert.Contains(regions, id => snap.ById[id].AriaRole == "alert");
+        Assert.Equal(2, changes.Count(c => c.Kind == AccessibilityNotificationKind.Announcement));
+    }
+
+    [Fact]
+    public void LiveSettingsReachThePlatformNodesFromAriaLiveAndRoles()
+    {
+        var snap = _hub.Snapshot;
+        AccessibleLive Of(string text) => AccessibilityMap.ToNode(snap.ById.Values.First(n => n.Spoken == text && n.AriaRole is not ("StaticText" or "document"))).Live;
+        Assert.Equal(AccessibleLive.Polite, Of("ready"));
+        Assert.Equal(AccessibleRole.Group, AccessibilityMap.ToNode(snap.ById.Values.First(n => n.Spoken == "ready" && n.AriaRole is not ("StaticText" or "document"))).Role);
+        Assert.Equal(AccessibleLive.Off, Of("hush"));
+        Assert.Equal(AccessibleLive.Polite, Of("first"));
+        Assert.Equal(AccessibleLive.Polite, Of("ok"));
+        Assert.Equal(AccessibleLive.Default, Of("still"));
+        Assert.Equal(AccessibleLive.Assertive, AccessibilityMap.ToNode(snap.ById.Values.First(n => n.AriaRole == "alert")).Live);
     }
 
     [Fact]
