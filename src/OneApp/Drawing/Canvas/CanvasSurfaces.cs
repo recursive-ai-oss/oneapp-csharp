@@ -28,6 +28,16 @@ internal sealed class CanvasSurfaces : ICanvasEnvironment
     /// <summary>The fonts text is drawn with; set by the window, after components may already have drawn.</summary>
     public FontLibrary? Fonts { get; set; }
 
+    /// <summary>Whether a node has keyboard focus; set by the host that knows the document.</summary>
+    public Func<int, bool>? Focused { get; set; }
+
+    /// <summary>The language of a node (its own or inherited); set by the host that knows the document.</summary>
+    public Func<int, string?>? Language { get; set; }
+
+    public bool IsFocused(int node) => Focused?.Invoke(node) ?? false;
+
+    public string? LanguageOf(int node) => Language?.Invoke(node);
+
     public bool TryGet(int node, out CanvasSurface surface) => _byNode.TryGetValue(node, out surface!);
 
     public void Forget(int node) => _byNode.Remove(node);
@@ -41,6 +51,14 @@ internal sealed class CanvasSurfaces : ICanvasEnvironment
         }
     }
 
+    /// <summary>Makes the bitmap of a canvas that nothing drew on yet, because something asked for its pixels.</summary>
+    public CanvasSurface Create(int node, int width, int height, bool opaque)
+    {
+        var surface = _byNode[node] = new CanvasSurface(this, node, width, height, opaque);
+        Changed?.Invoke(node, true);
+        return surface;
+    }
+
     public void Submit(CanvasFrame frame)
     {
         var resized = false;
@@ -51,7 +69,7 @@ internal sealed class CanvasSurfaces : ICanvasEnvironment
                 return;
             }
 
-            _byNode[frame.Node] = surface = new CanvasSurface(this, frame.Width, frame.Height);
+            _byNode[frame.Node] = surface = new CanvasSurface(this, frame.Node, frame.Width, frame.Height, !frame.Settings.Alpha);
             resized = true;
         }
         else if (frame.Reset && (surface.Width != frame.Width || surface.Height != frame.Height))

@@ -67,12 +67,25 @@ internal sealed partial class ComponentHost
     {
         // A focus request from the last commit is applied when the commit is settled; show it as the DOM's synchronous focus() would.
         Settle();
-        if (_page is not { } page || page.FocusedMutableNode is not { IsStale: false } focused)
+        if (_page is not { } page)
         {
             return 0;
         }
 
-        return _ids.TryGetValue(focused.Key, out var id) ? id : 0;
+        var current = page.FocusedMutableNode is { IsStale: false } focused && _ids.TryGetValue(focused.Key, out var known) ? known : 0;
+        if (_canvasFocus != 0)
+        {
+            // The engine does not render a canvas's fallback content, so it cannot focus it; the element the page asked to focus holds focus
+            // until the engine's own focus moves somewhere else.
+            if (current == _canvasFocusSeenOver)
+            {
+                return _canvasFocus;
+            }
+
+            _canvasFocus = 0;
+        }
+
+        return current;
     }
 
     /// <inheritdoc/>

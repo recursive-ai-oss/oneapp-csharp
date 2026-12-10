@@ -349,6 +349,12 @@ internal sealed partial class AtspiSnapshot
         {
             var r = c.Page.Layout.GetBoundingClientRect(dom);
             n.Box = ((int)Math.Round(r.X * c.Scale), (int)Math.Round(r.Y * c.Scale), (int)Math.Round(r.Width * c.Scale), (int)Math.Round(r.Height * c.Scale));
+
+            // An element in a canvas's fallback content has no box of its own: its bounds are the ring the canvas drew for it.
+            if (c.Window.Screen.Components?.TryFocusRingBox(dom, out var ring) == true)
+            {
+                n.Box = ((int)Math.Round(ring.X * c.Scale), (int)Math.Round(ring.Y * c.Scale), (int)Math.Round(ring.Width * c.Scale), (int)Math.Round(ring.Height * c.Scale));
+            }
         }
 
         if (textControl)
