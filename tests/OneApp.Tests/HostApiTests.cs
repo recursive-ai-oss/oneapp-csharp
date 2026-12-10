@@ -261,4 +261,29 @@ public sealed class HostApiTests : IDisposable
         Assert.True(page.IsPickerOpen(page.FindElement("c")));
         Assert.Empty(host.Shell.Simulation.Dialogs);
     }
+
+    // ---- system fonts ---------------------------------------------------------------------------------------------------------------
+
+    [Fact]
+    public void AnyLengthOfTextInTheSystemsOwnFontsShapesWithoutCrashing()
+    {
+        // The fonts a Mac installs shape through morx tables; a first run of 17 to 32 clusters overran a buffer in an earlier engine build.
+        var families = new[] { "system-ui", "-apple-system", "Menlo", "'Helvetica Neue'", "Geneva", "Optima", "'Lucida Grande'", "Courier", "Palatino", "sans-serif" };
+        var html = string.Concat(families.Select((f, i) => $"<p id=\"p{i}\" style=\"font-family:{f};font-size:14px;margin:0;white-space:nowrap\"></p>"));
+        using var host = AppHost.Create(new AppOptions(html) { Backend = PlatformBackendKind.Headless, UseGpu = false, Width = 900, Height = 400 });
+        host.Step(0);
+        var page = host.MainWindow.Page!;
+        for (var length = 1; length <= 70; length++)
+        {
+            var text = string.Concat(Enumerable.Range(0, length).Select(n => (char)('a' + ((n * 7) % 26))));
+            for (var i = 0; i < families.Length; i++)
+            {
+                page.SetTextContent(page.FindElement("p" + i), text);
+            }
+
+            host.Step(0);
+        }
+
+        Assert.True(host.BoundsOf("p0")!.Value.W > 0);
+    }
 }
