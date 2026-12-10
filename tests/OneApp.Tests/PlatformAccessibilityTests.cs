@@ -65,6 +65,39 @@ public sealed class PlatformAccessibilityTests : IDisposable
     }
 
     [Fact]
+    public void TheFindBarIsReachableFromTheRootWithItsFieldCountAndButtons()
+    {
+        Assert.Null(Find(AccessibleRole.Search, "Find in page"));
+
+        _host.MainWindow.OpenFind("the");
+        Settle();
+        _hub.MarkDirty(); // on the platforms with a bridge the host does this; here the hub is not the host's
+        var root = _provider.GetNode(_provider.RootId)!;
+        var bar = Find(AccessibleRole.Search, "Find in page")!;
+        Assert.Equal(root.Id, bar.ParentId);
+        Assert.Equal(bar.Id, root.Children[^1]);
+
+        var names = bar.Children.Select(c => _provider.GetNode(c)!).ToList();
+        var field = names.Single(n => n.Name == "Find in page");
+        Assert.Equal("the", field.Text);
+        Assert.True(field.States.HasFlag(AccessibleStates.Focused));
+        Assert.Contains(names, n => n.Role == AccessibleRole.Button && n.Name == "Next match" && n.Actions.HasFlag(AccessibleActions.Press));
+        Assert.Contains(names, n => n.Name == "Previous match");
+        Assert.Contains(names, n => n.Name == "Close find bar");
+        Assert.Contains(names, n => n.Live == AccessibleLive.Polite);
+
+        // A hit on the bar finds the bar's control, not the page under it.
+        var f = field.Bounds;
+        Assert.Equal(field.Id, _provider.HitTest(f.X + 2, f.Y + (f.Height / 2)));
+
+        _host.MainWindow.CloseFind();
+        Settle();
+        _hub.MarkDirty();
+        Assert.Null(Find(AccessibleRole.Search, "Find in page"));
+        Assert.DoesNotContain(_provider.GetNode(_provider.RootId)!.Children, c => _provider.GetNode(c)?.Role == AccessibleRole.Search);
+    }
+
+    [Fact]
     public void RolesNamesValuesAndStatesComeFromThePage()
     {
         var root = _provider.GetNode(_provider.RootId)!;

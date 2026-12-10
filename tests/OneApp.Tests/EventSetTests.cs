@@ -123,6 +123,60 @@ public sealed class EventSetTests
     }
 
     [Fact]
+    public void AResultSentBeforeThePreeditIsClearedEndsTheCompositionWithIt()
+    {
+        // Windows sends the committed string first and the cleared preedit after it.
+        var probe = new EventProbe();
+        using var host = Open(probe);
+        host.Step(0);
+        Click(host, "field");
+        var inj = host.Platform.Injector;
+        inj.Composition(host.Window.Id, "ni");
+        host.Step(0);
+        inj.Text(host.Window.Id, "你");
+        inj.Composition(host.Window.Id, "");
+        host.Step(0);
+        var compositionEvents = probe.Log.Where(l => l.StartsWith("composition", StringComparison.Ordinal)).ToList();
+        Assert.Equal("compositionend:你", compositionEvents.Last());
+        Assert.Equal(1, compositionEvents.Count(l => l.StartsWith("compositionend", StringComparison.Ordinal)));
+        Assert.DoesNotContain(probe.Log, l => l.StartsWith("beforeinput:insertText:", StringComparison.Ordinal));
+        Assert.Equal("你", Value(host));
+    }
+
+    [Fact]
+    public void TheKeyThatStartsACompositionIsTheInputMethodsAndTypesNothing()
+    {
+        // Windows delivers the key and then the first preedit; the key must not type its own letter besides the preedit.
+        var probe = new EventProbe();
+        using var host = Open(probe);
+        host.Step(0);
+        Click(host, "field");
+        var inj = host.Platform.Injector;
+        inj.Key(host.Window.Id, Key.N, true);
+        inj.Composition(host.Window.Id, "ｎ");
+        inj.Key(host.Window.Id, Key.N, false);
+        host.Step(0);
+        Assert.Equal("ｎ", Value(host));
+        Assert.Contains(probe.Log, l => l.StartsWith("keydown:n:composing=True", StringComparison.Ordinal));
+        Assert.DoesNotContain(probe.Log, l => l.StartsWith("beforeinput:insertText:", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void KeysPressedDuringACompositionReportComposing()
+    {
+        var probe = new EventProbe();
+        using var host = Open(probe);
+        host.Step(0);
+        Click(host, "field");
+        var inj = host.Platform.Injector;
+        inj.Composition(host.Window.Id, "ni");
+        host.Step(0);
+        inj.KeyPress(host.Window.Id, Key.Enter);
+        host.Step(0);
+        Assert.Contains(probe.Log, l => l.StartsWith("keydown:Enter:composing=True", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void AClearedPreeditWithNoTextAfterItCancelsTheComposition()
     {
         var probe = new EventProbe();

@@ -199,6 +199,31 @@ public sealed class FindTests : IDisposable
     }
 
     [Fact]
+    public void KeysPressedWhileTheInputMethodHoldsAPreeditAreItsNotTheBars()
+    {
+        using var host = Start();
+        var window = host.MainWindow;
+        HarnessTests.Drive(host, null, async s =>
+        {
+            await s.Call("find", "{\"query\":\"the\"}");
+            var active = window.FindActiveIndex;
+            await s.Call("compose", "{\"preedit\":\"zz\"}");
+
+            // Enter that commits must not step to the next match, and Escape that cancels must not close the bar.
+            await s.Call("press", "{\"keys\":\"Enter\"}");
+            Assert.Equal(active, window.FindActiveIndex);
+            await s.Call("press", "{\"keys\":\"Escape\"}");
+            Assert.True(window.IsFindOpen);
+
+            // With nothing composing, the same keys are the bar's again.
+            host.Platform.Injector.Composition(window.Window.Id, "");
+            await s.Call("press", "{\"keys\":\"Escape\"}");
+            Assert.False(window.IsFindOpen);
+            return 0;
+        });
+    }
+
+    [Fact]
     public void TheBarIsInTheAccessibilityTreeWithItsCountAsAPoliteLiveRegionAndItsButtonsPress()
     {
         using var host = Start();

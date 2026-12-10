@@ -149,6 +149,39 @@ public static class RealInput
         return sb.ToString();
     }
 
+    [DllImport("user32.dll")] static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
+    [DllImport("user32.dll")] static extern void SwitchToThisWindow(IntPtr h, bool altTab);
+    [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+
+    /// <summary>Brings the window to the foreground the way a system accepts from a background job: an ALT tap first, then SetForegroundWindow.</summary>
+    public static bool ForegroundHard(IntPtr h)
+    {
+        keybd_event(0x12, 0, 0, UIntPtr.Zero); keybd_event(0x12, 0, 2, UIntPtr.Zero);
+        SwitchToThisWindow(h, true); SetForegroundWindow(h); System.Threading.Thread.Sleep(300);
+        return GetForegroundWindow() == h;
+    }
+
+    /// <summary>Every visible top-level window as "hwnd|class|pid|left,top widthxheight|title", for telling which ones an input method opened.</summary>
+    public static List<string> Windows()
+    {
+        var l = new List<string>();
+        EnumWindows((h, p) =>
+        {
+            if (!IsWindowVisible(h)) return true;
+            var c = new StringBuilder(128); GetClassName(h, c, 128);
+            var t = new StringBuilder(128); GetWindowText(h, t, 128);
+            uint pid; GetWindowThreadProcessId(h, out pid);
+            RECT r; GetWindowRect(h, out r);
+            l.Add(h.ToInt64().ToString("X") + "|" + c + "|" + pid + "|" + r.L + "," + r.T + " " + (r.R - r.L) + "x" + (r.B - r.T) + "|" + t);
+            return true;
+        }, IntPtr.Zero);
+        return l;
+    }
+
+    /// <summary>The window's rectangle on the screen as left,top,right,bottom.</summary>
+    public static int[] WindowRect(IntPtr h) { RECT r; GetWindowRect(h, out r); return new[] { r.L, r.T, r.R, r.B }; }
+    public static int[] ClientOrigin(IntPtr h) { var p = new POINT(); ClientToScreen(h, ref p); return new[] { p.X, p.Y }; }
+
     // ---- touch injection (Windows 8+): a synthetic touch device, two contacts for a pinch ----
     [StructLayout(LayoutKind.Sequential)]
     struct POINTER_INFO

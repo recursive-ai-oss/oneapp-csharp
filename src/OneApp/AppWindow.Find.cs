@@ -201,8 +201,10 @@ public sealed partial class AppWindow
                         return false;
                     }
 
-                    if (!down)
+                    if (!down || _findPreedit.Length > 0)
                     {
+                        // Keys pressed while the input method holds a preedit are the input method's: Escape cancels the preedit instead of closing the bar,
+                        // and Enter that commits does not also jump to the next match.
                         return true;
                     }
 

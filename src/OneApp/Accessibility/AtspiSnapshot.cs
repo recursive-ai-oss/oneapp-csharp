@@ -255,7 +255,10 @@ internal sealed partial class AtspiSnapshot
         field.OnFocus = () => f.FocusPart(0);
         field.OnSetText = text => f.SetQuery(text);
 
-        var status = Part("/count", bar, Atspi.StatusBar, "status bar", "status", "Matches", f.Bar, 0);
+        // The count is drawn between the field and the buttons; its box is only that, so a hit on the field or a button finds that control.
+        var countLeft = f.Field.X + f.Field.W;
+        var count = new Box(countLeft, f.Bar.Y, Math.Max(0, f.Previous.X - countLeft), f.Bar.H);
+        var status = Part("/count", bar, Atspi.StatusBar, "status bar", "status", "Matches", count, 0);
         status.Live = 1;
         status.Atomic = true;
         var said = Make(key + "/find/count/t0", status);
@@ -266,7 +269,7 @@ internal sealed partial class AtspiSnapshot
         said.Name = said.Text = f.Count;
         said.Interfaces = AtspiInterfaces.Component | AtspiInterfaces.Text;
         said.States = shown;
-        said.Box = (f.Bar.X, f.Bar.Y, f.Bar.W, f.Bar.H);
+        said.Box = (count.X, count.Y, count.W, count.H);
 
         var buttons = new[] { (f.Previous, "prev", "Previous match", 1), (f.Next, "next", "Next match", 2), (f.Close, "close", "Close find bar", 3) };
         foreach (var (box, id, label, part) in buttons)

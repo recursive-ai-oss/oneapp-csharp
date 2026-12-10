@@ -522,9 +522,11 @@ public sealed partial class AppWindow
 
         if (_heldKey is { } held && e.Kind != EventKind.TextInput)
         {
-            // No text came with the key (a synthetic key press, a layout with no text for it): the key is all there is.
+            // No text came with the key (a synthetic key press, a layout with no text for it): the key is all there is. A key that an input
+            // method turned into a preedit update (the key that starts a composition, on Windows) was the input method's: the page sees it
+            // as a composing key and it types nothing.
             _heldKey = null;
-            KeyEvent(held, textFollows: false);
+            KeyEvent(held, textFollows: e.Kind == EventKind.TextComposition);
         }
 
         switch (e.Kind)
@@ -790,7 +792,9 @@ public sealed partial class AppWindow
             return true;
         }
 
-        _screen.Key(domKey, domCode, down, modifiers, textFollows);
+        // Keys pressed during a composition belong to the input method (UI Events: isComposing), and the page must not also act on them as it would on a
+        // plain key: Enter that commits is not a new line, Backspace that edits the preedit does not delete committed text.
+        _screen.Key(domKey, domCode, down, modifiers, textFollows || _screen.IsComposing);
         if (_screen.LastKeyPrevented)
         {
             return false;
