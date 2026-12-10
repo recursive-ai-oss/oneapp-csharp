@@ -51,9 +51,14 @@ public partial class EventProbe
         Log.Add($"wheel:ctrl={e.CtrlKey}:shift={e.ShiftKey}:dx={e.DeltaX}:dy={e.DeltaY}");
     }
 
+    /// <summary>Counts pointer events in state the page shows, so a pointer handler changes the document while the event is in flight.</summary>
+    [State]
+    public partial int Hits { get; set; }
+
     private void OnPointer(PointerEvent e)
     {
         LastPointer = e;
+        Hits++;
         Log.Add($"{e.Type}:{e.PointerType}:p={e.Pressure}:buttons={e.Buttons}:primary={e.IsPrimary}");
     }
 

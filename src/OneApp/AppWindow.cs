@@ -463,6 +463,12 @@ public sealed partial class AppWindow
 
     internal void Handle(in PlatformEvent e)
     {
+        if (e.Kind is not (EventKind.TextInput or EventKind.TextComposition))
+        {
+            // An input method that cleared its preedit and sent no text after it cancelled the composition.
+            _screen.EndPendingComposition();
+        }
+
         if (_heldKey is { } held && e.Kind != EventKind.TextInput)
         {
             // No text came with the key (a synthetic key press, a layout with no text for it): the key is all there is.
@@ -630,9 +636,15 @@ public sealed partial class AppWindow
         && KeyNames.ToDomKey(e.Key, (e.Modifiers & OnePlatform.KeyModifiers.Shift) != 0).Length == 1
         && _screen.TextCaretArea() is not null;
 
-    /// <summary>Gives the page a key that was held back to see whether text followed it.</summary>
+    /// <summary>Gives the page a key that was held back to see whether text followed it, and ends a composition whose cleared preedit was followed by no text.</summary>
     internal void FlushHeldKey()
     {
+        _screen.EndPendingComposition();
+        if (_screen.TakeChanged())
+        {
+            DrawPending = true;
+        }
+
         if (_heldKey is { } held)
         {
             _heldKey = null;
