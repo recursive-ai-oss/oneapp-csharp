@@ -19,7 +19,7 @@ internal static class Installer
 {
     private static readonly System.Buffers.SearchValues<char> Reserved = System.Buffers.SearchValues.Create(" \t\n\"'\\><~|&;$*?#()`");
 
-    private static readonly string[] Properties = ["OneAppId", "OneAppName", "OneAppComment", "OneAppCategories", "OneAppIcon", "OneAppVersion", "OneAppPublisherName", "AssemblyName", "PublishAot"];
+    private static readonly string[] Properties = ["OneAppId", "OneAppName", "OneAppComment", "OneAppCategories", "OneAppIcon", "OneAppVersion", "OneAppPublisherName", "AssemblyName", "PublishAot", Declarations.SchemesProperty];
 
     public static async Task<int> InstallAsync(CliArgs args)
     {
@@ -111,6 +111,8 @@ internal static class Installer
         var desktop = Path.Combine(data, "applications", appId + ".desktop");
         Directory.CreateDirectory(Path.GetDirectoryName(desktop)!);
         File.WriteAllText(desktop, DesktopEntry(appId, p, exe, iconFile is not null), new UTF8Encoding(false));
+        // The desktop entry declares the schemes; the user's defaults are what xdg-open consults, so this app becomes the handler for its own.
+        Declarations.SetLinuxDefaults(Declarations.MimeAppsPath(), appId + ".desktop", Declarations.Schemes(p));
 
         Console.Out.WriteLine(Json(("appId", appId), ("version", p.GetValueOrDefault("OneAppVersion") is { Length: > 0 } ver ? ver : "1.0.0"), ("dir", appDir), ("exec", exe), ("desktopFile", desktop), ("icon", iconFile)));
         return 0;
@@ -165,6 +167,11 @@ internal static class Installer
             removed.Add(desktop);
         }
 
+        if (Declarations.RemoveLinuxDefaults(Declarations.MimeAppsPath(), appId + ".desktop"))
+        {
+            removed.Add(Declarations.MimeAppsPath());
+        }
+
         var themes = Path.Combine(data, "icons", "hicolor");
         if (Directory.Exists(themes))
         {
@@ -207,6 +214,7 @@ internal static class Installer
         }
 
         sb.Append("Terminal=false\n");
+        sb.Append(Declarations.DesktopMimeType(Declarations.Schemes(p)));
         // The window's app id is the desktop file's name, which is how the window system ties a window to its entry.
         sb.Append("StartupWMClass=").Append(appId).Append('\n');
         if (p.GetValueOrDefault("OneAppCategories") is { Length: > 0 } categories)
@@ -338,7 +346,7 @@ internal static class Installer
     internal static async Task<Dictionary<string, string>> ReadProperties(string project, params string[] more)
     {
         var start = new ProcessStartInfo(DotnetHost.Path()) { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true };
-        foreach (var a in new[] { "msbuild", project, "-nologo", "-getProperty:" + string.Join(',', Properties.Concat(more).Distinct(StringComparer.Ordinal)) })
+        foreach (var a in new[] { "msbuild", project, "-nologo", "-getProperty:" + string.Join(',', Properties.Concat(more).Distinct(StringComparer.Ordinal)), "-getItem:OneAppUrlScheme,OneAppPermissionUsage" })
         {
             start.ArgumentList.Add(a);
         }
@@ -357,6 +365,28 @@ internal static class Installer
         foreach (var prop in doc.RootElement.GetProperty("Properties").EnumerateObject())
         {
             result[prop.Name] = prop.Value.GetString() ?? "";
+        }
+
+        // Items fold into two entries so every packager reads one dictionary: schemes join the OneAppUrlSchemes property, usage becomes Kind=Description lines.
+        if (doc.RootElement.TryGetProperty("Items", out var items))
+        {
+            var schemes = new List<string>();
+            if (result.GetValueOrDefault(Declarations.SchemesProperty) is { Length: > 0 } declared)
+            {
+                schemes.Add(declared);
+            }
+
+            if (items.TryGetProperty("OneAppUrlScheme", out var schemeItems))
+            {
+                schemes.AddRange(schemeItems.EnumerateArray().Select(i => i.GetProperty("Identity").GetString() ?? ""));
+            }
+
+            result[Declarations.SchemesProperty] = string.Join(';', schemes);
+            if (items.TryGetProperty("OneAppPermissionUsage", out var usageItems))
+            {
+                result[Declarations.UsageKey] = string.Join('\n', usageItems.EnumerateArray().Select(i =>
+                    (i.GetProperty("Identity").GetString() ?? "") + "=" + (i.TryGetProperty("Description", out var d) ? d.GetString() ?? "" : "").ReplaceLineEndings(" ")));
+            }
         }
 
         return result;

@@ -85,7 +85,7 @@ internal static class MacInstaller
                 hasIcon = true;
             }
 
-            File.WriteAllText(Path.Combine(building, "Contents", "Info.plist"), InfoPlist(appId, name, exeName, version, hasIcon), new UTF8Encoding(false));
+            File.WriteAllText(Path.Combine(building, "Contents", "Info.plist"), InfoPlist(appId, name, exeName, version, hasIcon, Declarations.Schemes(p), Declarations.Usage(p)), new UTF8Encoding(false));
 
             Directory.CreateDirectory(prefix);
             if (Directory.Exists(bundle))
@@ -201,7 +201,7 @@ internal static class MacInstaller
 
     private static string Escape(string s) => SecurityElement.Escape(s) ?? "";
 
-    internal static string InfoPlist(string appId, string name, string exeName, string version, bool hasIcon)
+    internal static string InfoPlist(string appId, string name, string exeName, string version, bool hasIcon, IReadOnlyList<string>? schemes = null, IReadOnlyDictionary<string, string>? usage = null)
     {
         var sb = new StringBuilder();
         sb.Append("""
@@ -228,6 +228,8 @@ internal static class MacInstaller
         }
 
         sb.Append("\t<key>NSHighResolutionCapable</key>\n\t<true/>\n");
+        sb.Append(Declarations.PlistUrlTypes(appId, schemes ?? [], "\t"));
+        sb.Append(Declarations.PlistUsageEntries(usage ?? new Dictionary<string, string>(), "\t"));
         sb.Append("</dict>\n</plist>\n");
         return sb.ToString();
     }

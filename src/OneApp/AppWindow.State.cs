@@ -23,7 +23,6 @@ public sealed partial class AppWindow
     private bool _lastMinimized;
     private bool _lastFocused;
     private bool _tracking;
-    private bool _hidden;
     private bool _resizable = true;
     private WindowMemory? _memory;
     private string _placementId = "main";
@@ -44,13 +43,13 @@ public sealed partial class AppWindow
     public bool IsFocused => Window.IsFocused;
 
     /// <summary>False after <see cref="Hide"/> until <see cref="Show"/>. A window is visible when it opens.</summary>
-    public bool IsVisible => !_hidden;
+    public bool IsVisible => Window.IsVisible;
 
     /// <summary>Whether this window can be placed by the program: true on Windows, X11 and headless; false on Wayland (the compositor places windows), macOS, phones and browsers.</summary>
     public bool CanPlace => Window.CanPlace;
 
-    /// <summary>Whether <see cref="Hide"/> works for this window. Only a headless window can be hidden for now; the platform layer has no hide for the others.</summary>
-    public bool CanHide => Window.NativeHandle.Kind == NativeWindowKind.None && _host.Platform.Backend == PlatformBackendKind.Headless;
+    /// <summary>Whether <see cref="Hide"/> works for this window: the platform layer can take it off the screen and bring it back (not a phone's or a browser's).</summary>
+    public bool CanHide => Window.CanHide;
 
     /// <summary>The window's current client rectangle in screen pixels: the corner is (0, 0) where <see cref="CanPlace"/> is false. Maximized and fullscreen windows report the rectangle they have now; <see cref="Placement"/> keeps the one to restore to.</summary>
     public ScreenRect Bounds => new(Window.X, Window.Y, Window.Width, Window.Height);
@@ -263,12 +262,14 @@ public sealed partial class AppWindow
     public void Hide()
     {
         ObjectDisposedException.ThrowIf(IsClosed, this);
-        if (!CanHide)
+        try
         {
-            throw new WindowOperationUnavailableException("hide", "The platform layer cannot hide a window on " + _host.Platform.Backend + " yet. Minimize it, or close it and open a new one when it is wanted again. Check CanHide first.");
+            Window.Hide();
         }
-
-        _hidden = true;
+        catch (WindowHideUnavailableException ex)
+        {
+            throw new WindowOperationUnavailableException("hide", ex.Message + " Minimize it, or close it and open a new one when it is wanted again. Check CanHide first.");
+        }
     }
 
     /// <summary>Shows a window hidden by <see cref="Hide"/>, and brings it forward where the window system allows. Does nothing for a visible window.</summary>
@@ -276,9 +277,9 @@ public sealed partial class AppWindow
     public void Show()
     {
         ObjectDisposedException.ThrowIf(IsClosed, this);
-        if (_hidden)
+        if (!Window.IsVisible)
         {
-            _hidden = false;
+            Window.Show();
             DrawPending = true;
         }
     }

@@ -15,7 +15,7 @@ All sizes and positions of this API are **device pixels** in the screen's pixel 
 | `Hide()`, `Show()`, `CanHide` | leave the screen and come back with the page and state kept |
 | `StateChanged`, `MinimizedChanged`, `BoundsChanged`, `FocusChanged` | events, raised on the UI thread |
 
-A call that the window system cannot honor throws `WindowOperationUnavailableException` (with `Operation`), never silently does nothing: `MoveTo` and `Center` on Wayland, where the compositor places windows (`CanPlace` is false), and `Hide` where the platform layer has no hide (`CanHide`). `Maximize`, `Minimize`, `Restore` and `Fullscreen` are requests the window system may refuse; read the state or wait for `StateChanged`.
+A call that the window system cannot honor throws `WindowOperationUnavailableException` (with `Operation`), never silently does nothing: `MoveTo` and `Center` on Wayland, where the compositor places windows (`CanPlace` is false), and `Hide` where the platform layer has none (`CanHide`; phones and browsers). `Maximize`, `Minimize`, `Restore` and `Fullscreen` are requests the window system may refuse; read the state or wait for `StateChanged`.
 
 Where a window system sends no event for a move (X11 and Win32 report it with the next configure), `BoundsChanged` follows what the window reports at the next turn of the loop.
 
