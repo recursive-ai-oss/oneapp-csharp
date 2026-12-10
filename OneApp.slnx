@@ -11,6 +11,7 @@
     <Project Path="samples/Inspection/Inspection.csproj" />
     <Project Path="samples/Installable/Installable.csproj" />
     <Project Path="samples/KitGallery/KitGallery.csproj" />
+    <Project Path="samples/Canvas/Canvas.csproj" />
     <Project Path="samples/Drops/Drops.csproj" />
     <Project Path="samples/Frameless/Frameless.csproj" />
     <Project Path="samples/Links/Links.csproj" />
@@ -20,6 +21,7 @@
     <Project Path="samples/Relay.Browser/Relay.Browser.csproj" />
     <Project Path="samples/Phone/Phone.csproj" />
     <Project Path="samples/ShellDemo/ShellDemo.csproj" />
+    <Project Path="samples/Canvas.Browser/Canvas.Browser.csproj" />
     <Project Path="samples/Todo.Browser/Todo.Browser.csproj" />
     <Project Path="samples/Kit.Browser/Kit.Browser.csproj" />
   </Folder>
