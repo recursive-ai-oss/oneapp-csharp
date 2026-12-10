@@ -512,7 +512,7 @@ public sealed partial class AppWindow
     {
         if (AppTrace.Input && e.Kind is not (EventKind.PointerMoved or EventKind.PointerWheel))
         {
-            AppTrace.Write("input", $"{e.Kind} x={e.X:0} y={e.Y:0} touch={e.TouchId} key={e.Key} focused={e.Focused} windowFocused={Window.IsFocused} textLength={e.Text?.Length ?? 0}");
+            AppTrace.Write("input", $"{e.Kind} x={e.X:0} y={e.Y:0} touch={e.TouchId} key={e.Key} focused={e.Focused} windowFocused={Window.IsFocused} keyboard={Window.KeyboardHeight} textLength={e.Text?.Length ?? 0}");
         }
 
         if (_findOpen && FindInput(e))
