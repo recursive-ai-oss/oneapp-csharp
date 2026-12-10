@@ -179,7 +179,9 @@ internal static class AccessibilityMap
             "alert" => AccessibleRole.Alert,
             "status" => AccessibleRole.Status,
             "group" or "figure" => AccessibleRole.Group,
-            _ => AccessibleRole.Generic,
+            // A live region that has no role of its own (a div with aria-live, role log) is still a node of its own: a bare generic one is
+            // left out of the control tree by the platform bridges, and its change events would have nowhere to land.
+            _ => n.Live > 0 ? AccessibleRole.Group : AccessibleRole.Generic,
         };
     }
 

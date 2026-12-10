@@ -87,6 +87,7 @@ public sealed class LiveRegionChangeTests : IDisposable
         var snap = _hub.Snapshot;
         AccessibleLive Of(string text) => AccessibilityMap.ToNode(snap.ById.Values.First(n => n.Spoken == text && n.AriaRole is not ("StaticText" or "document"))).Live;
         Assert.Equal(AccessibleLive.Polite, Of("ready"));
+        Assert.Equal(AccessibleRole.Group, AccessibilityMap.ToNode(snap.ById.Values.First(n => n.Spoken == "ready" && n.AriaRole is not ("StaticText" or "document"))).Role);
         Assert.Equal(AccessibleLive.Off, Of("hush"));
         Assert.Equal(AccessibleLive.Polite, Of("first"));
         Assert.Equal(AccessibleLive.Polite, Of("ok"));
