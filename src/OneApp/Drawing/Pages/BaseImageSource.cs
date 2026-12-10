@@ -20,6 +20,7 @@ internal sealed class BaseImageSource(IImageSource inner, PageImages own, PageIm
     private readonly Dictionary<string, (string Address, double Density)> _marked = new(StringComparer.Ordinal);
     private readonly List<(Node Element, string Address)> _scan = [];
     private string? _baseSeen;
+    private readonly PageImages.AnimationView _animations = own.CreateView();
 
     /// <summary>The image source underneath: the app's set, then the host's.</summary>
     public IImageSource Inner => inner;
@@ -61,6 +62,12 @@ internal sealed class BaseImageSource(IImageSource inner, PageImages own, PageIm
 
         return true;
     }
+
+    /// <inheritdoc />
+    public bool AdvanceAnimatedImages(double nowMs, bool paused, out double nextMs) => _animations.Advance(nowMs, paused, out nextMs);
+
+    /// <inheritdoc />
+    public void NoteImageVisibility(ReadOnlySpan<int> drawn, ReadOnlySpan<int> inView) => _animations.NoteVisibility(drawn, inView);
 
     /// <inheritdoc />
     public bool TryGetImageRatio(string address, out double ratio) => inner.TryGetImageRatio(address, out ratio);
@@ -131,25 +138,31 @@ internal sealed class BaseImageSource(IImageSource inner, PageImages own, PageIm
 
     private bool Find(string address, bool storedOrientation, out ImageInfo image)
     {
-        if (inner.TryGetImage(address, storedOrientation, out image))
+        if (Own(address, storedOrientation, out image))
         {
             return true;
         }
 
         var absolute = Absolute(address);
-        if (!ReferenceEquals(absolute, address) && !string.Equals(absolute, address, StringComparison.Ordinal) && inner.TryGetImage(absolute, storedOrientation, out image))
+        if (!ReferenceEquals(absolute, address) && !string.Equals(absolute, address, StringComparison.Ordinal) && Own(absolute, storedOrientation, out image))
         {
             return true;
         }
 
         if (loader.Request(absolute) == ImageStatus.Loaded)
         {
-            return ((IImageSource)own).TryGetImage(absolute, storedOrientation, out image);
+            return own.TryGetImage(absolute, _animations, out image);
         }
 
         image = default;
         return false;
     }
+
+    // The app's set answers with this window's frame of an animated picture; anything else chained behind it answers as it always did.
+    private bool Own(string address, bool storedOrientation, out ImageInfo image) =>
+        inner is WindowImages window ? window.TryGetImage(address, storedOrientation, _animations, out image)
+        : ReferenceEquals(inner, own) ? own.TryGetImage(address, _animations, out image)
+        : inner.TryGetImage(address, storedOrientation, out image);
 
     private string Absolute(string address)
     {

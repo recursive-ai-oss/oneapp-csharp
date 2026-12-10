@@ -228,8 +228,26 @@ internal sealed partial class PageScreen
         }
 
         // A drag in progress repeats dragover every 350 ms while the pointer is still (HTML 6.11.5), so the clock has to run for it.
-        var wake = Math.Min(TouchWake(now), p.IsAnimating ? now + 16 : p.NextCaretBlinkTime(now));
+        var wake = Math.Min(TouchWake(now), OtherAnimating(p) ? now + 16 : p.NextCaretBlinkTime(now));
+        // Animated images ask for a frame only when one is due, so a GIF at ten frames a second wakes the loop ten times a second, not sixty.
+        wake = Math.Min(wake, p.NextImageFrameTime);
         return p.IsDragging ? Math.Min(wake, now + 350) : wake;
+    }
+
+    // Whether something other than an animated image keeps the page animating (a transition, an animation, a smooth scroll, a nested document):
+    // IsAnimating also counts images, which are woken by their own frame time, so ask it with the images held.
+    private static bool OtherAnimating(InteractivePage p)
+    {
+        var held = p.AnimationsPaused;
+        p.AnimationsPaused = true;
+        try
+        {
+            return p.IsAnimating;
+        }
+        finally
+        {
+            p.AnimationsPaused = held;
+        }
     }
 
     /// <summary>Picks up changes made to the page outside input handling (a timer callback that edits the DOM).</summary>
@@ -314,6 +332,7 @@ internal sealed partial class PageScreen
             WatchLinks(made);
             WatchDrags(made);
             made.FormHost = _formHost;
+            made.AnimationsPaused = _pageHidden;
             made.SpellingHost = _spellingHost;
             ApplyVisited(made);
             WatchMedia(made);
@@ -697,7 +716,21 @@ internal sealed partial class PageScreen
     internal (double Width, double Height) ViewportCss { get; private set; }
 
     /// <summary>Page Visibility: true while the window is minimized or hidden, which is what <c>document.hidden</c> reports.</summary>
-    internal bool PageHidden { get; set; }
+    internal bool PageHidden
+    {
+        get => _pageHidden;
+        set
+        {
+            _pageHidden = value;
+            // Animated images wait while nothing is shown, and carry on from the frame they hold.
+            if (Interactive is { } p)
+            {
+                p.AnimationsPaused = value;
+            }
+        }
+    }
+
+    private bool _pageHidden;
 
     /// <summary>Dispatches an event that bubbles from the document to the window, such as <c>visibilitychange</c> or <c>fullscreenchange</c>, and lets the page settle what its listeners changed.</summary>
     internal void DispatchDocumentEvent(string type)
