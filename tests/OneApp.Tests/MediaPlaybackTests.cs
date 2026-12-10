@@ -237,6 +237,22 @@ public sealed class MediaPlaybackTests : IDisposable
         Assert.Equal(3.0, v.CurrentTime, 0.3);
     }
 
+    [Fact]
+    public void AVideoGoesFullscreenWithTheWindowAndBack()
+    {
+        using var host = Open("<video id=v src='clip.mp4' style='display:block;width:320px;height:180px'></video>");
+        host.Step(0);
+        var v = Media(host, "v");
+        Until(host, () => v.ReadyState >= MediaReadyState.EnoughData || v.Error != MediaErrorCode.None, "the clip to load");
+        RequireVideo(v);
+        Assert.True(v.SetFullscreen(true));
+        Until(host, () => v.Fullscreen, "the element to report fullscreen");
+        Assert.True(host.Window.IsFullscreen || host.Window.State == WindowState.Fullscreen);
+        Assert.True(v.SetFullscreen(false));
+        Until(host, () => !v.Fullscreen, "the element to leave fullscreen");
+        Assert.False(host.Window.IsFullscreen);
+    }
+
     private static void SaveCapture(AppHost host, string name)
     {
         var dir = Environment.GetEnvironmentVariable("ONEAPP_CAPTURES");

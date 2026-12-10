@@ -40,6 +40,17 @@ public sealed partial class AppWindow
         DrawPending = true;
         AttachLinks();
         AttachDragAndDrop();
+        // An element's fullscreen button or requestFullscreen takes the whole window, as there is no browser around it to hold the element.
+        screen.FullscreenRequest = on =>
+        {
+            if (IsClosed)
+            {
+                return false;
+            }
+
+            Fullscreen = on;
+            return true;
+        };
         if (screen.Components is { } components)
         {
             // A commit made outside input handling (a posted action, a timer) wakes the loop to draw it.
