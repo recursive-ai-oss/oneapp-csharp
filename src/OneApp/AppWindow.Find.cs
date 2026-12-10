@@ -316,6 +316,7 @@ public sealed partial class AppWindow
         var bar = _host.Drawer.CreateScreen(FindBarHtml(dark), null);
         _findBar = bar;
         _screen.Bar = bar;
+
         PrepareFindBar();
     }
 
