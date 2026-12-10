@@ -169,6 +169,9 @@ public sealed class AppWindowOptions
     /// <summary>Whether Ctrl and P (Command on macOS) print this window's page; null, the default, takes <see cref="AppOptions.PrintShortcut"/>.</summary>
     public bool? PrintShortcut { get; init; }
 
+    /// <summary>Whether Ctrl and F (Command on macOS) open this window's find bar; null, the default, takes <see cref="AppOptions.FindShortcut"/>.</summary>
+    public bool? FindShortcut { get; init; }
+
     /// <summary>Whether this window's sizes are logical units (true) or physical pixels (false); null, the default, follows <see cref="AppOptions.SizeInLogicalUnits"/>.</summary>
     public bool? SizeInLogicalUnits { get; init; }
 
@@ -247,5 +250,6 @@ public sealed class AppWindowOptions
         Zoom = from.Zoom;
         ZoomShortcuts = from.ZoomShortcuts;
         PrintShortcut = from.PrintShortcut;
+        FindShortcut = from.FindShortcut;
     }
 }

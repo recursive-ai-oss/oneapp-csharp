@@ -281,6 +281,12 @@ public sealed class AppOptions
     public bool PrintShortcut { get; init; } = true;
 
     /// <summary>
+    /// Whether Ctrl and F (Command and F on macOS) open the find bar of a window, as a browser's does, unless the page handles the key itself and cancels it. Default true; set
+    /// false for an app that has its own search. The window's <see cref="AppWindow.OpenFind"/> works either way. A window's own <see cref="AppWindowOptions.FindShortcut"/> wins.
+    /// </summary>
+    public bool FindShortcut { get; init; } = true;
+
+    /// <summary>
     /// The colour of the status bar's icons and text on a phone or tablet. <c>Auto</c> (the default) follows the page: light icons over a dark colour at
     /// the top edge, dark icons over a light one, chosen again whenever the page changes (a theme switch included). <c>LightContent</c> or
     /// <c>DarkContent</c> fixes it. Desktop windows ignore it.

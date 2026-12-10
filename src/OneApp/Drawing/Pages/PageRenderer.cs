@@ -121,6 +121,12 @@ internal sealed class PageRenderer : IDisposable
                     // The selection highlight is its own list, drawn after the page's.
                     _draws.Add(new PageDraw(highlight, null));
                 }
+
+                if (screens[i].Bar?.Draw is { } bar)
+                {
+                    // The find bar, a page of its own, over everything.
+                    _draws.Add(bar);
+                }
             }
         }
 

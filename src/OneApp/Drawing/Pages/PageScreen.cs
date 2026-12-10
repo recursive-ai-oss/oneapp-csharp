@@ -227,7 +227,9 @@ internal sealed partial class PageScreen
             return double.PositiveInfinity;
         }
 
-        return Math.Min(TouchWake(now), p.IsAnimating ? now + 16 : p.NextCaretBlinkTime(now));
+        // A drag in progress repeats dragover every 350 ms while the pointer is still (HTML 6.11.5), so the clock has to run for it.
+        var wake = Math.Min(TouchWake(now), p.IsAnimating ? now + 16 : p.NextCaretBlinkTime(now));
+        return p.IsDragging ? Math.Min(wake, now + 350) : wake;
     }
 
     /// <summary>Picks up changes made to the page outside input handling (a timer callback that edits the DOM).</summary>

@@ -451,8 +451,9 @@ internal sealed partial class Verbs
             }
 
             var focused = Page.FocusedElement;
-            if (focused.IsNull)
+            if (focused.IsNull && !W.IsFindOpen)
             {
+                // An open find bar takes the typing, with or without a focused field.
                 throw new HarnessException("no_focus", "Nothing has keyboard focus. Pass 'selector' to click a field first, or call 'focus'.");
             }
 

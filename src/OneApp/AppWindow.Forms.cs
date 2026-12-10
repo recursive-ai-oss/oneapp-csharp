@@ -3,6 +3,7 @@ using OneApp.Rendering;
 using OnePlatform;
 using OnePlatform.Shell;
 using RecursiveAI.OneHtml;
+using RecursiveAI.OneHtml.Mutation;
 
 namespace OneApp;
 
@@ -22,7 +23,7 @@ public sealed partial class AppWindow
                 return false;
             }
 
-            _ = ChooseFilesAsync(page, request);
+            _ = ChooseFilesAsync(page, page.MutableNodeOf(request.Input), request);
             return true;
         }
 
@@ -35,19 +36,27 @@ public sealed partial class AppWindow
                 return false;
             }
 
-            _ = ChooseColorAsync(page, request.Input, initial);
+            _ = ChooseColorAsync(page, page.MutableNodeOf(request.Input), initial);
             return true;
         }
 
-        private async Task ChooseColorAsync(InteractivePage page, Node input, ColorRgba initial)
+        // The control as the page's current snapshot has it, or none when it left the document while a chooser was open. A chooser answers long after the
+        // request was made, and every edit in between can replace the snapshot the request's node belongs to, so the answer finds the control again.
+        private static Node Resolve(InteractivePage page, MutableNode handle) => handle.IsNull || !handle.IsConnected ? default : page.NodeOf(handle);
+
+        private async Task ChooseColorAsync(InteractivePage page, MutableNode handle, ColorRgba initial)
         {
             ColorChooserResult result;
+            var live = new LiveSteps();
             try
             {
                 result = await ColorChooser.PickAsync(new ColorChooserOptions
                 {
                     Initial = initial,
                     ParentWindow = window.Window.GetPortalParent(),
+                    // Where the system reports each step of a drag (the macOS colour panel), the page's input event fires as it happens, as it does for a
+                    // browser's picker (HTML 4.10.5.1.8); change waits for the panel to close.
+                    Changed = c => LiveColor(page, handle, c, live),
                 }).ConfigureAwait(true);
             }
             catch (Exception e) when (e is ShellUnavailableException or PlatformException or OperationCanceledException)
@@ -63,8 +72,40 @@ public sealed partial class AppWindow
             }
 
             var c = result.Color;
-            window._screen.Complete(page, p => p.ChooseColor(input, $"#{c.R:x2}{c.G:x2}{c.B:x2}"));
+            if (live.Steps > 0)
+            {
+                // Each step already fired input and set the value: closing the panel is the commit, which is the change event alone.
+                window._screen.Complete(page, p =>
+                {
+                    if (Resolve(p, handle) is { IsNull: false } input)
+                    {
+                        p.Events.Dispatch(new DomEvent("change", true, false), EventTarget.Of(input));
+                    }
+
+                    return InputOutcome.None;
+                });
+                return;
+            }
+
+            window._screen.Complete(page, p => Resolve(p, handle) is { IsNull: false } input ? p.ChooseColor(input, HexOf(c)) : InputOutcome.None);
         }
+
+        private sealed class LiveSteps
+        {
+            public int Steps;
+        }
+
+        private void LiveColor(InteractivePage page, MutableNode handle, ColorRgba c, LiveSteps live)
+        {
+            if (!window.IsClosed)
+            {
+                live.Steps++;
+                window._screen.Complete(page, p => Resolve(p, handle) is { IsNull: false } input ? p.InputColor(input, HexOf(c)) : InputOutcome.None);
+                window.DrawPending = true;
+            }
+        }
+
+        private static string HexOf(ColorRgba c) => $"#{c.R:x2}{c.G:x2}{c.B:x2}";
 
         private static bool TryParseHex(string value, out ColorRgba color)
         {
@@ -78,9 +119,8 @@ public sealed partial class AppWindow
             return true;
         }
 
-        private async Task ChooseFilesAsync(InteractivePage page, FileChooserRequest request)
+        private async Task ChooseFilesAsync(InteractivePage page, MutableNode handle, FileChooserRequest request)
         {
-            var input = request.Input;
             IReadOnlyList<string> paths;
             try
             {
@@ -103,7 +143,8 @@ public sealed partial class AppWindow
                 return;
             }
 
-            window._screen.Complete(page, p => paths.Count == 0 ? p.CancelFileChooser(input) : p.ChooseFiles(input, [.. paths.Select(HostFileOf)]));
+            window._screen.Complete(page, p => Resolve(p, handle) is not { IsNull: false } input ? InputOutcome.None
+                : paths.Count == 0 ? p.CancelFileChooser(input) : p.ChooseFiles(input, [.. paths.Select(HostFileOf)]));
         }
 
         private static HostFile HostFileOf(string path)

@@ -121,6 +121,39 @@ public sealed class PageTests
     }
 
     [Fact]
+    public void InsetOutsetGrooveAndRidgeBordersHaveTheSameShadesOnTheGpuAndTheCpu()
+    {
+        // A default button's border is an outset border; its light and dark edges are the engine's shades, not a fixed fraction of the color.
+        const string page = "<body style='margin:0;background:#fff'>"
+            + "<div style='position:absolute;left:10px;top:10px;width:60px;height:40px;border:8px outset #808080'></div>"
+            + "<div style='position:absolute;left:100px;top:10px;width:60px;height:40px;border:8px inset #808080'></div>"
+            + "<div style='position:absolute;left:10px;top:90px;width:60px;height:40px;border:8px groove #3366cc'></div>"
+            + "<div style='position:absolute;left:100px;top:90px;width:60px;height:40px;border:8px ridge #000'></div>"
+            + "<button style='position:absolute;left:10px;top:160px;width:90px;height:30px'>Button</button></body>";
+        using var host = AppHost.Create(new AppOptions(page) { Backend = PlatformBackendKind.Headless, UseGpu = true, Width = 200, Height = 210 });
+        host.Step(0);
+        var cpu = host.CaptureRasterized();
+        Assert.SkipWhen(host.GpuUnavailable is not null, "no GPU device here: " + host.GpuUnavailable);
+        var gpu = host.CaptureGpu();
+        var dir = Path.Combine(Environment.GetEnvironmentVariable("ONEAPP_TEST_CAPTURES") ?? Path.GetTempPath(), "borders");
+        Directory.CreateDirectory(dir);
+        File.WriteAllBytes(Path.Combine(dir, "gpu.png"), PngOf(gpu));
+        File.WriteAllBytes(Path.Combine(dir, "cpu.png"), PngOf(cpu));
+        // The edges' flat middles, away from corners and anti-aliasing: left, top, right and bottom of each frame, and the button's.
+        foreach (var (x, y) in new[] { (13, 30), (40, 13), (67, 30), (40, 47), (103, 30), (130, 13), (157, 30), (130, 47), (13, 110), (40, 93), (67, 110), (40, 127), (160, 13), (13, 175), (50, 161), (97, 175), (50, 188) })
+        {
+            for (var c = 0; c < 3; c++)
+            {
+                var g = gpu.Rgba[(((y * gpu.Width) + x) * 4) + c];
+                var r = cpu.Rgba[(((y * cpu.Width) + x) * 4) + c];
+                Assert.True(Math.Abs(g - r) <= 3, $"({x},{y}) channel {c}: gpu {g}, cpu {r}");
+            }
+        }
+    }
+
+    private static byte[] PngOf(CapturedFrame f) => f.ToPng();
+
+    [Fact]
     public void ListenerEditsAreDrawnAgain()
     {
         using var host = Headless(SamplePage(), page =>

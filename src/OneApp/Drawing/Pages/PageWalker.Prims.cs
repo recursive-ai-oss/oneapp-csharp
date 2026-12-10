@@ -7,7 +7,6 @@ namespace OneApp.Rendering;
 
 internal sealed partial class PageWalker
 {
-    private const float DarkFactor = 2f / 3f;
 
     private static uint Pack(in PaintColor c, float alpha = 1f)
     {
@@ -238,13 +237,15 @@ internal sealed partial class PageWalker
                 case BorderStyle.Groove:
                 case BorderStyle.Ridge:
                     var outerDark = (style == BorderStyle.Groove) == topLeft;
-                    Ring(rect, radii, widths, side, 0f, 0.5f, outerDark ? Dark(s.Color) : s.Color, 0, 0);
-                    Ring(rect, radii, widths, side, 0.5f, 1f, outerDark ? s.Color : Dark(s.Color), 0, 0);
+                    BorderShades.Of(s.Color, out var light, out var dark);
+                    Ring(rect, radii, widths, side, 0f, 0.5f, outerDark ? dark : light, 0, 0);
+                    Ring(rect, radii, widths, side, 0.5f, 1f, outerDark ? light : dark, 0, 0);
                     break;
                 case BorderStyle.Inset:
                 case BorderStyle.Outset:
-                    var dark = (style == BorderStyle.Inset) == topLeft;
-                    Ring(rect, radii, widths, side, 0f, 1f, dark ? Dark(s.Color) : s.Color, 0, 0);
+                    var isDark = (style == BorderStyle.Inset) == topLeft;
+                    BorderShades.Of(s.Color, out var lightShade, out var darkShade);
+                    Ring(rect, radii, widths, side, 0f, 1f, isDark ? darkShade : lightShade, 0, 0);
                     break;
                 case BorderStyle.Dashed:
                     Ring(rect, radii, widths, side, 0f, 1f, s.Color, 1, s.Width);
@@ -257,8 +258,6 @@ internal sealed partial class PageWalker
             }
         }
     }
-
-    private static PaintColor Dark(in PaintColor c) => new(c.R * DarkFactor, c.G * DarkFactor, c.B * DarkFactor, c.A);
 
     private void Ring(in RectF rect, in CornerRadii radii, Vector4 widths, int side, float a, float b, in PaintColor color, int pattern, float patternWidth)
     {

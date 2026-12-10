@@ -59,7 +59,7 @@ internal sealed class WindowSpelling(SpellingService service, PageScreen screen)
         List<SpellRange> ranges = [];
         try
         {
-            var checker = await service.CheckerFor(LanguageOf(page, request.Element, request.Language)).ConfigureAwait(true);
+            var checker = await service.CheckerFor(request.Language).ConfigureAwait(true);
             if (checker is not null)
             {
                 var found = await checker.CheckAsync(request.Text).ConfigureAwait(true);
@@ -99,37 +99,6 @@ internal sealed class WindowSpelling(SpellingService service, PageScreen screen)
         }
     }
 
-    /// <summary>
-    /// The language of an element's text for the spell checker: its own <c>lang</c> or its nearest ancestor's (HTML Standard §3.2.6.2), else the
-    /// language the page reported. An empty <c>lang</c> means "unknown" and leaves the choice to the app's setting.
-    /// </summary>
-    /// <remarks>
-    /// Read from the document here rather than taken from the page's request, which looks the language up by a node number that differs from the
-    /// document's as soon as an element that has no box (a style element, say) comes before the field.
-    /// </remarks>
-    internal static string LanguageOf(InteractivePage page, Node element, string reported)
-    {
-        try
-        {
-            for (var n = element; !n.IsNull; n = n.Parent)
-            {
-                if (n.IsElement && (page.GetAttribute(n, "lang") ?? page.GetAttribute(n, "xml:lang")) is { } lang)
-                {
-                    return lang.Trim();
-                }
-            }
-        }
-        catch (ArgumentException)
-        {
-            // The element belongs to a snapshot the page has since replaced twice; what the page reported is all there is.
-        }
-
-        return reported;
-    }
-
-    /// <summary>Set while the page is asked for suggestions for a word, so the request is answered in that word's own language.</summary>
-    internal string? SuggestionLanguage { get; set; }
-
     public bool RequestSuggestions(SpellSuggestionRequest request)
     {
         if (!service.IsOn)
@@ -137,7 +106,7 @@ internal sealed class WindowSpelling(SpellingService service, PageScreen screen)
             return false;
         }
 
-        _ = SuggestAsync(request, SuggestionLanguage ?? request.Language);
+        _ = SuggestAsync(request, request.Language);
         return true;
     }
 

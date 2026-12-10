@@ -86,6 +86,7 @@ public sealed partial class AppWindow
             EnsurePage();
         }
 
+        RefreshFindBar();
         DrawPending = true;
     }
 }

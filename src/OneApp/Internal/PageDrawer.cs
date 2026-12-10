@@ -186,6 +186,18 @@ internal sealed class PageDrawer : IDisposable
             BlendOver(image.Pixels, over.Pixels);
         }
 
+        if (screen.Bar?.Draw is { } bar)
+        {
+            // The find bar is a page of its own in window pixels, drawn on a clear surface and blended over the page.
+            if (bar.Images is { } barImages)
+            {
+                barImages.RasterScale = scale;
+            }
+
+            var over = DisplayListRasterizer.Render(bar.List, width, height, new RasterOptions { DevicePixelRatio = scale, Background = new PaintColor(0f, 0f, 0f, 0f), Images = bar.Images }, CancellationToken.None);
+            BlendOver(image.Pixels, over.Pixels);
+        }
+
         return new CapturedFrame(width, height, image.Pixels, "rasterizer");
     }
 

@@ -23,7 +23,8 @@ internal sealed partial class PageScreen
 
     /// <summary>
     /// Gives the page an answer a chooser produced after the request returned, and shows what it changed. The page may have been replaced or the
-    /// control removed in the meantime; the answer is then dropped.
+    /// control removed in the meantime; the answer is then dropped. The answer itself says when it has nothing to do (returns <see cref="InputOutcome.None"/>);
+    /// an exception from it reaches the caller.
     /// </summary>
     internal void Complete(InteractivePage page, Func<InteractivePage, InputOutcome> answer)
     {
@@ -32,17 +33,8 @@ internal sealed partial class PageScreen
             return;
         }
 
-        InputOutcome outcome;
-        try
-        {
-            outcome = answer(page);
-        }
-        catch (ArgumentException)
-        {
-            // The control left the document while the chooser was open.
-            return;
-        }
-
+        // An answer that cannot be given (the control is not in the page) is the caller's to check; nothing is swallowed here.
+        var outcome = answer(page);
         Apply(outcome);
     }
 }
