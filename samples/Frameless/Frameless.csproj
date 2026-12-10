@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>FramelessApp</RootNamespace>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <PublishAot>true</PublishAot>
+    <IsAotCompatible>true</IsAotCompatible>
+    <TrimmerSingleWarn>false</TrimmerSingleWarn>
+    <IsPackable>false</IsPackable>
+    <OneAppId>dev.oneapp.frameless</OneAppId>
+    <OneAppName>OneApp Frameless</OneAppName>
+    <OneAppVersion>0.1.0</OneAppVersion>
+    <OneAppIcon>../../assets/icon.png</OneAppIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/OneApp/OneApp.csproj" />
+  </ItemGroup>
+
+</Project>

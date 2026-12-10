@@ -70,6 +70,42 @@ public sealed class AppWindowOptions
     /// <summary>Who draws the frame. Default: the window system where it can, otherwise the platform layer.</summary>
     public DecorationPreference Decorations { get; init; } = DecorationPreference.Auto;
 
+    /// <summary>
+    /// Gives the window no frame: no title bar, no border. The page draws its own title bar and marks it with <c>--app-region: drag</c> (and its
+    /// buttons with <c>no-drag</c>) so the person can move the window by it; see <c>docs/window.md</c>. Where <see cref="Resizable"/>, a thin
+    /// border around the page starts a resize. Has no effect when <see cref="Decorations"/> is set to something other than
+    /// <see cref="DecorationPreference.Auto"/>.
+    /// </summary>
+    public bool Frameless { get; init; }
+
+    /// <summary>
+    /// How the window starts: normal, maximized or fullscreen. A remembered placement (<see cref="RememberPlacement"/>) wins when there is one.
+    /// The window system may take a moment to agree; read <see cref="AppWindow.State"/> after the first frame.
+    /// </summary>
+    public WindowState State { get; init; }
+
+    /// <summary>
+    /// Where the window's left edge starts, in screen pixels (the space <see cref="AppHost.Displays"/> uses), or null to let the window system
+    /// choose. Ignored where a program cannot place windows (<see cref="OnePlatform.Window.CanPlace"/>: Wayland, macOS, phones, browsers).
+    /// </summary>
+    public int? X { get; init; }
+
+    /// <summary>Where the window's top edge starts, in screen pixels, or null; see <see cref="X"/>.</summary>
+    public int? Y { get; init; }
+
+    /// <summary>Centers the window in the primary display's work area when it opens, for what <see cref="X"/> and <see cref="Y"/> leave open. Ignored where windows cannot be placed.</summary>
+    public bool Center { get; init; }
+
+    /// <summary>
+    /// Remembers this window's rectangle and state when it closes and restores them the next time a window with the same <see cref="PlacementId"/>
+    /// opens, in a per-user file (<see cref="AppOptions.StateDirectory"/>). A remembered rectangle that no connected display would show is moved onto
+    /// one first. A missing or unreadable file is treated as nothing remembered.
+    /// </summary>
+    public bool RememberPlacement { get; init; }
+
+    /// <summary>The name the window's remembered placement is kept under. Default <c>main</c>; give each remembered window of an app its own.</summary>
+    public string PlacementId { get; init; } = "main";
+
     /// <summary>Makes the window a dialog of this window. It must belong to the same host and be open.</summary>
     public AppWindow? Parent { get; init; }
 
@@ -128,6 +164,12 @@ public sealed class AppWindowOptions
         MinHeight = app.MinHeight,
         Decorations = app.Decorations,
         KeepAbove = app.KeepAbove,
+        MaxWidth = app.MaxWidth,
+        MaxHeight = app.MaxHeight,
+        Resizable = app.Resizable,
+        Frameless = app.Frameless,
+        State = app.WindowState,
+        RememberPlacement = app.RememberPlacement,
         Setup = app.Setup,
         ElementInterop = app.ElementInterop,
         Scrollbars = app.Scrollbars,
@@ -159,6 +201,13 @@ public sealed class AppWindowOptions
         Parent = from.Parent;
         Overlay = from.Overlay;
         KeepAbove = from.KeepAbove;
+        Frameless = from.Frameless;
+        State = from.State;
+        X = from.X;
+        Y = from.Y;
+        Center = from.Center;
+        RememberPlacement = from.RememberPlacement;
+        PlacementId = from.PlacementId;
         IsMain = from.IsMain;
         Setup = from.Setup;
         ElementInterop = from.ElementInterop;

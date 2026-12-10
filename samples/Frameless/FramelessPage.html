@@ -1,0 +1,15 @@
+<div id="frame">
+  <header id="bar">
+    <span id="title">Frameless</span>
+    <span id="spacer"></span>
+    <button id="min" type="button" aria-label="Minimize" on:click="{Minimize()}">&#8211;</button>
+    <button id="max" type="button" aria-label="{MaxLabel}" on:click="{ToggleMaximize()}">{MaxGlyph}</button>
+    <button id="close" type="button" aria-label="Close" on:click="{Close()}">&#10005;</button>
+  </header>
+  <main id="content">
+    <p>Drag the bar to move the window, double-click it to maximize or restore, drag the border to resize.</p>
+    <p id="state">{StateText}</p>
+    <p id="bounds">{BoundsText}</p>
+    <button id="full" type="button" on:click="{ToggleFullscreen()}">Fullscreen</button>
+  </main>
+</div>

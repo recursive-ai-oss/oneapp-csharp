@@ -1,0 +1,55 @@
+# Windows: state, place, title bars, displays
+
+An `AppWindow` is one window of the app. This page covers what a program can ask of it and what it can read back. Dialogs, overlays and the keep-on-top toggle are in [shell.md](shell.md).
+
+All sizes and positions of this API are **device pixels** in the screen's pixel space (the space `AppHost.Displays` uses), apart from `AppWindowOptions.Width`/`Height`/`MinWidth`/..., which are logical units as before. `AppWindow.Scale` converts. Every member is for the UI thread.
+
+## State
+
+| Member | |
+|---|---|
+| `State`, `IsMaximized`, `IsFullscreen`, `IsMinimized`, `IsFocused`, `IsVisible` | what the window is now |
+| `Maximize()`, `Minimize()`, `Restore()`, `Fullscreen = true/false`, `Focus()` | requests; the window system answers and the state changes when it agrees |
+| `Resize(w, h)`, `MoveTo(x, y)`, `SetSizeLimits(...)`, `Center(display?)`, `MoveToDisplay(display)` | size and place |
+| `Bounds`, `Placement`, `Scale`, `Display`, `CanPlace` | the current rectangle, the rectangle to restore to with the state, the scale, the display it is on |
+| `Hide()`, `Show()`, `CanHide` | leave the screen and come back with the page and state kept |
+| `StateChanged`, `MinimizedChanged`, `BoundsChanged`, `FocusChanged` | events, raised on the UI thread |
+
+A call that the window system cannot honor throws `WindowOperationUnavailableException` (with `Operation`), never silently does nothing: `MoveTo` and `Center` on Wayland, where the compositor places windows (`CanPlace` is false), and `Hide` where the platform layer has no hide (`CanHide`). `Maximize`, `Minimize`, `Restore` and `Fullscreen` are requests the window system may refuse; read the state or wait for `StateChanged`.
+
+Where a window system sends no event for a move (X11 and Win32 report it with the next configure), `BoundsChanged` follows what the window reports at the next turn of the loop.
+
+## Starting the window
+
+`AppWindowOptions` (and the same names on `AppOptions` for the main window): `State` (normal, maximized, fullscreen), `X`/`Y` (screen pixels, ignored where windows cannot be placed), `Center`, `Frameless`, `Resizable`, `MinWidth`..`MaxHeight`, `KeepAbove`, `RememberPlacement`, `PlacementId`.
+
+## Remember and restore
+
+`RememberPlacement = true` writes the window's restored rectangle and state to `windows.json` in the app's state folder (`AppOptions.StateDirectory`, default the app id's folder under the user's local application data) when the window closes, and about a second after it last moved, resized or changed state, so a crash or a killed process keeps it. The next window with the same `PlacementId` (default `main`) opens with it. A rectangle that no connected display would show is moved onto one (`WindowPlacement.ClampTo` over the work areas of `AppHost.Displays`). On Wayland there is no position to remember; size and state are. A missing, cut-off or nonsensical file is treated as nothing remembered; a failed write is dropped.
+
+## Displays
+
+`AppHost.Displays` lists the screens primary first, each with `Bounds`, `WorkArea` (without panels, taskbar, dock, menu bar), `Scale` and `IsPrimary`. `AppHost.DisplaysChanged` is raised when the list differs after a window's move, resize or focus change; nothing polls. Windows, X11 and macOS give the list; **Wayland compositors give clients no screen layout, so the list is empty there**. A headless run takes its screens from `ONEAPP_DISPLAYS="x,y,w,h[,scale];x,y,w,h[,scale]"`.
+
+## Frameless windows and title bars
+
+`Frameless = true` (or `Decorations = DecorationPreference.None`) draws no frame. The page draws its own title bar and says where it is with CSS:
+
+```css
+#bar { --app-region: drag; }
+#bar button { --app-region: no-drag; }
+```
+
+- A press on a `drag` area asks the window system to move the window (`Window.StartMove`); a double click there maximizes, or restores a maximized window, unless `Resizable` is false. A right click opens the system's window menu where the window has no frame. A press on a `no-drag` area, or anywhere else, goes to the page.
+- The value is that of the nearest element at or above the press that sets it, so a button inside the bar opts out for itself and its children.
+- **This is an extension**, as Chromium's `-webkit-app-region` is for frameless web apps. It is spelled as a custom property because the engine does not compute a CSS property of that name yet; `app-region` and `-webkit-app-region` are read first, so a stylesheet written either way starts working when the engine and the markup compiler accept them.
+- On a frameless, resizable window a border of six logical units around the page (twelve at the corners) shows the resize cursor and a press starts a resize (`Window.StartResize`). The page does not see pointer events on that border.
+- Not on macOS yet: the platform layer has no window move or resize start there, so a frameless window cannot be dragged by its title bar until it does. Keep the system frame on macOS, or give the window `Decorations = Auto`.
+
+## Browser
+
+In a custom element (`OneApp.Browser`) there is no window to move; the page and its host own the layout. `ElementHost.IsFullscreen` and `ElementHost.SetFullscreenAsync` map to the Fullscreen API (the browser allows entering only from a user gesture and rejects with a `JSException` otherwise). The rest of this page has no counterpart there.
+
+## Harness
+
+`window_state` reads and sets state, rectangle, visibility and centering; `displays` lists the screens; `windows` also reports `x` and `y`. See [harness.md](harness.md). Real input reaches `app-region` through the same pointer path as a person's, so `click` on a title bar counts as a press.

@@ -67,6 +67,13 @@ public sealed class AppOptions
         MinWidth = other.MinWidth;
         MinHeight = other.MinHeight;
         KeepAbove = other.KeepAbove;
+        MaxWidth = other.MaxWidth;
+        MaxHeight = other.MaxHeight;
+        Resizable = other.Resizable;
+        Frameless = other.Frameless;
+        WindowState = other.WindowState;
+        RememberPlacement = other.RememberPlacement;
+        StateDirectory = other.StateDirectory;
         Exit = other.Exit;
         SingleInstance = other.SingleInstance;
         ActivateOnSecondLaunch = other.ActivateOnSecondLaunch;
@@ -261,6 +268,27 @@ public sealed class AppOptions
 
     /// <summary>Smallest height in logical units (like CSS pixels) the user can resize the main window to; 0 for no limit.</summary>
     public int MinHeight { get; init; }
+
+    /// <summary>Largest width in logical units (like CSS pixels) the user can resize the main window to; 0 for no limit.</summary>
+    public int MaxWidth { get; init; }
+
+    /// <summary>Largest height in logical units (like CSS pixels) the user can resize the main window to; 0 for no limit.</summary>
+    public int MaxHeight { get; init; }
+
+    /// <summary>Whether the user can resize the main window. Default true.</summary>
+    public bool Resizable { get; init; } = true;
+
+    /// <summary>Gives the main window no frame; the page draws its own title bar and marks it with <c>--app-region: drag</c>. See <see cref="AppWindowOptions.Frameless"/>.</summary>
+    public bool Frameless { get; init; }
+
+    /// <summary>How the main window starts: normal, maximized or fullscreen. See <see cref="AppWindowOptions.State"/>.</summary>
+    public WindowState WindowState { get; init; }
+
+    /// <summary>Remembers the main window's place, size and state between runs. See <see cref="AppWindowOptions.RememberPlacement"/>.</summary>
+    public bool RememberPlacement { get; init; }
+
+    /// <summary>The folder the app keeps its per-user state in, such as remembered window places. Default: the app's folder (<see cref="AppId"/>) under the user's local application data.</summary>
+    public string? StateDirectory { get; init; }
 
     /// <summary>Asks for the main window to be kept above ordinary windows once it is shown; see <see cref="AppWindow.KeepAbove"/>.</summary>
     public bool KeepAbove { get; init; }

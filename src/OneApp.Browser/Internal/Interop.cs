@@ -74,6 +74,15 @@ internal static partial class Interop
     [JSImport("hostRoot", Module)]
     internal static partial JSObject? HostRoot(int host);
 
+    /// <summary>Whether the element is the page's fullscreen element or holds or is inside it.</summary>
+    [JSImport("isFullscreen", Module)]
+    internal static partial bool IsFullscreen(int host);
+
+    /// <summary>Enters or leaves fullscreen with the element; the promise rejects as the Fullscreen API's does.</summary>
+    [JSImport("setFullscreen", Module)]
+    [return: JSMarshalAs<JSType.Promise<JSType.Void>>]
+    internal static partial Task SetFullscreen(int host, bool on);
+
     /// <summary>Whether a host still knows a node id (false once the node was removed).</summary>
     [JSImport("hasNode", Module)]
     internal static partial bool HasNode(int host, int node);
