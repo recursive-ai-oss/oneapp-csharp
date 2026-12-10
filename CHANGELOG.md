@@ -18,6 +18,9 @@ All notable changes to this project are documented in this file. The format foll
 - Kit: label, avatar, button, the select trigger and items, menu items and toasts are `user-select: none`, as in the design the kit follows.
 
 ### Fixed
+- On a phone, picking Copy from the floating selection menu left a second, empty menu on screen: the app told the system's menu about an unchanged selection again before the pick had reached it. The menu is now told only what changed.
+- Typing or deleting ends a touch selection's handles and menu, as it does on a phone.
+- Dragging the start handle of a selection in a text field left the selection empty or one character wide. Both handles now set the selection by offset, and a field whose caret was moved to find the handles is redrawn as it ended up (its highlight and caret were left stale).
 - Colour emoji are drawn in a native window's GPU path (they were invisible there while the CPU rasterizer and PDF export drew them): glyphs of colour bitmap fonts such as Noto Color Emoji draw in text, buttons, inputs and text areas at every display scale, ignore the text color and follow `opacity`.
 - A file in `AppOptions.Fonts` that the font reader rejects (for example a colour bitmap font with no outline table, as system emoji fonts are) no longer stops `AppHost.Create` with an unhandled exception: it is skipped with a message on standard error and listed in the new `AppHost.SkippedFonts`. See `docs/fonts.md`.
 

@@ -491,7 +491,7 @@ internal sealed partial class PageScreen
         }
 
         var (from, to) = start == end ? WordAt(value, start) : (start, end);
-        p.SetSelection(field, from, to);
+        Quiet(p.SetSelection(field, from, to));
         _longPressSelectedField = to > from;
         return true;
     }
@@ -583,6 +583,12 @@ internal sealed partial class PageScreen
 
     private bool _hasRange;
 
+    // What the page reported for selection changes made while this code measured or moved a field's caret. They have no input of their own to
+    // carry the outcome, and a field that is not repainted keeps showing the old caret and no highlight, so the next Apply folds them in.
+    private InputOutcome _quietOutcome;
+
+    private void Quiet(InputOutcome outcome) => _quietOutcome |= outcome;
+
     // Where the selection starts and ends as the handles stand: (x, bottom of the line, line height) in CSS pixels.
     private bool TryHandlePositions(InteractivePage p, EditContext c, out (float X, float Y, float H) start, out (float X, float Y, float H) end)
     {
@@ -597,11 +603,11 @@ internal sealed partial class PageScreen
             var (lo, hi) = (Math.Min(a, b), Math.Max(a, b));
             if (!CaretAt(p, c.Control, lo, out start) || !CaretAt(p, c.Control, hi, out end))
             {
-                p.SetSelection(c.Control, a, b);
+                Quiet(p.SetSelection(c.Control, a, b));
                 return false;
             }
 
-            p.SetSelection(c.Control, a, b);
+            Quiet(p.SetSelection(c.Control, a, b));
             return true;
         }
 
@@ -628,10 +634,10 @@ internal sealed partial class PageScreen
         return true;
     }
 
-    private static bool CaretAt(InteractivePage p, Node field, int offset, out (float X, float Y, float H) caret)
+    private bool CaretAt(InteractivePage p, Node field, int offset, out (float X, float Y, float H) caret)
     {
         caret = default;
-        p.SetSelection(field, offset, offset);
+        Quiet(p.SetSelection(field, offset, offset));
         if (!p.TryGetCaretRect(out var r))
         {
             return false;
@@ -658,7 +664,7 @@ internal sealed partial class PageScreen
             var c = EditContextNow();
             if (c.Kind == EditKind.Field && p.GetSelection(c.Control, out var a, out var b) && a != b)
             {
-                p.SetSelection(c.Control, Math.Max(a, b), Math.Max(a, b));
+                Quiet(p.SetSelection(c.Control, Math.Max(a, b), Math.Max(a, b)));
             }
             else if (c.Kind is EditKind.Editable or EditKind.Text)
             {
@@ -726,8 +732,7 @@ internal sealed partial class PageScreen
         {
             var (lo, hi) = (Math.Min(a, b), Math.Max(a, b));
             _handleAnchorOffset = _handleStartMoving ? hi : lo;
-            p.SetSelection(c.Control, _handleAnchorOffset, _handleAnchorOffset);
-            FieldHandlePointer(p, c.Control, PointerAction.Down, cx, cy - (HandleRadius + 2));
+            // The fixed end stays; the finger's moves choose the other end by offset (see DragHandle).
         }
         else if (p.TryGetSelectionRange(out var sn, out var so, out var en, out var eo))
         {
@@ -759,7 +764,10 @@ internal sealed partial class PageScreen
         var c = EditContextNow();
         if (c.Kind == EditKind.Field)
         {
-            FieldHandlePointer(p, c.Control, done ? PointerAction.Up : PointerAction.Move, cx, ty);
+            var box = p.Layout.GetBoundingClientRect(c.Control);
+            var x = Math.Clamp(cx, box.X, box.X + box.Width);
+            var offset = OffsetAtX(p, c.Control, x);
+            Quiet(p.SetSelection(c.Control, Math.Min(offset, _handleAnchorOffset), Math.Max(offset, _handleAnchorOffset)));
         }
         else if (TextPositionNear(p, cx, ty, out var text, out var offset) && !_handleAnchorNode.IsNull)
         {
@@ -778,24 +786,31 @@ internal sealed partial class PageScreen
         Apply(InputOutcome.None);
     }
 
-    // A field answers a point only through its own pointer handling: a press with Shift held extends from the caret, and a move with the button
-    // held keeps extending it. The point is kept inside the field, so a finger that wanders off it does not press something else.
-    private void FieldHandlePointer(InteractivePage p, Node field, PointerAction action, double cx, double cy)
+    // The offset in a field whose caret stands nearest to x (CSS pixels). The page has no caret-from-point for a field, so the caret is moved
+    // along the text (the carets' places grow with the offset, so a binary search finds it) and the caller sets the selection afterwards.
+    private int OffsetAtX(InteractivePage p, Node field, double x)
     {
-        var box = p.Layout.GetBoundingClientRect(field);
-        var x = Math.Clamp(cx, box.X + 1, Math.Max(box.X + 1, box.X + box.Width - 1));
-        var y = Math.Clamp(cy, box.Y + 1, Math.Max(box.Y + 1, box.Y + box.Height - 1));
-        p.HandlePointer(new PointerInput
+        var length = p.GetValue(field).Length;
+        int lo = 0, hi = length;
+        while (lo < hi)
         {
-            Action = action,
-            X = x,
-            Y = y,
-            Button = 0,
-            Buttons = action == PointerAction.Up ? MouseButtons.None : MouseButtons.Primary,
-            Modifiers = action == PointerAction.Down ? KeyModifiers.Shift : KeyModifiers.None,
-            Time = _now,
-            PointerType = "mouse",
-        });
+            var mid = (lo + hi) / 2;
+            if (CaretAt(p, field, mid, out var c) && c.X < x)
+            {
+                lo = mid + 1;
+            }
+            else
+            {
+                hi = mid;
+            }
+        }
+
+        if (lo > 0 && CaretAt(p, field, lo, out var at) && CaretAt(p, field, lo - 1, out var before) && x - before.X < at.X - x)
+        {
+            lo--;
+        }
+
+        return lo;
     }
 
     // ---- drawing -----------------------------------------------------------------------------------------------------------------------
