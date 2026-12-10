@@ -9,6 +9,13 @@ namespace OneApp.Rendering;
 internal sealed partial class PageScreen
 {
     private bool _mediaPending;
+
+    /// <summary>What the app does with picture in picture, set by the window: null where it is not offered.</summary>
+    internal OneApp.Media.PictureInPicture? PictureInPicture { get; set; }
+
+    /// <summary>The window these pictures belong to, for asking whether a video of it can float.</summary>
+    internal AppWindow? PictureInPictureWindow { get; set; }
+
     private ScreenMedia? _screenMedia;
 
     /// <summary>
@@ -18,6 +25,9 @@ internal sealed partial class PageScreen
 
     /// <summary>The window's fullscreen state changed: tells the element that asked.</summary>
     internal void ReportFullscreen(bool on) => _screenMedia?.Report(on);
+
+    /// <summary>Floats or restores a video through the page's media host; false when the app declines.</summary>
+    internal bool RequestPictureInPicture(Node element, bool enter) => _screenMedia?.SetPictureInPicture(element, enter) ?? false;
 
     private void WatchMedia(InteractivePage page)
     {
@@ -46,12 +56,27 @@ internal sealed partial class PageScreen
         private int _next;
         private readonly Dictionary<Node, MediaSink> _sinks = [];
 
+        private readonly Dictionary<Node, int> _keys = [];
+
+        public MediaHostFeatures Features =>
+            MediaHostFeatures.PlaybackRate
+            | (owner.PictureInPicture is { } pip && owner.PictureInPictureWindow is { } w && pip.Offered(w) ? MediaHostFeatures.PictureInPicture : MediaHostFeatures.None);
+
+        public bool SetPictureInPicture(Node element, bool enter) =>
+            owner.PictureInPicture is { } pip && owner.PictureInPictureWindow is { } w && _keys.TryGetValue(element, out var key) && pip.Request(w, element, key, enter);
+
         public MediaCanPlay CanPlayType(string type) => owner._options.Media!.CanPlayType(type);
 
         public IMediaPlayer? Open(MediaPlayerRequest request)
         {
             _sinks[request.Element] = request.Sink;
             var key = ++_next;
+            if (request.Url == OneApp.Media.PictureInPicture.MirrorUrl && owner.PictureInPicture is { } pip)
+            {
+                return pip.OpenMirror(request, (w, h, rgba) => Present(key, w, h, rgba));
+            }
+
+            _keys[request.Element] = key;
             if (owner._options.Media is not AppMediaHost host)
             {
                 return owner._options.Media!.Open(request);
@@ -101,7 +126,9 @@ internal sealed partial class PageScreen
 
             try
             {
-                return images.SetPixels(this, key, width, height, rgba);
+                var handle = images.SetPixels(this, key, width, height, rgba);
+                owner.PictureInPicture?.SourceFrame(owner, key, width, height, rgba);
+                return handle;
             }
             catch (AtlasAssetException)
             {
