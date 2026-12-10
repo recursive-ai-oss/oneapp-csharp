@@ -9,8 +9,9 @@ public sealed partial class AppShell
 
     private PrintService Printing => _print ??= new PrintService(_host.Post, OperatingSystem.IsLinux() ? SessionBus : null);
 
-    // Shows the system's print dialog. Null when the user cancelled it. Runs on the UI thread and completes there.
-    internal Task<IPrintTarget?> ShowPrintDialogAsync(PrintDialogOptions options, CancellationToken cancellationToken) =>
+    // Shows the system's print dialog, or with dialog false (Windows and macOS) opens the printer the settings name. Null when the user cancelled the dialog.
+    // Runs on the UI thread and completes there.
+    internal Task<IPrintTarget?> ShowPrintDialogAsync(PrintDialogOptions options, bool dialog, string? outputFile, CancellationToken cancellationToken) =>
         OnUi<IPrintTarget?>(async ct =>
         {
             if (IsSimulated)
@@ -18,8 +19,13 @@ public sealed partial class AppShell
                 return Simulation.Printer.Ask(options);
             }
 
+            if (!dialog)
+            {
+                return new SystemPrintTarget(Printing.OpenSession(options.Initial ?? new PrintSettings()), outputFile);
+            }
+
             var result = await Printing.ShowDialogAsync(options, ct).ConfigureAwait(false);
-            return result.Session is { } session ? new SystemPrintTarget(session) : null;
+            return result.Session is { } session ? new SystemPrintTarget(session, outputFile) : null;
         }, cancellationToken, discard: target => target?.Dispose(), caller: "Print");
 }
 
@@ -31,13 +37,13 @@ internal interface IPrintTarget : IDisposable
     Task<(bool Cancelled, int Pages)> PrintAsync(PrintDocument document, CancellationToken cancellationToken);
 }
 
-internal sealed class SystemPrintTarget(PrintSession session) : IPrintTarget
+internal sealed class SystemPrintTarget(PrintSession session, string? outputFile) : IPrintTarget
 {
     public PrintSettings Settings => session.Settings;
 
     public async Task<(bool Cancelled, int Pages)> PrintAsync(PrintDocument document, CancellationToken cancellationToken)
     {
-        var job = await session.PrintAsync(document, null, cancellationToken).ConfigureAwait(false);
+        var job = await session.PrintAsync(document, outputFile is null ? null : new PrintJobOptions { OutputFile = outputFile }, cancellationToken).ConfigureAwait(false);
         return (job.Cancelled, job.PagesSent);
     }
 

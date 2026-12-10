@@ -66,6 +66,18 @@ public sealed class PrivateBus : IDisposable
         Assert.SkipUnless(Available, "dbus-daemon is not installed");
     }
 
+    public DBusConnection ConnectWithUnixFds(Action<Action>? dispatcher = null)
+    {
+        RequireBus();
+        var c = DBusConnection.ConnectWithUnixFds(Address!, dispatcher);
+        lock (_connections)
+        {
+            _connections.Add(c);
+        }
+
+        return c;
+    }
+
     public DBusConnection Connect(Action<Action>? dispatcher = null)
     {
         RequireBus();

@@ -13,6 +13,19 @@ public sealed class PrintOptions
 
     /// <summary>What the print dialog starts with (printer, copies, paper, orientation); null starts from the system's defaults.</summary>
     public PrintSettings? Initial { get; init; }
+
+    /// <summary>
+    /// Whether to show the system's print dialog. Default true. False prints at once with <see cref="Initial"/> on the printer it names (or the default one), for a fixed report
+    /// or a test; it is available on Windows and macOS, and on Linux fails with <see cref="OnePlatform.Shell.ShellUnavailableException"/>, because the print portal prints only
+    /// with the choices one of its dialogs returned.
+    /// </summary>
+    public bool ShowDialog { get; init; } = true;
+
+    /// <summary>
+    /// A file to print into instead of a printer, such as the file Windows' "Microsoft Print to PDF" printer writes without asking for a name. Windows and macOS only; on Linux
+    /// the job fails with <see cref="OnePlatform.Shell.ShellUnavailableException"/> (the portal's dialog offers printing to a file itself). Null prints to the printer.
+    /// </summary>
+    public string? OutputFile { get; init; }
 }
 
 /// <summary>How a print ended when it did not fail: <see cref="AppWindow.PrintAsync"/> throws for failures.</summary>
@@ -81,7 +94,7 @@ public sealed partial class AppWindow
                 ParentWindow = OperatingSystem.IsWindows() ? "win32:" + Window.NativeHandle.Window.ToString("x", System.Globalization.CultureInfo.InvariantCulture) : "",
                 Initial = options?.Initial,
             };
-            var target = await _host.Shell.ShowPrintDialogAsync(dialog, cancellationToken).ConfigureAwait(true);
+            var target = await _host.Shell.ShowPrintDialogAsync(dialog, options?.ShowDialog ?? true, options?.OutputFile, cancellationToken).ConfigureAwait(true);
             if (target is null)
             {
                 return new PrintResult(true, 0, null);
