@@ -207,4 +207,16 @@ public sealed class AppearanceTests
         Assert.Equal(300, page.Layout.ScrollTop(page.Page.Document.Root.QuerySelector("html")));
         Assert.Equal("rgb(20, 20, 20)", page.GetResolvedValue(page.Page.Document.Root.QuerySelector("body"), "background-color"));
     }
+
+    // A page whose only top-edge colour is the canvas: the status bar's icons must contrast with the dark canvas the dark scheme gives it.
+    [Fact]
+    public void TheTopEdgeIsDarkWhenTheCanvasTurnsDark()
+    {
+        const string canvasOnly = "<style>:root { color-scheme: light dark; } body { margin: 16px; }</style><p id=a>text</p>";
+        using var host = Open(new AppOptions(canvasOnly) { Backend = PlatformBackendKind.Headless, UseGpu = false, Width = 600, Height = 400 });
+        host.Step(0);
+        Assert.True(host.MainWindow.Screen.TopEdgeIsLight());
+        Change(host, a => a with { ColorScheme = ColorScheme.Dark });
+        Assert.False(host.MainWindow.Screen.TopEdgeIsLight());
+    }
 }

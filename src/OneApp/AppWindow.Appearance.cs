@@ -78,7 +78,6 @@ public sealed partial class AppWindow
     {
         var shown = Appearance;
         _textZoom = shown.TextScale;
-        _barStyleReassert = 3;
         var hadPage = _screen.Interactive is not null;
         _screen.SetAppearance(shown);
         if (hadPage)
