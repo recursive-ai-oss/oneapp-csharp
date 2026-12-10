@@ -85,9 +85,36 @@
        needs for linking assembles them. OneAppGlibcCompat=false turns it off. The ILCompiler treats linux-bionic (Android) and linux-musl as "linux" too, with
        _linuxLibcFlavor naming the library; those C libraries have no such symbol versions, so the stubs are for the glibc flavor only (empty). -->
   <Target Name="OneAppGlibcCompat" BeforeTargets="LinkNative" Condition="'$(OneAppGlibcCompat)' != 'false' and '$(_targetOS)' == 'linux' and '$(_linuxLibcFlavor)' == '' and !$(RuntimeIdentifier.StartsWith('linux-bionic')) and !$(RuntimeIdentifier.StartsWith('linux-musl')) and ('$(_targetArchitecture)' == 'x64' or '$(_targetArchitecture)' == 'arm64')">
+    <!-- A stub only helps where the building machine's libm gave its function a newer default version; elsewhere it would call itself. glibc-filter.sh
+         keeps the stubs the machine's libm needs. -->
+    <PropertyGroup>
+      <_OaGlibcSource>$(MSBuildThisFileDirectory)glibc-$(_targetArchitecture).s</_OaGlibcSource>
+      <_OaGlibcFiltered>$(IntermediateOutputPath)glibc-$(_targetArchitecture).s</_OaGlibcFiltered>
+    </PropertyGroup>
+    <MakeDir Directories="$(IntermediateOutputPath)" />
+    <Exec Command="sh &quot;$(MSBuildThisFileDirectory)glibc-filter.sh&quot; &quot;$(_OaGlibcSource)&quot; &quot;$(_OaGlibcFiltered)&quot; &quot;$(SysRoot)&quot;" Condition="$([MSBuild]::IsOSPlatform('Linux'))" />
     <ItemGroup>
-      <LinkerArg Include="&quot;$(MSBuildThisFileDirectory)glibc-$(_targetArchitecture).s&quot;" />
+      <LinkerArg Condition="$([MSBuild]::IsOSPlatform('Linux'))" Include="&quot;$(_OaGlibcFiltered)&quot;" />
+      <LinkerArg Condition="!$([MSBuild]::IsOSPlatform('Linux'))" Include="&quot;$(_OaGlibcSource)&quot;" />
     </ItemGroup>
+  </Target>
+
+  <!-- Files the app's pages name by relative address (<img src="img/logo.png">, url(...) in a style sheet) are the app's assets: list them as
+       OneAppAsset items, for example <OneAppAsset Include="img/**" />, and they are copied beside the program on build and publish, keeping their
+       folders, which is where the app's content root is. An Android package carries them as assets and the platform layer unpacks them at start.
+       OneAppAsset items may set Link to choose the name inside the app's folder. A list of them is written next to the published files. -->
+  <Target Name="OneAppAssetItems" BeforeTargets="AssignTargetPaths" Condition="'@(OneAppAsset)' != ''">
+    <ItemGroup>
+      <_OaAsset Include="@(OneAppAsset)" Condition="'%(OneAppAsset.Link)' == ''" Link="%(OneAppAsset.Identity)" />
+      <_OaAsset Include="@(OneAppAsset)" Condition="'%(OneAppAsset.Link)' != ''" />
+      <Content Include="@(_OaAsset)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
+  <Target Name="OneAppAssetList" AfterTargets="Publish" DependsOnTargets="OneAppAssetItems" Condition="'@(OneAppAsset)' != ''">
+    <ItemGroup>
+      <_OaAssetName Include="@(_OaAsset->'%(Link)')" />
+    </ItemGroup>
+    <WriteLinesToFile File="$(PublishDir)oneapp-assets.txt" Lines="@(_OaAssetName->Replace('\', '/'))" Overwrite="true" />
   </Target>
 
 </Project>

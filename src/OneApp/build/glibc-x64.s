@@ -196,3 +196,4 @@ lgammaf_r:
 	.size lgammaf_r,.-lgammaf_r
 	.symver __oneapp_old_lgammaf_r,lgammaf_r@GLIBC_2.2.5
 	.section .note.GNU-stack,"",@progbits
+	.section .note.GNU-stack,"",@progbits

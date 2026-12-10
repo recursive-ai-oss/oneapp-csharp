@@ -44,6 +44,7 @@
     <None Include="build/AndroidEntry.cs" Pack="true" PackagePath="buildTransitive/" />
     <None Include="build/glibc-x64.s" Pack="true" PackagePath="buildTransitive/" />
     <None Include="build/glibc-arm64.s" Pack="true" PackagePath="buildTransitive/" />
+    <None Include="build/glibc-filter.sh" Pack="true" PackagePath="buildTransitive/" />
   </ItemGroup>
 
   <ItemGroup>

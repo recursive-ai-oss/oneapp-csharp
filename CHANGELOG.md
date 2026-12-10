@@ -16,6 +16,9 @@ All notable changes to this project are documented in this file. The format foll
 ### Changed
 - Needs `RecursiveAI.OneRender` 1.7.1 (and its `.Fonts`, `.Image` and `.Pdf` packages), which computes `user-select`, and `RecursiveAI.OneUI` 1.5.0, whose markup compiler accepts it in component CSS.
 
+### Fixed
+- NativeAOT apps published on a machine with a new glibc (2.39 and later) could spin at 100% CPU on the first call to a libm function such as `acosf`. The compatibility stubs that let apps built on a new glibc start on older distributions now jump to a function that only exists as an older, non-default version, and are linked only where the building machine's libm has it as such; where libm cannot be read, no stub is linked. `tools/aot-libm-check.sh` checks a published app, and an opt-in test (`ONEAPP_AOT_TESTS=1`) publishes one and runs it.
+
 ## [1.6.1] - 2026-12-09
 
 ### Fixed
