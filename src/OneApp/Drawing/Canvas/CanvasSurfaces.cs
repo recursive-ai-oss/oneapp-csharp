@@ -25,8 +25,8 @@ internal sealed class CanvasSurfaces : ICanvasEnvironment
     /// <summary>Called after a canvas changed: its node id, and whether its size changed, which needs the page to lay out again.</summary>
     public Action<int, bool>? Changed { get; set; }
 
-    /// <summary>The fonts text is drawn with; set by the window, after components may already have drawn.</summary>
-    public FontLibrary? Fonts { get; set; }
+    /// <summary>The page's font provider text is drawn with; set before components mount, so what they draw as they mount has fonts.</summary>
+    public OneRender.Text.TextFontProvider? TextFonts { get; set; }
 
     /// <summary>Whether a node has keyboard focus; set by the host that knows the document.</summary>
     public Func<int, bool>? Focused { get; set; }
