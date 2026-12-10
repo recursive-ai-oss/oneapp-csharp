@@ -58,6 +58,16 @@ public sealed partial class AppWindow
         return ok;
     }
 
+    /// <summary>Whether the popover with this <c>id</c> is showing.</summary>
+    /// <param name="elementId">The <c>id</c> of an element with the <c>popover</c> attribute.</param>
+    /// <returns>True while it shows.</returns>
+    /// <remarks>Call it on the UI thread.</remarks>
+    public bool IsPopoverShowing(string elementId)
+    {
+        ArgumentNullException.ThrowIfNull(elementId);
+        return _screen.Components is { } components && components.ElementById(elementId) is { IsNull: false } el && components.IsPopoverShowing(el);
+    }
+
     private bool OpenDialog(string elementId, bool modal)
     {
         ArgumentNullException.ThrowIfNull(elementId);

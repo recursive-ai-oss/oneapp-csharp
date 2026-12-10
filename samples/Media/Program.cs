@@ -5,6 +5,7 @@ using OnePlatform;
 // Plays the video and audio files named on the command line (a video, an audio file, or both, in that order; a file's kind is its extension).
 //
 //   media-demo clip.mp4 [sound.mp3]   open the window
+//   media-demo --elements clip.mp4   the elements demo: picture in picture, details, a popover and a dialog
 //   media-demo --capture <png> clip.mp4   headless: show the first picture, save the page as a PNG, exit
 var files = args.Where(a => !a.StartsWith("--", StringComparison.Ordinal)).ToList();
 var capture = args.Length >= 2 && args[0] == "--capture" ? args[1] : null;
@@ -16,9 +17,14 @@ if (capture is not null)
 static bool IsAudio(string path) => Path.GetExtension(path).ToLowerInvariant() is ".mp3" or ".m4a" or ".ogg" or ".opus" or ".wav" or ".flac" or ".aac";
 static string Address(string path) => new Uri(Path.GetFullPath(path)).AbsoluteUri;
 
+// --elements: the video beside a details element, a popover and a dialog (see ElementsDemo).
+var elements = args.Contains("--elements");
+files.Remove("--elements");
 var video = files.FirstOrDefault(f => !IsAudio(f));
 var audio = files.FirstOrDefault(IsAudio);
-var demo = new MediaDemo(video is null ? "" : Address(video), audio is null ? "" : Address(audio));
+OneUI.Components.Component demo = elements
+    ? new ElementsDemo(video is null ? "" : Address(video))
+    : new MediaDemo(video is null ? "" : Address(video), audio is null ? "" : Address(audio));
 if (capture is not null)
 {
     using var headless = AppHost.Create(new AppOptions(demo) { Title = "Media", Width = 380, Height = 420, Backend = PlatformBackendKind.Headless, UseGpu = false });

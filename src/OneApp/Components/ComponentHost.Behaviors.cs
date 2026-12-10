@@ -199,6 +199,9 @@ internal sealed partial class ComponentHost
         return default;
     }
 
+    /// <summary>Whether the popover is showing.</summary>
+    internal bool IsPopoverShowing(MutableNode popover) => IsShowing(popover);
+
     private bool IsShowing(MutableNode popover) => _layers.Exists(l => !l.Dialog && l.Element.Key == popover.Key);
 
     private static bool IsInvokerOf(MutableNode node, MutableNode popover)
