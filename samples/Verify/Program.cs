@@ -16,7 +16,7 @@ internal static class Program
             Title = "Verify",
             AppId = "dev.oneapp.verify",
             Width = 560,
-            Height = 520,
+            Height = 780,
         });
         page.Attach(host);
         host.Run();

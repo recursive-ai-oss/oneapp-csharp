@@ -20,6 +20,14 @@ public partial class VerifyPage
     [State]
     public partial string SecretText { get; set; }
 
+    /// <summary>The composition and input events the fields received, newest last, one per line: field, event, data, whether composing.</summary>
+    [State]
+    public partial string EventLog { get; set; }
+
+    /// <summary>The last events, newest last, as the page shows them.</summary>
+    [State]
+    public partial string RecentLog { get; set; }
+
     [State]
     public partial string ScaleText { get; set; }
 
@@ -31,6 +39,8 @@ public partial class VerifyPage
         Status = "No items";
         CompText = "composition: none";
         SecretText = "password length: 0";
+        EventLog = "";
+        RecentLog = "";
         ScaleText = "";
         HitText = "pad: 0";
     }
@@ -54,15 +64,29 @@ public partial class VerifyPage
         }
     }
 
-    private void CompStart(CompositionEvent e) => CompText = "start";
+    private readonly List<string> _log = [];
 
-    private void CompUpdate(CompositionEvent e) => CompText = "update: " + e.Data;
+    private void Log(string field, DomEvent e)
+    {
+        var text = e switch
+        {
+            KeyboardEvent k => $"{field} {e.Type} {k.Key} {k.Code} composing={k.IsComposing}",
+            CompositionEvent c => $"{field} {e.Type} '{c.Data}'",
+            InputEvent i => $"{field} {e.Type} {i.InputType} '{i.Data}' composing={i.IsComposing}",
+            _ => $"{field} {e.Type}",
+        };
+        _log.Add(text);
+        if (_log.Count > 80)
+        {
+            _log.RemoveAt(0);
+        }
 
-    private void CompEnd(CompositionEvent e) => CompText = "end: " + e.Data;
+        EventLog = string.Join('\n', _log);
+        RecentLog = string.Join('\n', _log.Skip(Math.Max(0, _log.Count - 12)));
+        CompText = text;
+    }
 
     private void SecretTyped(InputEvent e) => SecretText = "password length: " + e.Value.Length;
-
-    private void Typed(InputEvent e) => CompText = "input: " + e.Value;
 
     private void Add() => Status = $"Added item {++_items}";
 

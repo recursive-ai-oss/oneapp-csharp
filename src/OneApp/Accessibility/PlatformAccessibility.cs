@@ -247,13 +247,34 @@ internal sealed class PlatformAccessibility : IDisposable
 
         public int RootId => owner.IdOf("w" + Window.Window.Id + "/doc");
 
-        public AccessibleNode? GetNode(int id) =>
-            !Window.IsClosed && owner.Snapshot.ById.TryGetValue(id, out var n) && n.Window == Window && !n.IsFrame && !n.IsApplication ? AccessibilityMap.ToNode(n) : null;
+        public AccessibleNode? GetNode(int id)
+        {
+            if (Window.IsClosed || !owner.Snapshot.ById.TryGetValue(id, out var n) || n.Window != Window || n.IsFrame || n.IsApplication)
+            {
+                return null;
+            }
+
+            var node = AccessibilityMap.ToNode(n);
+
+            // The find bar is the window's own and sits beside the document in the picture. A platform provider has one root, the document, so the
+            // bar is offered as its last child: a client walking the window from the root finds the bar after the page, where it is drawn over it.
+            if (id == RootId && FindBar() is { } bar)
+            {
+                return node with { Children = [.. node.Children, bar.Id] };
+            }
+
+            return n == FindBar() ? node with { ParentId = RootId } : node;
+        }
+
+        private AtspiNode? FindBar() =>
+            owner.Snapshot.ById.TryGetValue(owner.IdOf("w" + Window.Window.Id + "/find"), out var bar) && bar.Window == Window ? bar : null;
 
         public int FocusedId => owner.Snapshot.Focused is { } f && f.Window == Window ? f.Id : 0;
 
         public int HitTest(float x, float y) =>
-            owner.Snapshot.ById.TryGetValue(RootId, out var root) ? Deepest(root, x, y)?.Id ?? 0 : 0;
+            (FindBar() is { } bar ? Deepest(bar, x, y) : null)?.Id
+            ?? (owner.Snapshot.ById.TryGetValue(RootId, out var root) ? Deepest(root, x, y)?.Id : null)
+            ?? 0;
 
         public bool Perform(int id, AccessibleAction action, in AccessibleActionArgs args)
         {

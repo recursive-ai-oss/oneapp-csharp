@@ -820,6 +820,9 @@ internal sealed partial class PageScreen
         return order.Length > 0 && order[0].Equals(element);
     }
 
+    /// <summary>Whether an input method's composition is open in the page.</summary>
+    internal bool IsComposing => Interactive is { } p && p.IsComposing;
+
     /// <summary>Inserts typed text into the focused editable element. True when one had focus.</summary>
     internal bool Text(string text)
     {
@@ -833,18 +836,18 @@ internal sealed partial class PageScreen
             EndTouchSelection(collapse: false);
         }
 
-        if (_composeEndPending)
+        if (p.IsComposing)
         {
-            // An input method commits by clearing its preedit and then sending the result as text. The composition ends with that text
-            // (UI Events: compositionend carries the committed string), not with an empty one followed by a separate insertion.
+            // Text that arrives while a composition is open is the input method's result. Some systems clear the preedit first and send the
+            // text after it (the pending end waits for it); others send the result first and clear the preedit after (Windows). Either way
+            // the composition ends with that text (UI Events: compositionend carries the committed string), not with an empty one followed by a
+            // separate insertion, and a preedit cleared afterwards finds nothing left to end.
             _composeEndPending = false;
-            if (p.IsComposing)
-            {
-                Apply(p.CompositionEnd(text, _now));
-                return true;
-            }
+            Apply(p.CompositionEnd(text, _now));
+            return true;
         }
 
+        _composeEndPending = false;
         Apply(p.InsertText(text, _now));
         return true;
     }

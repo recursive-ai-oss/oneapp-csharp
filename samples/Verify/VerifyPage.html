@@ -1,12 +1,14 @@
 <main id="page">
   <h1>Verify</h1>
   <label for="name">Name</label>
-  <input id="name" type="text" value="" on:compositionstart="CompStart" on:compositionupdate="CompUpdate" on:compositionend="CompEnd" on:input="Typed">
+  <input id="name" type="text" value="" on:compositionstart='{Log("name", e)}' on:compositionupdate='{Log("name", e)}' on:compositionend='{Log("name", e)}' on:input='{Log("name", e)}' on:beforeinput='{Log("name", e)}' on:keydown='{Log("name", e)}' on:keyup='{Log("name", e)}'>
+  <label for="area">Area</label>
+  <textarea id="area" rows="2" on:compositionstart='{Log("area", e)}' on:compositionupdate='{Log("area", e)}' on:compositionend='{Log("area", e)}' on:input='{Log("area", e)}' on:beforeinput='{Log("area", e)}' on:keydown='{Log("area", e)}' on:keyup='{Log("area", e)}'></textarea>
   <label for="secret">Password</label>
   <input id="secret" type="password" autocomplete="current-password" on:input="SecretTyped">
   <p id="secretlen">{SecretText}</p>
   <label for="rich">Rich</label>
-  <div id="rich" contenteditable="true" on:compositionstart="CompStart" on:compositionupdate="CompUpdate" on:compositionend="CompEnd">Edit me</div>
+  <div id="rich" contenteditable="true" on:compositionstart='{Log("rich", e)}' on:compositionupdate='{Log("rich", e)}' on:compositionend='{Log("rich", e)}' on:input='{Log("rich", e)}' on:beforeinput='{Log("rich", e)}' on:keydown='{Log("rich", e)}' on:keyup='{Log("rich", e)}'>Edit me</div>
   <div class="row">
     <button id="add" type="button" on:click="{Add()}">Add item</button>
     <button id="open" type="button" popovertarget="pop">Open popover</button>
@@ -15,6 +17,8 @@
   </div>
   <div id="status" role="status" aria-live="polite">{Status}</div>
   <p id="comp">{CompText}</p>
+  <pre id="log">{RecentLog}</pre>
+  <pre id="fulllog">{EventLog}</pre>
   <p id="scale">{ScaleText}</p>
   <p id="hits">{HitText}</p>
   <div id="pad" class="pad" on:pointerdown="Pad">Pointer pad</div>
