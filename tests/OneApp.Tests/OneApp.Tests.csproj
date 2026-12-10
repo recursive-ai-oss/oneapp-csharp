@@ -38,4 +38,9 @@
     <AdditionalFiles Include="Components/*.html;Components/*.css" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- A tiny MP3; the media tests repeat its frames into a clip of a few seconds. -->
+    <None Include="TestMedia/plain.mp3" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

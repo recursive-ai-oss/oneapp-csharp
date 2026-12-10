@@ -92,6 +92,7 @@ public sealed partial class AppHost : IDisposable
             }
 
             _drawer = new PageDrawer(_device, options.Fonts, SystemFontsFor(options));
+            _drawer.Media = Media = new Media.AppMediaHost(Post);
             _drawer.Images.Loader.Configure(Post, () =>
             {
                 // A picture fetched in the background arrived (or failed): every window that shows pages asks for its pictures again.
@@ -882,6 +883,9 @@ public sealed partial class AppHost : IDisposable
     internal string? PresenterDetail => _presenterDetail;
 
     internal PageDrawer Drawer => _drawer;
+
+    /// <summary>Plays the windows' media elements.</summary>
+    internal Media.AppMediaHost Media { get; private set; } = null!;
 
     /// <summary>
     /// The indexes in <see cref="AppOptions.Fonts"/> of the font files that could not be loaded and were skipped: a file the font reader rejects (damaged,

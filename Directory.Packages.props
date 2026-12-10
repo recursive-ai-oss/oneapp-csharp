@@ -4,7 +4,7 @@
   </PropertyGroup>
   <PropertyGroup>
     <!-- The sibling libraries as packages (OneAppSiblingSources=false). Override on the command line to build against a local feed. -->
-    <OnePlatformVersion Condition="'$(OnePlatformVersion)' == ''">1.6.0-preview.5</OnePlatformVersion>
+    <OnePlatformVersion Condition="'$(OnePlatformVersion)' == ''">1.6.0-preview.6</OnePlatformVersion>
     <OneUIVersion Condition="'$(OneUIVersion)' == ''">1.5.0-preview.3</OneUIVersion>
   </PropertyGroup>
   <ItemGroup>
@@ -26,6 +26,9 @@
     <PackageVersion Include="RecursiveAI.OneGpu" Version="1.1.0" />
     <PackageVersion Include="RecursiveAI.OneGpu.Backends" Version="1.1.0" />
     <PackageVersion Include="RecursiveAI.OneGpu.Vulkan" Version="1.1.0" />
+    <!-- Media elements: the operating system's decoders (OnePlatform.Media) and the audio output device. -->
+    <PackageVersion Include="RecursiveAI.OnePlatform.Media" Version="$(OnePlatformVersion)" />
+    <PackageVersion Include="RecursiveAI.OneAudio.Devices" Version="1.9.0" />
     <!-- The harness speaks MCP. -->
     <PackageVersion Include="RecursiveAI.OneModelContext" Version="1.0.2" />
     <!-- Compiles the page shaders at build time. -->

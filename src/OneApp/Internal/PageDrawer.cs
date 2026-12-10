@@ -68,6 +68,9 @@ internal sealed class PageDrawer : IDisposable
 
     public PageImages Images { get; }
 
+    /// <summary>What plays the pages' <c>video</c> and <c>audio</c> elements; null leaves them empty.</summary>
+    public OneRender.Interaction.IMediaHost? Media { get; set; }
+
     /// <summary>Frames drawn on the GPU so far.</summary>
     public int GpuFrames => _frame - 1;
 
@@ -80,6 +83,7 @@ internal sealed class PageDrawer : IDisposable
             BaseUrl = sheets?.BaseUrl,
             StylesheetBytes = sheets?.Bytes,
             Documents = documents,
+            Media = Media,
             ImageSource = imageSource,
             Setup = setup is null ? null : s => setup(s.Interactive!),
         });
@@ -93,6 +97,7 @@ internal sealed class PageDrawer : IDisposable
             BaseUrl = sheets?.BaseUrl,
             StylesheetBytes = sheets?.Bytes,
             Documents = documents,
+            Media = Media,
             ImageSource = imageSource,
             Setup = setup is null ? null : s => setup(s.Interactive!),
         });
