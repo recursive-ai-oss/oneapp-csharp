@@ -31,6 +31,13 @@ public sealed partial class AppWindow
             return;
         }
 
+        if (!Window.IsFocused && _autofillOpen)
+        {
+            // The system's own surface (the suggestion list, the save offer, a keyboard's pop-up) took the focus and the page blurred its field;
+            // that is not the person leaving the form, and the fill that is about to arrive needs the session.
+            return;
+        }
+
         var page = _screen.Interactive;
         if (!ReferenceEquals(page, _autofillPage))
         {
