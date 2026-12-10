@@ -12,6 +12,8 @@ public sealed partial class AppWindow
     private double _zoom = 1;
     private bool _zoomShortcuts = true;
     private double _zoomWheel;
+    private readonly OneApp.Mobile.PinchTracker _pinch = new();
+    private double _pinchZoom = 1;
 
     /// <summary>
     /// The zoom steps Ctrl and +, Ctrl and -, and Ctrl with the mouse wheel move through (1 is 100%): 25%, 33%, 50%, 67%, 75%, 80%, 90%, 100%, 110%, 125%, 150%,
@@ -58,7 +60,7 @@ public sealed partial class AppWindow
     public event Action<double>? ZoomChanged;
 
     /// <summary>
-    /// Whether Ctrl and +, -, 0 (Command on macOS), the same with the keypad, and Ctrl with the mouse wheel zoom this window. They act only when the page left the key or
+    /// Whether Ctrl and +, -, 0 (Command on macOS), the same with the keypad, Ctrl with the mouse wheel, and a two-finger pinch on a touch screen (not on phones) zoom this window. They act only when the page left the key or
     /// wheel step alone: a listener that calls <c>preventDefault()</c> keeps it, as in a browser. The default follows <see cref="AppOptions.ZoomShortcuts"/>.
     /// </summary>
     public bool ZoomShortcuts
@@ -97,6 +99,29 @@ public sealed partial class AppWindow
         }
 
         return _zoom;
+    }
+
+    // Two fingers on a touch screen zoom the page as a pinch does in a browser: the zoom the window had when the second finger landed, times how
+    // much the fingers spread or closed. It follows <see cref="ZoomShortcuts"/>: a page that handles zoom itself turns it off.
+    // Phones keep their own gestures; a pen or a mouse never pinches.
+    private bool PinchApplies(OnePlatform.PointerKind kind) =>
+        _zoomShortcuts && kind == OnePlatform.PointerKind.Touch && !OperatingSystem.IsAndroid() && !OperatingSystem.IsIOS();
+
+    private void PinchDown(int id, float x, float y)
+    {
+        _pinch.Down(id, x, y);
+        if (_pinch.Active)
+        {
+            _pinchZoom = _zoom;
+        }
+    }
+
+    private void PinchMove(int id, float x, float y)
+    {
+        if (_pinch.Move(id, x, y) is { } ratio)
+        {
+            Zoom = Math.Clamp(_pinchZoom * ratio, MinZoom, MaxZoom);
+        }
     }
 
     /// <summary>Sets <see cref="Zoom"/> back to 100%.</summary>

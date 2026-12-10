@@ -604,16 +604,28 @@ public sealed partial class AppWindow
                 break;
             case EventKind.TouchDown:
                 _touchesDown++;
+                if (PinchApplies(e.PointerType))
+                {
+                    PinchDown(e.TouchId, e.X, e.Y);
+                }
+
                 _screen.TouchDown(e.TouchId, e.X, e.Y, e.Pressure, e.PointerType);
                 break;
             case EventKind.TouchMove:
+                if (PinchApplies(e.PointerType))
+                {
+                    PinchMove(e.TouchId, e.X, e.Y);
+                }
+
                 _screen.TouchMove(e.TouchId, e.X, e.Y, e.Pressure, e.PointerType);
                 break;
             case EventKind.TouchUp:
+                _pinch.Up(e.TouchId);
                 _screen.TouchUp(e.TouchId, e.X, e.Y);
                 TouchEnded();
                 break;
             case EventKind.TouchCancel:
+                _pinch.Up(e.TouchId);
                 _screen.TouchCancel(e.TouchId);
                 TouchEnded();
                 break;

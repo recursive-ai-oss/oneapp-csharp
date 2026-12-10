@@ -1,0 +1,19 @@
+<main id="page">
+  <h1>Verify</h1>
+  <label for="name">Name</label>
+  <input id="name" type="text" value="" on:compositionstart="CompStart" on:compositionupdate="CompUpdate" on:compositionend="CompEnd" on:input="Typed">
+  <label for="rich">Rich</label>
+  <div id="rich" contenteditable="true" on:compositionstart="CompStart" on:compositionupdate="CompUpdate" on:compositionend="CompEnd">Edit me</div>
+  <div class="row">
+    <button id="add" type="button" on:click="{Add()}">Add item</button>
+    <button id="open" type="button" popovertarget="pop">Open popover</button>
+    <button id="dlg" type="button" on:click="{OpenDialog()}">Open dialog</button>
+  </div>
+  <div id="status" role="status" aria-live="polite">{Status}</div>
+  <p id="comp">{CompText}</p>
+  <p id="scale">{ScaleText}</p>
+  <p id="hits">{HitText}</p>
+  <div id="pad" class="pad" on:pointerdown="Pad">Pointer pad</div>
+  <div id="pop" popover>A popover</div>
+  <dialog id="confirm" aria-label="Confirm delete"><p>Delete this item?</p><button id="yes" type="button" on:click="{CloseDialog()}">Delete</button></dialog>
+</main>
