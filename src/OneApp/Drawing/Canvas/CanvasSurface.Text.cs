@@ -28,7 +28,8 @@ internal sealed partial class CanvasSurface
         CanvasTextRendering Rendering,
         CanvasFontStretch Stretch,
         CanvasFontVariantCaps Caps,
-        string Lang);
+        string Lang,
+        CanvasDirection Direction);
 
     /// <summary>Reads a CSS <c>font</c> shorthand (style, variant, weight, stretch, size, family); a value that does not parse gives the default font.</summary>
     internal static ParsedFont ParseFont(string css)
@@ -235,28 +236,32 @@ internal sealed partial class CanvasSurface
         _ => null,
     };
 
-    private readonly record struct Piece(string Text, FontFace Face, double Scale, bool UseCaps);
+    private readonly record struct Piece(string Text, FontFace Face, double Scale, bool UseCaps, int Level);
 
     // The pieces of a string for one font stack: a run of text per face that has its code points, and, for small capitals the font lacks, the
     // letters drawn as capitals at 70% of the size (the usual substitute).
-    private List<Piece> Pieces(string text, FontFace[] faces, CanvasFontVariantCaps caps)
+    private List<Piece> Pieces(string text, FontFace[] faces, CanvasFontVariantCaps caps, byte[]? levels)
     {
         var pieces = new List<Piece>();
         var current = new StringBuilder();
         FontFace? face = null;
         var scale = 1.0;
+        var level = 0;
 
         void Flush()
         {
             if (current.Length > 0 && face is not null)
             {
-                pieces.Add(new Piece(current.ToString(), face, scale, true));
+                pieces.Add(new Piece(current.ToString(), face, scale, true, level));
                 current.Clear();
             }
         }
 
+        var at = 0;
         foreach (var rune in text.EnumerateRunes())
         {
+            var runeLevel = levels is null ? 0 : levels[at];
+            at += rune.Utf16SequenceLength;
             var cp = rune.Value;
             var chosen = faces[0];
             foreach (var f in faces)
@@ -281,11 +286,12 @@ internal sealed partial class CanvasSurface
                 }
             }
 
-            if (chosen != face || pieceScale != scale)
+            if (chosen != face || pieceScale != scale || runeLevel != level)
             {
                 Flush();
                 face = chosen;
                 scale = pieceScale;
+                level = runeLevel;
             }
 
             current.Append(piece);
@@ -325,10 +331,25 @@ internal sealed partial class CanvasSurface
         // Canvas text has its white space collapsed to spaces (HTML Standard §4.12.5.1.12).
         text = text.Replace('\n', ' ').Replace('\r', ' ').Replace('\t', ' ').Replace('\f', ' ');
         var language = st.Lang == "inherit" ? _env.LanguageOf(Node) : st.Lang;
+
+        // The paragraph's direction is the context's (direction), or the canvas element's when it says inherit (UAX #9: levels from the paragraph
+        // level; text with no right-to-left letters in a left-to-right paragraph needs no reordering).
+        var rtlBase = st.Direction == CanvasDirection.Rtl || (st.Direction == CanvasDirection.Inherit && _env.IsRightToLeft(Node));
+        byte[]? levels = null;
+        if (text.Length > 0 && (rtlBase || NeedsBidi(text)))
+        {
+            levels = TextShaping.GetBidiLevels(text, rtlBase ? TextDirection.RightToLeft : TextDirection.LeftToRight, out _);
+        }
+
+        var pieces = Pieces(text, faces, caps, levels);
+        var shaped = new List<List<Glyphs>>(pieces.Count);
         var runs = new List<Glyphs>();
         var width = 0.0;
-        foreach (var piece in Pieces(text, faces, caps))
+        foreach (var piece in pieces)
         {
+            var glyphsOfPiece = new List<Glyphs>();
+            shaped.Add(glyphsOfPiece);
+            var rtl = (piece.Level & 1) == 1;
             var options = new ShapingOptions { Language = string.IsNullOrEmpty(language) ? null : language };
             // optimizeSpeed turns kerning and ligatures off, and so does any letter spacing (CSS Text 3 §8.1).
             if (st.Kerning == CanvasFontKerning.None || st.Rendering == CanvasTextRendering.OptimizeSpeed)
@@ -353,7 +374,7 @@ internal sealed partial class CanvasSurface
 
             try
             {
-                TextShaping.ShapeRun(piece.Text, piece.Face, _shaped, false, options);
+                TextShaping.ShapeRun(piece.Text, piece.Face, _shaped, rtl, options);
             }
             catch (Exception e) when (e is FontFormatException or ArgumentException)
             {
@@ -362,21 +383,55 @@ internal sealed partial class CanvasSurface
 
             var size = font.Size * piece.Scale;
             var k = size / piece.Face.UnitsPerEm;
-            foreach (var cluster in _shaped.Clusters)
+            var clusters = _shaped.Clusters;
+            for (var c = 0; c < clusters.Length; c++)
             {
+                // Clusters come in logical order; the pen of a right-to-left run moves the other way.
+                var cluster = clusters[rtl ? clusters.Length - 1 - c : c];
                 var glyphs = _shaped.GlyphsOf(cluster);
                 var spacing = st.LetterSpacing + (piece.Text[cluster.Start] == ' ' ? st.WordSpacing : 0);
                 for (var i = 0; i < glyphs.Length; i++)
                 {
                     var g = glyphs[i];
                     var advance = g.XAdvance * k + (i == glyphs.Length - 1 ? spacing : 0);
-                    runs.Add(new Glyphs { Face = piece.Face, Glyph = cluster.HasMissingGlyph ? 0 : g.GlyphId, Advance = advance, XOffset = g.XOffset * k, YOffset = g.YOffset * k, Size = size });
+                    glyphsOfPiece.Add(new Glyphs { Face = piece.Face, Glyph = cluster.HasMissingGlyph ? 0 : g.GlyphId, Advance = advance, XOffset = g.XOffset * k, YOffset = g.YOffset * k, Size = size });
                     width += advance;
                 }
             }
         }
 
+        // The pieces go left to right in the order UAX #9 rule L2 gives their levels.
+        if (levels is null)
+        {
+            foreach (var g in shaped)
+            {
+                runs.AddRange(g);
+            }
+        }
+        else
+        {
+            var order = TextShaping.GetVisualOrder([.. pieces.Select(static p => (byte)p.Level)]);
+            foreach (var index in order)
+            {
+                runs.AddRange(shaped[index]);
+            }
+        }
+
         return (runs, width, stack.Ascent * font.Size, stack.Descent * font.Size, font.Size);
+    }
+
+    // Whether any letter of the text is not left to right, so the order may differ from the order written.
+    private static bool NeedsBidi(string text)
+    {
+        foreach (var ch in text)
+        {
+            if (ch >= '\u0590')
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static TextState StateOf(CanvasTextStyle style) => new(
@@ -387,7 +442,8 @@ internal sealed partial class CanvasSurface
         style.TextRendering,
         style.FontStretch,
         style.FontVariantCaps,
-        style.Lang);
+        style.Lang,
+        style.Direction);
 
     /// <summary>Measures text (HTML Standard §4.12.5.1.12).</summary>
     public TextMetrics? Measure(string text, CanvasTextStyle style)
@@ -397,7 +453,7 @@ internal sealed partial class CanvasSurface
             return null;
         }
 
-        var left = Anchor(style.TextAlign, style.Direction, width);
+        var left = Anchor(style.TextAlign, IsRtl(style.Direction), width);
         double top = 0, bottom = 0;
         foreach (var g in runs)
         {
@@ -427,9 +483,11 @@ internal sealed partial class CanvasSurface
     }
 
     // x of the text's left edge relative to the anchor.
-    private static double Anchor(CanvasTextAlign align, CanvasDirection direction, double width)
+    private bool IsRtl(CanvasDirection direction) =>
+        direction == CanvasDirection.Rtl || (direction == CanvasDirection.Inherit && _env.IsRightToLeft(Node));
+
+    private static double Anchor(CanvasTextAlign align, bool rtl, double width)
     {
-        var rtl = direction == CanvasDirection.Rtl;
         return align switch
         {
             CanvasTextAlign.Center => -width / 2,
@@ -524,7 +582,7 @@ internal sealed partial class CanvasSurface
         }
 
         var scaleX = !double.IsNaN(c.C) && c.C > 0 && width > c.C ? c.C / width : 1.0;
-        var x = c.A + (Anchor(s.Align, s.Direction, width * scaleX));
+        var x = c.A + (Anchor(s.Align, IsRtl(s.Direction), width * scaleX));
         var y = c.B + BaselineShift(s.Baseline, size, ascent, descent);
         var figures = new List<Figure>();
         var pen = 0.0;

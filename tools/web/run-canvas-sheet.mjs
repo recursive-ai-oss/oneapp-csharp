@@ -10,14 +10,14 @@ import { launch, check, failed } from './cdp.mjs';
 
 const args = Object.fromEntries(process.argv.slice(2).reduce((a, v, i, all) => (v.startsWith('--') ? [...a, [v.slice(2), all[i + 1]]] : a), []));
 if (!args.site || !args.out) throw new Error('usage: run-canvas-sheet.mjs --site <dir> --out <dir>');
-const b = await launch({ site: args.site, out: args.out, width: 660, height: 560 });
+const b = await launch({ site: args.site, out: args.out, width: 660, height: 740 });
 try {
   await b.cdp('Page.navigate', { url: b.base + '/sheet.html' });
   await b.until('window.ready === true', 'the page to boot');
   await b.until(`!!document.querySelector('#cells') && !!document.querySelector('#opaque')`, 'the canvases to render');
   await b.sleep(500);
   const size = await b.evaluate(`[document.querySelector('#cells').width, document.querySelector('#cells').height]`);
-  check('the sheet is 640 x 360', size[0] === 640 && size[1] === 360, size);
+  check('the sheet is 640 x 540', size[0] === 640 && size[1] === 540, size);
   const opaque = await b.evaluate(`Array.from(document.querySelector('#opaque').getContext('2d').getImageData(35, 25, 1, 1).data)`);
   check('the opaque canvas cleared to black, not transparent', opaque[3] === 255 && opaque[0] === 0, opaque);
   const attrs = await b.evaluate(`JSON.stringify(document.querySelector('#opaque').getContext('2d').getContextAttributes())`);

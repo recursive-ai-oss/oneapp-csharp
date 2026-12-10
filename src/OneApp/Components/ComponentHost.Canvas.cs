@@ -9,7 +9,7 @@ internal sealed partial class ComponentHost
     private CanvasSurfaces? _canvases;
 
     /// <summary>The bitmaps of this host's canvases. The fonts are the app's, set by the window before the first canvas draws.</summary>
-    internal CanvasSurfaces Canvases => _canvases ??= new CanvasSurfaces { Focused = id => id != 0 && GetActiveElement() == id, Language = LanguageOf };
+    internal CanvasSurfaces Canvases => _canvases ??= new CanvasSurfaces { Focused = id => id != 0 && GetActiveElement() == id, Language = LanguageOf, RightToLeft = IsRightToLeft };
 
     /// <inheritdoc/>
     public void SubmitCanvas(CanvasFrame frame)
@@ -80,6 +80,25 @@ internal sealed partial class ComponentHost
 
     private static int BitmapSide(string? attribute, int fallback) =>
         int.TryParse(attribute?.Trim(), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var v) && v <= 1 << 15 ? v : fallback;
+
+    // The dir of the node or of its nearest ancestor that has one.
+    private bool IsRightToLeft(int id)
+    {
+        if (id <= 0 || id >= _nodes.Count)
+        {
+            return false;
+        }
+
+        for (var n = _nodes[id]; !n.IsNull; n = n.Parent)
+        {
+            if (n.GetAttribute("dir") is { Length: > 0 } dir && !dir.Equals("auto", StringComparison.OrdinalIgnoreCase))
+            {
+                return dir.Equals("rtl", StringComparison.OrdinalIgnoreCase);
+            }
+        }
+
+        return false;
+    }
 
     // The lang of the node or of its nearest ancestor that has one.
     private string? LanguageOf(int id)

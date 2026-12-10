@@ -16,6 +16,9 @@ internal interface ICanvasEnvironment
     /// <summary>Whether the element with this node id has keyboard focus now.</summary>
     bool IsFocused(int node);
 
+    /// <summary>Whether the element with this node id is laid out right to left (its own <c>dir</c> or an ancestor's).</summary>
+    bool IsRightToLeft(int node);
+
     /// <summary>The language of the element with this node id (its own <c>lang</c> or an ancestor's), or null.</summary>
     string? LanguageOf(int node);
 }
@@ -23,8 +26,7 @@ internal interface ICanvasEnvironment
 /// <summary>
 /// One canvas's bitmap and drawing state. It replays <see cref="CanvasCommand"/>s onto premultiplied RGBA pixels: paths filled and stroked with anti-aliasing,
 /// gradients and patterns, images, text from the app's fonts, shadows, clipping, and the compositing operations of the HTML Standard §4.12.5.1.13.
-/// Text is shaped with the font's own kerning, ligatures and features. Not supported, and ignored: the non-separable blend modes (they composite as
-/// source-over), <c>url()</c> filters and bidirectional reordering of text.
+/// Text is shaped with the font's own kerning, ligatures and features and reordered per UAX #9. Not supported, and ignored: <c>url()</c> filters.
 /// </summary>
 internal sealed partial class CanvasSurface
 {
@@ -252,7 +254,7 @@ internal sealed partial class CanvasSurface
         }
     }
 
-    private static TextState TextOf(State s) => new(s.Font, s.LetterSpacing, s.WordSpacing, s.Kerning, s.Rendering, s.Stretch, s.Caps, s.Lang);
+    private static TextState TextOf(State s) => new(s.Font, s.LetterSpacing, s.WordSpacing, s.Kerning, s.Rendering, s.Stretch, s.Caps, s.Lang, s.Direction);
 
     private static CanvasFontStretch ParseStretch(string? name) => name switch
     {
@@ -352,6 +354,10 @@ internal sealed partial class CanvasSurface
         "soft-light" => CanvasCompositeOperation.SoftLight,
         "difference" => CanvasCompositeOperation.Difference,
         "exclusion" => CanvasCompositeOperation.Exclusion,
+        "hue" => CanvasCompositeOperation.Hue,
+        "saturation" => CanvasCompositeOperation.Saturation,
+        "color" => CanvasCompositeOperation.Color,
+        "luminosity" => CanvasCompositeOperation.Luminosity,
         _ => CanvasCompositeOperation.SourceOver,
     };
 
@@ -718,20 +724,60 @@ internal sealed partial class CanvasSurface
         return (s * fa) + (d * fb);
     }
 
-    // The separable blend modes (Compositing and Blending 1 §10): colour from the blend function where both layers have colour.
+    // The blend modes (Compositing and Blending 1 §10 separable, §11 non-separable): colour from the blend function where both layers have colour.
     private static Vector4? Separable(Vector4 s, Vector4 d, CanvasCompositeOperation op)
     {
-        if (op is CanvasCompositeOperation.Hue or CanvasCompositeOperation.Saturation or CanvasCompositeOperation.Color or CanvasCompositeOperation.Luminosity)
-        {
-            return null;
-        }
-
         float sa = s.W, da = d.W;
         var cs = sa > 0 ? new Vector3(s.X, s.Y, s.Z) / sa : Vector3.Zero;
         var cb = da > 0 ? new Vector3(d.X, d.Y, d.Z) / da : Vector3.Zero;
-        var b = new Vector3(Fn(op, cb.X, cs.X), Fn(op, cb.Y, cs.Y), Fn(op, cb.Z, cs.Z));
+        Vector3 b;
+        switch (op)
+        {
+            case CanvasCompositeOperation.Hue: b = SetLum(SetSat(cs, Sat(cb)), Lum(cb)); break;
+            case CanvasCompositeOperation.Saturation: b = SetLum(SetSat(cb, Sat(cs)), Lum(cb)); break;
+            case CanvasCompositeOperation.Color: b = SetLum(cs, Lum(cb)); break;
+            case CanvasCompositeOperation.Luminosity: b = SetLum(cb, Lum(cs)); break;
+            default: b = new Vector3(Fn(op, cb.X, cs.X), Fn(op, cb.Y, cs.Y), Fn(op, cb.Z, cs.Z)); break;
+        }
+
         var c = ((1 - da) * new Vector3(s.X, s.Y, s.Z)) + ((1 - sa) * new Vector3(d.X, d.Y, d.Z)) + (sa * da * b);
         return new Vector4(c, sa + da - (sa * da));
+    }
+
+    private static float Lum(Vector3 c) => (0.3f * c.X) + (0.59f * c.Y) + (0.11f * c.Z);
+
+    private static float Sat(Vector3 c) => MathF.Max(c.X, MathF.Max(c.Y, c.Z)) - MathF.Min(c.X, MathF.Min(c.Y, c.Z));
+
+    private static Vector3 ClipColor(Vector3 c)
+    {
+        var l = Lum(c);
+        var n = MathF.Min(c.X, MathF.Min(c.Y, c.Z));
+        var x = MathF.Max(c.X, MathF.Max(c.Y, c.Z));
+        if (n < 0)
+        {
+            c = new Vector3(l) + ((c - new Vector3(l)) * l / (l - n));
+        }
+
+        if (x > 1)
+        {
+            c = new Vector3(l) + ((c - new Vector3(l)) * (1 - l) / (x - l));
+        }
+
+        return c;
+    }
+
+    private static Vector3 SetLum(Vector3 c, float l) => ClipColor(c + new Vector3(l - Lum(c)));
+
+    private static Vector3 SetSat(Vector3 c, float s)
+    {
+        var max = MathF.Max(c.X, MathF.Max(c.Y, c.Z));
+        var min = MathF.Min(c.X, MathF.Min(c.Y, c.Z));
+        if (max <= min)
+        {
+            return Vector3.Zero;
+        }
+
+        return (c - new Vector3(min)) * s / (max - min);
     }
 
     private static float Fn(CanvasCompositeOperation op, float cb, float cs) => op switch

@@ -34,6 +34,11 @@ internal sealed class CanvasSurfaces : ICanvasEnvironment
     /// <summary>The language of a node (its own or inherited); set by the host that knows the document.</summary>
     public Func<int, string?>? Language { get; set; }
 
+    /// <summary>Whether a node is right to left; set by the host that knows the document.</summary>
+    public Func<int, bool>? RightToLeft { get; set; }
+
+    public bool IsRightToLeft(int node) => RightToLeft?.Invoke(node) ?? false;
+
     public bool IsFocused(int node) => Focused?.Invoke(node) ?? false;
 
     public string? LanguageOf(int node) => Language?.Invoke(node);

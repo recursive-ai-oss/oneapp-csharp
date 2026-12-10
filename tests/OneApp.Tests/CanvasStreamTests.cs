@@ -294,4 +294,69 @@ public sealed class CanvasStreamTests
         Assert.Equal([0x12, 0x34, 0x56, 255], edge!.Data[..4]);
         Assert.Equal([0, 0, 0, 0], edge.Data[(((3 * 4) + 3) * 4)..(((3 * 4) + 3) * 4 + 4)]); // outside the bitmap: transparent black
     }
+
+    [Fact]
+    public void TheNonSeparableBlendModesFollowTheSpecification()
+    {
+        using var host = Open(new CanvasStage
+        {
+            Draw = g =>
+            {
+                void Blend(int x, CanvasCompositeOperation op)
+                {
+                    g.GlobalCompositeOperation = CanvasCompositeOperation.SourceOver;
+                    g.FillStyle = "#f00";
+                    g.FillRect(x, 0, 20, 20);
+                    g.GlobalCompositeOperation = op;
+                    g.FillStyle = "#0f0";
+                    g.FillRect(x, 0, 20, 20);
+                }
+
+                Blend(0, CanvasCompositeOperation.Luminosity);
+                Blend(30, CanvasCompositeOperation.Color);
+                Blend(60, CanvasCompositeOperation.Hue);
+                Blend(90, CanvasCompositeOperation.Saturation);
+            },
+        });
+        Near(At(host, 10, 10), 255, 106, 106, 2); // SetLum(red, Lum(green))
+        Near(At(host, 40, 10), 0, 130, 0, 2); // SetLum(green, Lum(red))
+        Near(At(host, 70, 10), 0, 130, 0, 2); // green's hue with red's saturation (full) and luminosity
+        var sat = At(host, 100, 10);
+        Assert.True(sat.R > sat.G && sat.R > sat.B, $"red keeps its hue under saturation: {sat}");
+    }
+
+    [Fact]
+    public void ARightToLeftParagraphMovesTrailingPunctuationToTheLeft()
+    {
+        // In a right-to-left paragraph the full stop after left-to-right text belongs to the paragraph's direction: it is shown at the line's start
+        // side, left of the letter (UAX #9 rules N1 and L2).
+        var ltr = 0;
+        var rtl = 0;
+        using var host = Open(new CanvasStage
+        {
+            Draw = g =>
+            {
+                g.Font = "30px sans-serif";
+                g.FillStyle = "#000";
+                g.TextAlign = CanvasTextAlign.Left;
+                g.Direction = CanvasDirection.Ltr;
+                g.FillText("i.", 10, 40);
+                g.Direction = CanvasDirection.Rtl;
+                g.FillText("i.", 10, 90);
+            },
+        });
+
+        // The letter's stem is tall; the stop sits on the baseline. Ink high above the baseline in the first columns means the letter comes first.
+        for (var y = 18; y < 32; y++)
+        {
+            for (var x = 10; x < 17; x++)
+            {
+                ltr += At(host, x, y).R < 100 ? 1 : 0;
+                rtl += At(host, x, y + 50).R < 100 ? 1 : 0;
+            }
+        }
+
+        Assert.True(ltr > 10, $"the letter leads in the left-to-right line: {ltr}");
+        Assert.Equal(0, rtl);
+    }
 }
