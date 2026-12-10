@@ -163,7 +163,8 @@ internal sealed class ChangeEncoder
         }
     }
 
-    private static uint Id(int id) => checked((uint)id);
+    // The window and document are the two reserved negative ids (protocol 5); on the wire they are the top of the unsigned range. Any other id is checked.
+    private static uint Id(int id) => id is ChangeSetProtocol.WindowNode or ChangeSetProtocol.DocumentNode ? unchecked((uint)id) : checked((uint)id);
 
     private uint Str(string? s)
     {

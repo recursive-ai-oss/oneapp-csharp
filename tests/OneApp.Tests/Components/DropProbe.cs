@@ -18,6 +18,8 @@ public partial class DropProbe
 
     public string Content { get; private set; } = "";
 
+    public List<string?> Paths { get; } = [];
+
     public string ItemPath { get; set; } = "";
 
     private void OnEnter(DragEvent e)
@@ -58,6 +60,7 @@ public partial class DropProbe
             using var reader = new StreamReader(stream);
             Content = reader.ReadToEnd();
             parts.Add($"{file.Name}|{file.MimeType}|{file.Size}");
+            Paths.Add(file.Path);
         }
 
         parts.Add("text=" + e.DataTransfer.GetData("text/plain"));

@@ -342,6 +342,12 @@ internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries, IEl
             case ChangeKind.RemoveStyle:
                 Get(c.Node).RemoveStyleProperty(c.Name!);
                 break;
+            case ChangeKind.AddListener when c.Node is ChangeSetProtocol.WindowNode or ChangeSetProtocol.DocumentNode:
+                AddPageListener(c.Node, c.Name!);
+                break;
+            case ChangeKind.RemoveListener when c.Node is ChangeSetProtocol.WindowNode or ChangeSetProtocol.DocumentNode:
+                RemovePageListener(c.Node, c.Name!);
+                break;
             case ChangeKind.AddListener:
                 {
                     Get(c.Node);
@@ -392,6 +398,50 @@ internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries, IEl
                 throw new ChangeSetException($"Change kind {c.Kind} is not known.");
         }
     }
+
+    // The window and the document are not nodes: several components may listen on them for the same type, so each type is counted, and the type
+    // is listened for while any count is left. The page's own listener is the one every other event type already has (see Register).
+    private readonly Dictionary<(int Node, string Type), int> _pageListenerCounts = [];
+
+    /// <summary>Raised when a component starts listening for a type on the window or the document, so the window can start watching what raises it.</summary>
+    internal event Action<string>? PageListenerAdded;
+
+    private void AddPageListener(int node, string type)
+    {
+        _pageListenerCounts[(node, type)] = _pageListenerCounts.GetValueOrDefault((node, type)) + 1;
+        if (!_listening.TryGetValue(node, out var set))
+        {
+            _listening[node] = set = [];
+        }
+
+        if (set.Add(type))
+        {
+            Register(type);
+            PageListenerAdded?.Invoke(type);
+        }
+    }
+
+    private void RemovePageListener(int node, string type)
+    {
+        if (!_pageListenerCounts.TryGetValue((node, type), out var count))
+        {
+            return;
+        }
+
+        if (count > 1)
+        {
+            _pageListenerCounts[(node, type)] = count - 1;
+            return;
+        }
+
+        _pageListenerCounts.Remove((node, type));
+        if (_listening.TryGetValue(node, out var set))
+        {
+            set.Remove(type);
+        }
+    }
+
+    private bool PageListens(int node, string type) => _listening.TryGetValue(node, out var set) && set.Contains(type);
 
     private MutableNode Get(int id)
     {
@@ -646,6 +696,11 @@ internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries, IEl
             AddRootListeners(path, e.Type);
         }
 
+        if (e.Type != "selectionchange")
+        {
+            AddDocumentAndWindow(path, e, ref target);
+        }
+
         if (e.Type == "selectionchange" && target == 0)
         {
             // The document's selection changed: no template can put a handler on the document, so every component listening hears it.
@@ -695,6 +750,60 @@ internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries, IEl
         if (_page is not null && _page.HasPendingChanges)
         {
             _page.Flush();
+        }
+    }
+
+    // DOM Standard, event paths: after the elements the event bubbles through, the document and then the window hear it. An event raised at the
+    // window or the document itself starts there. A component's <document> or <window> listener has no node, so it takes the reserved ids.
+    private void AddDocumentAndWindow(List<int> path, OneRender.Interaction.DomEvent e, ref int target)
+    {
+        var onDocument = PageListens(ChangeSetProtocol.DocumentNode, e.Type);
+        var onWindow = PageListens(ChangeSetProtocol.WindowNode, e.Type);
+        if (!onDocument && !onWindow)
+        {
+            return;
+        }
+
+        var at = e.Target;
+        if (at.IsWindow)
+        {
+            if (onWindow)
+            {
+                path.Add(ChangeSetProtocol.WindowNode);
+                target = ChangeSetProtocol.WindowNode;
+            }
+
+            return;
+        }
+
+        if (at.IsDocument)
+        {
+            if (onDocument)
+            {
+                path.Add(ChangeSetProtocol.DocumentNode);
+                target = ChangeSetProtocol.DocumentNode;
+            }
+
+            if (onWindow && e.Bubbles)
+            {
+                path.Add(ChangeSetProtocol.WindowNode);
+                target = target == 0 ? ChangeSetProtocol.DocumentNode : target;
+            }
+
+            return;
+        }
+
+        if (target != 0 && e.Bubbles)
+        {
+            if (onDocument)
+            {
+                path.Add(ChangeSetProtocol.DocumentNode);
+            }
+
+            if (onWindow)
+            {
+                path.Add(ChangeSetProtocol.WindowNode);
+            }
         }
     }
 

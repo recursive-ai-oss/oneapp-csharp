@@ -268,10 +268,18 @@ internal sealed partial class PageScreen
             _paint = new PaintOptions(w, h) { Scroll = existing.Page.Scroll, Images = PageImageSource, Fonts = _options.Fonts.Provider, DevicePixelRatio = scale };
             Apply(outcome | InputOutcome.Relaid);
             _changed = true;
+            if (w != ViewportCss.Width || h != ViewportCss.Height)
+            {
+                // CSSOM View: resize fires once when the viewport's size has changed, not for every frame or for a change of scale alone.
+                ViewportCss = (w, h);
+                DispatchWindowEvent("resize");
+            }
+
             return;
         }
 
         _list.ClearDamage();
+        ViewportCss = (w, h);
         if (page)
         {
             var hp = new HtmlPageOptions(_options.Fonts.Provider)
@@ -678,6 +686,24 @@ internal sealed partial class PageScreen
         var covers = Covers(x, y);
         Apply(p.HandleWheel(new WheelInput { X = x / _scale, Y = y / _scale, DeltaX = dx, DeltaY = dy, Mode = WheelDeltaMode.Pixel, Buttons = _buttonsDown, Modifiers = modifiers, Time = _now }));
         return covers;
+    }
+
+    /// <summary>The viewport's size in CSS pixels, as <c>window.innerWidth</c> and <c>innerHeight</c> report it; zero before the first layout.</summary>
+    internal (double Width, double Height) ViewportCss { get; private set; }
+
+    /// <summary>Page Visibility: true while the window is minimized or hidden, which is what <c>document.hidden</c> reports.</summary>
+    internal bool PageHidden { get; set; }
+
+    /// <summary>Dispatches an event that bubbles from the document to the window, such as <c>visibilitychange</c> or <c>fullscreenchange</c>, and lets the page settle what its listeners changed.</summary>
+    internal void DispatchDocumentEvent(string type)
+    {
+        if (Interactive is not { } p)
+        {
+            return;
+        }
+
+        p.Events.Dispatch(new OneRender.Interaction.DomEvent(type, true, false), p.DocumentTarget);
+        Apply(InputOutcome.None);
     }
 
     /// <summary>Dispatches a plain event of a type such as <c>beforeprint</c> at the page's window, and lets the page settle what its listeners changed.</summary>

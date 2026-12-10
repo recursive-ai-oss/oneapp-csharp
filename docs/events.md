@@ -24,6 +24,24 @@ The harness drives the same input a person gives:
 - `compose` shows an input method's `preedit` in the focused field and, with `commit`, commits the text.
 - `drag` (with `selector` and `toSelector`) drags a `draggable` element onto another; `tap`, `click`, `press`, `type` and `clipboard` are as before. `clipboard` sets the text, HTML and files a following Ctrl+V pastes.
 
+## Window and document
+
+`<window on:type="Handler" />` and `<document on:type="Handler" />` listen on the page's window and document (see OneUI's `docs/events.md`). The native host and the browser bridge raise them like this:
+
+| Event | Native window | Browser |
+|---|---|---|
+| `resize` (`ResizeEvent`: `InnerWidth`, `InnerHeight`, CSS pixels) | once when the viewport's size changed (a window resize, a zoom step, a keyboard coming up); not for a repaint or a change of scale alone, and not at load | the real `resize` |
+| `visibilitychange` (`VisibilityChangeEvent.Hidden`), on the document, bubbling to the window | the window is minimized or hidden (`AppWindow.Hide`), and when it comes back. A window covered by another, or on another workspace, is not reported: no window system tells a program that portably | the real event (another tab comes forward, the window is minimized) |
+| `pageshow`, `pagehide` | `pageshow` once after the first layout; both again when `AppWindow.Hide` and `Show` take the window off the screen and back | the real events |
+| `beforeprint`, `afterprint` | around every print the person accepted (`AppWindow.PrintAsync`, Ctrl+P, the `print` verb); `afterprint` follows however the job ended | the real events (the browser's own print) |
+| `online`, `offline` | when the system says the network came or went (`NetworkChange`); watched only once a component listens. Platforms with no such notice (phones, sandboxes) never raise them | the real events |
+| `languagechange` | not raised by the system, because no portable notice exists; `AppHost.NotifyLanguageChanged()` raises it when the app knows | the real event |
+| `fullscreenchange` (on the document) | the window enters or leaves fullscreen, by `AppWindow.Fullscreen`, the window system or an element's request | the real event |
+| `fullscreenerror` | never raised: a window system gives no refusal notice | the real event |
+| `keydown`, `keyup`, `paste`, `pointerup` and every other type of the table above | after the focused element's own handlers (and the root elements', with nothing focused), the document hears it, then the window; `StopPropagation` stops it there and `PreventDefault` is honoured | the real event bubbling to the window |
+
+Each component that listens gets its own call; a handler that changes state is committed as for any event. A browser path element's listeners on the window and document go away with the element.
+
 ## Notes
 
 - Pressing on a `draggable` element starts a drag, not a text selection, as in a browser. Dragging selected text or a link starts a drag too; hold Shift to select instead.

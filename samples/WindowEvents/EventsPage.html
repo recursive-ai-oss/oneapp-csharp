@@ -1,0 +1,13 @@
+<window on:resize="OnResize" on:beforeprint="OnBeforePrint" on:afterprint="OnAfterPrint" on:online="OnNetwork" on:offline="OnNetwork"
+        on:keydown="OnKey" on:pageshow="OnShown" />
+<document on:visibilitychange="OnVisibility" on:fullscreenchange="OnFullscreen" />
+<main>
+  <h1>Window events</h1>
+  <p id="size">Viewport {Width} x {Height} (resized {Resizes} times)</p>
+  <p id="print">Printed {Prints} times, printing now: {Printing}</p>
+  <p id="visibility">Page is {Visibility}; became hidden {Hidden} times</p>
+  <p id="network">Network: {Network}</p>
+  <p id="fullscreen">Fullscreen changes: {FullscreenChanges}</p>
+  <p id="key">Last key at the window: {LastKey}</p>
+  <p id="shown">Page shown {Shown} times</p>
+</main>

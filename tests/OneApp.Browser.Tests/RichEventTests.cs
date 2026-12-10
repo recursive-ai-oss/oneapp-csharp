@@ -20,6 +20,17 @@ public sealed class RichEventTests
     }
 
     [Fact]
+    public void AResizeCarriesTheViewportAndAVisibilityChangeCarriesHidden()
+    {
+        var resize = Assert.IsType<ResizeEvent>(RichEvents.Build("resize", ChangeSetProtocol.WindowNode, 0, "{\"innerWidth\":640,\"innerHeight\":400.5}"));
+        Assert.Equal((640.0, 400.5), (resize.InnerWidth, resize.InnerHeight));
+        Assert.Equal(ChangeSetProtocol.WindowNode, resize.Target);
+        var visibility = Assert.IsType<VisibilityChangeEvent>(RichEvents.Build("visibilitychange", ChangeSetProtocol.DocumentNode, 0, "{\"hidden\":true}"));
+        Assert.True(visibility.Hidden);
+        Assert.False(Assert.IsType<VisibilityChangeEvent>(RichEvents.Build("visibilitychange", ChangeSetProtocol.DocumentNode, 0, "{}")).Hidden);
+    }
+
+    [Fact]
     public void AWheelEventKeepsItsDeltaMode()
     {
         var e = Assert.IsType<WheelEvent>(RichEvents.Build("wheel", 1, 1, "{\"deltaX\":4,\"deltaY\":-100,\"deltaMode\":1}"));

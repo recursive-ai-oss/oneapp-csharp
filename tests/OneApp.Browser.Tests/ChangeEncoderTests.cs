@@ -115,6 +115,22 @@ public class ChangeEncoderTests
     }
 
     [Fact]
+    public void TheWindowAndDocumentListenersCrossAsTheTopOfTheUnsignedRange()
+    {
+        var changes = new List<Change>
+        {
+            new(ChangeKind.AddListener, ChangeSetProtocol.WindowNode, Name: "resize"),
+            new(ChangeKind.AddListener, ChangeSetProtocol.DocumentNode, Name: "visibilitychange"),
+            new(ChangeKind.RemoveListener, ChangeSetProtocol.WindowNode, Name: "resize"),
+        };
+        Decoded d = Decoded.Read(new ChangeEncoder().Encode(MakeSet(1, changes)));
+        Assert.Equal(5, d.Version);
+        // The bridge reads these as 4294967295 and 4294967294; the test's reader narrows them to int, which is the id again.
+        Assert.Equal([ChangeSetProtocol.WindowNode, ChangeSetProtocol.DocumentNode, ChangeSetProtocol.WindowNode], d.Ops.Select(o => o.Ints[0]));
+        Assert.Throws<OverflowException>(() => new ChangeEncoder().Encode(MakeSet(2, [new Change(ChangeKind.AddListener, -3, Name: "resize")])));
+    }
+
+    [Fact]
     public void ATypedPropertyCrossesWithItsKindAndExactNumber()
     {
         var changes = new List<Change>

@@ -73,6 +73,7 @@ public sealed partial class AppWindow
         {
             // A commit made outside input handling (a posted action, a timer) wakes the loop to draw it.
             components.Changed += () => DrawPending = true;
+            components.PageListenerAdded += _host.WatchSystemEvent;
         }
     }
 
@@ -424,8 +425,20 @@ public sealed partial class AppWindow
         return _pendingKeepAbove is null ? next : Math.Min(next, PresentedFrames == 0 ? now + 10 : Math.Max(_keepRetryAt, now + 1));
     }
 
+    private bool _pageShown;
+
+    // Raises a window event the system gave the app (a network change, a language change) at this window's page.
+    internal void RaiseWindowEvent(string type) => _screen.DispatchWindowEvent(type);
+
     internal void Advance(double now)
     {
+        if (!_pageShown && _screen.Interactive is not null)
+        {
+            // HTML: pageshow fires once the page has loaded, with persisted false.
+            _pageShown = true;
+            _screen.DispatchWindowEvent("pageshow");
+        }
+
         ApplyPendingKeepAbove(now);
         TrackChanges();
         SavePlacementIfDue(now);

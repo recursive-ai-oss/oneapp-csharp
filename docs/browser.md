@@ -86,7 +86,7 @@ registers the tags, and returns when `Main` has returned. Elements already in th
 JavaScript to .NET, by `[JSExport]` on `OneApp.Browser.Internal.Exports`: `Create(tag, host)`, `SetParam(host, name, value)`,
 `Mount(host)`, `Unmount(host)`, `Destroy(host)` and `Dispatch(...)`. Host ids are allocated by the bridge, one per connected element.
 
-**Commits** (change-set protocol versions 1 to 4, see OneUI's `docs/change-sets.md`) cross as one packed buffer per `ChangeSet`, one call
+**Commits** (change-set protocol versions 1 to 5, see OneUI's `docs/change-sets.md`) cross as one packed buffer per `ChangeSet`, one call
 per commit, applied in order and synchronously inside the .NET batch that produced them. All integers are unsigned LEB128 varints:
 
 ```
@@ -104,9 +104,11 @@ ops...                           kind (1 byte, the ChangeKind number), then:
 ```
 
 Strings are indexes into the pool, so a repeated tag, class or property name travels once per commit. A bridge refuses an unknown
-format, a protocol version above 4 and a gap in `sequence`; versions 1 to 4 are all applied. Node ids are never reused; the root container (id 1) is the shadow root, or the
+format, a protocol version above 5 and a gap in `sequence`; versions 1 to 5 are all applied. Node ids are never reused; the root container (id 1) is the shadow root, or the
 element in light DOM. `Move` uses `moveBefore` where the browser has it (focus and selection survive a keyed reorder) and
 `insertBefore` otherwise. **Typed properties (protocol 4).** `SetProperty` carries the value's kind (0 untyped, 1 null, 2 text, 3 boolean, 4 number) after its text, then one byte for a boolean or the eight bytes of a number (IEEE 754, little endian, exact), and the bridge assigns `el[name]` the null, string, boolean or number; an untyped value (protocol 1 to 3, or a producer that states none) is the text, as before. `SetProperty` for `value` skips an assignment that would not change the control, so the caret stays put.
+
+**Window and document listeners (protocol 5).** `AddListener` and `RemoveListener` may name the two reserved ids -1 (the window) and -2 (the document); they cross as 4294967295 and 4294967294, and the bridge adds or removes the listener on `window` or `document`. The events come back through the same `DispatchRich` with those ids; `resize` carries `innerWidth` and `innerHeight`, `visibilitychange` carries `hidden`. A removed element takes its window and document listeners with it.
 
 **SVG and focus (protocol 2).** `CreateElementNS` calls `document.createElementNS(namespace, name)` with the name's case kept, so inline SVG
 (`viewBox`, `linearGradient`) works; attributes, classes and styles on it go through `setAttribute`, `classList` and `style.setProperty`, never

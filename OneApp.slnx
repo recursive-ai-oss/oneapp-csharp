@@ -15,6 +15,7 @@
     <Project Path="samples/KitGallery/KitGallery.csproj" />
     <Project Path="samples/Canvas/Canvas.csproj" />
     <Project Path="samples/Drops/Drops.csproj" />
+    <Project Path="samples/WindowEvents/WindowEvents.csproj" />
     <Project Path="samples/Forms/Forms.csproj" />
     <Project Path="samples/Frameless/Frameless.csproj" />
     <Project Path="samples/Links/Links.csproj" />

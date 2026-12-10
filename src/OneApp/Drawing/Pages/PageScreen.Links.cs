@@ -57,7 +57,15 @@ internal sealed partial class PageScreen
         try
         {
             var seed = LinkSeed.From(link.Href, link.Target, DocumentBase());
-            if (LinkSink?.Invoke(seed) == true || seed.Kind != LinkKind.Fragment)
+            var taken = LinkSink?.Invoke(seed) == true;
+            if (page.HasPendingChanges)
+            {
+                // A hook that changed the app's state edited the document. The page must show that first: the nodes found below belong to the
+                // page as it is now, and showing the edit later builds a new page under them.
+                page.Flush();
+            }
+
+            if (taken || seed.Kind != LinkKind.Fragment)
             {
                 return InputOutcome.None;
             }
