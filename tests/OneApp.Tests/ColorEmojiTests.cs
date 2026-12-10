@@ -12,7 +12,7 @@ public sealed class ColorEmojiTests
         + "<div id='c' style='opacity:.5'>\U0001F600</div></body>";
 
     private static AppHost Open(string page, IReadOnlyList<byte[]>? fonts = null) =>
-        AppHost.Create(new AppOptions(page) { Backend = PlatformBackendKind.Headless, Width = 240, Height = 200, Fonts = fonts ?? [] });
+        AppHost.Create(new AppOptions(page) { Backend = PlatformBackendKind.Headless, Width = 240, Height = 200, Fonts = fonts ?? [], SystemFonts = false });
 
     // Pixels that are clearly coloured (not white, not a grey of black text).
     private static int Coloured(CapturedFrame f, int x0, int y0, int x1, int y1)

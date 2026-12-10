@@ -189,4 +189,33 @@ public sealed class ColorGlyphFormatTests
             Directory.Delete(dir, true);
         }
     }
+
+    // Segoe UI Emoji maps U+FE0F to a glyph that is 1.4 em wide; a shaper hides default-ignorable code points whatever the font has for them
+    // (Unicode DerivedCoreProperties, UTS #51 section 1.4.2), so a selector never adds width.
+    [Fact(Skip = "The text engine gives U+FE0F the advance of the font's own glyph for it; Segoe UI Emoji's is 1.4 em wide. Waiting on an engine change.")]
+    public void ASelectorTakesNoAdvanceEvenWhenTheFontHasAGlyphForIt()
+    {
+        var fb = new OneFont.FontBuilder(1000) { FamilyName = "SelectorTest" };
+        fb.Map('A', fb.AddGlyph(ColorFontMaker.Box(0, 0, 400, 700), 500));
+        fb.Map(0xFE0F, fb.AddGlyph(null, 1000));
+        fb.Map(' ', fb.AddGlyph(null, 300));
+        using var host = Open("<body style='margin:0;font:100px SelectorTest'><span id='a'>A</span><br><span id='b'>A\uFE0F</span></body>", fb.Build());
+        host.Step(0);
+        Assert.Equal(host.BoundsOf("a")!.Value.W, host.BoundsOf("b")!.Value.W, 0.5f);
+    }
+
+    // Segoe UI Emoji has glyphs for the selector and for U+20E3 and forms the keycap with a ligature over the whole sequence.
+    [Fact(Skip = "The text engine leaves U+FE0F out of what the font sees, so a ligature over 1 U+FE0F U+20E3 never forms in a font that has a glyph for the selector (Segoe UI Emoji). Waiting on an engine change.")]
+    public void AKeycapLigatureFormsWhenTheFontHasGlyphsForTheSelectorAndTheEnclosingMark()
+    {
+        var fb = new OneFont.FontBuilder(1000) { FamilyName = "KeycapTest" };
+        fb.Map('1', fb.AddGlyph(ColorFontMaker.Box(0, 0, 400, 700), 600));
+        fb.Map(0xFE0F, fb.AddGlyph(null, 1000));
+        fb.Map(0x20E3, fb.AddGlyph(null, 0));
+        fb.Map(' ', fb.AddGlyph(null, 300));
+        fb.MapSequence([0x31, 0xFE0F, 0x20E3], fb.AddGlyph(ColorFontMaker.Box(0, 0, 900, 800), 1000));
+        using var host = Open("<body style='margin:0;font:100px KeycapTest'><span id='a'>1\uFE0F\u20E3</span></body>", fb.Build());
+        host.Step(0);
+        Assert.Equal(100f, host.BoundsOf("a")!.Value.W, 0.5f);
+    }
 }
