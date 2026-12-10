@@ -17,6 +17,9 @@ internal sealed partial class PageScreen
     /// </summary>
     internal Func<LinkSeed, bool>? LinkSink { get; set; }
 
+    /// <summary>Told when a form is submitted and no <c>submit</c> listener cancelled it, after <c>formdata</c> has run: the form and its entries.</summary>
+    internal Action<Node, FormEntries>? FormSink { get; set; }
+
     /// <summary>The page's own address a link is resolved against, as <see cref="DocumentBase"/> gives it.</summary>
     internal string? LinkBase => DocumentBase();
 
@@ -27,6 +30,7 @@ internal sealed partial class PageScreen
     // link that scrolls or opens does not do so in the middle of the event.
     private void WatchLinks(InteractivePage page)
     {
+        page.FormSubmitted += (form, entries) => FormSink?.Invoke(form, entries);
         page.Events.AddEventListener(EventTarget.Window, "click", e =>
         {
             if (e.DefaultPrevented || !e.Target.IsElement)
@@ -86,6 +90,14 @@ internal sealed partial class PageScreen
     {
         var outcome = InputOutcome.None;
         var target = FindFragmentTarget(page, fragment);
+        if (!target.IsNull && page.RevealHiddenUntilFound(target))
+        {
+            // hidden=until-found content around the target is shown first (beforematch fires), so there is something to scroll to (HTML rendering
+            // 15.3.3). Showing it builds the page again, so the target is looked up again.
+            outcome |= InputOutcome.Relaid;
+            target = FindFragmentTarget(page, fragment);
+        }
+
         if (target.IsNull)
         {
             if (fragment.Length == 0 || fragment.Equals("top", StringComparison.OrdinalIgnoreCase))

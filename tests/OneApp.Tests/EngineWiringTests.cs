@@ -69,9 +69,7 @@ public sealed class EngineWiringTests
         Assert.Equal("text", Cursor(host));
     }
 
-    // Waits on an engine fix: a frame drawn between the press and the first move leaves the drag holding a node of the document before the frame,
-    // and the move throws "The element belongs to another document". With no frame between them (both events in one step) the drag works.
-    [Fact(Skip = "the engine's resize drag does not survive a frame between press and move")]
+    [Fact]
     public void DraggingTheHandleAcrossFramesResizesTheBox()
     {
         using var host = Open(Boxes);

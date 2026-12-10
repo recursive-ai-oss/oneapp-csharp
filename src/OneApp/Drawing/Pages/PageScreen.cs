@@ -583,14 +583,14 @@ internal sealed partial class PageScreen
     }
 
     /// <summary>Focuses a node of the mutable document by identity, so no snapshot node is needed.</summary>
-    internal bool FocusNode(MutableNode element)
+    internal bool FocusNode(MutableNode element, bool? focusVisible = null)
     {
         if (Interactive is not { } p)
         {
             return false;
         }
 
-        Apply(p.Focus(element, FocusReason.Script));
+        Apply(focusVisible is null ? p.Focus(element, FocusReason.Script) : p.Focus(p.NodeOf(element), false, focusVisible));
         return p.FocusedMutableNode == element;
     }
 

@@ -31,6 +31,8 @@ Not raised natively yet, because the engine does not run the behaviour behind th
 
 ## Harness
 
+**Forms.** `AppWindow.FormSubmitted` is raised when a form is submitted and no `submit` listener cancelled it, after the page's `formdata` event, with the entries (`FormSubmission`). The page sends nothing; the app does. **Modal dialogs** make the rest of the page inert while open, and a `#fragment` that points into `hidden="until-found"` content reveals it (`beforematch`).
+
 The harness drives the same input a person gives:
 
 - `wheel` takes `modifiers` (`Shift`, `Ctrl+Shift`…), held during the turn.
