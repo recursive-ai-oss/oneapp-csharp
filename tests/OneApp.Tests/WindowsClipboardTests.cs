@@ -77,10 +77,10 @@ public sealed class WindowsClipboardTests
             Assert.Contains("<b>bold words</b>", html, StringComparison.Ordinal);
             Assert.Equal("plain words", PowerShell("Get-Clipboard").Trim());
 
-            PowerShell("Set-Clipboard -Value 'theirs' -AsHtml");
+            PowerShell("Set-Clipboard -Value '<u>theirs</u>' -AsHtml");
             Chord(host, Key.V);
             Assert.Single(seen);
-            Assert.Contains("<", seen[0], StringComparison.Ordinal);
+            Assert.Contains("<u>theirs</u>", seen[0], StringComparison.Ordinal);
             Assert.Contains("theirs", seen[0], StringComparison.Ordinal);
 
             PowerShell($"Set-Clipboard -Path '{file}'");
