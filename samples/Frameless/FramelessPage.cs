@@ -16,6 +16,9 @@ public partial class FramelessPage
     public partial string BoundsText { get; set; }
 
     [State]
+    public partial string VisText { get; set; }
+
+    [State]
     public partial string MaxGlyph { get; set; }
 
     [State]
@@ -23,6 +26,7 @@ public partial class FramelessPage
 
     public FramelessPage()
     {
+        VisText = "";
         StateText = "";
         BoundsText = "";
         MaxGlyph = "\u25A1";
@@ -45,6 +49,7 @@ public partial class FramelessPage
             return;
         }
 
+        VisText = "visible: " + w.IsVisible;
         StateText = "State: " + w.State.ToString().ToLowerInvariant();
         var b = w.Bounds;
         BoundsText = w.CanPlace ? $"{b.Width} x {b.Height} at {b.X}, {b.Y}" : $"{b.Width} x {b.Height} (the window system places the window)";
@@ -76,6 +81,25 @@ public partial class FramelessPage
         {
             w.Fullscreen = !w.Fullscreen;
         }
+    }
+
+    private void HideWindow()
+    {
+        _window?.Hide();
+        Refresh();
+    }
+
+    private async void HideThenShow()
+    {
+        if (_window is not { } w)
+        {
+            return;
+        }
+
+        w.Hide();
+        await Task.Delay(3000);
+        w.Show();
+        Refresh();
     }
 
     private void Close() => _window?.Close();
