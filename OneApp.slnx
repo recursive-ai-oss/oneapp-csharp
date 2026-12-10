@@ -18,6 +18,7 @@
     <Project Path="samples/WindowEvents/WindowEvents.csproj" />
     <Project Path="samples/Forms/Forms.csproj" />
     <Project Path="samples/Desktop/Desktop.csproj" />
+    <Project Path="samples/Verify/Verify.csproj" />
     <Project Path="samples/Frameless/Frameless.csproj" />
     <Project Path="samples/Links/Links.csproj" />
     <Project Path="samples/Mobile/Mobile.csproj" />

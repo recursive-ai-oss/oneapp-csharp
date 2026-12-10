@@ -51,4 +51,47 @@ internal sealed partial class Verbs
             Settle();
             return PointResult(x + dx, y + dy, el);
         });
+
+    private Verb Pinch => new("pinch",
+        "Two fingers either side of the element's centre (or x, y), moved from startDistance to endDistance CSS pixels apart over durationMs and lifted. A window that follows its zoom shortcuts zooms by the ratio "
+        + "(endDistance over startDistance) from the zoom it had; the result reports the zoom before and after. Distances are CSS pixels as laid out when the fingers land.",
+        Schema(SelectorProp + "," + IndexProp + "," + PointProps + "," + Prop("startDistance", "number", "Distance between the fingers when they land, CSS px (default 100).", ",\"minimum\":10")
+            + "," + Prop("endDistance", "number", "Distance between them when they lift, CSS px (default 200).", ",\"minimum\":1")
+            + "," + Prop("durationMs", "integer", "How long the fingers move (default 300, at most 5000).", ",\"minimum\":16,\"maximum\":5000")), true,
+        a =>
+        {
+            var d0 = a.Number("startDistance") ?? 100;
+            var d1 = a.Number("endDistance") ?? 200;
+            var duration = a.Int("durationMs", 16, 5000) ?? 300;
+            var (x, y, el) = Target(a, needVisible: false);
+            var inj = _host.Platform.Injector;
+            var id = W.Window.Id;
+            var s = Scale;
+            var before = W.Zoom;
+            var cx = (float)(x * s);
+            var cy = (float)(y * s);
+            var start = (float)(d0 * s);
+            var end = (float)(d1 * s);
+            var steps = Math.Max(2, duration / 16);
+            inj.TouchDown(id, 1, cx - (start / 2), cy);
+            inj.TouchDown(id, 2, cx + (start / 2), cy);
+            _host.Step(0);
+            for (var i = 1; i <= steps; i++)
+            {
+                Thread.Sleep(duration / steps);
+                var d = start + ((end - start) * i / steps);
+                inj.TouchMove(id, 1, cx - (d / 2), cy);
+                inj.TouchMove(id, 2, cx + (d / 2), cy);
+                _host.Step(0);
+            }
+
+            inj.TouchUp(id, 1, cx - (end / 2), cy);
+            inj.TouchUp(id, 2, cx + (end / 2), cy);
+            Settle();
+            return PointResult(x, y, el, w =>
+            {
+                w.WriteNumber("zoomBefore", Math.Round(before, 3));
+                w.WriteNumber("zoomAfter", Math.Round(W.Zoom, 3));
+            });
+        });
 }
