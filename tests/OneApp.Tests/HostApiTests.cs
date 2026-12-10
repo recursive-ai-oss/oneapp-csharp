@@ -167,6 +167,66 @@ public sealed class HostApiTests : IDisposable
         Assert.Equal(["theirs|"], pasted);
     }
 
+    [Fact]
+    public void ACopyListenersHtmlCustomFormatAndFilesReachTheSystemClipboard()
+    {
+        var file = Path.Combine(Path.GetTempPath(), "u191-copy-" + Guid.NewGuid().ToString("N") + ".txt");
+        File.WriteAllText(file, "hello");
+        try
+        {
+            using var host = Open("<input id=\"box\" style=\"width:300px\" value=\"abc\">", p =>
+                p.Events.AddEventListener(p.DocumentTarget, "copy", e =>
+                {
+                    var data = ((ClipboardEvent)e).ClipboardData!;
+                    data.SetData("text/plain", "plain words");
+                    data.SetData("text/html", "<b>bold words</b>");
+                    data.SetData("application/x-notes-item", "{\"id\":7}");
+                    data.AddFile(new DataTransferFile("a.txt", "text/plain", 5, null, file));
+                    e.PreventDefault();
+                }));
+            host.Step(0);
+            Click(host, "box");
+            Chord(host, Key.C);
+            var clip = host.Platform.Clipboard;
+            Assert.Equal("plain words", clip.GetText());
+            Assert.Equal("<b>bold words</b>", clip.GetHtml());
+            Assert.Equal("{\"id\":7}", System.Text.Encoding.UTF8.GetString(clip.GetData("application/x-notes-item")!));
+            Assert.Equal([file], clip.GetFiles());
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+    }
+
+    [Fact]
+    public void HtmlAndFilesCopiedInAnotherProgramReachAPasteListener()
+    {
+        var file = Path.Combine(Path.GetTempPath(), "u191-paste-" + Guid.NewGuid().ToString("N") + ".txt");
+        File.WriteAllText(file, "from outside");
+        try
+        {
+            var seen = new List<string>();
+            using var host = Open("<input id=\"box\" style=\"width:300px\" value=\"abc\">", p =>
+                p.Events.AddEventListener(p.DocumentTarget, "paste", e =>
+                {
+                    var data = ((ClipboardEvent)e).ClipboardData!;
+                    seen.Add(data.GetData("text/plain") + "|" + data.GetData("text/html") + "|" + string.Join(",", data.Files.Select(f => f.Name + ":" + f.Size)));
+                    e.PreventDefault();
+                }));
+            host.Step(0);
+            Click(host, "box");
+            var content = new OnePlatform.ClipboardContent { Text = "theirs", Html = "<u>theirs</u>", Files = [file] };
+            Assert.True(host.Platform.Clipboard.Set(content));
+            Chord(host, Key.V);
+            Assert.Equal(["theirs|<u>theirs</u>|" + Path.GetFileName(file) + ":12"], seen);
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+    }
+
     // ---- fragment links ---------------------------------------------------------------------------------------------------------------------
 
     [Fact]

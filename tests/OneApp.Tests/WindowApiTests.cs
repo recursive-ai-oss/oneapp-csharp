@@ -190,6 +190,37 @@ public sealed class WindowApiTests : IDisposable
     }
 
     [Fact]
+    public void TheEnginesAppRegionPropertyMarksTheTitleBarWithoutTheCustomPropertySpelling()
+    {
+        const string page = """
+            <style>#bar { app-region: drag; height: 36px; background: #222; color: #fff } #close { -webkit-app-region: no-drag; float: right; height: 36px }</style>
+            <body style="margin:0;font:14px sans-serif">
+            <div id="bar"><span id="title">Title</span><button id="close">x</button></div>
+            <p id="body" style="margin:20px">Content</p>
+            </body>
+            """;
+        using var host = Open(new AppOptions(page) { Backend = PlatformBackendKind.Headless, UseGpu = false, Width = 400, Height = 300, StateDirectory = _dir, Frameless = true });
+        host.Step(0);
+        var id = host.MainWindow.Window.Id;
+        var injector = host.Platform.Injector;
+        void Press(string element)
+        {
+            var b = host.BoundsOf(element)!.Value;
+            injector.PointerMove(id, b.X + 5, b.Y + 5);
+            injector.PointerButton(id, MouseButton.Left, true);
+            injector.PointerButton(id, MouseButton.Left, false);
+            host.Step(0);
+        }
+
+        Press("title");
+        Assert.Equal(1, host.MainWindow.TitleBarMoves);
+        Press("close");
+        Assert.Equal(1, host.MainWindow.TitleBarMoves);
+        Press("body");
+        Assert.Equal(1, host.MainWindow.TitleBarMoves);
+    }
+
+    [Fact]
     public void ADoubleClickOnTheTitleBarMaximizesAndRestores()
     {
         using var host = Open();
