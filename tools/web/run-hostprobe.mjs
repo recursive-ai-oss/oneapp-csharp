@@ -32,6 +32,23 @@ try {
   check('light: the first node is a child of the element', s.light.firstIsChildOfRoot && !s.light.rootIsShadowRoot, s.light);
   await b.shot('hostprobe-1.png');
 
+  // Fullscreen goes through the Fullscreen API, which needs a real click: enter from the button, leave from the same button.
+  const click = async (sel) => {
+    const r = await b.evaluate(`(() => { const r = document.getElementById('shadow').shadowRoot.querySelector('${sel}').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`);
+    for (const type of ['mousePressed', 'mouseReleased']) await b.cdp('Input.dispatchMouseEvent', { type, x: r[0], y: r[1], button: 'left', clickCount: 1 });
+  };
+  const fs = () => b.evaluate(`({ api: document.fullscreenElement?.id ?? null, text: document.getElementById('shadow').shadowRoot.querySelector('#fs-state').textContent })`);
+  check('fullscreen: off to begin with', (await fs()).api === null, await fs());
+  await click('#fs');
+  await b.until(`document.fullscreenElement !== null`, 'the element to go fullscreen');
+  await b.until(`document.getElementById('shadow').shadowRoot.querySelector('#fs-state').textContent === 'fullscreen:on'`, 'the component to see fullscreen');
+  check('fullscreen: the element is the fullscreen element', (await fs()).api === 'shadow', await fs());
+  await b.shot('hostprobe-fullscreen.png');
+  await click('#fs');
+  await b.until(`document.fullscreenElement === null`, 'fullscreen to end');
+  await b.until(`document.getElementById('shadow').shadowRoot.querySelector('#fs-state').textContent === 'fullscreen:off'`, 'the component to see fullscreen end');
+  check('fullscreen: left again', (await fs()).api === null, await fs());
+
   // A move disconnects and reconnects in one task: same host. A lasting disconnect unmounts; reconnecting mounts anew.
   await b.evaluate(`(() => { const e = document.getElementById('shadow'); window.__e = e; e.remove(); })()`);
   await b.sleep(100);

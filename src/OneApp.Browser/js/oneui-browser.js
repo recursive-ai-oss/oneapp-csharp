@@ -267,6 +267,27 @@ function hostElement(hostId) {
   return hosts.get(hostId)?.element ?? null;
 }
 
+/**
+ * Whether an element is the page's fullscreen element, or holds it. The Fullscreen API's answer, so it follows Escape and the browser's own exit.
+ */
+function isFullscreen(hostId) {
+  const e = hosts.get(hostId)?.element;
+  const f = document.fullscreenElement;
+  return e != null && f != null && (f === e || e.contains(f) || f.contains(e));
+}
+
+/** Enters fullscreen with the element, or leaves it. Rejects the way the Fullscreen API does (no user gesture, not allowed by policy). */
+async function setFullscreen(hostId, on) {
+  const e = hosts.get(hostId)?.element;
+  if (e == null) throw new Error('oneui: fullscreen for an unmounted element');
+  if (on) {
+    if (!document.fullscreenEnabled) throw new Error('fullscreen is not available in this document');
+    await e.requestFullscreen();
+  } else if (document.fullscreenElement != null) {
+    await document.exitFullscreen();
+  }
+}
+
 /** The node the host's component renders into: the shadow root, or the element without one. Null once unmounted. */
 function hostRoot(hostId) {
   return hosts.get(hostId)?.root ?? null;
@@ -686,7 +707,7 @@ export async function boot(options = {}) {
   const { dotnet: loader } = await import(url);
   const runtime = await loader.create();
   runtime.setModuleImports('oneui-bridge', {
-    define, apply, emit, emitJson, hostFetch, nodeOf, hostElement, hostRoot, hasNode, takeFile, queryRect, queryViewport, queryScroll, queryTabbable, queryActive, queryContains, queryInert, startTimer, stopTimer, reloadPage,
+    define, apply, emit, emitJson, hostFetch, nodeOf, hostElement, hostRoot, hasNode, isFullscreen, setFullscreen, takeFile, queryRect, queryViewport, queryScroll, queryTabbable, queryActive, queryContains, queryInert, startTimer, stopTimer, reloadPage,
   });
   const exports = await runtime.getAssemblyExports('OneApp.Browser.dll');
   dotnet = exports.OneApp.Browser.Internal.Exports;

@@ -458,14 +458,16 @@ public sealed partial class AppHost : IDisposable
     public (float X, float Y, float W, float H)? BoundsOf(string id) => _first!.BoundsOf(id);
 
     // What the platform window is made from. Sizes are logical units (like CSS pixels) unless the window or the app opted out.
-    internal static WindowOptions PlatformWindowOptions(AppWindowOptions options, AppOptions app) => new()
+    internal static WindowOptions PlatformWindowOptions(AppWindowOptions options, AppOptions app, WindowPlacement? remembered = null) => new()
     {
+        Placement = remembered,
+        Fullscreen = options.State == WindowState.Fullscreen && remembered is null,
         Title = options.Title ?? app.Title,
         Width = options.Width,
         Height = options.Height,
         Resizable = options.Resizable,
         AppId = app.AppId,
-        Decorations = options.Decorations,
+        Decorations = options.Frameless && options.Decorations == DecorationPreference.Auto ? DecorationPreference.None : options.Decorations,
         MinWidth = options.MinWidth,
         MinHeight = options.MinHeight,
         MaxWidth = options.MaxWidth,
@@ -494,7 +496,15 @@ public sealed partial class AppHost : IDisposable
             throw new ArgumentException("The parent window belongs to another host or is closed.", nameof(options));
         }
 
-        var window = _app.CreateWindow(PlatformWindowOptions(options, _options));
+        var memory = options.RememberPlacement ? Memory : null;
+        var remembered = memory?.Load(options.PlacementId);
+        if (remembered is { HasPosition: true } at && Displays.Count > 0)
+        {
+            // The platform layer clamps to the work areas it can read; the display list covers the systems where it cannot (macOS).
+            remembered = at.ClampTo(Displays.Select(d => d.WorkArea).ToArray());
+        }
+
+        var window = _app.CreateWindow(PlatformWindowOptions(options, _options, remembered));
         if (Icon is { } icon)
         {
             // Wayland and X11 draw the app's own pictures; the name only helps where the theme really has it. Other backends keep what they have.
@@ -509,6 +519,7 @@ public sealed partial class AppHost : IDisposable
         var opened = Register(window, screen, options.IsMain ?? (options.Parent is null && options.Overlay is null), options.Parent);
         opened.SystemBarStyle = options.SystemBarStyle;
         opened.StartAppearance(options.ColorScheme, options.FollowTextScale);
+        opened.StartPlacement(options, remembered is not null, memory);
         if (options.KeepAbove)
         {
             opened.RequestKeepAbove(true);
@@ -722,6 +733,11 @@ public sealed partial class AppHost : IDisposable
             SynchronizationContext.SetSynchronizationContext(null);
         }
 
+        foreach (var w in _windows)
+        {
+            w.RememberPlacement();
+        }
+
         DetachHarness();
         DetachHotReload();
         _menu = null;
@@ -829,6 +845,11 @@ public sealed partial class AppHost : IDisposable
     }
 
     // Removes windows that are gone (closed by the program, the user, or the window system) and tells their owners.
+    private WindowMemory? _memory;
+
+    // The remembered window placements, kept in the app's per-user state folder.
+    private WindowMemory Memory => _memory ??= new WindowMemory(_options.StateDirectory ?? WindowMemory.DefaultDirectory(_options.AppId));
+
     internal void Reap()
     {
         for (var i = _windows.Count - 1; i >= 0; i--)
@@ -841,6 +862,7 @@ public sealed partial class AppHost : IDisposable
 
             _windows.RemoveAt(i);
             _byId.Remove(w.Window.Id);
+            w.RememberPlacement();
             w.ReleaseGpu();
             w.RaiseClosed();
             NoteAccessibilityChange();

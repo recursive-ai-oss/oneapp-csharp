@@ -302,6 +302,7 @@ public sealed partial class AppWindow
     {
         if (!Window.IsClosed)
         {
+            RememberPlacement();
             // The swapchain has to go before the surface it draws to.
             DropSwapchain();
             DrawPending = false;
@@ -390,13 +391,15 @@ public sealed partial class AppWindow
 
     internal double NextWake(double now)
     {
-        var next = _screen.NextWake(now);
+        var next = Math.Min(_screen.NextWake(now), NextPlacementSave);
         return _pendingKeepAbove is null ? next : Math.Min(next, PresentedFrames == 0 ? now + 10 : Math.Max(_keepRetryAt, now + 1));
     }
 
     internal void Advance(double now)
     {
         ApplyPendingKeepAbove(now);
+        TrackChanges();
+        SavePlacementIfDue(now);
         _screen.Advance(now);
         SyncTouchMenu();
         if (_screen.TakeChanged())
@@ -430,7 +433,7 @@ public sealed partial class AppWindow
     // fallback keyword. cursor: none hides the cursor only as long as the page asks, and never undoes a hide the app made itself.
     private void UpdateCursor()
     {
-        if (!_pointerKnown || Window.IsClosed || _screen.CursorKindAt(_pointerX, _pointerY) is not { } kind)
+        if (!_pointerKnown || Window.IsClosed || _edge != ResizeEdge.None || _screen.CursorKindAt(_pointerX, _pointerY) is not { } kind)
         {
             return;
         }
@@ -525,6 +528,11 @@ public sealed partial class AppWindow
                 break;
             case EventKind.PointerMoved:
                 NotePointer(e.X, e.Y);
+                if (FramelessMove(e.X, e.Y))
+                {
+                    break;
+                }
+
                 _screen.Pointer(PointerAction.Move, e.X, e.Y, 0, DomModifiersOf(e.Modifiers));
                 break;
             case EventKind.PointerInside when !e.Focused:
@@ -541,6 +549,11 @@ public sealed partial class AppWindow
                 break;
             case EventKind.PointerButtonDown:
                 NotePointer(e.X, e.Y);
+                if (FramelessDown(e))
+                {
+                    break;
+                }
+
                 _screen.Pointer(PointerAction.Down, e.X, e.Y, DomButton(e.Button), DomModifiersOf(e.Modifiers));
                 break;
             case EventKind.PointerButtonUp:
@@ -609,6 +622,7 @@ public sealed partial class AppWindow
                 break;
         }
 
+        TrackChanges();
         var changed = _screen.TakeChanged();
         if (changed)
         {
