@@ -170,7 +170,7 @@ public sealed class HostApiTests : IDisposable
     [Fact]
     public void ACopyListenersHtmlCustomFormatAndFilesReachTheSystemClipboard()
     {
-        var file = Path.Combine(Path.GetTempPath(), "u191-copy-" + Guid.NewGuid().ToString("N") + ".txt");
+        var file = Path.Combine(Path.GetTempPath(), "clipboard-copy-" + Guid.NewGuid().ToString("N") + ".txt");
         File.WriteAllText(file, "hello");
         try
         {
@@ -202,7 +202,7 @@ public sealed class HostApiTests : IDisposable
     [Fact]
     public void HtmlAndFilesCopiedInAnotherProgramReachAPasteListener()
     {
-        var file = Path.Combine(Path.GetTempPath(), "u191-paste-" + Guid.NewGuid().ToString("N") + ".txt");
+        var file = Path.Combine(Path.GetTempPath(), "clipboard-paste-" + Guid.NewGuid().ToString("N") + ".txt");
         File.WriteAllText(file, "from outside");
         try
         {
