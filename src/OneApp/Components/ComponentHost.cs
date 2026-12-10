@@ -673,6 +673,14 @@ internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries, IEl
         {
             e.PreventDefault();
         }
+
+        // The page shows the handlers' edits before the event's own default action runs. Left pending, the page would show them in the middle
+        // of that action (focus, a drag candidate), after it had named nodes of the numbering the edits replace, and the page would then
+        // follow nodes that are no longer in its document. Shown inside the dispatch, it keeps the nodes the action holds findable.
+        if (_page is not null && _page.HasPendingChanges)
+        {
+            _page.Flush();
+        }
     }
 
     private void AddRootListeners(List<int> path, string type)

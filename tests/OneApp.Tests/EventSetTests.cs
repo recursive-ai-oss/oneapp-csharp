@@ -100,8 +100,46 @@ public sealed class EventSetTests
         host.Step(0);
         Assert.Contains("compositionstart:", probe.Log.Select(l => l.Split(':')[0] + ":"));
         Assert.Contains("compositionupdate:你", probe.Log);
-        Assert.Contains(probe.Log, l => l.StartsWith("compositionend:", StringComparison.Ordinal));
+        Assert.Contains("compositionend:你", probe.Log);
         Assert.Equal("你", Value(host));
+    }
+
+    [Fact]
+    public void ACommitThatDiffersFromThePreeditEndsTheCompositionWithTheCommittedText()
+    {
+        var probe = new EventProbe();
+        using var host = Open(probe);
+        host.Step(0);
+        Click(host, "field");
+        var inj = host.Platform.Injector;
+        inj.Composition(host.Window.Id, "ni");
+        host.Step(0);
+        inj.Composition(host.Window.Id, "");
+        inj.Text(host.Window.Id, "你");
+        host.Step(0);
+        Assert.Equal("compositionend:你", probe.Log.Last(l => l.StartsWith("composition", StringComparison.Ordinal)));
+        Assert.DoesNotContain(probe.Log, l => l.StartsWith("beforeinput:insertText:", StringComparison.Ordinal));
+        Assert.Equal("你", Value(host));
+    }
+
+    [Fact]
+    public void AClearedPreeditWithNoTextAfterItCancelsTheComposition()
+    {
+        var probe = new EventProbe();
+        using var host = Open(probe);
+        host.Step(0);
+        Click(host, "field");
+        var inj = host.Platform.Injector;
+        inj.Composition(host.Window.Id, "ni");
+        host.Step(0);
+        inj.Composition(host.Window.Id, "");
+        host.Step(0);
+        Assert.Equal("compositionend:", probe.Log.Last(l => l.StartsWith("composition", StringComparison.Ordinal)));
+        Assert.Equal("", Value(host));
+        inj.Text(host.Window.Id, "a");
+        host.Step(0);
+        Assert.Equal("a", Value(host));
+        Assert.Contains("beforeinput:insertText:a", probe.Log);
     }
 
     [Fact]
@@ -250,5 +288,16 @@ public sealed class EventSetTests
         inj.PointerButton(w, MouseButton.Left, false);
         host.Step(0);
         Assert.Contains("selectionchange", probe.Log);
+    }
+
+    [Fact]
+    public void APointerHandlerThatChangesStateDoesNotBreakThePage()
+    {
+        var probe = new EventProbe();
+        using var host = Open(probe);
+        host.Step(0);
+        Click(host, "box");
+        Click(host, "box");
+        Assert.Equal(4, probe.Hits);
     }
 }

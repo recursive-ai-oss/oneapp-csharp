@@ -727,8 +727,39 @@ internal sealed partial class PageScreen
             EndTouchSelection(collapse: false);
         }
 
+        if (_composeEndPending)
+        {
+            // An input method commits by clearing its preedit and then sending the result as text. The composition ends with that text
+            // (UI Events: compositionend carries the committed string), not with an empty one followed by a separate insertion.
+            _composeEndPending = false;
+            if (p.IsComposing)
+            {
+                Apply(p.CompositionEnd(text, _now));
+                return true;
+            }
+        }
+
         Apply(p.InsertText(text, _now));
         return true;
+    }
+
+    // An empty preedit while composing ends the composition, but whether it was cancelled or committed is told by the text event that may
+    // follow it, so the end waits for the next event (or the next frame) to find out.
+    private bool _composeEndPending;
+
+    /// <summary>Ends a composition whose preedit was cleared and for which no committed text followed: the input method cancelled it.</summary>
+    internal void EndPendingComposition()
+    {
+        if (!_composeEndPending)
+        {
+            return;
+        }
+
+        _composeEndPending = false;
+        if (Interactive is { } p && p.IsComposing)
+        {
+            Apply(p.CompositionEnd("", _now));
+        }
     }
 
     /// <summary>Starts or updates an input-method preedit in the focused text field. True when one had focus.</summary>
@@ -744,7 +775,18 @@ internal sealed partial class PageScreen
             EndTouchSelection(collapse: false);
         }
 
-        Apply(string.IsNullOrEmpty(preedit) ? p.CompositionEnd("", _now) : p.CompositionUpdate(preedit, cursorStart, -1, -1, _now));
+        if (string.IsNullOrEmpty(preedit))
+        {
+            if (p.IsComposing)
+            {
+                _composeEndPending = true;
+            }
+
+            return true;
+        }
+
+        _composeEndPending = false;
+        Apply(p.CompositionUpdate(preedit, cursorStart, -1, -1, _now));
         return true;
     }
 
