@@ -3,7 +3,7 @@ using OnePlatform.Accessibility;
 namespace OneApp.Accessibility;
 
 /// <summary>One thing a client should hear about: what kind, which node, and which window's tree it is in.</summary>
-internal readonly record struct AccessibilityChange(AccessibilityNotificationKind Kind, int Id, AppWindow? Window);
+internal readonly record struct AccessibilityChange(AccessibilityNotificationKind Kind, int Id, AppWindow? Window, string? Text = null, bool Assertive = false);
 
 /// <summary>Compares two pictures of an app and lists what changed between them, in the terms <see cref="WindowAccessibility"/> reports.</summary>
 internal static class AccessibilityDiff
@@ -31,7 +31,7 @@ internal static class AccessibilityDiff
                 list.Add(new(AccessibilityNotificationKind.NameChanged, n.Id, n.Window));
             }
 
-            var textChanged = n.IsTextControl && AtspiBridge.TextOf(n) != AtspiBridge.TextOf(old);
+            var textChanged = (n.IsTextControl || n.IsEditingHost) && AtspiBridge.TextOf(n) != AtspiBridge.TextOf(old);
             var rangeChanged = (n.Interfaces & AtspiInterfaces.Value) != 0 && n.ValueNow != old.ValueNow;
             if (textChanged || rangeChanged)
             {
@@ -43,7 +43,7 @@ internal static class AccessibilityDiff
                 list.Add(new(AccessibilityNotificationKind.StatesChanged, n.Id, n.Window));
             }
 
-            if (n.IsTextControl && (n.SelectionStart != old.SelectionStart || n.SelectionEnd != old.SelectionEnd))
+            if ((n.IsTextControl || n.IsEditingHost) && (n.SelectionStart != old.SelectionStart || n.SelectionEnd != old.SelectionEnd))
             {
                 list.Add(new(AccessibilityNotificationKind.SelectionChanged, n.Id, n.Window));
             }
@@ -66,6 +66,12 @@ internal static class AccessibilityDiff
             {
                 list.Add(new(AccessibilityNotificationKind.FocusChanged, top.Id, top.Window));
             }
+        }
+
+        // Live regions: what they say now is spoken through the system's notification channel, which every screen reader listens to.
+        foreach (var (region, text) in LiveAnnouncements.Compute(prev, next))
+        {
+            list.Add(new(AccessibilityNotificationKind.Announcement, region.Id, region.Window, text, region.Live == 2));
         }
 
         return list;

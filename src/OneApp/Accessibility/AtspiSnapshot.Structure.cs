@@ -366,11 +366,80 @@ internal sealed partial class AtspiSnapshot
         table.Caption = table.Children.FirstOrDefault(c => c.Role == Atspi.Caption);
     }
 
+    // ---- Editing hosts (contenteditable): the text and caret of the document itself ----
+
+    private static bool IsHost(InteractivePage page, AtspiNode n, Node dom)
+    {
+        var live = n.Source.IsNull ? dom : page.NodeOf(n.Source);
+        return !live.IsNull && page.GetEditingHost(live) == live;
+    }
+
+    private static void AddEditingHost(AtspiNode n, Node dom, AxStates st, Context c)
+    {
+        var host = EditableHost.Read(dom);
+        n.IsEditingHost = true;
+        n.Text = host.Text;
+        n.Interfaces |= AtspiInterfaces.Text | AtspiInterfaces.EditableText;
+        n.States |= Atspi.Bit(Atspi.Editable) | Atspi.Bit(Atspi.SelectableText) | Atspi.Bit(Atspi.Focusable);
+        n.States |= Atspi.Bit(st.Multiline || host.Text.Contains('\n') ? Atspi.MultiLine : Atspi.SingleLine);
+        if (st.ReadOnly)
+        {
+            n.Interfaces &= ~AtspiInterfaces.EditableText;
+            n.States &= ~Atspi.Bit(Atspi.Editable);
+        }
+
+        var sel = c.Page.DocumentSelection;
+        var focus = host.OffsetOf(sel.FocusNode, sel.FocusOffset);
+        var anchor = host.OffsetOf(sel.AnchorNode, sel.AnchorOffset);
+        if (focus >= 0 && anchor >= 0)
+        {
+            n.Caret = focus;
+            n.SelectionStart = Math.Min(anchor, focus);
+            n.SelectionEnd = Math.Max(anchor, focus);
+        }
+        else
+        {
+            n.Caret = host.Text.Length;
+            n.SelectionStart = n.SelectionEnd = n.Caret;
+        }
+
+        // One run per stretch of text with the same look; the line breaks between blocks go with the run before them, so every offset has one.
+        var runs = new List<AtspiTextRun>();
+        var cache = new Dictionary<int, Dictionary<string, string>>();
+        foreach (var (text, start, end) in host.TextSpans())
+        {
+            var el = text.Parent;
+            if (!cache.TryGetValue(el.Index, out var attrs))
+            {
+                cache[el.Index] = attrs = Attributes(c, el);
+            }
+
+            if (runs.Count > 0 && Same(runs[^1].Attributes, attrs))
+            {
+                runs[^1] = new AtspiTextRun(runs[^1].Start, end, attrs);
+            }
+            else
+            {
+                runs.Add(new AtspiTextRun(runs.Count == 0 ? 0 : runs[^1].End, end, attrs));
+            }
+        }
+
+        if (runs.Count > 0 && runs[^1].End < host.Text.Length)
+        {
+            runs[^1] = new AtspiTextRun(runs[^1].Start, host.Text.Length, runs[^1].Attributes);
+        }
+
+        n.Runs = runs.Count > 0 ? runs : [new AtspiTextRun(0, host.Text.Length, Attributes(c, dom))];
+    }
+
+    private static bool Same(IReadOnlyDictionary<string, string> a, Dictionary<string, string> b) =>
+        a.Count == b.Count && a.All(e => b.TryGetValue(e.Key, out var v) && v == e.Value);
+
     // ---- Text with links (Hypertext): the text of a container is its pieces in order, a link standing as one U+FFFC placeholder ----
 
     private static void ComposeLinks(AtspiNode n)
     {
-        if (n.Role is Atspi.Link or Atspi.Static || n.IsTextControl || n.IsFrame || n.IsApplication || !n.Children.Any(c => c.Role == Atspi.Link)
+        if (n.Role is Atspi.Link or Atspi.Static || n.IsTextControl || n.IsEditingHost || n.IsFrame || n.IsApplication || !n.Children.Any(c => c.Role == Atspi.Link)
             || !n.Children.Any(c => c.Role == Atspi.Static))
         {
             return;

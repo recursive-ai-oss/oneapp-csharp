@@ -5,6 +5,7 @@ All notable changes to this project are documented in this file. The format foll
 ## [Unreleased]
 
 ### Added
+- Screen readers: a `contenteditable` element exports AT-SPI Text and EditableText with its text (a line break per block and `br`), the caret and selection of the page's selection, attribute runs per stretch of text, `SetTextContents`, `InsertText`, `DeleteText`, `CopyText`, `CutText` and `PasteText` (edits go through the page's own typing), and the `text-changed`, `text-caret-moved` and `text-selection-changed` events in that order. Live region changes are also spoken on Windows and macOS through the notification channel (`Announce`), with the region's urgency.
 - App integration (`docs/integration.md`): `AppOptions.UrlSchemes` and `AppHost.UrlOpened` (launch, hand-over, system delivery), `RegisterUrlSchemes`/`UnregisterUrlSchemes`; `AppHost.LifecycleChanged` (paused, resumed, low memory, session ending); `AppWindow.SetTaskbarProgress`/`SetBadgeCount`; `AppHost.EnableAutostartAsync`/`DisableAutostartAsync`/`GetAutostartState`; `AppHost.GetPermissionStatusAsync`/`RequestPermissionAsync`; `AppWindowOptions.Transparent` (drawn on the CPU with alpha; `PresenterReason.Transparent`). Harness verbs `url_open`, `lifecycle`, `taskbar_status`, `permission`, `autostart`.
 - `AppWindow.Hide`/`Show`/`CanHide` work on real windows (the platform layer's hide and show). `AppHost.Displays` uses the window system's own display list where there is one (Wayland) and follows `DisplaysChanged`.
 - Packaging: `OneAppUrlScheme` items write the scheme into the desktop entry and the user's default handlers (Linux), the MSIX protocol extension or the per-user registry (Windows), `CFBundleURLTypes` (macOS, iOS) and an intent filter (Android); `OneAppPermissionUsage` items write the usage descriptions (macOS, iOS) and the matching Android permissions.
@@ -43,6 +44,7 @@ All notable changes to this project are documented in this file. The format foll
 - Drops from other programs reach script listeners on the page itself as real drags with files and text, and text dropped on a text field or `contenteditable` element is inserted without a handler.
 
 ### Fixed
+- Kit `Dialog` and `AlertDialog` opened from the page's own state (not by their trigger) return focus on close to the element that had it when they opened, else to the trigger. Before, focus was lost.
 - After a link to `#fragment` whose target cannot take focus, the next Tab starts from the target and the clicked link no longer holds focus (HTML, scroll to the fragment).
 - The system's colour emoji font is no longer read when the app starts, whatever its size: it is read the first time an emoji needs it, so an app whose text has no emoji pays nothing (the 48 MiB start-up read is gone).
 - The edit menu greys Undo and Redo when there is nothing to undo or redo (they were always enabled).

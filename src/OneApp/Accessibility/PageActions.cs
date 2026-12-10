@@ -1,3 +1,4 @@
+using OneApp.Rendering;
 using RecursiveAI.OneHtml;
 using OneRender.Interaction;
 
@@ -100,8 +101,134 @@ internal static class PageActions
         return true;
     }
 
+    /// <summary>
+    /// Replaces a range of an editing host's text the way typing does: selects it, then types the new text (Enter for each line break) or presses
+    /// Backspace for none, so the page's own input handling decides what happens to its markup. A caret of -1 leaves the caret where the edit puts it.
+    /// </summary>
+    public static bool EditRange(AtspiNode n, int start, int end, string text, int caret, Action changed)
+    {
+        if (n.Window is not { IsClosed: false } w || n.Dom.IsNull || w.Page is not { } page || !n.IsEditingHost || start < 0 || end < start || end > n.Text.Length)
+        {
+            return false;
+        }
+
+        var screen = w.Screen;
+        var dom = Current(n, page);
+        if (page.FocusedElement != dom && !screen.FocusNode(dom))
+        {
+            return false;
+        }
+
+        if (!SelectInHost(page, dom, start, end))
+        {
+            return false;
+        }
+
+        var lines = text.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n');
+        if (text.Length == 0)
+        {
+            if (end > start)
+            {
+                Tap(screen, "Backspace");
+            }
+        }
+        else
+        {
+            for (var i = 0; i < lines.Length; i++)
+            {
+                if (i > 0)
+                {
+                    Tap(screen, "Enter");
+                }
+
+                if (lines[i].Length > 0)
+                {
+                    screen.Text(lines[i]);
+                }
+            }
+        }
+
+        if (caret >= 0)
+        {
+            SelectInHost(page, Current(n, page), caret, caret);
+        }
+
+        w.Invalidate();
+        changed();
+        return true;
+    }
+
+    private static void Tap(PageScreen screen, string key)
+    {
+        screen.Key(key, key, true, OneRender.Interaction.KeyModifiers.None);
+        screen.Key(key, key, false, OneRender.Interaction.KeyModifiers.None);
+    }
+
+    private static bool SelectInHost(InteractivePage page, Node host, int start, int end)
+    {
+        var text = EditableHost.Read(host);
+        if (start > text.Text.Length || end > text.Text.Length)
+        {
+            return false;
+        }
+
+        var (a, ao) = text.PointAt(start);
+        var (f, fo) = text.PointAt(end);
+        return page.SetBaseAndExtent(a, ao, f, fo);
+    }
+
+    /// <summary>
+    /// The clipboard calls of the EditableText interface: copy a range, cut it, or paste the clipboard's text at a position. Text goes through the
+    /// window's own clipboard, and a password field gives nothing away.
+    /// </summary>
+    public static bool Clipboard(AtspiNode n, string action, int start, int end, int pos, Action changed)
+    {
+        if (n.Window is not { IsClosed: false } w || w.Screen.Clipboard is not { } clip || (n.Role == Atspi.PasswordText && action != "PasteText"))
+        {
+            return false;
+        }
+
+        if (action == "PasteText")
+        {
+            var text = clip.GetText();
+            return !string.IsNullOrEmpty(text) && Edit(n, pos, pos, text, pos + text.Length, changed);
+        }
+
+        if (start < 0 || end < start || end > n.Text.Length)
+        {
+            return false;
+        }
+
+        clip.SetText(n.Text[start..end]);
+        return action == "CopyText" || Edit(n, start, end, "", start, changed);
+    }
+
+    /// <summary>Replaces a range of a text field or editing host with text, leaving the caret at <paramref name="caret"/>.</summary>
+    public static bool Edit(AtspiNode n, int start, int end, string text, int caret, Action changed)
+    {
+        if (n.IsEditingHost)
+        {
+            return EditRange(n, start, end, text, caret, changed);
+        }
+
+        if (start < 0 || end < start || end > n.Text.Length)
+        {
+            return false;
+        }
+
+        return ReplaceText(n, n.Text[..start] + text + n.Text[end..], caret, changed);
+    }
+
     public static bool SetSelection(AtspiNode n, int start, int end, Action changed)
     {
+        if (n.IsEditingHost && n.Window is { IsClosed: false } hw && hw.Page is { } hp && start >= 0 && end >= 0 && start <= n.Text.Length && end <= n.Text.Length)
+        {
+            var selected = SelectInHost(hp, Current(n, hp), start, end);
+            hw.Invalidate();
+            changed();
+            return selected;
+        }
+
         if (n.Window is not { IsClosed: false } w || n.Dom.IsNull || !n.IsTextControl || start < 0 || end < 0 || start > n.Text.Length || end > n.Text.Length)
         {
             return false;

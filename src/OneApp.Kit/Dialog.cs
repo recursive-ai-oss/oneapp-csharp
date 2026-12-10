@@ -9,7 +9,7 @@ namespace OneApp.Kit;
 /// <remarks>
 /// Follows the WAI-ARIA modal dialog pattern. Opening moves focus into the dialog (to <see cref="InitialFocus"/> when it is set, else to its first control that Tab reaches, else to the
 /// dialog itself); Tab and Shift+Tab stay inside it, wrapping from the last control to the first and back (this needs a host that answers layout and focus queries, as the native host and the browser bridge do); Escape
-/// and a click on the backdrop close it; closing returns focus to the control inside the trigger that had it last. The element is
+/// and a click on the backdrop close it; closing returns focus to the element that had it when the dialog opened (the trigger's control when the trigger opened it, or whatever the page had focused when the page opened it), else to the trigger's first control. The element is
 /// <c>role="dialog"</c> with <c>aria-modal="true"</c>, named by the <see cref="DialogTitle"/> and described by the <see cref="DialogDescription"/>
 /// that carry the same <see cref="Id"/>. The backdrop covers the page and takes its clicks, which keeps the page behind from being used;
 /// the page behind is not marked inert. The component keeps its own open state, so it works without a parent; a parent that owns the state
@@ -18,6 +18,7 @@ namespace OneApp.Kit;
 public partial class Dialog
 {
     private int _opener;
+    private int _returnTo;
     private int _lastInside;
 
     /// <summary>Whether the dialog is showing.</summary>
@@ -60,6 +61,8 @@ public partial class Dialog
     public partial ElementRef? InitialFocus { get; set; }
 
     private ElementRef Content { get; } = new();
+
+    private ElementRef Trigger { get; } = new();
 
     /// <summary>Creates a closed dialog with a close button.</summary>
     public Dialog()
@@ -169,6 +172,17 @@ public partial class Dialog
 
     private void FocusIn()
     {
+        // Remember where focus was as the dialog opens: when the page opened it (not the trigger), that is the only place to return to.
+        _returnTo = 0;
+        if (Context.HasQueries)
+        {
+            int active = Context.GetActiveElement();
+            if (active != 0 && !(Content.IsBound && Content.Contains(active)))
+            {
+                _returnTo = active;
+            }
+        }
+
         if (InitialFocus is { IsBound: true })
         {
             InitialFocus.Focus();
@@ -181,9 +195,17 @@ public partial class Dialog
 
     private void FocusOut()
     {
-        if (_opener != 0)
+        // The element that had focus when the dialog opened, else the control in the trigger that had it last, else the trigger's first control.
+        int target = _returnTo != 0 ? _returnTo : _opener;
+        if (target != 0)
         {
-            Context.Focus(_opener);
+            Context.Focus(target);
         }
+        else if (Trigger.IsBound && Context.HasQueries)
+        {
+            Trigger.FocusFirstTabbable();
+        }
+
+        _returnTo = 0;
     }
 }
