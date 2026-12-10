@@ -19,7 +19,7 @@ internal static class Program
             Height = 380,
             MinWidth = 320,
             MinHeight = 200,
-            Frameless = !OperatingSystem.IsMacOS(),
+            Frameless = !OperatingSystem.IsMacOS() || Environment.GetEnvironmentVariable("FRAMELESS_ON_MAC") == "1",
             RememberPlacement = true,
         });
         page.Attach(host.MainWindow);
