@@ -448,6 +448,73 @@ public sealed class PageSelectionTests
         Assert.Equal("all of this goes", Selected(host));
     }
 
+    // Three lines: text before, an `all` element, text after. Each line is a block so a drag moves cleanly between them.
+    private const string AllPage = "<body style='margin:0;font:16px/20px sans-serif'>"
+        + "<p id='before' style='margin:0'>alpha bravo charlie</p>"
+        + "<p id='all' style='margin:0;user-select:all'>one two three</p>"
+        + "<p id='after' style='margin:0'>delta echo foxtrot</p></body>";
+
+    [Fact]
+    public void DraggingIntoAnAllElementFromBeforeSelectsItWhole()
+    {
+        using var host = Open(AllPage);
+        host.Step(0);
+        var (b, a) = (Box(host, "before"), Box(host, "all"));
+        Drag(host, b.X + 1, b.Y + 10, a.X + 38, a.Y + 10);   // ends in the middle of "two"
+        Assert.Equal("alpha bravo charlie\n\none two three", Selected(host));
+    }
+
+    [Fact]
+    public void DraggingIntoAnAllElementFromAfterSelectsItWhole()
+    {
+        using var host = Open(AllPage);
+        host.Step(0);
+        var (a, f) = (Box(host, "all"), Box(host, "after"));
+        Drag(host, f.X + 60, f.Y + 10, a.X + 38, a.Y + 10);
+        Assert.StartsWith("one two three\n\ndelta ", Selected(host));
+        Assert.DoesNotContain("foxtrot", Selected(host));
+    }
+
+    [Fact]
+    public void ShiftClickIntoAnAllElementIncludesItWhole()
+    {
+        using var host = Open(AllPage);
+        host.Step(0);
+        var (b, a) = (Box(host, "before"), Box(host, "all"));
+        Click(host, b.X + 1, b.Y + 10);
+        var input = Input(host);
+        input.Key(host.Window.Id, Key.LeftShift, true);
+        Click(host, a.X + 38, a.Y + 10);
+        input.Key(host.Window.Id, Key.LeftShift, false);
+        host.Step(0);
+        Assert.Equal("alpha bravo charlie\n\none two three", Selected(host));
+    }
+
+    [Fact]
+    public void ADragStartingInsideAnAllElementKeepsItWholeAndLeavesForward()
+    {
+        using var host = Open(AllPage);
+        host.Step(0);
+        var (a, f) = (Box(host, "all"), Box(host, "after"));
+        Drag(host, a.X + 38, a.Y + 10, f.X + 55, f.Y + 10);
+        var text = Selected(host);
+        Assert.StartsWith("one two three\n\ndelta ", text);
+        Assert.DoesNotContain("foxtrot", text);
+    }
+
+    [Fact]
+    public void ADragStartingInsideAnAllElementKeepsItWholeAndLeavesBackward()
+    {
+        using var host = Open(AllPage);
+        host.Step(0);
+        var (b, a) = (Box(host, "before"), Box(host, "all"));
+        Drag(host, a.X + 38, a.Y + 10, b.X + 50, b.Y + 10);
+        var text = Selected(host);
+        Assert.EndsWith("\n\none two three", text);
+        Assert.Contains("charlie\n\none two three", text);
+        Assert.DoesNotContain("delta", text);
+    }
+
     [Fact]
     public void UserSelectAutoTakesTheParentsValueAndTextOverridesNone()
     {

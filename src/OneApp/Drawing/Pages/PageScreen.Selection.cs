@@ -113,7 +113,18 @@ internal sealed partial class PageScreen
 
         if (used == UserSelect.All)
         {
-            p.SelectAllChildren(OutermostAll(parent));
+            // A press into an `all` element selects all of it, and a drag from there keeps it whole. Shift extends the current selection instead.
+            _selecting = true;
+            if (shift && p.DocumentSelection.RangeCount > 0)
+            {
+                p.ExtendSelection(text, offset);
+                KeepAllElementsWhole(p);
+            }
+            else
+            {
+                p.SelectAllChildren(OutermostAll(parent));
+            }
+
             return;
         }
 
@@ -131,6 +142,7 @@ internal sealed partial class PageScreen
                 if (shift && p.DocumentSelection.RangeCount > 0)
                 {
                     p.ExtendSelection(text, offset);
+                    KeepAllElementsWhole(p);
                 }
                 else
                 {
@@ -156,6 +168,54 @@ internal sealed partial class PageScreen
         }
 
         p.ExtendSelection(text, offset);
+        KeepAllElementsWhole(p);
+    }
+
+    // CSS UI 4 §6.1: a selection that reaches into a `user-select: all` element, at either end, includes the whole element. After the engine has
+    // moved the focus to a text position, pull an end that sits inside such an element out to the element's edge on the side the selection grows.
+    private void KeepAllElementsWhole(InteractivePage p)
+    {
+        var s = p.DocumentSelection;
+        if (s.RangeCount == 0 || s.IsCollapsed)
+        {
+            return;
+        }
+
+        var anchorAll = AllElementOf(s.AnchorNode);
+        var focusAll = AllElementOf(s.FocusNode);
+        if (anchorAll.IsNull && focusAll.IsNull)
+        {
+            return;
+        }
+
+        if (!anchorAll.IsNull && anchorAll.Equals(focusAll))
+        {
+            p.SelectAllChildren(anchorAll);
+            return;
+        }
+
+        var backward = s.IsBackward;
+        var (an, ao) = anchorAll.IsNull ? (s.AnchorNode, s.AnchorOffset) : (anchorAll, backward ? ChildCount(anchorAll) : 0);
+        var (fn, fo) = focusAll.IsNull ? (s.FocusNode, s.FocusOffset) : (focusAll, backward ? 0 : ChildCount(focusAll));
+        p.SetBaseAndExtent(an, ao, fn, fo);
+    }
+
+    // The outermost `user-select: all` element a selection boundary node is in (the node itself when it is such an element), or the null node.
+    private Node AllElementOf(Node node)
+    {
+        var element = node.Kind == NodeKind.Element ? node : node.Parent;
+        return !element.IsNull && element.Kind == NodeKind.Element && UsedUserSelect(element) == UserSelect.All ? OutermostAll(element) : default;
+    }
+
+    private static int ChildCount(Node element)
+    {
+        var n = 0;
+        for (var c = element.FirstChild; !c.IsNull; c = c.NextSibling)
+        {
+            n++;
+        }
+
+        return n;
     }
 
     // The text position under a point; over blank space beside a line (past its end or before its start) the nearest position on that line, as
