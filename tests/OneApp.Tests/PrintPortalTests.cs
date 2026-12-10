@@ -26,7 +26,7 @@ public sealed class PrintPortalTests : IClassFixture<PrivateBus>
 
     public PrintPortalTests(PrivateBus bus) => _bus = bus;
 
-    private sealed class Handler(string name, Func<DBusMessage, DBusValue[]?> call) : DBusInterfaceHandler(name)
+    internal sealed class Handler(string name, Func<DBusMessage, DBusValue[]?> call) : DBusInterfaceHandler(name)
     {
         public override DBusValue[]? HandleMethodCall(DBusMessage message) => call(message);
 
@@ -35,7 +35,7 @@ public sealed class PrintPortalTests : IClassFixture<PrivateBus>
         public override IReadOnlyDictionary<string, DBusValue> GetAllProperties() => new Dictionary<string, DBusValue> { ["version"] = DBusValue.FromUInt32(1) };
     }
 
-    private sealed class Portal : IDisposable
+    internal sealed class Portal : IDisposable
     {
         private readonly DBusConnection _desk;
         public uint Response;

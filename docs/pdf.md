@@ -198,3 +198,4 @@ The file is written where the app runs, which is on the device for an app on a p
 - A PDF cannot hold what a blurred shadow, a filter or an inline SVG draws as vectors; those are written as pictures, and the diagnostics name each one.
 - Layout is OneRender's, as in the window. A difference from a browser's print layout is a OneRender difference.
 - Content in a shadow root, `iframe` content and `<template>` content are not written.
+- Printing uses the same layout through the system's dialog: [printing.md](printing.md).

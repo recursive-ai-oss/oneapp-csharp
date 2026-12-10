@@ -49,6 +49,18 @@ try {
   await b.until(`document.getElementById('shadow').shadowRoot.querySelector('#fs-state').textContent === 'fullscreen:off'`, 'the component to see fullscreen end');
   check('fullscreen: left again', (await fs()).api === null, await fs());
 
+  // The browser owns print and zoom: BrowserHost.Print() is window.print(), whose beforeprint and afterprint reach the page, and DevicePixelRatio is the browser's own
+  // (here the emulated display scale times the zoom).
+  await b.evaluate(`window.__print = []; addEventListener('beforeprint', () => __print.push('before')); addEventListener('afterprint', () => __print.push('after')); window.print = ((p) => () => { dispatchEvent(new Event('beforeprint')); dispatchEvent(new Event('afterprint')); })(window.print)`);
+  await click('#print');
+  await b.until(`document.getElementById('shadow').shadowRoot.querySelector('#ratio').textContent === 'ratio:1'`, 'the ratio at scale 1');
+  check('print: window.print ran and the page heard before and after', JSON.stringify(await b.evaluate('window.__print')) === '["before","after"]', await b.evaluate('window.__print'));
+  await b.cdp('Emulation.setDeviceMetricsOverride', { width: 520, height: 200, deviceScaleFactor: 2, mobile: false });
+  await click('#print');
+  await b.until(`document.getElementById('shadow').shadowRoot.querySelector('#ratio').textContent === 'ratio:2'`, 'the ratio at scale 2');
+  check('zoom: the ratio is the browser\'s own', true);
+  await b.cdp('Emulation.setDeviceMetricsOverride', { width: 520, height: 200, deviceScaleFactor: 1, mobile: false });
+
   // A move disconnects and reconnects in one task: same host. A lasting disconnect unmounts; reconnecting mounts anew.
   await b.evaluate(`(() => { const e = document.getElementById('shadow'); window.__e = e; e.remove(); })()`);
   await b.sleep(100);

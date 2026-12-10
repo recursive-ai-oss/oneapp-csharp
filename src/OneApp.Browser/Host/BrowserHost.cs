@@ -23,6 +23,20 @@ public static class BrowserHost
         set => s_fetch = value ?? throw new ArgumentNullException(nameof(value));
     }
 
+    /// <summary>
+    /// Opens the browser's print dialog for the page, as <c>window.print()</c>. The browser lays the page out with its own <c>@media print</c> and <c>@page</c> handling and
+    /// fires <c>beforeprint</c> and <c>afterprint</c> on <c>window</c>; nothing here changes that. Call on the UI thread.
+    /// </summary>
+    [SupportedOSPlatform("browser")]
+    public static void Print() => Internal.Interop.PrintPage();
+
+    /// <summary>
+    /// The browser's device pixel ratio: the display's scale times the page zoom the person set with the browser's own controls. The browser owns zoom in this host (components
+    /// lay out by Chrome's rules at whatever size it gives), so this only reports it; there is no setter, and the page's layout is never fought over it. Call on the UI thread.
+    /// </summary>
+    [SupportedOSPlatform("browser")]
+    public static double DevicePixelRatio => Internal.Interop.DevicePixelRatio();
+
     /// <summary>GETs <paramref name="url"/> and reads the JSON body with the generated metadata <paramref name="type"/>.</summary>
     /// <typeparam name="T">The body type; pass its <see cref="JsonTypeInfo{T}"/> from a <see cref="JsonSerializerContext"/> so no reflection is used.</typeparam>
     /// <param name="url">An absolute URL, or one relative to the page.</param>

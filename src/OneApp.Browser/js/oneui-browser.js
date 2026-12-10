@@ -564,6 +564,16 @@ function stopTimer(timer) {
   timers.delete(timer);
 }
 
+/** The browser prints the page: its own dialog, its own @media print layout; beforeprint and afterprint reach the page's listeners as for any page. */
+function printPage() {
+  window.print();
+}
+
+/** The browser owns page zoom. This is what it reports: the display's scale times the zoom the person chose. */
+function devicePixelRatio() {
+  return window.devicePixelRatio;
+}
+
 function emit(hostId, type, detail) {
   hosts.get(hostId)?.element.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, composed: true }));
 }
@@ -907,7 +917,7 @@ export async function boot(options = {}) {
   const { dotnet: loader } = await import(url);
   const runtime = await loader.create();
   runtime.setModuleImports('oneui-bridge', {
-    define, apply, canvasFrame, canvasMeasure, canvasPixels, mediaState, mediaControl, emit, emitJson, hostFetch, nodeOf, hostElement, hostRoot, hasNode, isFullscreen, setFullscreen, takeFile, queryRect, queryViewport, queryScroll, queryTabbable, queryActive, queryContains, queryInert, startTimer, stopTimer, reloadPage,
+    define, apply, canvasFrame, canvasMeasure, canvasPixels, mediaState, mediaControl, emit, emitJson, hostFetch, nodeOf, hostElement, hostRoot, hasNode, isFullscreen, setFullscreen, printPage, devicePixelRatio, takeFile, queryRect, queryViewport, queryScroll, queryTabbable, queryActive, queryContains, queryInert, startTimer, stopTimer, reloadPage,
   });
   const exports = await runtime.getAssemblyExports('OneApp.Browser.dll');
   dotnet = exports.OneApp.Browser.Internal.Exports;

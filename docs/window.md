@@ -46,7 +46,19 @@ Where a window system sends no event for a move (X11 and Win32 report it with th
 - On a frameless, resizable window a border of six logical units around the page (twelve at the corners) shows the resize cursor and a press starts a resize (`Window.StartResize`). The page does not see pointer events on that border.
 - Not on macOS yet: the platform layer has no window move or resize start there, so a frameless window cannot be dragged by its title bar until it does. Keep the system frame on macOS, or give the window `Decorations = Auto`.
 
+## Page zoom
+
+Every window has a zoom, as a browser tab does. `AppWindow.Zoom` is a factor from 0.25 to 5 (1 is 100%); it multiplies the display's scale and the system's text size, so the page lays out in the window's width divided by the zoom, `devicePixelRatio` and the `resolution` media queries follow, and text is drawn at the zoomed size instead of stretched. Pointer positions, the accessibility tree's bounds, input method rectangles and captures follow too. `AppWindow.ZoomChanged` reports a change however it came.
+
+- **Shortcuts.** Ctrl and `+`, `-`, `0` (Command on macOS; the keypad keys too) step through `AppWindow.ZoomLevels` (25%, 33%, 50%, 67%, 75%, 80%, 90%, 100%, 110%, 125%, 150%, 175%, 200%, 250%, 300%, 400%, 500%) and reset; Ctrl with the mouse wheel steps one level (a touchpad's small steps add up to one). They act only when the page did not cancel the key or the wheel step, and `AppWindow.PreviewKey` still sees the key first. `AppOptions.ZoomShortcuts`, `AppWindowOptions.ZoomShortcuts` and `AppWindow.ZoomShortcuts` turn them off for an app with its own zoom.
+- **Initial zoom.** `AppOptions.Zoom` for every window, `AppWindowOptions.Zoom` for one. Zoom is not remembered between runs.
+- **API.** `Zoom`, `ZoomIn()`, `ZoomOut()`, `ResetZoom()`, `ZoomLevels`. Call on the UI thread; a value outside 0.25 to 5 throws `ArgumentOutOfRangeException`.
+- **Wheel and the page.** The engine scrolls for every wheel step, so a zoom step puts the page's own scroll position back; a scroll container under the pointer that is not the viewport can still move by the step. [Engine ask: no default scroll for a wheel step the host takes as zoom.]
+- **Harness.** `zoom` reads and sets it; `query` bounds stay in CSS pixels, `window_state` and `windows` report `zoom` beside the display `scale`.
+
 ## Browser
+
+In the browser the browser owns zoom and printing: `BrowserHost.DevicePixelRatio` reports the display scale times the zoom the person set (there is no setter), and `BrowserHost.Print()` is `window.print()`. See [printing.md](printing.md).
 
 In a custom element (`OneApp.Browser`) there is no window to move; the page and its host own the layout. `ElementHost.IsFullscreen` and `ElementHost.SetFullscreenAsync` map to the Fullscreen API (the browser allows entering only from a user gesture and rejects with a `JSException` otherwise). The rest of this page has no counterpart there.
 
