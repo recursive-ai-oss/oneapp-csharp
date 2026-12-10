@@ -2,6 +2,9 @@
   <h1>Verify</h1>
   <label for="name">Name</label>
   <input id="name" type="text" value="" on:compositionstart="CompStart" on:compositionupdate="CompUpdate" on:compositionend="CompEnd" on:input="Typed">
+  <label for="secret">Password</label>
+  <input id="secret" type="password" autocomplete="current-password" on:input="SecretTyped">
+  <p id="secretlen">{SecretText}</p>
   <label for="rich">Rich</label>
   <div id="rich" contenteditable="true" on:compositionstart="CompStart" on:compositionupdate="CompUpdate" on:compositionend="CompEnd">Edit me</div>
   <div class="row">

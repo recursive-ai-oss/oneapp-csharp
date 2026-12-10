@@ -16,6 +16,10 @@ public partial class VerifyPage
     [State]
     public partial string CompText { get; set; }
 
+    // Only the length is shown, so a check of the password field can see that a value arrived without the secret being printed anywhere.
+    [State]
+    public partial string SecretText { get; set; }
+
     [State]
     public partial string ScaleText { get; set; }
 
@@ -26,6 +30,7 @@ public partial class VerifyPage
     {
         Status = "No items";
         CompText = "composition: none";
+        SecretText = "password length: 0";
         ScaleText = "";
         HitText = "pad: 0";
     }
@@ -54,6 +59,8 @@ public partial class VerifyPage
     private void CompUpdate(CompositionEvent e) => CompText = "update: " + e.Data;
 
     private void CompEnd(CompositionEvent e) => CompText = "end: " + e.Data;
+
+    private void SecretTyped(InputEvent e) => SecretText = "password length: " + e.Value.Length;
 
     private void Typed(InputEvent e) => CompText = "input: " + e.Value;
 
