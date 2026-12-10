@@ -22,8 +22,8 @@ OneUI's element events (`cancel`, `close`, `beforetoggle`, `toggle`, `invalid`, 
 | Event | Raised |
 |---|---|
 | `toggle` on `details` | After a click or Enter or Space on the first `summary` opens or closes it (the page does that, as the click's default action), or after a component changes `open`. Raised once the change is applied, not inside it. Not raised when a click handler cancelled the click. |
-| `beforetoggle`, `toggle` on a popover | When a `button` with `popovertarget` is clicked (`popovertargetaction` `show`, `hide` or `toggle`), on Escape (the newest popover that is not `manual`), on a click outside every open non-`manual` popover, or from `AppWindow.SetPopover`. `beforetoggle` is cancelable only when showing; a cancelled one leaves the popover closed. |
-| `cancel`, `close` on `dialog` | `AppWindow.ShowModalDialog(id)` makes a dialog a close-request target. Escape raises `cancel` (cancelable: `PreventDefault` keeps it open), then removes `open` and raises `close`. `ShowDialog` opens it without that (as `show()`); `CloseDialog` closes it and raises `close` only. The rest of the page is not made inert. A component sets `open` itself for a non-modal dialog; opening a modal needs the window call (the harness verb `element` does it). |
+| `beforetoggle`, `toggle` on a popover | When a `button` with `popovertarget` is clicked (`popovertargetaction` `show`, `hide` or `toggle`), on Escape (the newest popover that is not `manual`), on a click outside every open non-`manual` popover, or from `AppWindow.SetPopover` or `ElementRef.ShowPopover`. Showing an auto popover hides the other auto popovers that do not contain it. `beforetoggle` is cancelable only when showing; a cancelled one leaves the popover closed. |
+| `cancel`, `close` on `dialog` | `AppWindow.ShowModalDialog(id)` makes a dialog a close-request target. Escape raises `cancel` (cancelable: `PreventDefault` keeps it open), then removes `open` and raises `close`. `ShowDialog` opens it without that (as `show()`); `CloseDialog` closes it and raises `close` only. A component opens a modal with `ElementRef.ShowModal()` (the window call and the harness verb `element` do the same): focus moves to the first `autofocus` element or the first one Tab reaches, and returns to the element that had it when the dialog closes. `ElementRef.Close(value)` sets `returnValue` before `close`. Commands from a commit run once it is settled, so a `beforetoggle` handler can cancel a `ShowPopover`; in the browser bridge they run at the end of the commit and the event is delivered after it, so it cannot be cancelled there. |
 | `invalid`, `scrollend`, `cancel` on a file input, `fullscreenchange` on a media element | Raised by the engine. |
 | `enterpictureinpicture`, `leavepictureinpicture` | See `media.md`. |
 
@@ -88,3 +88,7 @@ The harness has `os_drop` and `os_drag_out` to try all of this headlessly; `samp
 - Choose in code with `InteractivePage.ChooseFiles`, `ChooseColor` and `ChooseDateTime`; read with `GetFiles`.
 
 `samples/Forms` has a file input, a colour and a date input, a drop zone and a text field whose copy and paste carry HTML.
+
+## Fullscreen from a component
+
+`ElementRef.RequestFullscreen()` takes the whole window (there is no browser around the element to hold it) and the element hears a bubbling `fullscreenchange` when the window has gone fullscreen, `fullscreenerror` when it cannot. `ExitFullscreen()` leaves it. In the browser the element is fullscreened by the browser.

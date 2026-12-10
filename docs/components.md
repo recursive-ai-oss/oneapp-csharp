@@ -1,7 +1,7 @@
 # OneUI components in a native window
 
 An app window can show a OneUI component tree instead of an HTML page. The window mounts the root component; every state change the
-components make is one change-set commit (see OneUI's `docs/change-sets.md`, protocol versions 1 and 2), which OneApp applies to a
+components make is one change-set commit (see OneUI's `docs/change-sets.md`, protocol versions 1 to 6), which OneApp applies to a
 OneHtml `MutableDocument` that a OneRender `InteractivePage` follows. The page restyles and lays out only what the edit reaches, and the
 window draws on damage only: an idle component window uses no CPU and draws nothing.
 
