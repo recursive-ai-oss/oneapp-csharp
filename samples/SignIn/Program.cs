@@ -36,6 +36,8 @@ public static class Program
             Backend = headless ? OnePlatform.PlatformBackendKind.Headless : OnePlatform.PlatformBackendKind.Auto,
             UseGpu = !headless,
             Setup = Wire,
+            // A check by hand reads what the window took from the system and what it described to it (logcat on Android).
+            Trace = "all",
         });
         host.Run();
         return 0;

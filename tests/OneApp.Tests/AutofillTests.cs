@@ -164,6 +164,27 @@ public sealed class AutofillTests
     }
 
     [Fact]
+    public void TheFormsNodesGoingAwayDropsTheSession()
+    {
+        using var host = Open("""
+            <body style="margin:0;font:14px sans-serif"><div id="screen">
+            <form id="login" action="/session">
+              <input id="user" type="text" autocomplete="username" style="display:block;width:180px;height:24px">
+              <input id="pass" type="password" style="display:block;width:180px;height:24px">
+            </form></div></body>
+            """);
+        Click(host, "user");
+        var window = host.MainWindow.Window;
+        Assert.Equal(2, window.AutofillFields.Count);
+        Assert.Equal((0, 0), window.TestHooks.AutofillEnds);
+        // The app replaces the screen's content: the system must be told the form is gone, not submitted, so it offers nothing to save.
+        var page = host.MainWindow.Screen.Interactive!;
+        page.SetTextContent(page.FindElement("screen"), "Signed in", TestContext.Current.CancellationToken);
+        host.Step(0);
+        Assert.Equal((0, 1), window.TestHooks.AutofillEnds);
+    }
+
+    [Fact]
     public void PressingTheSubmitButtonCompletesTheSession()
     {
         using var host = Open();
