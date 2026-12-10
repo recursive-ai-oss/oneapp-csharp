@@ -11,6 +11,10 @@ All notable changes to this project are documented in this file. The format foll
 - `computed_style` reports `user-select`.
 - Kit: label, avatar, button, the select trigger and items, menu items and toasts are `user-select: none`, as in the design the kit follows.
 
+### Fixed
+- Colour emoji are drawn in a native window's GPU path (they were invisible there while the CPU rasterizer and PDF export drew them): glyphs of colour bitmap fonts such as Noto Color Emoji draw in text, buttons, inputs and text areas at every display scale, ignore the text color and follow `opacity`.
+- A file in `AppOptions.Fonts` that the font reader rejects (for example a colour bitmap font with no outline table, as system emoji fonts are) no longer stops `AppHost.Create` with an unhandled exception: it is skipped with a message on standard error and listed in the new `AppHost.SkippedFonts`. See `docs/fonts.md`.
+
 ### Changed
 - Needs `RecursiveAI.OneRender` 1.7.1 (and its `.Fonts`, `.Image` and `.Pdf` packages), which computes `user-select`, and `RecursiveAI.OneUI` 1.5.0, whose markup compiler accepts it in component CSS.
 

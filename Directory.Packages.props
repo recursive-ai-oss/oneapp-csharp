@@ -17,6 +17,7 @@
     <PackageVersion Include="RecursiveAI.OneHtml.Accessibility" Version="1.9.1" />
     <PackageVersion Include="RecursiveAI.OneRender" Version="1.7.1-preview.1" />
     <PackageVersion Include="RecursiveAI.OneRender.Fonts" Version="1.7.1-preview.1" />
+    <PackageVersion Include="RecursiveAI.OneRender.Fonts.Emoji" Version="1.7.0" />
     <PackageVersion Include="RecursiveAI.OneRender.Image" Version="1.7.1-preview.1" />
     <PackageVersion Include="RecursiveAI.OneRender.Pdf" Version="1.7.1-preview.1" />
     <PackageVersion Include="RecursiveAI.OneFont" Version="1.8.0" />
