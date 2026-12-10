@@ -10,10 +10,6 @@ A .NET framework for apps whose UI is HTML and CSS components with C# behind the
 | `RecursiveAI.OneApp.Cli` | The `oneapp` tool: run, drive, install and package apps for every target |
 | `RecursiveAI.OneApp.Templates` | The `dotnet new oneapp` template |
 
-## Known issue in 1.6.x
-
-A NativeAOT app published on Linux with OneApp 1.6.x can hang (one core at 100%) the first time it calls certain math functions, for example while drawing a canvas. It depends on the C library of the machine that publishes the app: on many current distributions (glibc 2.39, as in Ubuntu 24.04, for example), the compatibility stubs OneApp links in resolve to themselves. JIT builds, Windows, macOS and mobile are not affected. The fix ships in 1.7.0; until then, publish Linux apps without NativeAOT.
-
 ## Start an app
 
 ```
