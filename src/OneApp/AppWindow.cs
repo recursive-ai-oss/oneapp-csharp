@@ -405,7 +405,7 @@ public sealed partial class AppWindow
 
             var height = Math.Max(1, Window.Height - _layoutKeyboardHeight);
             // The system's text size scales the page like a zoom: the page lays out in fewer, bigger CSS pixels of the same window.
-            _screen.Prepare(Window.Width, height, (Window.Scale > 0 ? Window.Scale : 1f) * (float)_textZoom, _host.Now);
+            _screen.Prepare(Window.Width, height, (Window.Scale > 0 ? Window.Scale : 1f) * (float)_textZoom * (float)_zoom, _host.Now);
             // The keyboard sits where the navigation bar was, so the page ends at the keyboard's edge and keeps no bottom inset above it.
             var safe = Window.SafeArea;
             _screen.SetSafeArea(_layoutKeyboardHeight > 0 ? safe with { Bottom = 0 } : safe);
@@ -620,6 +620,17 @@ public sealed partial class AppWindow
                 break;
             case EventKind.PointerWheel:
                 // Wheel steps are lines; the page scrolls by CSS pixels, and DOM wheel deltas grow downwards.
+                if (_zoomShortcuts && IsCommandChord(e.Modifiers) && e.DeltaY != 0)
+                {
+                    // The zoom modifier with the wheel zooms unless the page cancelled the step, as in a browser. Up is in.
+                    if (_screen.WheelForZoom(e.X, e.Y, -e.DeltaX * 48f, -e.DeltaY * 48f, DomModifiersOf(e.Modifiers)))
+                    {
+                        ZoomWheel(e.DeltaY);
+                    }
+
+                    break;
+                }
+
                 _screen.Wheel(e.X, e.Y, -e.DeltaX * 48f, -e.DeltaY * 48f, DomModifiersOf(e.Modifiers));
                 break;
             case EventKind.KeyDown when IsTypedCharacter(e):
@@ -738,6 +749,11 @@ public sealed partial class AppWindow
 
         _screen.Key(domKey, domCode, down, modifiers, textFollows);
         if (_screen.LastKeyPrevented)
+        {
+            return false;
+        }
+
+        if (down && (TryZoomKey(e, domKey, domCode) || TryPrintKey(e, domKey)))
         {
             return false;
         }

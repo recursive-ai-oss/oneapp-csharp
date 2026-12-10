@@ -154,7 +154,7 @@ public sealed partial class AppWindow
     }
 
     /// <summary>Exports the element of the page's document found by a selector (the harness's way in); null root is the whole page.</summary>
-    internal PdfExportResult ExportCore(MutableNode root, Stream output, PdfExportOptions options)
+    internal PdfExportResult ExportCore(MutableNode root, Stream output, PdfExportOptions options, Action<OneRender.Paged.PagedDocument>? paged = null)
     {
         ThrowIfCannotExport();
         EnsurePage();
@@ -171,7 +171,7 @@ public sealed partial class AppWindow
         resolver.RasterScale = 2f;
         try
         {
-            return PdfExporter.Export(html, options, screenOptions.Fonts.Provider, images, resolver, screenOptions.BaseUrl, screenOptions.StylesheetBytes, output, notes);
+            return PdfExporter.Export(html, options, screenOptions.Fonts.Provider, images, resolver, screenOptions.BaseUrl, screenOptions.StylesheetBytes, output, notes, paged);
         }
         finally
         {

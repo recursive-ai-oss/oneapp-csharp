@@ -252,6 +252,24 @@ public sealed class AppOptions
     public bool FollowTextScale { get; init; } = true;
 
     /// <summary>
+    /// The page zoom the app's windows start with: 1 is 100%, from 0.25 to 5. Zoom is the person's to change while the app runs (<see cref="AppWindow.Zoom"/>,
+    /// the browser-style shortcuts), and it scales the page like the display's scale does. Default 1. A window's own <see cref="AppWindowOptions.Zoom"/> wins.
+    /// </summary>
+    public double Zoom { get; init; } = 1;
+
+    /// <summary>
+    /// Whether Ctrl and +, -, 0 (Command on macOS) and Ctrl with the mouse wheel zoom a window, as a browser's do, unless the page handles the key or wheel itself
+    /// and cancels it. Default true; set false for an app that has its own zoom. A window's own <see cref="AppWindowOptions.ZoomShortcuts"/> wins.
+    /// </summary>
+    public bool ZoomShortcuts { get; init; } = true;
+
+    /// <summary>
+    /// Whether Ctrl and P (Command and P on macOS) print a window's page, unless the page handles the key itself and cancels it. Default true; set false for an app that
+    /// prints from its own menu or button with <see cref="AppWindow.PrintAsync"/>. A window's own <see cref="AppWindowOptions.PrintShortcut"/> wins.
+    /// </summary>
+    public bool PrintShortcut { get; init; } = true;
+
+    /// <summary>
     /// The colour of the status bar's icons and text on a phone or tablet. <c>Auto</c> (the default) follows the page: light icons over a dark colour at
     /// the top edge, dark icons over a light one, chosen again whenever the page changes (a theme switch included). <c>LightContent</c> or
     /// <c>DarkContent</c> fixes it. Desktop windows ignore it.

@@ -23,10 +23,14 @@ namespace TodoSample
         [State]
         public partial string Full { get; set; }
 
+        [State]
+        public partial string Ratio { get; set; }
+
         public HostProbe(ElementHost host, string atProxies)
         {
             _host = host;
             Full = "";
+            Ratio = "";
             _atCreate = Describe(host);
             string stale = "";
             string tag = host.Element.GetPropertyAsString("localName") ?? "";
@@ -64,6 +68,13 @@ namespace TodoSample
             {
                 Full = "refused:" + ex.Message;
             }
+        }
+
+        // The browser prints and owns zoom: print opens its dialog and the ratio is what it reports.
+        private void PrintPage()
+        {
+            BrowserHost.Print();
+            Ratio = "ratio:" + BrowserHost.DevicePixelRatio.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
         }
 
         /// <summary>The element's tag and the root's node name, the way a script runtime would read them.</summary>

@@ -29,7 +29,7 @@ internal sealed partial class Verbs
         [
             OnWindow(Query), OnWindow(PageText), Windows, OnWindow(Status), OnWindow(Accessibility),
             OnWindow(Click), OnWindow(DoubleClick), OnWindow(Hover), OnWindow(CursorVerb), OnWindow(TypeText), OnWindow(Press), OnWindow(Drag), OnWindow(DropIn), OnWindow(DragOut), OnWindow(SelectionVerb), ClipboardVerb, OnWindow(Wheel), OnWindow(Pen), OnWindow(Compose), OnWindow(Focus), OnWindow(Tap), OnWindow(Swipe), OnWindow(LongPress), OnWindow(EditMenuVerb),
-            OnWindow(Capture), OnWindow(ExportPdf), OnWindow(ComponentState), OnWindow(MediaVerb),
+            OnWindow(Capture), OnWindow(ExportPdf), OnWindow(ZoomVerb), OnWindow(PrintVerb), OnWindow(ComponentState), OnWindow(MediaVerb),
             OnWindow(LayoutVerb), OnWindow(ComputedStyleVerb), OnWindow(FontsVerb), OnWindow(AppearanceVerb), OnWindow(LayoutCheck), Reload,
             OnWindow(Wait), Resize, OnWindow(WindowStateVerb), Displays, CloseWindow, OnWindow(KeepAbove), OnWindow(GpuSimulateLoss), Quit, MenuBar, NativeDialog, PressHotkey, Notifications, OpenedUrls,
             UrlOpen, LifecycleVerb, OnWindow(TaskbarVerb), PermissionVerb, AutostartVerb,
@@ -91,7 +91,8 @@ internal sealed partial class Verbs
 
     private double ViewportHeight => W.Window.Height / (double)Scale;
 
-    private float Scale => W.Window.Scale > 0 ? W.Window.Scale : 1f;
+    // The page's device pixels per CSS pixel: the display's scale, the system's text scale and the window's zoom, as the page was laid out with.
+    private float Scale => W.Screen.Size.Scale > 0 ? W.Screen.Size.Scale : W.Window.Scale > 0 ? W.Window.Scale : 1f;
 
     private InteractivePage Page
     {

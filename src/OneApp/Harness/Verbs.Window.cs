@@ -148,6 +148,7 @@ internal sealed partial class Verbs
         w.WriteNumber("height", n.Height);
         w.WriteEndObject();
         w.WriteNumber("scale", window.Scale);
+        w.WriteNumber("zoom", window.Zoom);
         w.WriteString("decoration", window.Window.Decoration switch { DecorationKind.None => "none", DecorationKind.ServerSide => "serverSide", _ => "clientSide" });
         w.WriteBoolean("canPlace", window.CanPlace);
         w.WriteBoolean("canHide", window.CanHide);

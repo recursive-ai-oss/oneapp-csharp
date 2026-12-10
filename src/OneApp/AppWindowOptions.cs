@@ -160,6 +160,15 @@ public sealed class AppWindowOptions
     /// <summary>Whether the system's text size scales this window's page; null, the default, follows <see cref="AppOptions.FollowTextScale"/>.</summary>
     public bool? FollowTextScale { get; init; }
 
+    /// <summary>The page zoom this window starts with (1 is 100%, from 0.25 to 5); null, the default, takes <see cref="AppOptions.Zoom"/>. See <see cref="AppWindow.Zoom"/>.</summary>
+    public double? Zoom { get; init; }
+
+    /// <summary>Whether Ctrl and +, -, 0 (Command on macOS) and Ctrl with the mouse wheel zoom this window; null, the default, takes <see cref="AppOptions.ZoomShortcuts"/>.</summary>
+    public bool? ZoomShortcuts { get; init; }
+
+    /// <summary>Whether Ctrl and P (Command on macOS) print this window's page; null, the default, takes <see cref="AppOptions.PrintShortcut"/>.</summary>
+    public bool? PrintShortcut { get; init; }
+
     /// <summary>Whether this window's sizes are logical units (true) or physical pixels (false); null, the default, follows <see cref="AppOptions.SizeInLogicalUnits"/>.</summary>
     public bool? SizeInLogicalUnits { get; init; }
 
@@ -235,5 +244,8 @@ public sealed class AppWindowOptions
         SystemBarStyle = from.SystemBarStyle;
         ColorScheme = from.ColorScheme;
         FollowTextScale = from.FollowTextScale;
+        Zoom = from.Zoom;
+        ZoomShortcuts = from.ZoomShortcuts;
+        PrintShortcut = from.PrintShortcut;
     }
 }

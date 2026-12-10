@@ -115,6 +115,14 @@ internal static partial class Interop
     [return: JSMarshalAs<JSType.Array<JSType.Number>>]
     internal static partial byte[] TakeFile(int handle);
 
+    /// <summary>Opens the browser's print dialog for the page (<c>window.print()</c>).</summary>
+    [JSImport("printPage", Module)]
+    internal static partial void PrintPage();
+
+    /// <summary>The browser's device pixel ratio: the display's scale times the page zoom the person chose.</summary>
+    [JSImport("devicePixelRatio", Module)]
+    internal static partial double DevicePixelRatio();
+
     /// <summary>Dispatches a <c>CustomEvent</c> on an element.</summary>
     [JSImport("emit", Module)]
     internal static partial void Emit(int host, string type, string? detail);
