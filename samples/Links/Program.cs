@@ -3,7 +3,7 @@ using OneApp;
 
 // Links, fragment links, access keys and an app-wide shortcut.
 //
-//   Links    open the window; web and mail links go to the desktop's handlers, #fragment links scroll, Ctrl+K opens the palette, Alt+S and Alt+F are access keys
+//   Links    open the window; web, mail and tel links go to the desktop's handlers, #fragment links scroll, Ctrl+K opens the palette, Alt+S and Alt+F are access keys
 var page = new LinksPage();
 using var host = AppHost.Create(new AppOptions(page) { Title = "Links", AppId = "dev.oneapp.links", Width = 560, Height = 420 });
 

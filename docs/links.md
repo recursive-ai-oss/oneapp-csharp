@@ -88,5 +88,5 @@ not handle it, as in a browser.
 
 ## Sample and checks
 
-`samples/Links` shows all of it: web, mail, fragment and app-route links, a link into a scrolling box, access keys and an app-wide Ctrl+K.
+`samples/Links` shows all of it: web, mail, tel, fragment and app-route links, a link into a scrolling box, access keys and an app-wide Ctrl+K.
 Under the harness, `click` on a link, `press Ctrl+k` and `press Alt+s` drive it without a window system.
