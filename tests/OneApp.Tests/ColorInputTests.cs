@@ -18,7 +18,7 @@ public sealed partial class ColorInputTests
     [Theory]
     [InlineData(1u, true)] // IDOK: the page is told, even when the colour is the one it had
     [InlineData(2u, false)] // IDCANCEL: nothing changes
-    public async Task TheSystemDialogAnswersAColourInput(uint button, bool changes)
+    public void TheSystemDialogAnswersAColourInput(uint button, bool changes)
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "the system colour dialog is Windows and macOS only");
         using var host = AppHost.Create(new AppOptions("<input id=\"c\" type=\"color\" value=\"#0a141e\" style=\"width:100px;height:40px\">")
@@ -56,7 +56,12 @@ public sealed partial class ColorInputTests
         Assert.Empty(events);
         if (int.TryParse(Environment.GetEnvironmentVariable("ONEAPP_TEST_HOLD_MS"), out var hold) && hold > 0)
         {
-            await Task.Delay(hold, TestContext.Current.CancellationToken);
+            // Stepping rather than awaiting: the host's synchronization context only runs continuations while the loop steps.
+            var until = Environment.TickCount64 + hold;
+            while (Environment.TickCount64 < until)
+            {
+                host.Step(20);
+            }
         }
 
         Assert.NotEqual(0, PostMessage(dialog, 0x0111 /* WM_COMMAND */, button, 0));
