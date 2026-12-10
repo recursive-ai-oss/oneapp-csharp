@@ -9,15 +9,16 @@ The commands are replayed onto a premultiplied RGBA bitmap per canvas; the page 
 | Feature | Native behaviour |
 |---|---|
 | Live gradients and patterns | One object per id: a stop added or a transform set after the style was assigned applies to the draws that follow, in the current state and in every saved state. |
-| Text state | Text is shaped with the font's kerning, ligatures and features. `fontKerning: none` and `textRendering: optimizeSpeed` turn kerning off; optimizeSpeed and any letter spacing also turn ligatures off. `fontStretch` sets a variable font's `wdth` axis (a face without one keeps its width). `fontVariantCaps` turns on the font's `smcp`, `pcap`, `unic` or `titl` features (and `c2sc`, `c2pc`); small capitals a font lacks are made from capitals at 70% of the size. `lang` selects the language's forms (`inherit` takes the canvas element's `lang`). Bidirectional reordering is not done. |
+| Text state | Text is shaped with the font's kerning, ligatures and features, and reordered per UAX #9 (below). `fontKerning: none` and `textRendering: optimizeSpeed` turn kerning off; optimizeSpeed and any letter spacing also turn ligatures off. `fontStretch` sets a variable font's `wdth` axis (a face without one keeps its width). `fontVariantCaps` turns on the font's `smcp`, `pcap`, `unic` or `titl` features (and `c2sc`, `c2pc`); small capitals a font lacks are made from capitals at 70% of the size. `lang` selects the language's forms (`inherit` takes the canvas element's `lang`). |
 | `roundRect` | Elliptical corners. |
-| `drawFocusIfNeeded` | A 5-pixel `#101010` ring around the path, with round joins, when the element has focus. The engine does not render a canvas's fallback content, so it cannot focus it: an element inside a canvas that the page asked to focus holds focus until the engine's own focus moves elsewhere (Tab does not reach it). The bounds the canvas recorded for the element are its box in the accessibility tree. |
+| Bidirectional text | `direction` (`inherit` takes the canvas element's `dir`) sets the paragraph level; the text is split into runs by embedding level, each run is shaped in its own direction and the runs are placed in the order UAX #9 rule L2 gives. `textAlign` start and end follow the direction. Canvas text only uses the fonts the app loaded, so a script none of them covers (Arabic with the default fonts) draws nothing; Hebrew works with them. |
+| `drawFocusIfNeeded` | A 5-pixel `#101010` ring around the path with its corners rounded (about 6 pixels outside, nearly square inside, as the browser draws it), when the element has focus. The engine does not render a canvas's fallback content, so it cannot focus it: an element inside a canvas that the page asked to focus holds focus until the engine's own focus moves elsewhere (Tab does not reach it). The bounds the canvas recorded for the element are its box in the accessibility tree. |
 | `alpha: false` | The bitmap starts opaque black and everything is composited over it. `willReadFrequently`, `desynchronized` and `colorSpace` are hints: the bitmap is always sRGB, in memory. |
 | `filter` | `blur`, `brightness`, `contrast`, `drop-shadow`, `grayscale`, `hue-rotate`, `invert`, `opacity`, `saturate` and `sepia` in order, applied to the shape before its shadow, alpha, clip and operator. Lengths do not follow the canvas transform. `url()` leaves the picture unchanged. |
 | `toDataURL`, `toBlob` | `image/png`, `image/jpeg` (quality 0.92 by default, transparent areas black) and `image/webp` (0.8); another type is PNG. |
 | `getImageData` | Answers for a canvas nothing was drawn on (transparent black, or black when opaque), and for rectangles that reach outside the bitmap (transparent black there). |
 
-Not done: the non-separable blend modes composite as source-over.
+All 26 composite operations are done, including `hue`, `saturation`, `color` and `luminosity` (Compositing and Blending 1 §11).
 
 ## Browser
 
@@ -25,4 +26,4 @@ Every command is replayed on the element's own 2D context, so the browser draws 
 
 ## Checking against a browser
 
-`samples/Canvas` (`Canvas --stream <png>`) draws one cell per feature and saves the bitmaps; `samples/Canvas.Browser` publishes the same component as `<oneui-canvas-sheet>`; `tools/web/run-canvas-sheet.mjs` loads it in headless Chrome and saves the browser's bitmap; `Canvas --diff <native.png> <chrome.png>` prints the difference per cell. Text differs by the fonts each side has; shapes, gradients, filters and the focus ring agree to anti-aliasing.
+`samples/Canvas` (`Canvas --stream <png>`) draws one cell per feature and saves the bitmaps; `samples/Canvas.Browser` publishes the same component as `<oneui-canvas-sheet>`; `tools/web/run-canvas-sheet.mjs` loads it in headless Chrome and saves the browser's bitmap; `Canvas --diff <native.png> <chrome.png>` prints the difference per cell. `Canvas --serve` keeps the same sheet in a headless window for the harness: `oneapp click "#encode"` then `oneapp capture` shows the encoders' answers, as the browser run does. Text differs by the fonts each side has; shapes, gradients, filters and the focus ring agree to anti-aliasing.

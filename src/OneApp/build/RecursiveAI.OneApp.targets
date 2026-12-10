@@ -85,8 +85,17 @@
        needs for linking assembles them. OneAppGlibcCompat=false turns it off. The ILCompiler treats linux-bionic (Android) and linux-musl as "linux" too, with
        _linuxLibcFlavor naming the library; those C libraries have no such symbol versions, so the stubs are for the glibc flavor only (empty). -->
   <Target Name="OneAppGlibcCompat" BeforeTargets="LinkNative" Condition="'$(OneAppGlibcCompat)' != 'false' and '$(_targetOS)' == 'linux' and '$(_linuxLibcFlavor)' == '' and !$(RuntimeIdentifier.StartsWith('linux-bionic')) and !$(RuntimeIdentifier.StartsWith('linux-musl')) and ('$(_targetArchitecture)' == 'x64' or '$(_targetArchitecture)' == 'arm64')">
+    <!-- A stub only helps where the building machine's libm gave its function a newer default version; elsewhere it would call itself. glibc-filter.sh
+         keeps the stubs the machine's libm needs. -->
+    <PropertyGroup>
+      <_OaGlibcSource>$(MSBuildThisFileDirectory)glibc-$(_targetArchitecture).s</_OaGlibcSource>
+      <_OaGlibcFiltered>$(IntermediateOutputPath)glibc-$(_targetArchitecture).s</_OaGlibcFiltered>
+    </PropertyGroup>
+    <MakeDir Directories="$(IntermediateOutputPath)" />
+    <Exec Command="sh &quot;$(MSBuildThisFileDirectory)glibc-filter.sh&quot; &quot;$(_OaGlibcSource)&quot; &quot;$(_OaGlibcFiltered)&quot; &quot;$(SysRoot)&quot;" Condition="$([MSBuild]::IsOSPlatform('Linux'))" />
     <ItemGroup>
-      <LinkerArg Include="&quot;$(MSBuildThisFileDirectory)glibc-$(_targetArchitecture).s&quot;" />
+      <LinkerArg Condition="$([MSBuild]::IsOSPlatform('Linux'))" Include="&quot;$(_OaGlibcFiltered)&quot;" />
+      <LinkerArg Condition="!$([MSBuild]::IsOSPlatform('Linux'))" Include="&quot;$(_OaGlibcSource)&quot;" />
     </ItemGroup>
   </Target>
 

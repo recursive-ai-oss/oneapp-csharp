@@ -10,13 +10,14 @@ using OnePlatform;
 //   Canvas --capture <png>              headless: draw, save the page as a PNG, exit
 //   Canvas --stream <png>               the same for the canvas stream's feature sheet; also saves the two bitmaps next to it
 //                                       (<png>.cells.png, <png>.opaque.png) and what the encoders answer
-//   Canvas --diff <a.png> <b.png>       compares two 640x360 bitmaps cell by cell (160x90 cells, 4 columns) and prints the differences
+//   Canvas --serve                      the feature sheet in a headless window that keeps running, for the harness (click Encode, capture)
+//   Canvas --diff <a.png> <b.png>       compares two 640x540 bitmaps cell by cell (160x90 cells, 4 columns) and prints the differences
 if (args.Length == 3 && args[0] == "--diff")
 {
     var a = Load(args[1]);
     var b = Load(args[2]);
     Console.WriteLine($"whole sheet: max {CapturedFrame.Compare(a, b, 16).Max}, mean {CapturedFrame.Compare(a, b, 16).Mean:0.000}, pixels over 16: {CapturedFrame.Compare(a, b, 16).ShareAbove:P2}");
-    for (var row = 0; row < 4; row++)
+    for (var row = 0; row < 6; row++)
     {
         for (var col = 0; col < 4; col++)
         {
@@ -28,13 +29,20 @@ if (args.Length == 3 && args[0] == "--diff")
     return 0;
 }
 
+if (args.Length == 1 && args[0] == "--serve")
+{
+    using var served = AppHost.Create(new AppOptions(new CanvasSheet()) { Title = "Canvas", Width = 660, Height = 740, Backend = PlatformBackendKind.Headless, UseGpu = false });
+    served.Run();
+    return 0;
+}
+
 if (args.Length >= 2 && args[0] is "--capture" or "--stream")
 {
     var stream = args[0] == "--stream";
     var demo = stream ? null : new CanvasDemo();
     var sheet = stream ? new CanvasSheet() : null;
     Component page = stream ? sheet! : demo!;
-    using var headless = AppHost.Create(new AppOptions(page) { Title = "Canvas", Width = stream ? 660 : 320, Height = stream ? 560 : 200, Backend = PlatformBackendKind.Headless, UseGpu = false });
+    using var headless = AppHost.Create(new AppOptions(page) { Title = "Canvas", Width = stream ? 660 : 320, Height = stream ? 740 : 200, Backend = PlatformBackendKind.Headless, UseGpu = false });
     headless.Step(0);
     headless.Step(0);
     headless.CaptureRasterized().SavePng(args[1]);

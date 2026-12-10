@@ -54,13 +54,13 @@ public partial class CanvasSheet
     {
         CanvasContext2D g = Surface.GetContext2D();
         g.FillStyle = "#f8fafc";
-        g.FillRect(0, 0, 640, 360);
+        g.FillRect(0, 0, 640, 540);
         g.StrokeStyle = "#e2e8f0";
-        for (int i = 1; i < 4; i++)
+        for (int i = 1; i < 6; i++)
         {
             g.BeginPath();
             g.MoveTo(i * Cell, 0);
-            g.LineTo(i * Cell, 360);
+            g.LineTo(i * Cell, 540);
             g.MoveTo(0, i * Row);
             g.LineTo(640, i * Row);
             g.Stroke();
@@ -178,6 +178,58 @@ public partial class CanvasSheet
         g.Filter = "blur(banana)";
         Filtered(g, 3, null, 3);
         g.Filter = "none";
+
+        // Row 4: the four non-separable blend modes of Compositing and Blending 1.
+        Blended(g, 0, CanvasCompositeOperation.Hue, "hue");
+        Blended(g, 1, CanvasCompositeOperation.Saturation, "saturation");
+        Blended(g, 2, CanvasCompositeOperation.Color, "color");
+        Blended(g, 3, CanvasCompositeOperation.Luminosity, "luminosity");
+
+        // Row 5: text direction and mixed right-to-left and left-to-right runs (UAX #9).
+        g.FillStyle = "#0f172a";
+        g.Font = "20px sans-serif";
+        Label(g, "rtl, abc 123", 0, 5);
+        g.Direction = CanvasDirection.Rtl;
+        g.TextAlign = CanvasTextAlign.Start;
+        g.FillText("abc, def 123", (1 * Cell) - 8, (5 * Row) + 44);
+        Label(g, "ltr + hebrew", 1, 5);
+        g.Direction = CanvasDirection.Ltr;
+        g.FillText("Hello \u05E9\u05DC\u05D5\u05DD world", Cell + 8, (5 * Row) + 44);
+        Label(g, "rtl + hebrew", 2, 5);
+        g.Direction = CanvasDirection.Rtl;
+        g.FillText("Hello \u05E9\u05DC\u05D5\u05DD (1) world", (3 * Cell) - 8, (5 * Row) + 44);
+        Label(g, "hebrew, latin, digits", 3, 5);
+        g.Direction = CanvasDirection.Ltr;
+        g.FillText("\u05D0\u05D1\u05D2 abc 123 \u05D3\u05D4", (3 * Cell) + 8, (5 * Row) + 44);
+        g.Direction = CanvasDirection.Inherit;
+        // The same left-to-right row text, right-aligned, on a second line of the first cell.
+        g.TextAlign = CanvasTextAlign.End;
+        g.Direction = CanvasDirection.Rtl;
+        g.FillText("end \u05D0\u05D1\u05D2", Cell - 8, (5 * Row) + 78);
+        g.TextAlign = CanvasTextAlign.Start;
+        g.Direction = CanvasDirection.Inherit;
+    }
+
+    // A rectangle and a gradient under a green disc drawn with one blend mode.
+    private static void Blended(CanvasContext2D g, int col, CanvasCompositeOperation op, string name)
+    {
+        Label(g, name, col, 4);
+        int x = col * Cell;
+        int y = 4 * Row;
+        g.FillStyle = "#e11d48";
+        g.FillRect(x + 14, y + 22, 60, 56);
+        CanvasGradient grad = CanvasGradient.Linear(x + 80, 0, x + 150, 0);
+        grad.AddColorStop(0, "#1d4ed8");
+        grad.AddColorStop(1, "#facc15");
+        g.FillStyle = grad;
+        g.FillRect(x + 80, y + 22, 66, 56);
+        g.Save();
+        g.GlobalCompositeOperation = op;
+        g.FillStyle = "#22c55e";
+        g.BeginPath();
+        g.Arc(x + 80, y + 50, 28, 0, Math.PI * 2);
+        g.Fill();
+        g.Restore();
     }
 
     // A shape and some text drawn through a filter.
