@@ -20,6 +20,9 @@ internal sealed class WindowImages(PageImages own, IImageSource source) : IImage
     public bool TryGetImage(string address, bool storedOrientation, out ImageInfo image) =>
         ((IImageSource)own).TryGetImage(address, storedOrientation, out image) || (source.TryGetImage(address, storedOrientation, out var outside) && Mirror(outside, out image));
 
+    public bool TryGetImage(string address, bool storedOrientation, PageImages.AnimationView view, out ImageInfo image) =>
+        own.TryGetImage(address, view, out image) || (source.TryGetImage(address, storedOrientation, out var outside) && Mirror(outside, out image));
+
     public bool TryGetElementSource(Node element, out string address) => source.TryGetElementSource(element, out address);
 
     public bool TryGetCanvas(Node element, out ImageInfo image)

@@ -71,6 +71,9 @@ internal sealed class PageDrawer : IDisposable
     /// <summary>What plays the pages' <c>video</c> and <c>audio</c> elements; null leaves them empty.</summary>
     public OneRender.Interaction.IMediaHost? Media { get; set; }
 
+    /// <summary>How many standalone (large picture) textures the GPU holds for pages right now; for checking that nothing piles up.</summary>
+    internal int GpuStandaloneTextures => _renderers.Values.Sum(r => r.Textures.StandaloneCount);
+
     /// <summary>Frames drawn on the GPU so far.</summary>
     public int GpuFrames => _frame - 1;
 

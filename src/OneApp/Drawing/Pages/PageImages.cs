@@ -11,7 +11,7 @@ internal sealed record PageImageEntry(string ArtId, bool IsSvg, int Width, int H
 /// the bytes under that address and the images live in the app's <see cref="ArtAtlas"/> next to the UI's art. OneRender never sees pixels, only the
 /// handle and size this class hands back.
 /// </summary>
-internal sealed class PageImages : IImageSource, IImageResolver
+internal sealed partial class PageImages : IImageSource, IImageResolver
 {
     /// <summary>The most images one set holds.</summary>
     public const int MaxImages = 4096;
@@ -62,6 +62,7 @@ internal sealed class PageImages : IImageSource, IImageResolver
         _entries.Add(Register("page-img:" + handle, data));
         _addresses.Add(address);
         _handles[address] = handle;
+        TryAnimate(handle, data);
         return new ImageHandle(handle);
     }
 
@@ -81,8 +82,10 @@ internal sealed class PageImages : IImageSource, IImageResolver
             throw new KeyNotFoundException($"No image is registered under '{address}'.");
         }
 
+        DropAnimation(handle);
         _entries[handle - 1] = Register("page-img:" + handle, data);
         _decoded.Remove(handle);
+        TryAnimate(handle, data);
         return new ImageHandle(handle);
     }
 
@@ -170,7 +173,10 @@ internal sealed class PageImages : IImageSource, IImageResolver
     }
 
     /// <inheritdoc />
-    public bool TryGetImage(string address, out ImageInfo image)
+    public bool TryGetImage(string address, out ImageInfo image) => TryGetImage(address, null, out image);
+
+    /// <summary>The image at an address as one window shows it: an animated picture answers with the frame that window is on.</summary>
+    internal bool TryGetImage(string address, AnimationView? view, out ImageInfo image)
     {
         // A data: URL carries its own bytes: register it the first time a page asks, so <img src="data:..."> and url(data:...) draw without the app
         // having to know about them. A URL that does not decode (or is not an image) is remembered as failed and not tried again.
@@ -197,6 +203,19 @@ internal sealed class PageImages : IImageSource, IImageResolver
         {
             var e = _entries[h - 1];
             image = new ImageInfo(new ImageHandle(h), e.Width, e.Height);
+            if (_animations.TryGetValue(h, out var animation))
+            {
+                if (view is not null)
+                {
+                    image = image with { Handle = view.Show(animation) };
+                }
+                else
+                {
+                    // Nobody tracks a clock here (a print, an export): the first frame, as a still picture.
+                    Ensure(animation, 0);
+                }
+            }
+
             return true;
         }
 

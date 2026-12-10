@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>SignInSample</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <PublishAot>true</PublishAot>
+    <IsAotCompatible>true</IsAotCompatible>
+    <!-- The page is plain HTML in Program.cs, not a markup component. -->
+    <OneUIMarkupGlob>false</OneUIMarkupGlob>
+    <OneAppId>dev.example.signin</OneAppId>
+    <OneAppName>OneApp Sign in</OneAppName>
+    <OneAppVersion>1.0.0</OneAppVersion>
+    <OneAppIcon>icon.png</OneAppIcon>
+    <OneAppMain>SignInSample.Program.Main</OneAppMain>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/OneApp/OneApp.csproj" />
+  </ItemGroup>
+
+</Project>

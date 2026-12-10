@@ -219,7 +219,7 @@ internal sealed partial class Verbs
                 w.WriteBoolean("focusable", true);
             }
 
-            WriteAxStates(w, node.States, IsTextControl(node.DomNode) ? Page.GetValue(node.DomNode) : null);
+            WriteAxStates(w, node.States, IsTextControl(node.DomNode) ? AccessibleValueOf(node.DomNode) : null);
         }
 
         IReadOnlyList<AxNode> kids = modal is not null && node.Parent is null ? [modal] : node.Children; // the open modal dialog hides what is outside it (aria-modal)
@@ -251,6 +251,15 @@ internal sealed partial class Verbs
         var stale = Collapse(el.TextContent ?? string.Empty);
         var live = Collapse(Page.GetTextContent(el));
         return stale != live && (node.Kind == AxNodeKind.Text || name == stale) ? live : name;
+    }
+
+    // What an assistive technology may read from a text field: a password field gives one bullet for each character, never its text.
+    private string AccessibleValueOf(Node field)
+    {
+        var value = Page.GetValue(field);
+        return field.LocalName == "input" && string.Equals(field.GetAttribute("type")?.Trim(), "password", StringComparison.OrdinalIgnoreCase)
+            ? new string('\u2022', value.Length)
+            : value;
     }
 
     private static void WriteAxStates(Utf8JsonWriter w, AxStates s, string? liveValue)
