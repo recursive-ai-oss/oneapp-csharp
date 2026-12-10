@@ -97,6 +97,78 @@ public sealed class PinchZoomTests : IDisposable
     }
 
     [Fact]
+    public void ATouchpadPinchZoomsFromTheZoomItBeganAndACancelledOneGivesItBack()
+    {
+        using var host = Start();
+        HarnessTests.Drive(host, null, async s =>
+        {
+            var res = await s.Call("touchpad", "{\"x\":300,\"y\":200,\"gesture\":\"pinch\",\"scale\":2}");
+            Assert.False(res.IsError, res.Json.ToString());
+            Assert.True(res.Json.TryGetProperty("zoomBefore", out _), res.Json.ToString());
+            var spread = res.Json;
+            Assert.Equal(1.0, spread.GetProperty("zoomBefore").GetDouble());
+            Assert.Equal(2.0, spread.GetProperty("zoomAfter").GetDouble(), 2);
+
+            // The next pinch starts from 200%: closing to half goes back to 100%.
+            var close = (await s.Call("touchpad", "{\"x\":300,\"y\":200,\"scale\":0.5}")).Json;
+            Assert.Equal(1.0, close.GetProperty("zoomAfter").GetDouble(), 2);
+
+            // The same bounds as the shortcuts.
+            await s.Call("touchpad", "{\"x\":300,\"y\":200,\"scale\":50}");
+            Assert.Equal(5.0, host.MainWindow.Zoom, 3);
+            await s.Call("touchpad", "{\"x\":300,\"y\":200,\"scale\":0.01}");
+            Assert.Equal(0.25, host.MainWindow.Zoom, 3);
+
+            host.MainWindow.ResetZoom();
+            var cancelled = (await s.Call("touchpad", "{\"x\":300,\"y\":200,\"scale\":3,\"cancel\":true}")).Json;
+            Assert.Equal(1.0, cancelled.GetProperty("zoomAfter").GetDouble(), 3);
+            return 0;
+        });
+    }
+
+    [Fact]
+    public void SmartMagnifyZoomsInAndTheNextOneGoesBack()
+    {
+        using var host = Start();
+        HarnessTests.Drive(host, null, async s =>
+        {
+            host.MainWindow.Zoom = 1.25;
+            var first = (await s.Call("touchpad", "{\"x\":300,\"y\":200,\"gesture\":\"smartMagnify\"}")).Json;
+            Assert.Equal(2.5, first.GetProperty("zoomAfter").GetDouble(), 3);
+            var second = (await s.Call("touchpad", "{\"x\":300,\"y\":200,\"gesture\":\"smartMagnify\"}")).Json;
+            Assert.Equal(1.25, second.GetProperty("zoomAfter").GetDouble(), 3);
+            return 0;
+        });
+    }
+
+    [Fact]
+    public void AWindowThatKeepsItsOwnZoomIgnoresTouchpadGestures()
+    {
+        using var host = Start(shortcuts: false);
+        HarnessTests.Drive(host, null, async s =>
+        {
+            await s.Call("touchpad", "{\"x\":300,\"y\":200,\"scale\":2}");
+            await s.Call("touchpad", "{\"x\":300,\"y\":200,\"gesture\":\"smartMagnify\"}");
+            Assert.Equal(1.0, host.MainWindow.Zoom);
+            return 0;
+        });
+    }
+
+    [Fact]
+    public void TheTrackerPassesATouchpadPinchThroughAndIgnoresNonsense()
+    {
+        var t = new PinchTracker();
+        Assert.Null(t.GestureUpdate(2));
+        t.GestureBegin();
+        Assert.True(t.Active);
+        Assert.Equal(1.5, t.GestureUpdate(1.5));
+        Assert.Null(t.GestureUpdate(double.NaN));
+        Assert.Null(t.GestureUpdate(-1));
+        t.GestureEnd();
+        Assert.False(t.Active);
+    }
+
+    [Fact]
     public void FingersTooCloseToMeasureDoNotPinch()
     {
         var t = new PinchTracker();

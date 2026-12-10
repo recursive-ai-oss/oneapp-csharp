@@ -18,6 +18,13 @@ internal static class PageActions
     /// <summary>Moves keyboard focus to an element, the way a script's <c>focus()</c> does.</summary>
     public static bool GrabFocus(AtspiNode n, Action changed)
     {
+        if (n.OnFocus is { } focus)
+        {
+            var done = focus();
+            changed();
+            return done;
+        }
+
         if (n.Window is not { IsClosed: false } w || n.Dom.IsNull || w.Page is null)
         {
             return false;
@@ -36,6 +43,13 @@ internal static class PageActions
     /// </summary>
     public static bool Press(AtspiNode n, Action changed)
     {
+        if (n.OnPress is { } press)
+        {
+            var done = press();
+            changed();
+            return done;
+        }
+
         if (n.Window is not { IsClosed: false } w || n.Dom.IsNull || w.Page is not { } page)
         {
             return false;
@@ -68,6 +82,13 @@ internal static class PageActions
     /// <summary>Sets the text of a field the way typing does: focus it, select everything, and type the new text (or press Backspace for none).</summary>
     public static bool ReplaceText(AtspiNode n, string text, int caret, Action changed)
     {
+        if (n.OnSetText is { } set)
+        {
+            var done = set(text);
+            changed();
+            return done;
+        }
+
         if (n.Window is not { IsClosed: false } w || n.Dom.IsNull || w.Page is not { } page || !n.IsTextControl)
         {
             return false;

@@ -14,9 +14,21 @@ internal sealed class PinchTracker
     private double _startDistance;
     private int _down;
     private bool _spent;
+    private bool _gesture;
 
-    /// <summary>True while two fingers are down and the distance between them at the start was large enough to measure.</summary>
-    public bool Active => _startDistance > 0;
+    /// <summary>True while two fingers are down and the distance between them at the start was large enough to measure, or a touchpad pinch is under way.</summary>
+    public bool Active => _gesture || _startDistance > 0;
+
+    /// <summary>A touchpad pinch began. The system already reports its size against the start, so <see cref="GestureUpdate"/> passes it through.</summary>
+    public void GestureBegin() => _gesture = true;
+
+    /// <summary>A touchpad pinch moved.</summary>
+    /// <param name="scale">The size relative to the begin event, 1 at the start, as the system reports it.</param>
+    /// <returns>The ratio, or null when no touchpad pinch is under way or the number is not a positive finite one.</returns>
+    public double? GestureUpdate(double scale) => _gesture && double.IsFinite(scale) && scale > 0 ? scale : null;
+
+    /// <summary>A touchpad pinch ended or was taken back.</summary>
+    public void GestureEnd() => _gesture = false;
 
     /// <summary>A finger landed. The first two fingers form the pair; later ones are ignored.</summary>
     public void Down(int id, double x, double y)

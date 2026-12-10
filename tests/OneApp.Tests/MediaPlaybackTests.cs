@@ -186,10 +186,20 @@ public sealed class MediaPlaybackTests : IDisposable
         a.Pause();
         host.Step(50);
         var before = host.PresentedFrames;
-        var cpu = System.Diagnostics.Process.GetCurrentProcess().TotalProcessorTime;
-        host.Step(1500);
+
+        // What an idle element must not do is wake the loop: a turn that has nothing to do sleeps in the system for the whole time it was given. The process's CPU
+        // time says the same but also counts every other test running at once, which made this one fail in full runs, so the turns are counted instead: a loop
+        // that spins, or a timer that keeps firing, returns at once and takes many turns to cover the same time.
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        var turns = 0;
+        while (clock.ElapsedMilliseconds < 1500)
+        {
+            host.Step(1500 - (int)clock.ElapsedMilliseconds);
+            turns++;
+        }
+
         Assert.Equal(before, host.PresentedFrames);
-        Assert.True((System.Diagnostics.Process.GetCurrentProcess().TotalProcessorTime - cpu).TotalMilliseconds < 150, "a paused element kept the CPU busy");
+        Assert.True(turns <= 3, $"a paused element woke the loop {turns} times in 1.5 s");
     }
 
     // The system may have no decoder for H.264 (a machine without Vulkan Video): the element then reports a typed error and the video tests have nothing to show.
