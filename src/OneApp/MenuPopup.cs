@@ -43,6 +43,20 @@ internal sealed class MenuPopup
 
     public AppWindow Window { get; }
 
+    public Menu Menu => _menu;
+
+    // Picks a row as a click on it does (test and harness use).
+    public bool PickItem(int index)
+    {
+        if (index < 0 || index >= _menu.Items.Count || _menu.Items[index] is not { Enabled: true, IsSeparator: false })
+        {
+            return false;
+        }
+
+        Pick(index);
+        return true;
+    }
+
     public bool IsOpen => !Window.IsClosed;
 
     public void Close()

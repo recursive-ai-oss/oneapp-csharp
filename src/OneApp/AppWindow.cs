@@ -395,6 +395,7 @@ public sealed partial class AppWindow
     {
         ApplyPendingKeepAbove(now);
         _screen.Advance(now);
+        SyncTouchMenu();
         if (_screen.TakeChanged())
         {
             DrawPending = true;
@@ -540,6 +541,9 @@ public sealed partial class AppWindow
                 _screen.TouchCancel(e.TouchId);
                 TouchEnded();
                 break;
+            case EventKind.ContextMenuRequested:
+                OpenContextMenu(e);
+                break;
             case EventKind.BackRequested:
                 if (BackHandler?.Invoke() != true && !_screen.Back())
                 {
@@ -587,6 +591,7 @@ public sealed partial class AppWindow
             DrawPending = true;
         }
 
+        SyncTouchMenu();
         if (changed || e.Kind is EventKind.PointerMoved or EventKind.PointerButtonDown or EventKind.PointerButtonUp)
         {
             UpdateCursor();

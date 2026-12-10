@@ -203,6 +203,14 @@ public sealed class AppOptions
     public OneRender.Layout.ScrollbarMode TouchScrollbars { get; init; } = OneRender.Layout.ScrollbarMode.Hidden;
 
     /// <summary>
+    /// Whether a right click, the Menu key and Shift+F10 open the built-in edit menu (Undo, Redo, Cut, Copy, Paste, Delete, Select All in a text field or
+    /// editing host; Copy and Select All over selected text). Default true. A page turns it off for one element by cancelling that element's
+    /// <c>contextmenu</c> event (<c>preventDefault</c>), as in a browser, and an app can draw its own menu from the event. On Windows and macOS the menu
+    /// is the system's own; elsewhere it is a popup the app draws.
+    /// </summary>
+    public bool DefaultContextMenu { get; init; } = true;
+
+    /// <summary>
     /// Whether Tab pressed on the last focusable element moves focus to the first, and Shift+Tab on the first to the last. The default is true: an
     /// application window has no browser toolbar for focus to move out to, so it cycles within the window, as native toolkits' windows do. When false,
     /// focus is cleared after the last element going forward and before the first going backward, so a host that has controls of its own can take it from there.

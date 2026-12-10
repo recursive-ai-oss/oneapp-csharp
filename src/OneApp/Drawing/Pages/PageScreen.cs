@@ -610,8 +610,10 @@ internal sealed partial class PageScreen
 
         var buttons = _buttonsDown;
         var outcome = p.HandlePointer(new PointerInput { Action = action, X = x / _scale, Y = y / _scale, Button = button, Buttons = buttons, Modifiers = modifiers, Time = _now, PointerType = "mouse" });
+        NoteContextMenuRequest(action, button, outcome);
         if (action == PointerAction.Down && button == 0)
         {
+            EndTouchSelection(collapse: false);
             SelectionPress(p, x, y, modifiers, outcome);
         }
         else if (action == PointerAction.Move && _selecting && (buttons & MouseButtons.Primary) != 0)

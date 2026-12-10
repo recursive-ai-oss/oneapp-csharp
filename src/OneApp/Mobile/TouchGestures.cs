@@ -10,6 +10,30 @@ internal interface ITouchSurface
 
     /// <summary>Scrolls whatever scrolls under a position by a delta (positive moves the content's end into view). True when something moved.</summary>
     bool Scroll(double x, double y, double dx, double dy);
+
+    /// <summary>
+    /// A finger has rested in one place for the long-press delay. Returns true when the page took it (it selected a word, say), in which case the
+    /// page's own pointer is cancelled and the rest of the touch belongs to the long press.
+    /// </summary>
+    bool LongPress(double x, double y) => false;
+
+    /// <summary>The finger that began a long press lifted: the place to show a menu for what it selected.</summary>
+    void LongPressEnded(double x, double y)
+    {
+    }
+
+    /// <summary>Whether a selection handle is under a point, so that a finger landing there drags the handle instead of pressing the page.</summary>
+    bool HandleAt(double x, double y) => false;
+
+    /// <summary>A finger landed on a selection handle: whatever hangs off the selection (its menu) steps aside.</summary>
+    void HandleGrabbed()
+    {
+    }
+
+    /// <summary>A finger moved a selection handle to a point (CSS pixels); <paramref name="done"/> is true when it lifted.</summary>
+    void HandleDrag(double x, double y, bool done)
+    {
+    }
 }
 
 /// <summary>
@@ -36,7 +60,7 @@ internal sealed class TouchGestures
     private const double StopVelocity = 0.02;
     private const double SampleWindow = 100;
 
-    private enum Phase { Idle, Pending, Scrolling, Ignored }
+    private enum Phase { Idle, Pending, Scrolling, Ignored, LongPressed, Handle }
 
     private readonly ITouchSurface _surface;
     private readonly (double T, double X, double Y)[] _samples = new (double, double, double)[16];
@@ -47,8 +71,12 @@ internal sealed class TouchGestures
     private double _startX, _startY, _lastX, _lastY;
     private bool _flinging;
     private double _flingX, _flingY, _vx, _vy, _flingTime;
+    private double _longPressAt = double.PositiveInfinity;
 
     public TouchGestures(ITouchSurface surface) => _surface = surface;
+
+    /// <summary>How long a finger must rest before it is a long press, in milliseconds; the system's own delay is given by the host (500 where it has no setting).</summary>
+    public double LongPressMilliseconds { get; set; } = 500;
 
     /// <summary>True while a fling is running and needs frames.</summary>
     public bool IsFlinging => _flinging;
@@ -82,7 +110,16 @@ internal sealed class TouchGestures
             return;
         }
 
+        if (_surface.HandleAt(x, y))
+        {
+            // A selection handle takes the finger: the page never sees this touch.
+            _phase = Phase.Handle;
+            _surface.HandleGrabbed();
+            return;
+        }
+
         _phase = Phase.Pending;
+        _longPressAt = now + LongPressMilliseconds;
         // The press alone: OneRender takes a touch contact that moves past the touch slop as a pan of its own, measured from where its last press
         // began, so a move reported before this press (a finger that is not down yet) would be taken for the end of the previous contact's pan.
         _surface.Pointer(PointerAction.Down, id, x, y);
@@ -103,6 +140,7 @@ internal sealed class TouchGestures
                 {
                     _surface.Pointer(PointerAction.Cancel, id, _lastX, _lastY);
                     _surface.Pointer(PointerAction.Leave, id, _lastX, _lastY);
+                    _longPressAt = double.PositiveInfinity;
                     _phase = Phase.Scrolling;
                     Sample(now, x, y);
                     _surface.Scroll(_startX, _startY, _startX - x, _startY - y);
@@ -123,6 +161,11 @@ internal sealed class TouchGestures
                 _lastX = x;
                 _lastY = y;
                 break;
+            case Phase.Handle:
+                _lastX = x;
+                _lastY = y;
+                _surface.HandleDrag(x, y, done: false);
+                break;
         }
     }
 
@@ -136,8 +179,15 @@ internal sealed class TouchGestures
 
         var phase = _phase;
         _phase = Phase.Idle;
+        _longPressAt = double.PositiveInfinity;
         switch (phase)
         {
+            case Phase.Handle:
+                _surface.HandleDrag(x, y, done: true);
+                break;
+            case Phase.LongPressed:
+                _surface.LongPressEnded(x, y);
+                break;
             case Phase.Pending:
                 _surface.Pointer(PointerAction.Up, id, x, y);
                 _surface.Pointer(PointerAction.Leave, id, x, y);
@@ -162,8 +212,13 @@ internal sealed class TouchGestures
             _surface.Pointer(PointerAction.Cancel, id, _lastX, _lastY);
             _surface.Pointer(PointerAction.Leave, id, _lastX, _lastY);
         }
+        else if (_phase is Phase.Handle)
+        {
+            _surface.HandleDrag(_lastX, _lastY, done: true);
+        }
 
         _phase = Phase.Idle;
+        _longPressAt = double.PositiveInfinity;
     }
 
     /// <summary>Stops a running fling (the page changed under it, or the window went away).</summary>
@@ -172,6 +227,18 @@ internal sealed class TouchGestures
     /// <summary>Steps a fling to <paramref name="now"/> (milliseconds on the host's clock).</summary>
     public void Advance(double now)
     {
+        if (_phase is Phase.Pending && now >= _longPressAt)
+        {
+            _longPressAt = double.PositiveInfinity;
+            if (_surface.LongPress(_startX, _startY))
+            {
+                // The long press is the page's now: what the finger started as a press is cancelled, as a browser's pointer is.
+                _surface.Pointer(PointerAction.Cancel, _id, _lastX, _lastY);
+                _surface.Pointer(PointerAction.Leave, _id, _lastX, _lastY);
+                _phase = Phase.LongPressed;
+            }
+        }
+
         if (!_flinging)
         {
             return;
@@ -199,8 +266,8 @@ internal sealed class TouchGestures
         }
     }
 
-    /// <summary>When the next fling step is due, or infinity when none runs.</summary>
-    public double NextWake(double now) => _flinging ? now + 16 : double.PositiveInfinity;
+    /// <summary>When the next fling step or long-press deadline is due, or infinity when none is pending.</summary>
+    public double NextWake(double now) => _flinging ? now + 16 : _phase is Phase.Pending && double.IsFinite(_longPressAt) ? Math.Max(now, _longPressAt) : double.PositiveInfinity;
 
     private void Sample(double t, double x, double y)
     {
