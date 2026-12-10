@@ -20,7 +20,12 @@ internal sealed class PrintPages(PagedDocument document, IImageResolver images)
         var index = Math.Clamp(request.PageIndex, 0, document.PageCount - 1);
         var info = document.GetPage(index);
         var g = info.Geometry;
-        var scale = Math.Max(request.PreferredDpi, 72) / 96.0;
+        // The sheet at the printer's resolution; the page is drawn as large as fits on it, centered, so a sheet of other proportions than the paper the page was
+        // laid out for (the dialog's paper, then the printer's own) gets the page unstretched.
+        var dpi = Math.Max(request.PreferredDpi, 72);
+        var sheetWidth = Math.Max(1, (int)Math.Round(request.PageWidthPoints * dpi / 72));
+        var sheetHeight = Math.Max(1, (int)Math.Round(request.PageHeightPoints * dpi / 72));
+        var scale = Math.Max(request.PageWidthPoints > 0 && request.PageHeightPoints > 0 ? Math.Min(sheetWidth / g.Width, sheetHeight / g.Height) : dpi / 96.0, 0.1);
         var width = Math.Max(1, (int)Math.Round(g.Width * scale));
         var height = Math.Max(1, (int)Math.Round(g.Height * scale));
         var contentWidth = Math.Max(1, (int)Math.Round(g.ContentWidth * scale));
@@ -42,8 +47,17 @@ internal sealed class PrintPages(PagedDocument document, IImageResolver images)
         var content = DisplayListRasterizer.Render(list, contentWidth, contentHeight, new RasterOptions { DevicePixelRatio = (float)scale, Background = new PaintColor(0f, 0f, 0f, 0f), Images = images });
         Compose(paper, content, (int)Math.Round(g.MarginLeft * scale), (int)Math.Round(g.MarginTop * scale));
 
+        var sheet = paper;
+        if (request.PageWidthPoints > 0 && request.PageHeightPoints > 0 && (sheetWidth != width || sheetHeight != height))
+        {
+            sheet = new RgbaImage(sheetWidth, sheetHeight, new byte[checked(sheetWidth * sheetHeight * 4)]);
+            Array.Fill(sheet.Pixels, (byte)255);
+            Compose(sheet, paper, (sheetWidth - width) / 2, (sheetHeight - height) / 2);
+            (width, height) = (sheetWidth, sheetHeight);
+        }
+
         // GDI wants blue, green, red, with an opaque sheet.
-        var bgra = paper.Pixels;
+        var bgra = sheet.Pixels;
         for (var i = 0; i < bgra.Length; i += 4)
         {
             (bgra[i], bgra[i + 2], bgra[i + 3]) = (bgra[i + 2], bgra[i], 255);
