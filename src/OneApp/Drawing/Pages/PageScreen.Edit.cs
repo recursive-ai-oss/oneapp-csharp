@@ -356,6 +356,13 @@ internal sealed partial class PageScreen
                 {
                     Apply(p.Focus(target, FocusReason.PointingDevice));
                 }
+                else if (target.IsNull && !p.FocusedElement.IsNull
+                    && (IsTextField(p, p.FocusedElement) || !EditingHostOf(p, p.FocusedElement).IsNull))
+                {
+                    // The menu belongs to what is under the pointer: a right click on other text takes focus off the field, as a click there would,
+                    // so Copy and Select All act on the page text and not on the field that happened to have focus.
+                    Apply(p.Blur());
+                }
             }
         }
 

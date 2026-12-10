@@ -18,6 +18,7 @@ All notable changes to this project are documented in this file. The format foll
 - Kit: label, avatar, button, the select trigger and items, menu items and toasts are `user-select: none`, as in the design the kit follows.
 
 ### Fixed
+- A right click on selected page text while a text field elsewhere had focus opened the field's edit menu. The menu now follows what is under the pointer: the field loses focus, as it does for a click, and Copy and Select All act on the page text.
 - On a phone, picking Copy from the floating selection menu left a second, empty menu on screen: the app told the system's menu about an unchanged selection again before the pick had reached it. The menu is now told only what changed.
 - Typing or deleting ends a touch selection's handles and menu, as it does on a phone.
 - Dragging the start handle of a selection in a text field left the selection empty or one character wide. Both handles now set the selection by offset, and a field whose caret was moved to find the handles is redrawn as it ended up (its highlight and caret were left stale).

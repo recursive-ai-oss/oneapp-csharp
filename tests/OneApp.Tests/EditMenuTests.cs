@@ -407,4 +407,24 @@ public sealed class EditMenuTests
         Assert.EndsWith("value", selected);
         Assert.True(selected.Length > "value".Length, $"extended: '{selected}'");
     }
+
+    [Fact]
+    public void ARightClickOnSelectedPageTextOffersTheTextsMenuEvenWhileAFieldHasFocus()
+    {
+        using var host = Open();
+        var (fx, fy) = InField(host, "field");
+        var id = host.Window.Id;
+        Input(host).PointerMove(id, fx, fy);
+        Input(host).PointerButton(id, MouseButton.Left, true);
+        Input(host).PointerButton(id, MouseButton.Left, false);
+        host.Step(0);
+        host.Page!.SelectAllChildren(host.Page.FindElement("para"));
+        host.Step(0);
+
+        var p = Box(host, "para");
+        RightClick(host, p.X + 14, p.Y + 20);
+        Assert.Equal(["Copy", "Select All"], Labels(host));
+        Choose(host, "Copy");
+        Assert.Equal("Static words to select.", host.Platform.Clipboard.GetText());
+    }
 }
