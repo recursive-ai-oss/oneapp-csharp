@@ -140,7 +140,7 @@ Native apps are NativeAOT- and trim-compatible. `AppHost` with HTML pages is nat
 - **Accessibility.** AT-SPI on Linux, NSAccessibility on macOS, UI Automation on Windows, UIAccessibility on iOS and an accessibility node provider on Android, all from OneHtml's accessibility tree. [docs/accessibility.md](docs/accessibility.md)
 - **Desktop shell.** Windows, dialogs, overlays, menus, tray, notifications, file dialogs, hotkeys, screenshots, single instance. [docs/shell.md](docs/shell.md)
 - **Selecting and copying text.** Drag, double-click, triple-click and Shift+click select page text, Ctrl/Cmd+C copies it, and CSS `user-select` and `cursor` control it. [docs/components.md](docs/components.md)
-- **Fonts and emoji.** Adding fonts, colour emoji on the GPU and in captures, and what happens to a font the reader cannot load. [docs/fonts.md](docs/fonts.md)
+- **Fonts and emoji.** Installed system fonts by name (collections included), per-script and per-language fallback for CJK, Arabic, Indic, Thai and the rest, the platform's UI fonts for `system-ui`, and a switch for bundled-only output; colour emoji on the GPU and in captures; a font the reader cannot load is skipped, not fatal. [docs/fonts.md](docs/fonts.md)
 - **Images.** `<img>`, `srcset`, `<picture>` and CSS `url()` load from relative paths, `file:`, `http(s):` and `data:` addresses, with `load` and `error` events; project files marked `OneAppAsset` ship in every package. [docs/images.md](docs/images.md)
 - **PDF.** Export a window or one element, with the values people typed, to tagged PDF. [docs/pdf.md](docs/pdf.md)
 - **Components in a native window.** [docs/components.md](docs/components.md)

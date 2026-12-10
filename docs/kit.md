@@ -28,7 +28,7 @@ A project that uses the kit references `OneApp.Kit`; the markup compiler reads i
 
 Taken from the theming page of ui.shadcn.com, <https://ui.shadcn.com/docs/theming> ("Default Theme CSS", neutral base colour), on 2026-11-29. The names and values are the
 published ones; `--radius-sm` to `--radius-4xl` are the scale the page derives from `--radius`. `Theme.css` declares them on `.theme` (light) and `.theme.dark`.
-`--font-sans` and `--font-mono` are the kit's own: Geist first, then the system fonts. The kit does not ship font files.
+`--font-sans` and `--font-mono` are the kit's own: Geist first, then the platform's UI font (`ui-sans-serif`, `system-ui`), then the packaged Liberation Sans. The kit does not ship font files, so Geist is used only where it is installed or the app bundles it; see [fonts.md](fonts.md) for how installed fonts are found and how characters the stack lacks (CJK, Arabic, Indic, Thai, emoji) fall back to them.
 
 An app themes by overriding tokens on an element inside the `Theme`; custom properties inherit:
 

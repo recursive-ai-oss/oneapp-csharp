@@ -20,11 +20,11 @@ internal sealed class PageDrawer : IDisposable
     private RenderGraph? _graph;
     private int _frame = 1;
 
-    public PageDrawer(GpuDevice? device, IReadOnlyList<byte[]> extraFonts)
+    public PageDrawer(GpuDevice? device, IReadOnlyList<byte[]> extraFonts, SystemFontIndex? systemFonts = null)
     {
         Device = device;
         Library = new FontLibrary();
-        Fonts = new PageFonts(Library);
+        Fonts = new PageFonts(Library, systemFonts);
         foreach (var face in DefaultFonts.Faces)
         {
             Fonts.Add(face.ReadAllBytes(), face.Family);

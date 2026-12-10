@@ -49,6 +49,8 @@ public sealed class AppOptions
         Backend = other.Backend;
         DisplayName = other.DisplayName;
         Fonts = other.Fonts;
+        SystemFonts = other.SystemFonts;
+        SystemFontFolders = other.SystemFontFolders;
         UseGpu = other.UseGpu;
         Setup = other.Setup;
         ElementInterop = other.ElementInterop;
@@ -124,6 +126,21 @@ public sealed class AppOptions
     /// Colour emoji: the <c>RecursiveAI.OneRender.Fonts.Emoji</c> package supplies Noto Color Emoji as the fallback for emoji.
     /// </summary>
     public IReadOnlyList<byte[]> Fonts { get; init; } = [];
+
+    /// <summary>
+    /// Whether pages may use the fonts installed on the system: a family named in <c>font-family</c> that the app and OneRender's fonts don't have is
+    /// looked up among them, <c>system-ui</c> and its siblings map to the platform's fonts, and a character no listed family has is drawn from an installed
+    /// font that has it, chosen by script and the text's <c>lang</c>. Default true. Set false for output that is the same on every machine (tests and pixel
+    /// comparisons); setting the environment variable <c>ONEAPP_SYSTEM_FONTS</c> to <c>off</c> does the same without a code change. Pages only; the
+    /// app's own element-tree screens keep using the app's and packaged fonts.
+    /// </summary>
+    public bool SystemFonts { get; init; } = true;
+
+    /// <summary>
+    /// The folders searched for installed fonts, recursively. Null (the default) searches the operating system's own font folders. A list replaces them,
+    /// which gives an app or a test exactly the fonts it names. Ignored when <see cref="SystemFonts"/> is false.
+    /// </summary>
+    public IReadOnlyList<string>? SystemFontFolders { get; init; }
 
     /// <summary>
     /// Whether to draw on the GPU. When false (or when no GPU device can be made, or the user sets <c>ONEAPP_PRESENTER=cpu</c>) windows that can show
