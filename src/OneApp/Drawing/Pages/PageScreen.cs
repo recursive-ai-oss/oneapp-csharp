@@ -330,6 +330,7 @@ internal sealed partial class PageScreen
             ResetSelectionState();
             WatchSelection(made);
             WatchLinks(made);
+            WatchAutofill(made);
             WatchDrags(made);
             made.FormHost = _formHost;
             made.AnimationsPaused = _pageHidden;

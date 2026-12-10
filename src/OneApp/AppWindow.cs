@@ -41,6 +41,7 @@ public sealed partial class AppWindow
         AttachLinks();
         AttachDragAndDrop();
         AttachForms();
+        AttachAutofill();
         AttachSpelling();
         screen.PictureInPicture = host.PictureInPictureState;
         screen.PictureInPictureWindow = this;
@@ -696,6 +697,9 @@ public sealed partial class AppWindow
             case EventKind.TextComposition:
                 _screen.Compose(e.Text ?? "", e.CursorStart, e.CursorEnd);
                 break;
+            case EventKind.AutofillFill when e.Text is { } filled:
+                _screen.AutofillFillField(e.FieldId, filled);
+                break;
         }
 
         TrackChanges();
@@ -703,6 +707,13 @@ public sealed partial class AppWindow
         if (changed)
         {
             DrawPending = true;
+        }
+
+        if (e.Kind is EventKind.KeyDown or EventKind.KeyUp or EventKind.TextInput or EventKind.TextComposition or EventKind.PointerButtonDown
+            or EventKind.PointerButtonUp or EventKind.AutofillFill or EventKind.WindowFocusChanged)
+        {
+            // A focus change that draws nothing (a button focused by a click) still moves the person to another field of the form.
+            SyncAutofill();
         }
 
         SyncTouchMenu();
@@ -895,6 +906,8 @@ public sealed partial class AppWindow
             if (!Window.IsClosed && !Window.IsMinimized)
             {
                 RaiseBeforeFrame();
+                // The system still hears of the form (the headless backend stands for one), as it would after a shown frame.
+                SyncAutofill();
             }
 
             FrameDone();
@@ -1065,6 +1078,7 @@ public sealed partial class AppWindow
     // Tells the window system whether a text field has focus and where its caret is, so input methods can place their popup.
     private void SyncTextInput()
     {
+        SyncAutofill();
         var area = _findOpen ? FindInputArea() : _screen.TextCaretArea();
         var wanted = area is not null;
         var rect = area ?? default;

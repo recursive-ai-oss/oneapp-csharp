@@ -353,7 +353,9 @@ internal sealed partial class AtspiSnapshot
 
         if (textControl)
         {
-            n.Text = c.Page.GetValue(dom);
+            // A password field's text never leaves the page: the picture holds one bullet for each character, so no reader of it (the AT-SPI
+            // handlers, the platform bridges, an action that copies text) can come to the secret. Offsets and lengths are the same either way.
+            n.Text = n.Role == Atspi.PasswordText ? new string('\u2022', c.Page.GetValue(dom).Length) : c.Page.GetValue(dom);
             n.Interfaces |= AtspiInterfaces.Text;
             n.States |= Atspi.Bit(Atspi.SelectableText) | Atspi.Bit(dom.LocalName == "textarea" || st.Multiline ? Atspi.MultiLine : Atspi.SingleLine);
             if (!st.ReadOnly && !disabled)
@@ -545,7 +547,7 @@ internal sealed partial class AtspiSnapshot
             case "link": return (Atspi.Link, "link");
             case "heading": return (Atspi.Heading, "heading");
             case "textbox" or "searchbox":
-                return dom.LocalName == "input" && dom.GetAttribute("type") == "password" ? (Atspi.PasswordText, "password text") : (Atspi.Entry, "entry");
+                return dom.LocalName == "input" && string.Equals(dom.GetAttribute("type")?.Trim(), "password", StringComparison.OrdinalIgnoreCase) ? (Atspi.PasswordText, "password text") : (Atspi.Entry, "entry");
             case "checkbox": return (Atspi.CheckBox, "check box");
             case "radio": return (Atspi.RadioButton, "radio button");
             case "switch": return (Atspi.ToggleButton, "toggle button");

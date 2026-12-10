@@ -131,7 +131,7 @@ internal sealed partial class PageScreen
             "send" => ReturnKey.Send,
             _ => tag == "textarea" ? ReturnKey.NewLine : type == "search" ? ReturnKey.Search : ReturnKey.Default,
         };
-        return new TextInputOptions { Keyboard = keyboard, ReturnKey = enter };
+        return new TextInputOptions { Keyboard = keyboard, ReturnKey = enter, Autofill = _autofillFocusedHint };
     }
 
     private EdgeInsets _safeArea;
