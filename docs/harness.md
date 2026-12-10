@@ -128,7 +128,6 @@ The private folder is `oneapp-harness-<user>` under the temp folder (`TMPDIR`), 
 | `permission` | `permission` (`camera`, `microphone`, `notifications`, `location`), `status?` (`granted`, `not_determined`, `denied`, `restricted`, `unavailable`) | `{permission, status}`: what a headless app is answered when it asks; `unavailable` on a real desktop. |
 | `autostart` | `action?` (`status`, `enable`, `disable`) | `{state}`: login start of a headless app (remembered only; a real desktop's entries are never touched by the harness). |
 | `press_hotkey` | `id` | macOS, Windows and headless apps. Sends the system's own "hotkey pressed" event for a hotkey the app bound, so the registration and handler run without a keyboard |
-
 | `component` | `path?`, `window?` | A window that shows OneUI components (see `components.md`): the mounted tree with each component's state, or one state value by path (`TodoApp/Items`). |
 
 ## The `oneapp` tool
@@ -147,7 +146,7 @@ oneapp wait <selector> [--until U] [--text T] [--contains T] [--timeout MS]     
 oneapp mcp                                    stdio MCP bridge for tools that speak MCP
 ```
 
-`run` starts `dotnet run -c Debug` with the listener on and prints `{"pid","launcherPid","address","info"}` once it listens, then relays the app's output to stderr until it exits (`--detach` prints and returns; the app's output goes to the `log` file named in the result; stop it with `quit`). Other commands take `--app <info file | unix:PATH | tcp:127.0.0.1:PORT>`; without it they use `ONEAPP_HARNESS_INFO`, then the only running app. Output is the verb's JSON. Exit codes: 0 done, 1 the app reported an error (or the launched app failed), 2 bad usage, 3 no app or no connection. `capture` writes `./capture.png` unless `--out` is given, `export-pdf` writes `./export.pdf`. Tools that speak MCP over stdio run `oneapp mcp`.
+`run` starts `dotnet run -c Debug` with the listener on and prints `{"pid","launcherPid","address","info"}` once it listens, then relays the app's output to stderr until it exits (`--detach` prints and returns; the app's output goes to the `log` file named in the result; stop it with `oneapp call quit`). Other commands take `--app <info file | unix:PATH | tcp:127.0.0.1:PORT>`; without it they use `ONEAPP_HARNESS_INFO`, then the only running app. Output is the verb's JSON. Exit codes: 0 done, 1 the app reported an error (or the launched app failed), 2 bad usage, 3 no app or no connection. `capture` writes `./capture.png` unless `--out` is given, `export-pdf` writes `./export.pdf`. Tools that speak MCP over stdio run `oneapp mcp`.
 
 Run apps under a headless backend (`--headless`) or a session of your own; the tool does nothing to keep an app off the desktop it is started from.
 
