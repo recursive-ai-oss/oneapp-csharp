@@ -172,7 +172,7 @@ internal sealed class SystemFontIndex : ISystemFontProvider
         if (!_faces.TryGetValue(f, out var sf))
         {
             var path = f.Path;
-            sf = new SystemFontFace(f.Family, f.Weight, f.Italic ? FontStyleKind.Italic : FontStyleKind.Normal, f.Stretch, f.FullName, f.PostScriptName, () => ReadFile(path), f.FaceIndex);
+            sf = new SystemFontFace(f.Family, f.Weight, f.Italic ? FontStyleKind.Italic : FontStyleKind.Normal, f.Stretch, f.FullName, f.PostScriptName, () => ReadFile(path), f.FaceIndex) { FileKey = path };
             _faces[f] = sf;
         }
 

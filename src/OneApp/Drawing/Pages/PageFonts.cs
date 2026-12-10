@@ -25,9 +25,9 @@ internal sealed class PageFonts
         SystemFonts = systemFonts;
         // Generic keywords (monospace, serif, ...) and common names (Arial, Courier New, ...) map onto the packaged faces as in OneRender's default catalog;
         // families registered by the app are looked up first, so they win over an alias of the same name. The system's own UI, emoji and math keywords
-        // map to installed fonts when there are any. A collection such as a CJK .ttc can be tens of megabytes, so the input limit is raised from the
-        // web-font default.
-        Catalog = new FontCatalog(aliases: new SystemFontAliases(systemFonts), systemFonts: systemFonts, limits: new FontLimits { MaxInputBytes = 192 << 20, MaxDecodedBytes = 256 << 20 });
+        // map to installed fonts when there are any. Installed fonts are read under the engine's installed-font limits (FontCatalog.InstalledLimits, large enough
+        // for a colour emoji collection of a couple of hundred megabytes); web fonts keep the stricter default.
+        Catalog = new FontCatalog(aliases: new SystemFontAliases(systemFonts), systemFonts: systemFonts);
         TextProvider = new TextFontProvider(Catalog);
         Provider = TextProvider;
     }
@@ -95,7 +95,8 @@ internal sealed class PageFonts
     /// <param name="faceIndex">Which face of a collection.</param>
     /// <returns>The face id in the app's <see cref="FontLibrary"/>.</returns>
     /// <exception cref="FontFormatException">The file is not a usable font.</exception>
-    /// <exception cref="TextLimitException">The library is full or the file is over its limit.</exception>
+    /// <exception cref="TextLimitException">The library is full or the file is over <see cref="FontLibrary.MaxFontBytes"/>: fonts an app supplies are checked
+    /// against that limit, while installed fonts are read under the engine's installed-font limits.</exception>
     public int Add(byte[] fontData, string? family = null, int faceIndex = 0)
     {
         ArgumentNullException.ThrowIfNull(fontData);
