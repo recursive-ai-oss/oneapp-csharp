@@ -15,6 +15,8 @@ public sealed class MediaPlaybackTests : IDisposable
         File.WriteAllBytes(Path.Combine(_dir, "tone.mp3"), Repeat(frames, 60));
         File.WriteAllBytes(Path.Combine(_dir, "short.mp3"), Repeat(frames, 12));
         File.WriteAllBytes(Path.Combine(_dir, "junk.mp3"), [1, 2, 3, 4, 5, 6, 7, 8]);
+        File.Copy(Path.Combine(AppContext.BaseDirectory, "TestMedia", "clip.mp4"), Path.Combine(_dir, "clip.mp4"));
+        File.Copy(Path.Combine(AppContext.BaseDirectory, "TestMedia", "silent.mp4"), Path.Combine(_dir, "silent.mp4"));
     }
 
     public void Dispose() => Directory.Delete(_dir, recursive: true);
@@ -167,5 +169,83 @@ public sealed class MediaPlaybackTests : IDisposable
         host.Step(1500);
         Assert.Equal(before, host.PresentedFrames);
         Assert.True((System.Diagnostics.Process.GetCurrentProcess().TotalProcessorTime - cpu).TotalMilliseconds < 150, "a paused element kept the CPU busy");
+    }
+
+    // The system may have no decoder for H.264 (a machine without Vulkan Video): the element then reports a typed error and the video tests have nothing to show.
+    private static void RequireVideo(HtmlMediaElement v)
+    {
+        Assert.SkipWhen(v.Error == MediaErrorCode.SrcNotSupported, "no H.264 decoder on this machine: " + v.ErrorMessage);
+        Assert.True(v.Error == MediaErrorCode.None, v.Error + ": " + v.ErrorMessage);
+    }
+
+    private static AudioPlayerView Player(AppHost host) => new(host.Media.Players.Single());
+
+    private readonly record struct AudioPlayerView(OneApp.Media.AudioPlayer P)
+    {
+        public long Shown => P.FramesShown;
+    }
+
+    [Fact]
+    public void AVideoShowsItsFirstPictureThenPlaysItsPicturesAndEnds()
+    {
+        using var host = Open("<video id=v src='clip.mp4' controls style='display:block;width:320px;height:180px'></video>");
+        host.Step(0);
+        var v = Media(host, "v");
+        Until(host, () => v.ReadyState >= MediaReadyState.EnoughData || v.Error != MediaErrorCode.None, "the clip to load");
+        RequireVideo(v);
+        Assert.Equal(320, v.VideoWidth);
+        Assert.Equal(180, v.VideoHeight);
+        Until(host, () => Player(host).Shown >= 1, "the first picture");
+        host.Step(0);
+        SaveCapture(host, "video-first");
+        var first = Player(host).Shown;
+        v.Play();
+        Until(host, () => v.CurrentTime > 1.0, "playback");
+        Assert.True(Player(host).Shown > first + 5, "pictures shown: " + Player(host).Shown);
+        SaveCapture(host, "video-playing");
+        Until(host, () => v.Ended, "the end");
+        Assert.True(Player(host).Shown >= 20, "pictures shown over 3 s at 10 fps: " + Player(host).Shown);
+    }
+
+    [Fact]
+    public void ASeekWhilePausedShowsThePictureAtTheNewPosition()
+    {
+        using var host = Open("<video id=v src='clip.mp4' style='display:block;width:320px;height:180px'></video>");
+        host.Step(0);
+        var v = Media(host, "v");
+        Until(host, () => v.ReadyState >= MediaReadyState.EnoughData || v.Error != MediaErrorCode.None, "the clip to load");
+        RequireVideo(v);
+        Until(host, () => Player(host).Shown >= 1, "the first picture");
+        var before = Player(host).Shown;
+        v.CurrentTime = 2.0;
+        Until(host, () => Player(host).Shown > before, "the picture after the seek");
+        host.Step(0);
+        SaveCapture(host, "video-seek-2s");
+        Assert.True(v.Paused);
+    }
+
+    [Fact]
+    public void AVideoWithoutSoundIsTimedByTheClock()
+    {
+        using var host = Open("<video id=v src='silent.mp4' style='display:block;width:320px;height:180px'></video>");
+        host.Step(0);
+        var v = Media(host, "v");
+        Until(host, () => v.ReadyState >= MediaReadyState.EnoughData || v.Error != MediaErrorCode.None, "the clip to load");
+        RequireVideo(v);
+        v.Play();
+        Until(host, () => v.Ended, "the end of a picture-only clip", 10);
+        Assert.Equal(3.0, v.CurrentTime, 0.3);
+    }
+
+    private static void SaveCapture(AppHost host, string name)
+    {
+        var dir = Environment.GetEnvironmentVariable("ONEAPP_CAPTURES");
+        if (string.IsNullOrEmpty(dir))
+        {
+            return;
+        }
+
+        Directory.CreateDirectory(dir);
+        File.WriteAllBytes(Path.Combine(dir, name + ".png"), host.CaptureRasterized().ToPng());
     }
 }

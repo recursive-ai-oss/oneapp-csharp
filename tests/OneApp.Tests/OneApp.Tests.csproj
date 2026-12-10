@@ -41,6 +41,9 @@
   <ItemGroup>
     <!-- A tiny MP3; the media tests repeat its frames into a clip of a few seconds. -->
     <None Include="TestMedia/plain.mp3" CopyToOutputDirectory="PreserveNewest" />
+    <!-- A 3 s, 10 fps H.264 test pattern with a frame counter drawn in it, with and without its AAC track (made with ffmpeg's lavfi sources). -->
+    <None Include="TestMedia/clip.mp4" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="TestMedia/silent.mp4" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

@@ -10,7 +10,7 @@ namespace OneApp.Media;
 /// decoded frames ahead of the output, and the output (the system's device, or a silent clock when the machine has none) drains the ring. The playback
 /// position is the frames the output consumed, so it never runs ahead of what is heard. Every call into the engine's sink is made on the UI thread.
 /// </summary>
-internal sealed class AudioPlayer : IMediaPlayer
+internal sealed partial class AudioPlayer : IMediaPlayer
 {
     private const int RingSeconds = 2;
     private const int BlockFrames = 2048;
@@ -50,8 +50,11 @@ internal sealed class AudioPlayer : IMediaPlayer
     private bool _wantPlay;
     private double _pendingSeek = -1;
 
-    public AudioPlayer(MediaPlayerRequest request, Action<Action> post, string path, bool temporary)
+    public AudioPlayer(MediaPlayerRequest request, Action<Action> post, string path, bool temporary, IVideoPresenter? presenter = null, int key = 0)
     {
+        _presenter = presenter;
+        Element = request.Element;
+        _key = key;
         _temporary = temporary ? path : null;
         _sink = request.Sink;
         _post = post;
@@ -72,6 +75,9 @@ internal sealed class AudioPlayer : IMediaPlayer
         }
     }
 
+    /// <summary>The page element this player plays for.</summary>
+    public RecursiveAI.OneHtml.Node Element { get; }
+
     /// <summary>The duration in seconds; 0 until the file was read.</summary>
     public double Duration => _duration;
 
@@ -88,9 +94,9 @@ internal sealed class AudioPlayer : IMediaPlayer
         {
             _reader = MediaReader.Open(path);
             info = _reader.Info;
-            if (info.Audio is null)
+            if (info.Audio is null && info.Video is null)
             {
-                Fail(MediaErrorCode.SrcNotSupported, info.Video is not null ? "The file has video but no sound, and video pictures are not shown yet." : "The file has no audio track.");
+                Fail(MediaErrorCode.SrcNotSupported, "The file has no audio or video track.");
                 return;
             }
         }
@@ -111,12 +117,15 @@ internal sealed class AudioPlayer : IMediaPlayer
             return;
         }
 
-        _rate = info.Audio.SampleRate;
-        _channels = Math.Clamp(info.Audio.Channels, 1, 2);
+        // A file with pictures only is timed by a stream of silence the output (or the silent clock) consumes, so the clock works the same way.
+        _silenceOnly = info.Audio is null;
+        _rate = info.Audio?.SampleRate ?? 48000;
+        _channels = Math.Clamp(info.Audio?.Channels ?? 2, 1, 2);
         _duration = info.Duration?.TotalSeconds ?? 0;
         _ring = new float[_rate * _channels * RingSeconds];
         _decodeThread = new Thread(DecodeLoop) { IsBackground = true, Name = "oneapp-audio-decode" };
         _decodeThread.Start();
+        StartVideo(info);
         var width = info.Video?.Width ?? 0;
         var height = info.Video?.Height ?? 0;
         _post(() =>
@@ -136,6 +145,7 @@ internal sealed class AudioPlayer : IMediaPlayer
                 Seek(t);
             }
 
+            ShowDue();
             if (_wantPlay)
             {
                 StartOutput();
@@ -160,12 +170,14 @@ internal sealed class AudioPlayer : IMediaPlayer
         var carry = new float[_channels];
         var haveCarry = false;
         double phase = 0;
+        long generated = 0;
         var epoch = Interlocked.Read(ref _epoch);
         while (!_disposed)
         {
             if (epoch != Interlocked.Read(ref _epoch))
             {
                 epoch = Interlocked.Read(ref _epoch);
+                generated = 0;
                 phase = 0;
                 haveCarry = false;
             }
@@ -180,6 +192,20 @@ internal sealed class AudioPlayer : IMediaPlayer
             {
                 _space.Reset();
                 _space.Wait(_cts.Token);
+                continue;
+            }
+
+            if (_silenceOnly)
+            {
+                if (_duration > 0 && _baseSeconds + (generated * _speed / _rate) >= _duration)
+                {
+                    _eof = true;
+                    continue;
+                }
+
+                const int silentFrames = 4800;
+                generated += silentFrames;
+                Push(new float[silentFrames * _channels], epoch);
                 continue;
             }
 
@@ -334,7 +360,7 @@ internal sealed class AudioPlayer : IMediaPlayer
         {
             try
             {
-                if (AudioDevices.IsAvailable)
+                if (AudioDevices.IsAvailable && !_silenceOnly)
                 {
                     _device = AudioOutputDevice.Open((Span<float> block, in RenderContext _) => Render(block), new DeviceStreamOptions { SampleRate = _rate, Channels = _channels, LatencyMilliseconds = 40 });
                     _device.Start();
@@ -362,6 +388,7 @@ internal sealed class AudioPlayer : IMediaPlayer
         _space.Set();
         _ticker ??= new Timer(_ => _post(Tick), null, 100, 100);
         _ticker.Change(100, 100);
+        VideoPlaying(true);
     }
 
     // A device that opened but never asks for sound (no sound server, an unplugged output) would freeze the clock: after half a second without progress
@@ -450,6 +477,7 @@ internal sealed class AudioPlayer : IMediaPlayer
             _playing = false;
             _ticker?.Change(Timeout.Infinite, Timeout.Infinite);
             _device?.Suspend();
+            VideoPlaying(false);
             _sink.Time(_duration > 0 ? _duration : Position);
             _sink.Ended();
         }
@@ -474,6 +502,7 @@ internal sealed class AudioPlayer : IMediaPlayer
         _playing = false;
         _ticker?.Change(Timeout.Infinite, Timeout.Infinite);
         _device?.Suspend();
+        VideoPlaying(false);
     }
 
     public void Seek(double seconds)
@@ -496,6 +525,8 @@ internal sealed class AudioPlayer : IMediaPlayer
             _eof = false;
         }
 
+        VideoFlush();
+
         lock (_reader!)
         {
             try
@@ -510,6 +541,7 @@ internal sealed class AudioPlayer : IMediaPlayer
         }
 
         _space.Set();
+        VideoSought();
         _endedSent = false;
         _post(() =>
         {
@@ -574,8 +606,11 @@ internal sealed class AudioPlayer : IMediaPlayer
         _space.Set();
         _silentWake.Set();
         _ticker?.Dispose();
+        _videoTimer?.Dispose();
+        _videoSpace.Set();
         _device?.Dispose();
         _decodeThread?.Join(500);
+        _videoThread?.Join(500);
         if (_reader is { } r)
         {
             lock (r)

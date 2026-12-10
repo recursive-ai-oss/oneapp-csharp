@@ -21,17 +21,14 @@ internal sealed class PageDocuments(IResourceResolver? sizes, string? baseUrl, F
     private static readonly Lazy<HttpClient> Http = new(() => new HttpClient { Timeout = Timeout, MaxResponseContentBufferSize = MaxBytes });
 
     private volatile bool _stopped;
-    private bool _arrived;
+    private readonly List<string> _arrived = [];
 
-    /// <summary>True once after a network document arrived.</summary>
-    public bool TakeArrived
+    /// <summary>The addresses of the network documents that arrived since the last call.</summary>
+    public string[] TakeArrived()
     {
-        get
-        {
-            var was = _arrived;
-            _arrived = false;
-            return was;
-        }
+        var addresses = _arrived.ToArray();
+        _arrived.Clear();
+        return addresses;
     }
 
     public bool TryGetNaturalSize(ReplacedKind kind, ReadOnlySpan<char> source, out double width, out double height)
@@ -167,7 +164,11 @@ internal sealed class PageDocuments(IResourceResolver? sizes, string? baseUrl, F
 
             _pending.Remove(address);
             _known[address] = bytes is null ? null : Decode(bytes);
-            _arrived = _known[address] is not null;
+            if (_known[address] is not null)
+            {
+                _arrived.Add(address);
+            }
+
             arrived?.Invoke();
         });
     }

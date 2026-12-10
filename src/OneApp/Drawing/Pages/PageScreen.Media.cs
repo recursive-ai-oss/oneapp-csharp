@@ -1,4 +1,7 @@
+using OneApp.Media;
 using OneRender.Interaction;
+using OneRender.Painting;
+using RecursiveAI.OneHtml;
 
 namespace OneApp.Rendering;
 
@@ -6,10 +9,20 @@ namespace OneApp.Rendering;
 internal sealed partial class PageScreen
 {
     private bool _mediaPending;
+    private ScreenMedia? _screenMedia;
+
+    /// <summary>
+    /// Asks the window to enter or leave fullscreen for an element's player; returns whether it will. Set by the window.
+    /// </summary>
+    internal Func<bool, bool>? FullscreenRequest { get; set; }
+
+    /// <summary>The window's fullscreen state changed: tells the element that asked.</summary>
+    internal void ReportFullscreen(bool on) => _screenMedia?.Report(on);
 
     private void WatchMedia(InteractivePage page)
     {
-        page.MediaHost = _options.Media;
+        _screenMedia = new ScreenMedia(this);
+        page.MediaHost = _options.Media is null ? null : _screenMedia;
         page.MediaPaintNeeded += _ =>
         {
             _mediaPending = true;
@@ -24,6 +37,75 @@ internal sealed partial class PageScreen
         {
             _mediaPending = false;
             Apply(InputOutcome.Relaid);
+        }
+    }
+
+    // The page's own view of the app's media host: it adds where video pictures go and what fullscreen means.
+    private sealed class ScreenMedia(PageScreen owner) : IMediaHost, IVideoPresenter
+    {
+        private int _next;
+        private readonly Dictionary<Node, MediaSink> _sinks = [];
+        private Node? _fullscreen;
+
+        public MediaCanPlay CanPlayType(string type) => owner._options.Media!.CanPlayType(type);
+
+        public IMediaPlayer? Open(MediaPlayerRequest request)
+        {
+            _sinks[request.Element] = request.Sink;
+            var key = ++_next;
+            if (owner._options.Media is not AppMediaHost host)
+            {
+                return owner._options.Media!.Open(request);
+            }
+
+            return host.Open(request, this, key);
+        }
+
+        public bool SetFullscreen(Node element, bool enter)
+        {
+            if (owner.FullscreenRequest is not { } request || !request(enter))
+            {
+                return false;
+            }
+
+            _fullscreen = enter ? element : null;
+            if (enter)
+            {
+                _fullscreenSink = _sinks.GetValueOrDefault(element);
+            }
+
+            return true;
+        }
+
+        private MediaSink? _fullscreenSink;
+
+        public void Report(bool on)
+        {
+            var sink = _fullscreenSink;
+            if (!on)
+            {
+                _fullscreenSink = null;
+                _fullscreen = null;
+            }
+
+            sink?.FullscreenChanged(on);
+        }
+
+        public ImageHandle? Present(int key, int width, int height, byte[] rgba)
+        {
+            if (owner._options.Images is not { } images)
+            {
+                return null;
+            }
+
+            try
+            {
+                return images.SetPixels(this, key, width, height, rgba);
+            }
+            catch (AtlasAssetException)
+            {
+                return null;
+            }
         }
     }
 }

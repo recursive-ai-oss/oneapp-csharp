@@ -5,7 +5,7 @@ namespace OneApp.Media;
 
 /// <summary>
 /// The page's media host: decides what the system can play and opens players for <c>video</c> and <c>audio</c> elements. Audio plays through OneAudio;
-/// the sound of a video plays too. Video pictures are not shown yet: the element keeps its poster.
+/// a video's sound plays too, and its pictures go to the page through an <see cref="IVideoPresenter"/>.
 /// </summary>
 internal sealed class AppMediaHost(Action<Action> post) : IMediaHost
 {
@@ -21,7 +21,14 @@ internal sealed class AppMediaHost(Action<Action> post) : IMediaHost
     };
 
     /// <inheritdoc/>
-    public IMediaPlayer? Open(MediaPlayerRequest request)
+    public IMediaPlayer? Open(MediaPlayerRequest request) => Open(request, null, 0);
+
+    /// <summary>Opens a player whose pictures, if the resource has any, are shown through <paramref name="presenter"/> under <paramref name="key"/>.</summary>
+    /// <param name="request">What the engine asks for.</param>
+    /// <param name="presenter">Takes the video pictures; null shows none.</param>
+    /// <param name="key">Names the element's picture to the presenter.</param>
+    /// <returns>The player.</returns>
+    internal IMediaPlayer? Open(MediaPlayerRequest request, IVideoPresenter? presenter, int key)
     {
         string? path;
         var temporary = false;
@@ -41,7 +48,7 @@ internal sealed class AppMediaHost(Action<Action> post) : IMediaHost
             return new NoPlayer();
         }
 
-        var player = new AudioPlayer(request, post, path, temporary);
+        var player = new AudioPlayer(request, post, path, temporary, presenter, key);
         Players.Add(player);
         return new Tracked(player, this);
     }
@@ -121,4 +128,16 @@ internal sealed class AppMediaHost(Action<Action> post) : IMediaHost
 
         return Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.IsFile ? uri.LocalPath : null;
     }
+}
+
+/// <summary>Where a player shows the pictures of a video: the page of the window the element is in.</summary>
+internal interface IVideoPresenter
+{
+    /// <summary>Makes the pixels the element's current picture and returns the handle the display list draws. UI thread.</summary>
+    /// <param name="key">The player's key.</param>
+    /// <param name="width">Width in pixels.</param>
+    /// <param name="height">Height in pixels.</param>
+    /// <param name="rgba">Straight-alpha RGBA, handed over (not changed afterwards).</param>
+    /// <returns>The handle, or null when the picture cannot be shown.</returns>
+    OneRender.Painting.ImageHandle? Present(int key, int width, int height, byte[] rgba);
 }
