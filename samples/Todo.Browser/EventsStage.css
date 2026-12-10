@@ -1,0 +1,8 @@
+#root { font: 13px system-ui; padding: 8px; }
+#field { width: 200px; height: 24px; }
+#box { width: 120px; height: 40px; overflow-x: scroll; overflow-y: hidden; white-space: nowrap; border: 1px solid #888; margin-top: 6px; }
+#wide { width: 600px; height: 20px; }
+#touch { width: 120px; height: 30px; background: #dec; margin-top: 6px; }
+#src { width: 100px; height: 30px; background: #cde; margin-top: 6px; }
+#dst { width: 100px; height: 30px; background: #edc; margin-top: 6px; }
+#log { margin-top: 8px; white-space: pre-wrap; font: 11px ui-monospace, monospace; }

@@ -83,7 +83,8 @@ export async function launch({ site, out, chrome = '/usr/bin/google-chrome', wid
     server?.close();
     await rm(profile, { recursive: true, force: true });
   };
-  return { base, cdp, evaluate, until, sleep, shot, mouse, click, press, close, problems };
+  const onEvent = (fn) => listeners.push((m) => { if (m.sessionId === sessionId) fn(m); });
+  return { base, cdp, evaluate, until, sleep, shot, mouse, click, press, close, problems, onEvent };
 }
 
 let failures = 0;
