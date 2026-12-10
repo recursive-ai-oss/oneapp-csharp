@@ -21,6 +21,10 @@ All notable changes to this project are documented in this file. The format foll
 - Kit: label, avatar, button, the select trigger and items, menu items and toasts are `user-select: none`, as in the design the kit follows.
 
 ### Fixed
+- The system's colour emoji font is no longer read when the app starts, whatever its size: it is read the first time an emoji needs it, so an app whose text has no emoji pays nothing (the 48 MiB start-up read is gone).
+- The edit menu greys Undo and Redo when there is nothing to undo or redo (they were always enabled).
+- A right click in a text field puts the caret under the pointer, unless the pointer is inside the field's selection, which stays. Dragging a field's selection handle uses the engine's caret-from-point.
+- Page Up and Page Down in a text area move the caret and scroll, and Shift extends the selection (OneRender 1.8.0).
 - Colour emoji of every font format draw in a native window: `COLR` v0 and v1 (Segoe UI Emoji), `sbix` (Apple Color Emoji) and OpenType `SVG ` glyphs now draw in colour on the GPU and the CPU rasterizer alike; they showed as black outlines. Pictures are made once per face, glyph and pixel size at the size drawn and kept in a bounded cache (2048 pictures, 24 MiB).
 - Emoji sequences and variation selectors are one glyph with no gap: keycaps, flags, skin tones, ZWJ families, and U+FE0F adds no width (OneRender 1.8.0).
 - The system's colour emoji font (Noto Color Emoji, Segoe UI Emoji, Apple Color Emoji) now draws emoji by default, ahead of the packaged symbol faces; the `RecursiveAI.OneRender.Fonts.Emoji` package is the fallback for a system without one. Installed font collections over 64 MiB (Apple Color Emoji) load: installed fonts are read under the engine's installed-font limits; fonts in `AppOptions.Fonts` stay limited to 64 MiB a file. See `docs/fonts.md`.

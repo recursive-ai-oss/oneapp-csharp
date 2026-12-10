@@ -205,7 +205,17 @@ internal sealed partial class PageScreen
 
         if (!c.ReadOnly && c.Kind is EditKind.Field or EditKind.Editable)
         {
-            available |= EditActions.Undo | EditActions.Redo;
+            // Greyed when there is nothing to undo or redo, as in a browser's menu.
+            if (p.CanUndo)
+            {
+                available |= EditActions.Undo;
+            }
+
+            if (p.CanRedo)
+            {
+                available |= EditActions.Redo;
+            }
+
             if (selected)
             {
                 available |= EditActions.Cut | EditActions.Delete;
@@ -363,10 +373,29 @@ internal sealed partial class PageScreen
                     // so Copy and Select All act on the page text and not on the field that happened to have focus.
                     Apply(p.Blur());
                 }
+
+                PlaceCaretForMenu(p, x / _scale, y / _scale);
             }
         }
 
         return EditContextNow();
+    }
+
+    // A right click inside a text field puts the caret under the pointer, unless the pointer is inside the field's current selection, which stays
+    // (a browser's behaviour: the menu then acts on that selection). The point is in CSS pixels.
+    private void PlaceCaretForMenu(InteractivePage p, double cx, double cy)
+    {
+        if (!p.TextControlCaretFromPoint(cx, cy, out var control, out var offset) || p.GetAttribute(control, "disabled") is not null)
+        {
+            return;
+        }
+
+        if (p.GetSelection(control, out var start, out var end) && start != end && offset >= start && offset <= end)
+        {
+            return;
+        }
+
+        Apply(p.SetSelection(control, offset, offset));
     }
 
     /// <summary>
@@ -773,8 +802,11 @@ internal sealed partial class PageScreen
         {
             var box = p.Layout.GetBoundingClientRect(c.Control);
             var x = Math.Clamp(cx, box.X, box.X + box.Width);
-            var offset = OffsetAtX(p, c.Control, x);
-            Quiet(p.SetSelection(c.Control, Math.Min(offset, _handleAnchorOffset), Math.Max(offset, _handleAnchorOffset)));
+            var y = Math.Clamp(ty, box.Y, box.Y + box.Height - 1);
+            if (p.TextControlCaretFromPoint(x, y, out var hitControl, out var offset) && hitControl.Equals(c.Control))
+            {
+                Quiet(p.SetSelection(c.Control, Math.Min(offset, _handleAnchorOffset), Math.Max(offset, _handleAnchorOffset)));
+            }
         }
         else if (TextPositionNear(p, cx, ty, out var text, out var offset) && !_handleAnchorNode.IsNull)
         {
@@ -791,33 +823,6 @@ internal sealed partial class PageScreen
 
         RefreshTouchSelection(p);
         Apply(InputOutcome.None);
-    }
-
-    // The offset in a field whose caret stands nearest to x (CSS pixels). The page has no caret-from-point for a field, so the caret is moved
-    // along the text (the carets' places grow with the offset, so a binary search finds it) and the caller sets the selection afterwards.
-    private int OffsetAtX(InteractivePage p, Node field, double x)
-    {
-        var length = p.GetValue(field).Length;
-        int lo = 0, hi = length;
-        while (lo < hi)
-        {
-            var mid = (lo + hi) / 2;
-            if (CaretAt(p, field, mid, out var c) && c.X < x)
-            {
-                lo = mid + 1;
-            }
-            else
-            {
-                hi = mid;
-            }
-        }
-
-        if (lo > 0 && CaretAt(p, field, lo, out var at) && CaretAt(p, field, lo - 1, out var before) && x - before.X < at.X - x)
-        {
-            lo--;
-        }
-
-        return lo;
     }
 
     // ---- drawing -----------------------------------------------------------------------------------------------------------------------

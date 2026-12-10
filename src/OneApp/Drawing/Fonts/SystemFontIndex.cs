@@ -478,43 +478,23 @@ internal sealed class SystemFontIndex : ISystemFontProvider
         }
     }
 
-    /// <summary>
-    /// Loads the installed colour emoji font for registering with the page fonts, when the platform has one and its file is small enough to read at start.
-    /// A collection such as Apple Color Emoji (about 190 MB) is too large to keep in memory for apps that never draw an emoji; it stays on the lazy
-    /// fallback path, which loads it the first time an emoji needs it.
-    /// </summary>
-    /// <param name="maxBytes">The largest file read.</param>
-    /// <returns>The face and its family, or null when there is no colour emoji font, it is too large, or it cannot be read.</returns>
-    public (OneFont.FontFace Face, string Family)? LoadColourEmoji(long maxBytes)
+    /// <inheritdoc />
+    /// <remarks>
+    /// The face is only described here: its file is read when the engine first needs a glyph from it, so a page without emoji never reads a
+    /// font such as Apple Color Emoji (about 190 MB). A monochrome emoji family does not count.
+    /// </remarks>
+    public SystemFontFace? FindColorEmojiFace()
     {
-        string path;
-        int faceIndex;
-        string family;
         lock (_gate)
         {
             Scan();
             var f = Choose(0x1F600, null);
-            if (f is null)
-            {
-                return null;
-            }
-
-            (path, faceIndex, family) = (f.Path, f.FaceIndex, f.Family);
-        }
-
-        try
-        {
-            if (new FileInfo(path).Length > maxBytes)
-            {
-                return null;
-            }
-
-            var bytes = ReadFile(path);
-            return bytes is null ? null : (OneFont.FontFace.Load(bytes, faceIndex), family);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or OneFont.FontFormatException)
-        {
-            return null;
+            return f is not null && IsColourEmojiFamily(f.Family) ? DescribeFace(f) : null;
         }
     }
+
+    // The colour emoji families of the platforms and of common Linux packages (a monochrome "Noto Emoji" does not count).
+    internal static bool IsColourEmojiFamily(string family) =>
+        family.Contains("Color Emoji", StringComparison.OrdinalIgnoreCase) || family.Contains("Segoe UI Emoji", StringComparison.OrdinalIgnoreCase)
+        || family.Contains("Twemoji", StringComparison.OrdinalIgnoreCase) || family.Contains("EmojiOne", StringComparison.OrdinalIgnoreCase);
 }
