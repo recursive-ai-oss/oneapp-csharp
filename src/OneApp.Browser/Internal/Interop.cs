@@ -64,6 +64,15 @@ internal static partial class Interop
     [return: JSMarshalAs<JSType.Array<JSType.Number>>]
     internal static partial byte[] CanvasPixels(int host, int node, int x, int y, int width, int height);
 
+    /// <summary>Reads an <c>audio</c> or <c>video</c> element's state as fourteen numbers (the order of <c>MediaState</c>), or none when the node is no media element.</summary>
+    [JSImport("mediaState", Module)]
+    [return: JSMarshalAs<JSType.Array<JSType.Number>>]
+    internal static partial double[] MediaState(int host, int node);
+
+    /// <summary>Runs a media command (the number of <c>MediaCommand</c>) on an element.</summary>
+    [JSImport("mediaControl", Module)]
+    internal static partial bool MediaControl(int host, int node, int command, double value);
+
     /// <summary>Calls <c>setTimeout</c>; the bridge calls <see cref="Exports.Fire"/> with <paramref name="timer"/> when it expires.</summary>
     [JSImport("startTimer", Module)]
     internal static partial void StartTimer(int timer, int milliseconds);

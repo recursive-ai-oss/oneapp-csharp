@@ -253,6 +253,30 @@ public sealed class MediaPlaybackTests : IDisposable
         Assert.False(host.Window.IsFullscreen);
     }
 
+    [Fact]
+    public void AComponentPlaysAVideoFromCSharpAndHearsItsEvents()
+    {
+        var stage = new MediaStage { Src = new Uri(Path.Combine(_dir, "clip.mp4")).AbsoluteUri };
+        using var host = AppHost.Create(new AppOptions(stage) { Backend = PlatformBackendKind.Headless, UseGpu = false, Width = 360, Height = 260 });
+        host.Step(0);
+        var clip = stage.Clip.Media;
+        Until(host, () => clip.State.ReadyState >= 4 || clip.State.Error != OneUI.Media.MediaErrorKind.None, "the clip to load", 30);
+        Assert.SkipWhen(clip.State.Error == OneUI.Media.MediaErrorKind.SrcNotSupported, "no H.264 decoder on this machine");
+        Assert.Contains("metadata;", stage.Log);
+        Assert.Equal(180, clip.State.VideoHeight);
+        clip.Volume = 0.5;
+        clip.CurrentTime = 1.0;
+        clip.Play();
+        Until(host, () => stage.Ticks > 0 && clip.CurrentTime > 1.3, "timeupdate events while playing");
+        Assert.Contains("play;", stage.Log);
+        clip.Pause();
+        Assert.True(clip.Paused);
+        clip.CurrentTime = 2.9;
+        clip.Play();
+        Until(host, () => clip.Ended, "the end");
+        Assert.Contains("ended;", stage.Log);
+    }
+
     private static void SaveCapture(AppHost host, string name)
     {
         var dir = Environment.GetEnvironmentVariable("ONEAPP_CAPTURES");

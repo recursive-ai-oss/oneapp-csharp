@@ -1,0 +1,18 @@
+<main class="media">
+  <h1>Media</h1>
+  <template if="{VideoSrc.Length > 0}">
+    <video id="video" ref="{Video}" src="{VideoSrc}" controls
+           on:loadedmetadata="Refresh" on:timeupdate="Refresh" on:play="Refresh" on:pause="Refresh" on:ended="Refresh" on:volumechange="Refresh"></video>
+  </template>
+  <template if="{AudioSrc.Length > 0}">
+    <audio id="audio" ref="{Audio}" src="{AudioSrc}" controls
+           on:loadedmetadata="Refresh" on:timeupdate="Refresh" on:play="Refresh" on:pause="Refresh" on:ended="Refresh"></audio>
+  </template>
+  <div class="bar">
+    <button id="toggle" on:click="Toggle">{Paused ? "Play" : "Pause"}</button>
+    <button id="rewind" on:click="Rewind">Rewind</button>
+    <button id="mute" on:click="ToggleMute">{Muted ? "Unmute" : "Mute"}</button>
+    <button id="full" on:click="Fullscreen">Fullscreen</button>
+  </div>
+  <p id="status">{Status}</p>
+</main>

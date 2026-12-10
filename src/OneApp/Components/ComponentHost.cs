@@ -28,7 +28,7 @@ namespace OneApp.Components;
 /// Everything here runs on the UI thread.
 /// </para>
 /// </remarks>
-internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries, IElementEvents, ICanvasHost
+internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries, IElementEvents, ICanvasHost, OneUI.Media.IMediaHost
 {
     private readonly IElementInterop? _interop;
     private readonly ProxyAdapter? _proxies;

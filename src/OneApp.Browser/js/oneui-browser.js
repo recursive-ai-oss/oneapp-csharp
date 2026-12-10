@@ -773,6 +773,33 @@ function canvasPixels(hostId, nodeId, x, y, w, h) {
   return Array.from(el.getContext('2d').getImageData(x, y, w, h).data);
 }
 
+// Media elements for OneUI's MediaElement: the state as fourteen numbers (the order of MediaState), and the commands by their MediaCommand number.
+function mediaState(hostId, nodeId) {
+  const el = hosts.get(hostId)?.nodes.get(nodeId);
+  if (!(el instanceof HTMLMediaElement)) return [];
+  return [el.currentTime, Number.isFinite(el.duration) ? el.duration : 0, el.paused ? 1 : 0, el.ended ? 1 : 0, el.seeking ? 1 : 0, el.volume, el.muted ? 1 : 0,
+    el.playbackRate, el.loop ? 1 : 0, el.readyState, el.videoWidth || 0, el.videoHeight || 0, el.error ? el.error.code : 0, document.fullscreenElement === el ? 1 : 0];
+}
+
+function mediaControl(hostId, nodeId, command, value) {
+  const el = hosts.get(hostId)?.nodes.get(nodeId);
+  if (!(el instanceof HTMLMediaElement)) return false;
+  // A refused play (no user gesture yet) leaves the element paused; the caller reads that from its state, so the rejection is not an unhandled one.
+  const quiet = (p) => { if (p && typeof p.catch === 'function') p.catch(() => {}); };
+  switch (command) {
+    case 0: quiet(el.play()); return true;
+    case 1: el.pause(); return true;
+    case 2: el.load(); return true;
+    case 3: el.currentTime = value; return true;
+    case 4: el.volume = value; return true;
+    case 5: el.muted = value !== 0; return true;
+    case 6: el.playbackRate = value; return true;
+    case 7: el.loop = value !== 0; return true;
+    case 8: if (el.tagName !== 'VIDEO' || typeof el.requestFullscreen !== 'function') return false; quiet(el.requestFullscreen()); return true;
+    case 9: if (document.fullscreenElement === null) return false; quiet(document.exitFullscreen()); return true;
+    default: return false;
+  }
+}
 
 function define(tag, shadow, attributes) {
   const props = attributes.map((attribute) => [attribute, camel(attribute)]);
@@ -880,7 +907,7 @@ export async function boot(options = {}) {
   const { dotnet: loader } = await import(url);
   const runtime = await loader.create();
   runtime.setModuleImports('oneui-bridge', {
-    define, apply, canvasFrame, canvasMeasure, canvasPixels, emit, emitJson, hostFetch, nodeOf, hostElement, hostRoot, hasNode, isFullscreen, setFullscreen, takeFile, queryRect, queryViewport, queryScroll, queryTabbable, queryActive, queryContains, queryInert, startTimer, stopTimer, reloadPage,
+    define, apply, canvasFrame, canvasMeasure, canvasPixels, mediaState, mediaControl, emit, emitJson, hostFetch, nodeOf, hostElement, hostRoot, hasNode, isFullscreen, setFullscreen, takeFile, queryRect, queryViewport, queryScroll, queryTabbable, queryActive, queryContains, queryInert, startTimer, stopTimer, reloadPage,
   });
   const exports = await runtime.getAssemblyExports('OneApp.Browser.dll');
   dotnet = exports.OneApp.Browser.Internal.Exports;

@@ -6,7 +6,7 @@ namespace OneApp.Browser.Internal;
 
 /// <summary>The change-set sink of one custom element: packs each commit and hands it to the bridge, which applies it to the real DOM.</summary>
 [SupportedOSPlatform("browser")]
-internal sealed class BrowserSink(int host) : IChangeSink, IDocumentQueries, ICanvasHost
+internal sealed class BrowserSink(int host) : IChangeSink, IDocumentQueries, ICanvasHost, OneUI.Media.IMediaHost
 {
     private readonly ChangeEncoder _encoder = new();
 
@@ -44,6 +44,18 @@ internal sealed class BrowserSink(int host) : IChangeSink, IDocumentQueries, ICa
     public bool Contains(int ancestor, int node) => _queries.Contains(ancestor, node);
 
     public bool IsInert(int node) => _queries.IsInert(node);
+
+    /// <inheritdoc/>
+    public OneUI.Media.MediaState? GetMediaState(int node)
+    {
+        double[] v = Interop.MediaState(host, node);
+        return v.Length < 14
+            ? null
+            : new OneUI.Media.MediaState(v[0], v[1], v[2] != 0, v[3] != 0, v[4] != 0, v[5], v[6] != 0, v[7], v[8] != 0, (int)v[9], (int)v[10], (int)v[11], (OneUI.Media.MediaErrorKind)(int)v[12], v[13] != 0);
+    }
+
+    /// <inheritdoc/>
+    public bool Control(int node, OneUI.Media.MediaCommand command, double value = 0) => Interop.MediaControl(host, node, (int)command, value);
 
     /// <inheritdoc/>
     public void SubmitCanvas(CanvasFrame frame) => Interop.CanvasFrame(host, frame.Node, frame.Width, frame.Height, frame.Reset, CanvasJson.Write(frame));
