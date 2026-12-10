@@ -7,6 +7,10 @@
     <button id="rate" on:click="FasterByDefault">Default 1.5x</button>
     <button id="probe" on:click="Probe">Can play?</button>
   </div>
+  <div class="bar">
+    <button id="open-dlg" on:click="{Dlg.ShowModal()}">Open dialog</button>
+    <button id="show-menu" on:click="{Menu.ShowPopover()}">Menu</button>
+  </div>
   <p id="state">{State}</p>
   <details id="more" on:toggle='{Note("details-toggle")}'>
     <summary id="sum">More</summary>
@@ -14,6 +18,11 @@
   </details>
   <button id="invoker" popovertarget="tip">Tip</button>
   <div id="tip" popover on:beforetoggle='{Note("tip-beforetoggle")}' on:toggle='{Note("tip-toggle")}'>A tip</div>
-  <dialog id="dlg" on:cancel='{Note("dialog-cancel")}' on:close='{Note("dialog-close")}'><p>Close with Escape.</p></dialog>
+  <div id="menu" ref="{Menu}" popover on:toggle='{Note("menu-toggle")}'>Menu items</div>
+  <dialog id="dlg" ref="{Dlg}" on:cancel='{Note("dialog-cancel")}' on:close='{Note("dialog-close:" + Dlg.ReturnValue)}'>
+    <p>Close with Escape or Done.</p>
+    <input id="name" aria-label="Name">
+    <button id="done" on:click='{Dlg.Close("done")}'>Done</button>
+  </dialog>
   <p id="log">{Log}</p>
 </main>

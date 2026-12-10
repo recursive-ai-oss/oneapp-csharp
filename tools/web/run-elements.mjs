@@ -45,18 +45,34 @@ try {
   await b.cdp('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
   await b.sleep(250);
 
-  await b.evaluate(`document.querySelector('#dlg').showModal()`);
-  await b.sleep(150);
+  // A component opens the modal from a button through its element reference (change-set protocol 6).
+  const escape = async () => {
+    await b.cdp('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+    await b.cdp('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+    await b.sleep(300);
+  };
+  await press('#open-dlg');
   await b.shot('elements-2-modal.png');
-  await b.cdp('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
-  await b.cdp('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
-  await b.sleep(300);
+  check('the modal is open and focus moved inside it', await b.evaluate(`document.querySelector('#dlg').matches(':modal') && document.activeElement.id === 'name'`));
+  await escape();
   lines = await log();
   console.log(lines.join('\n'));
   const tail = lines.slice(-2);
-  check('Escape on the modal dialog raised cancel and then close', tail[0] === 'dialog-cancel' && tail[1] === 'dialog-close', lines);
-  check('the dialog is closed', !(await b.evaluate(`document.querySelector('#dlg').open`)));
+  check('Escape on the modal dialog raised cancel and then close', tail[0] === 'dialog-cancel' && tail[1] === 'dialog-close:', lines);
+  check('the dialog is closed and focus is back on the button', !(await b.evaluate(`document.querySelector('#dlg').open`)) && (await b.evaluate(`document.activeElement.id`)) === 'open-dlg');
+  await press('#open-dlg');
+  await press('#done');
+  lines = await log();
+  check('close(returnValue) reaches the close handler', lines.at(-1) === 'dialog-close:done', lines);
   await b.shot('elements-3-after.png');
+
+  // An auto popover shown by the component is dismissed by a click outside it.
+  await press('#show-menu');
+  check('the popover shows', await b.evaluate(`document.querySelector('#menu').matches(':popover-open')`));
+  await b.shot('elements-4-menu.png');
+  await b.click(5, 600);
+  await b.sleep(250);
+  check('a click outside hides it', !(await b.evaluate(`document.querySelector('#menu').matches(':popover-open')`)));
   check('no console error or unhandled rejection', b.problems.length === 0, b.problems);
 } finally { await b.close(); }
 if (failed()) process.exit(1);

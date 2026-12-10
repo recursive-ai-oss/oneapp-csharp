@@ -27,7 +27,7 @@ export async function launch({ site, out, chrome = '/usr/bin/google-chrome', wid
   }
   const profile = await mkdtemp(join(out, 'profile-'));
   const proc = spawn(chrome, ['--headless=new', `--user-data-dir=${profile}`, '--remote-debugging-port=0', '--no-first-run', '--no-default-browser-check',
-    '--disable-gpu', `--window-size=${width},${height}`, 'about:blank'], { stdio: process.env.CDP_DEBUG ? 'inherit' : 'ignore' });
+    '--disable-gpu', ...(process.env.CDP_NO_SANDBOX ? ['--no-sandbox'] : []), `--window-size=${width},${height}`, 'about:blank'], { stdio: process.env.CDP_DEBUG ? 'inherit' : 'ignore' });
   console.log(`chrome pid ${proc.pid}${base ? ', server ' + base : ''}`);
   let ws;
   for (let i = 0; i < 300 && !ws; i++) {
