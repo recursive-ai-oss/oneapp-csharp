@@ -124,6 +124,71 @@ public sealed partial class AppWindow
         }
     }
 
+    // A touchpad pinch zooms like two fingers on a screen, from the zoom the window had when it began; a pinch the system takes back restores that zoom.
+    // A two-finger double tap (smart magnify on macOS) toggles: it zooms in a step, and the next one goes back to the zoom the window had.
+    private void TouchpadGesture(in OnePlatform.PlatformEvent e)
+    {
+        if (!_zoomShortcuts)
+        {
+            return;
+        }
+
+        switch (e.Gesture)
+        {
+            case OnePlatform.GestureKind.Pinch:
+                switch (e.GesturePhase)
+                {
+                    case OnePlatform.GesturePhase.Begin:
+                        _pinch.GestureBegin();
+                        _pinchZoom = _zoom;
+                        break;
+                    case OnePlatform.GesturePhase.Update:
+                        if (_pinch.GestureUpdate(e.GestureScale) is { } ratio)
+                        {
+                            Zoom = Math.Clamp(_pinchZoom * ratio, MinZoom, MaxZoom);
+                        }
+
+                        break;
+                    case OnePlatform.GesturePhase.Cancel:
+                        if (_pinch.Active)
+                        {
+                            Zoom = _pinchZoom;
+                        }
+
+                        _pinch.GestureEnd();
+                        break;
+                    default:
+                        _pinch.GestureEnd();
+                        break;
+                }
+
+                break;
+            case OnePlatform.GestureKind.SmartMagnify:
+                if (_smartZoomBefore is { } before && Math.Abs(_zoom - _smartZoomTarget) < 1e-9)
+                {
+                    _smartZoomBefore = null;
+                    Zoom = before;
+                }
+                else
+                {
+                    var from = _zoom;
+                    var target = Math.Clamp(from * SmartZoomFactor, MinZoom, MaxZoom);
+                    if (Math.Abs(target - from) > 1e-9)
+                    {
+                        _smartZoomBefore = from;
+                        _smartZoomTarget = target;
+                        Zoom = target;
+                    }
+                }
+
+                break;
+        }
+    }
+
+    private const double SmartZoomFactor = 2;
+    private double? _smartZoomBefore;
+    private double _smartZoomTarget;
+
     /// <summary>Sets <see cref="Zoom"/> back to 100%.</summary>
     public void ResetZoom() => Zoom = 1;
 

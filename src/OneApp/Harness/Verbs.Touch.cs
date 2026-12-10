@@ -94,4 +94,51 @@ internal sealed partial class Verbs
                 w.WriteNumber("zoomAfter", Math.Round(W.Zoom, 3));
             });
         });
+
+    private Verb Touchpad => new("touchpad",
+        "A touchpad gesture at the element's centre (or x, y), through the platform's injector: 'pinch' spreads (scale above 1) or closes (below 1) two fingers over durationMs, 'smartMagnify' is macOS's two-finger double tap. "
+        + "A window that follows its zoom shortcuts zooms by the scale from the zoom it had; the result reports the zoom before and after. 'cancel' takes the pinch back at the end instead of finishing it.",
+        Schema(SelectorProp + "," + IndexProp + "," + PointProps + "," + Prop("gesture", "string", "pinch (default) or smartMagnify.", ",\"enum\":[\"pinch\",\"smartMagnify\"]")
+            + "," + Prop("scale", "number", "The pinch's final size against its start (default 2).", ",\"minimum\":0.01,\"maximum\":100")
+            + "," + Prop("cancel", "boolean", "End the pinch with Cancel instead of End (default false).")
+            + "," + Prop("durationMs", "integer", "How long the pinch moves (default 300, at most 5000).", ",\"minimum\":16,\"maximum\":5000")), true,
+        a =>
+        {
+            var smart = a.Choice("gesture", "pinch", "smartMagnify") == "smartMagnify";
+            var scale = a.Number("scale") ?? 2;
+            var cancel = a.Bool("cancel") ?? false;
+            var duration = a.Int("durationMs", 16, 5000) ?? 300;
+            var (x, y, el) = Target(a, needVisible: false);
+            var inj = _host.Platform.Injector;
+            var id = W.Window.Id;
+            var s = Scale;
+            var before = W.Zoom;
+            inj.PointerMove(id, (float)(x * s), (float)(y * s));
+            _host.Step(0);
+            if (smart)
+            {
+                inj.Gesture(id, GestureKind.SmartMagnify, GesturePhase.Update, fingers: 2);
+            }
+            else
+            {
+                var steps = Math.Max(2, duration / 16);
+                inj.Gesture(id, GestureKind.Pinch, GesturePhase.Begin, fingers: 2, scale: 1f);
+                _host.Step(0);
+                for (var i = 1; i <= steps; i++)
+                {
+                    Thread.Sleep(duration / steps);
+                    inj.Gesture(id, GestureKind.Pinch, GesturePhase.Update, fingers: 2, scale: (float)(1 + ((scale - 1) * i / steps)));
+                    _host.Step(0);
+                }
+
+                inj.Gesture(id, GestureKind.Pinch, cancel ? GesturePhase.Cancel : GesturePhase.End, fingers: 2, scale: (float)scale);
+            }
+
+            Settle();
+            return PointResult(x, y, el, w =>
+            {
+                w.WriteNumber("zoomBefore", Math.Round(before, 3));
+                w.WriteNumber("zoomAfter", Math.Round(W.Zoom, 3));
+            });
+        });
 }

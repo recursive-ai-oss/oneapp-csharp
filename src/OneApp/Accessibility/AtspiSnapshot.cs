@@ -68,6 +68,11 @@ internal sealed class AtspiNode
     public double ValueMin;
     public double ValueMax;
     public string? ActionName;
+
+    /// <summary>For the window's own controls that are not in the page (the find bar): what a request to press, focus or set the text of the object does.</summary>
+    public Func<bool>? OnPress;
+    public Func<bool>? OnFocus;
+    public Func<string, bool>? OnSetText;
     public int Level;
     public bool IsTextControl;
 
@@ -212,6 +217,77 @@ internal sealed partial class AtspiSnapshot
         foreach (var child in tree.Root.Children)
         {
             AddAx(child, d, default, ctx);
+        }
+
+        if (w.FindBarForAccessibility() is { } find)
+        {
+            AddFindBar(find, key, frame, ctx.FocusCounts);
+        }
+    }
+
+    // The find bar is the window's own, drawn over the page and not part of its document, so its controls are objects of their own beside the document:
+    // a search landmark holding the field, the count (a polite live region) and the three buttons.
+    private void AddFindBar(FindBarAccess f, string key, AtspiNode frame, bool focusCounts)
+    {
+        const ulong basic = 0;
+        var shown = Atspi.Bit(Atspi.Visible) | Atspi.Bit(Atspi.Showing) | Atspi.Bit(Atspi.Enabled) | Atspi.Bit(Atspi.Sensitive) | basic;
+        AtspiNode Part(string name, AtspiNode parent, uint role, string roleName, string aria, string label, Box box, ulong states)
+        {
+            var n = Make(key + "/find" + name, parent);
+            n.Window = frame.Window;
+            n.Role = role;
+            n.RoleName = roleName;
+            n.AriaRole = aria;
+            n.Name = label;
+            n.Interfaces = AtspiInterfaces.Component;
+            n.Box = (box.X, box.Y, box.W, box.H);
+            n.States = shown | states;
+            return n;
+        }
+
+        var bar = Part("", frame, Atspi.Landmark, "landmark", "search", "Find in page", f.Bar, 0);
+        var field = Part("/query", bar, Atspi.Entry, "entry", "searchbox", "Find in page", f.Field, Atspi.Bit(Atspi.Focusable) | Atspi.Bit(Atspi.Editable) | Atspi.Bit(Atspi.SingleLine) | Atspi.Bit(Atspi.SelectableText));
+        field.IsTextControl = true;
+        field.Text = f.Query;
+        field.Caret = f.Query.Length;
+        field.SelectionStart = field.SelectionEnd = f.Query.Length;
+        field.Interfaces |= AtspiInterfaces.Text | AtspiInterfaces.EditableText;
+        field.OnFocus = () => f.FocusPart(0);
+        field.OnSetText = text => f.SetQuery(text);
+
+        var status = Part("/count", bar, Atspi.StatusBar, "status bar", "status", "Matches", f.Bar, 0);
+        status.Live = 1;
+        status.Atomic = true;
+        var said = Make(key + "/find/count/t0", status);
+        said.Window = frame.Window;
+        said.Role = Atspi.Static;
+        said.RoleName = "static";
+        said.AriaRole = "StaticText";
+        said.Name = said.Text = f.Count;
+        said.Interfaces = AtspiInterfaces.Component | AtspiInterfaces.Text;
+        said.States = shown;
+        said.Box = (f.Bar.X, f.Bar.Y, f.Bar.W, f.Bar.H);
+
+        var buttons = new[] { (f.Previous, "prev", "Previous match", 1), (f.Next, "next", "Next match", 2), (f.Close, "close", "Close find bar", 3) };
+        foreach (var (box, id, label, part) in buttons)
+        {
+            var b = Part("/" + id, bar, Atspi.PushButton, "push button", "button", label, box, Atspi.Bit(Atspi.Focusable));
+            b.Interfaces |= AtspiInterfaces.Action;
+            b.ActionName = "click";
+            var p = part;
+            b.OnPress = () => f.Press(p);
+            b.OnFocus = () => f.FocusPart(p);
+            if (f.FocusedPart == part && focusCounts)
+            {
+                b.States |= Atspi.Bit(Atspi.Focused);
+                Focused = b;
+            }
+        }
+
+        if (f.FocusedPart == 0 && focusCounts)
+        {
+            field.States |= Atspi.Bit(Atspi.Focused);
+            Focused = field;
         }
     }
 

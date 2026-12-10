@@ -27,6 +27,17 @@ public sealed partial class AppWindow
     private PageScreen? _findBar;
     private bool _findBarDark;
 
+    // What has keyboard focus in the bar: the text field, or one of its buttons. Tab and Shift+Tab walk them and wrap, as a browser's find bar does.
+    private const int FindFieldFocus = 0;
+    private const int FindPrevFocus = 1;
+    private const int FindNextFocus = 2;
+    private const int FindCloseFocus = 3;
+    private const int FindFocusCount = 4;
+    private int _findFocus;
+
+    // The input method's text that is not committed yet, shown in the field underlined.
+    private string _findPreedit = "";
+
     /// <summary>
     /// Whether Ctrl and F (Command and F on macOS) open the find bar, unless the page cancels the key. Default true; <see cref="AppOptions.FindShortcut"/> sets it for
     /// new windows. <see cref="OpenFind"/> opens the bar either way.
@@ -63,6 +74,7 @@ public sealed partial class AppWindow
         }
 
         _findOpen = true;
+        _findFocus = FindFieldFocus;
         if (query is not null)
         {
             _findQuery = query;
@@ -105,6 +117,7 @@ public sealed partial class AppWindow
         }
 
         _findOpen = false;
+        _findPreedit = "";
         _findQuery = "";
         _findCount = 0;
         _findActive = -1;
@@ -198,10 +211,16 @@ public sealed partial class AppWindow
                         case Key.Escape:
                             CloseFind();
                             break;
+                        case Key.Tab:
+                            FindMoveFocus(shift ? -1 : 1);
+                            break;
+                        case Key.Enter or Key.KeypadEnter or Key.Space when _findFocus != FindFieldFocus:
+                            FindPressFocused();
+                            break;
                         case Key.Enter or Key.KeypadEnter or Key.F3:
                             FindNext(!shift);
                             break;
-                        case Key.Backspace:
+                        case Key.Backspace when _findFocus == FindFieldFocus && _findPreedit.Length == 0:
                             if (_findQuery.Length > 0)
                             {
                                 var cut = _findQuery.Length > 1 && char.IsLowSurrogate(_findQuery[^1]) && char.IsHighSurrogate(_findQuery[^2]) ? 2 : 1;
@@ -220,6 +239,13 @@ public sealed partial class AppWindow
 
             case EventKind.TextInput when !string.IsNullOrEmpty(e.Text):
                 {
+                    if (_findFocus != FindFieldFocus)
+                    {
+                        return true;
+                    }
+
+                    // The committed text replaces the preedit it came from.
+                    _findPreedit = "";
                     var added = false;
                     foreach (var c in e.Text)
                     {
@@ -234,12 +260,26 @@ public sealed partial class AppWindow
                     {
                         RunFind();
                     }
+                    else
+                    {
+                        AfterFindChange();
+                    }
 
                     return true;
                 }
 
             case EventKind.TextComposition:
-                // An input method's preedit is not shown in the bar; the text it commits is typed.
+                // An input method's uncommitted text shows in the field, underlined, until it commits or cancels; it is not searched for yet.
+                if (_findFocus == FindFieldFocus)
+                {
+                    var preedit = e.Text ?? "";
+                    if (!string.Equals(preedit, _findPreedit, StringComparison.Ordinal))
+                    {
+                        _findPreedit = preedit;
+                        AfterFindChange();
+                    }
+                }
+
                 return true;
             case EventKind.PointerButtonDown or EventKind.PointerButtonUp when InFindBar(e.X, e.Y):
                 if (e.Kind == EventKind.PointerButtonDown && e.Button == MouseButton.Left)
@@ -291,11 +331,54 @@ public sealed partial class AppWindow
         {
             FindNext(forward: false);
         }
+        else if (fromRight >= (3 * (FindButton + FindGap)) && _findFocus != FindFieldFocus)
+        {
+            // A click in the field puts the keyboard back in it.
+            _findFocus = FindFieldFocus;
+            AfterFindChange();
+        }
+    }
+
+    private void FindMoveFocus(int step)
+    {
+        _findFocus = (_findFocus + step + FindFocusCount) % FindFocusCount;
+        if (_findFocus != FindFieldFocus && _findPreedit.Length > 0)
+        {
+            _findPreedit = "";
+        }
+
+        AfterFindChange();
+    }
+
+    // Enter or Space on a focused button: what a click on it does.
+    private void FindPressFocused() => FindPress(_findFocus);
+
+    private bool FindPress(int part)
+    {
+        switch (part)
+        {
+            case FindPrevFocus:
+                FindNext(forward: false);
+                return true;
+            case FindNextFocus:
+                FindNext(forward: true);
+                return true;
+            case FindCloseFocus:
+                CloseFind();
+                return true;
+            default:
+                return false;
+        }
     }
 
     // Where input methods put their popup: the bar's text, in device pixels.
     private (int X, int Y, int W, int H)? FindInputArea()
     {
+        if (_findFocus != FindFieldFocus)
+        {
+            return null;
+        }
+
         var (l, t, _, b) = FindBarBox();
         var s = Window.Scale > 0 ? Window.Scale : 1f;
         return ((int)(l + (12 * s)), (int)t, (int)((FindBarWidth - 150) * s), (int)(b - t));
@@ -329,21 +412,26 @@ public sealed partial class AppWindow
         var border = dark ? "#27272a" : "#e4e4e7";
         var none = _findQuery.Length > 0 && _findCount == 0;
         var count = _findQuery.Length == 0 ? "" : _findCount == 0 ? "No results" : $"{_findActive + 1}/{_findCount}";
-        var query = _findQuery.Length == 0
-            ? $"<span style=\"color:{muted}\">Find in page</span>"
-            : WebUtility.HtmlEncode(_findQuery) + $"<span style=\"display:inline-block;width:1px;height:16px;margin-left:1px;background:{fg}\"></span>";
+        var field = _findFocus == FindFieldFocus;
+        var caret = field ? $"<span style=\"display:inline-block;width:1px;height:16px;margin-left:1px;background:{fg}\"></span>" : "";
+        var preedit = _findPreedit.Length == 0 ? "" : $"<span style=\"text-decoration:underline\">{WebUtility.HtmlEncode(_findPreedit)}</span>";
+        var query = _findQuery.Length == 0 && _findPreedit.Length == 0
+            ? (field ? caret : "") + $"<span style=\"color:{muted}\">Find in page</span>"
+            : WebUtility.HtmlEncode(_findQuery) + preedit + caret;
         var icon = (string path) => $"<svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"{fg}\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">{path}</svg>";
-        var button = (string id, string path) =>
-            $"<div id=\"{id}\" style=\"width:{FindButton}px;height:{FindButton}px;margin-left:{FindGap}px;display:flex;align-items:center;justify-content:center;border-radius:6px\">{icon(path)}</div>";
+        var ring = dark ? "#d4d4d8" : "#a1a1aa";
+        var button = (string id, string label, int part, string path) =>
+            $"<div id=\"{id}\" role=\"button\" aria-label=\"{label}\" style=\"width:{FindButton}px;height:{FindButton}px;margin-left:{FindGap}px;display:flex;align-items:center;justify-content:center;border-radius:6px;box-sizing:border-box;"
+            + (_findFocus == part ? $"border:2px solid {ring}" : "") + $"\">{icon(path)}</div>";
         return "<!doctype html><html><head><style>html,body{margin:0;background:transparent}</style></head><body>"
-            + $"<div id=\"findbar\" role=\"search\" style=\"position:fixed;top:{FindBarTop}px;right:{FindBarRight}px;width:{FindBarWidth}px;height:{FindBarHeight}px;box-sizing:border-box;"
+            + $"<div id=\"findbar\" role=\"search\" aria-label=\"Find in page\" style=\"position:fixed;top:{FindBarTop}px;right:{FindBarRight}px;width:{FindBarWidth}px;height:{FindBarHeight}px;box-sizing:border-box;"
             + $"display:flex;align-items:center;padding:0 6px 0 12px;background:{bg};color:{fg};border:1px solid {border};border-radius:8px;"
             + "box-shadow:0 4px 12px rgba(0,0,0,0.15);font:14px/20px system-ui,'Segoe UI',sans-serif\">"
-            + $"<div id=\"query\" style=\"flex:1;min-width:0;overflow:hidden;white-space:nowrap;display:flex;align-items:center;justify-content:flex-start\"><div style=\"white-space:pre\">{query}</div></div>"
-            + $"<div id=\"count\" style=\"color:{(none ? "#dc2626" : muted)};font-size:13px;white-space:nowrap;margin:0 4px\">{count}</div>"
-            + button("prev", "<path d=\"m18 15-6-6-6 6\"/>")
-            + button("next", "<path d=\"m6 9 6 6 6-6\"/>")
-            + button("close", "<path d=\"M18 6 6 18\"/><path d=\"m6 6 12 12\"/>")
+            + $"<div id=\"query\" role=\"searchbox\" aria-label=\"Find in page\" style=\"flex:1;min-width:0;overflow:hidden;white-space:nowrap;display:flex;align-items:center;justify-content:flex-start\"><div style=\"white-space:pre\">{query}</div></div>"
+            + $"<div id=\"count\" role=\"status\" style=\"color:{(none ? "#dc2626" : muted)};font-size:13px;white-space:nowrap;margin:0 4px\">{count}</div>"
+            + button("prev", "Previous match", FindPrevFocus, "<path d=\"m18 15-6-6-6 6\"/>")
+            + button("next", "Next match", FindNextFocus, "<path d=\"m6 9 6 6 6-6\"/>")
+            + button("close", "Close find bar", FindCloseFocus, "<path d=\"M18 6 6 18\"/><path d=\"m6 6 12 12\"/>")
             + "</div></body></html>";
     }
 
@@ -364,4 +452,55 @@ public sealed partial class AppWindow
             PrepareFindBar();
         }
     }
+
+    /// <summary>
+    /// The open find bar for the accessibility tree, or null when it is closed: its boxes in device pixels, the text it holds, what the count says, which control has the
+    /// keyboard, and what a screen reader's request to each does.
+    /// </summary>
+    internal FindBarAccess? FindBarForAccessibility()
+    {
+        if (!_findOpen)
+        {
+            return null;
+        }
+
+        var (l, t, r, b) = FindBarBox();
+        var s = Window.Scale > 0 ? Window.Scale : 1f;
+        Box At(float right, float width) => ((int)(right - width), (int)(t + (((b - t) - (FindButton * s)) / 2)), (int)width, (int)(FindButton * s));
+        var inner = r - (FindPad * s);
+        var close = At(inner, FindButton * s);
+        var next = At(inner - ((FindButton + FindGap) * s), FindButton * s);
+        var prev = At(inner - (2 * (FindButton + FindGap) * s), FindButton * s);
+        var field = ((int)(l + (12 * s)), (int)t, (int)((FindBarWidth - 150) * s), (int)(b - t));
+        var spoken = _findQuery.Length == 0 ? "" : _findCount == 0 ? "No results" : $"{_findActive + 1} of {_findCount}";
+        return new FindBarAccess(((int)l, (int)t, (int)(r - l), (int)(b - t)), field, prev, next, close, _findQuery, spoken, _findFocus,
+            FocusPart: part =>
+            {
+                if (part < 0 || part >= FindFocusCount)
+                {
+                    return false;
+                }
+
+                _findFocus = part;
+                AfterFindChange();
+                return true;
+            },
+            Press: FindPress,
+            SetQuery: text =>
+            {
+                _findQuery = text;
+                _findPreedit = "";
+                RunFind();
+                return true;
+            });
+    }
 }
+
+/// <summary>A box in device pixels: left, top, width, height.</summary>
+internal readonly record struct Box(int X, int Y, int W, int H)
+{
+    public static implicit operator Box((int X, int Y, int W, int H) t) => new(t.X, t.Y, t.W, t.H);
+}
+
+/// <summary>What the accessibility tree shows of the find bar (see <see cref="AppWindow.FindBarForAccessibility"/>). The part numbers are the bar's own: 0 field, 1 previous, 2 next, 3 close.</summary>
+internal sealed record FindBarAccess(Box Bar, Box Field, Box Previous, Box Next, Box Close, string Query, string Count, int FocusedPart, Func<int, bool> FocusPart, Func<int, bool> Press, Func<string, bool> SetQuery);

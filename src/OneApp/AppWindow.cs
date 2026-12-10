@@ -613,6 +613,9 @@ public sealed partial class AppWindow
                 NotePointer(e.X, e.Y);
                 _screen.Pointer(PointerAction.Up, e.X, e.Y, DomButton(e.Button), DomModifiersOf(e.Modifiers));
                 break;
+            case EventKind.TouchpadGesture:
+                TouchpadGesture(e);
+                break;
             case EventKind.TouchDown:
                 _touchesDown++;
                 if (PinchApplies(e.PointerType))
