@@ -679,6 +679,42 @@ internal sealed partial class PageScreen
         return covers;
     }
 
+    /// <summary>Dispatches a plain event of a type such as <c>beforeprint</c> at the page's window, and lets the page settle what its listeners changed.</summary>
+    internal void DispatchWindowEvent(string type)
+    {
+        if (Interactive is not { } p)
+        {
+            return;
+        }
+
+        p.Events.Dispatch(new OneRender.Interaction.DomEvent(type), OneRender.Interaction.EventTarget.Window);
+        Apply(InputOutcome.None);
+    }
+
+    /// <summary>
+    /// Sends a wheel step made with the zoom modifier held, and says whether the page left it alone (did not cancel it), so the window zooms.
+    /// A browser's default action for such a step is zoom, not scroll; the page's engine scrolls for every wheel step, so the viewport is put back
+    /// where it was when the step is the zoom's.
+    /// </summary>
+    internal bool WheelForZoom(float x, float y, float dx, float dy, KeyModifiers modifiers)
+    {
+        if (Interactive is not { } p)
+        {
+            return true;
+        }
+
+        var (left, top) = (p.Scroll.ViewportX, p.Scroll.ViewportY);
+        var outcome = p.HandleWheel(new WheelInput { X = x / _scale, Y = y / _scale, DeltaX = dx, DeltaY = dy, Mode = WheelDeltaMode.Pixel, Buttons = _buttonsDown, Modifiers = modifiers, Time = _now });
+        var prevented = (outcome & InputOutcome.DefaultPrevented) != 0;
+        if (!prevented && (outcome & InputOutcome.Scrolled) != 0)
+        {
+            p.ScrollViewportTo(left, top);
+        }
+
+        Apply(outcome);
+        return !prevented;
+    }
+
     /// <summary>
     /// Sends a key. True when a page element has focus (so the key is the page's). <paramref name="textFollows"/> says the host sends the
     /// character this key types as text next: listeners still see the key, but it does not edit the field itself.

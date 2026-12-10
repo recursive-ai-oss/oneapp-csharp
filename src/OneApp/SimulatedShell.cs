@@ -55,6 +55,8 @@ internal sealed class SimulatedShell
     private readonly List<SimulatedNotification> _notifications = [];
     private readonly List<SimulatedDialog> _dialogs = [];
 
+    internal SimulatedPrinter Printer { get; } = new();
+
     internal IReadOnlyList<SimulatedNotification> Notifications => _notifications;
 
     internal IReadOnlyList<SimulatedDialog> Dialogs => _dialogs;
@@ -120,6 +122,55 @@ internal sealed class SimulatedShell
 
     internal sealed class NoopTray : IDisposable
     {
+        public void Dispose()
+        {
+        }
+    }
+}
+
+/// <summary>A document the stand-in printer was given.</summary>
+internal sealed record SimulatedPrintJob(string Title, byte[] Pdf, int Pages, OnePlatform.Printing.PrintSettings Settings);
+
+/// <summary>
+/// The stand-in for the system's print dialog and printer when the app runs headless. The dialog answers at once with the next answer the harness set (by default
+/// A4, portrait, one copy) or, when told to, as a user cancelling it; every document that is "printed" is kept.
+/// </summary>
+internal sealed class SimulatedPrinter
+{
+    private readonly List<SimulatedPrintJob> _jobs = [];
+
+    internal IReadOnlyList<SimulatedPrintJob> Jobs => _jobs;
+
+    /// <summary>The choices the next dialog answers with.</summary>
+    internal OnePlatform.Printing.PrintSettings Settings { get; set; } = new() { PaperName = "iso_a4", PaperWidthPoints = 595.2756, PaperHeightPoints = 841.8898 };
+
+    /// <summary>When true the next dialog is cancelled, as when a person closes it.</summary>
+    internal bool CancelNext { get; set; }
+
+    internal IPrintTarget? Ask(OnePlatform.Printing.PrintDialogOptions options)
+    {
+        LastDialog = options;
+        if (CancelNext)
+        {
+            CancelNext = false;
+            return null;
+        }
+
+        return new Target(this, Settings);
+    }
+
+    internal OnePlatform.Printing.PrintDialogOptions? LastDialog { get; private set; }
+
+    private sealed class Target(SimulatedPrinter owner, OnePlatform.Printing.PrintSettings settings) : IPrintTarget
+    {
+        public OnePlatform.Printing.PrintSettings Settings => settings;
+
+        public Task<(bool Cancelled, int Pages)> PrintAsync(OnePlatform.Printing.PrintDocument document, CancellationToken cancellationToken)
+        {
+            owner._jobs.Add(new SimulatedPrintJob(document.Title, document.Pdf.ToArray(), document.PageCount, settings));
+            return Task.FromResult((false, document.PageCount));
+        }
+
         public void Dispose()
         {
         }

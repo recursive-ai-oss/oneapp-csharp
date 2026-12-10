@@ -16,7 +16,7 @@ namespace OneApp.Rendering;
 /// </summary>
 internal static class PdfExporter
 {
-    public static PdfExportResult Export(string html, PdfExportOptions options, IFontProvider fonts, IImageSource images, IImageResolver resolver, string? baseUrl, Func<string, byte[]?>? resources, Stream output, IReadOnlyList<string> notes, CancellationToken cancellationToken = default)
+    public static PdfExportResult Export(string html, PdfExportOptions options, IFontProvider fonts, IImageSource images, IImageResolver resolver, string? baseUrl, Func<string, byte[]?>? resources, Stream output, IReadOnlyList<string> notes, Action<PagedDocument>? paged = null, CancellationToken cancellationToken = default)
     {
         var setup = options.EffectivePage;
         setup.Validate();
@@ -26,7 +26,7 @@ internal static class PdfExporter
         int pages;
         if (options.PrintStyles)
         {
-            pages = Paged(html, setup, output0, fonts, images, replaced, resolver, baseUrl, resources, output, diagnostics, cancellationToken);
+            pages = Paged(html, setup, output0, fonts, images, replaced, resolver, baseUrl, resources, output, diagnostics, paged, cancellationToken);
         }
         else
         {
@@ -36,7 +36,7 @@ internal static class PdfExporter
         return new PdfExportResult(pages, diagnostics);
     }
 
-    private static int Paged(string html, PdfPageSetup setup, PdfOutputOptions o, IFontProvider fonts, IImageSource images, IResourceResolver replaced, IImageResolver resolver, string? baseUrl, Func<string, byte[]?>? resources, Stream output, List<string> diagnostics, CancellationToken ct)
+    private static int Paged(string html, PdfPageSetup setup, PdfOutputOptions o, IFontProvider fonts, IImageSource images, IResourceResolver replaced, IImageResolver resolver, string? baseUrl, Func<string, byte[]?>? resources, Stream output, List<string> diagnostics, Action<PagedDocument>? paged, CancellationToken ct)
     {
         var pagedOptions = new PagedOptions(fonts)
         {
@@ -48,6 +48,7 @@ internal static class PdfExporter
             MaxPages = o.MaxPages,
         };
         var doc = PagedDocument.Create(html, pagedOptions, ct);
+        paged?.Invoke(doc);
         if (doc.Truncated)
         {
             throw new PdfRenderException("The document would have more than " + o.MaxPages + " pages.");

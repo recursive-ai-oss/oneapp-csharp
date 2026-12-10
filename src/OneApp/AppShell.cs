@@ -125,7 +125,7 @@ public sealed class Hotkey
 /// cancellation is removed again. A token that is already canceled throws before anything starts.
 /// </para>
 /// </remarks>
-public sealed class AppShell : IDisposable
+public sealed partial class AppShell : IDisposable
 {
     private readonly AppHost _host;
     private readonly Dictionary<string, Action> _notificationActions = new(StringComparer.Ordinal);
@@ -627,6 +627,7 @@ public sealed class AppShell : IDisposable
         _win?.Dispose();
         _shortcuts?.Dispose();
         _notifications?.Dispose();
+        _print?.Dispose();
     }
 
     private async Task<NotificationService> EnsureNotificationsAsync()
