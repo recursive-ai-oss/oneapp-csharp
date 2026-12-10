@@ -193,7 +193,7 @@ public sealed class SystemFontTests : IDisposable
         File.WriteAllText(Path.Combine(_dir, "fonts.conf"), $"<?xml version=\"1.0\"?>\n<!DOCTYPE fontconfig SYSTEM \"urn:fontconfig:fonts.dtd\">\n<fontconfig><dir>{fonts}</dir><include ignore_missing=\"yes\">{conf}</include><include ignore_missing=\"yes\">/nonexistent/x.conf</include></fontconfig>");
         File.WriteAllText(Path.Combine(conf, "10-extra.conf"), $"<fontconfig><dir prefix=\"xdg\">fonts-c</dir><dir>{more}</dir></fontconfig>");
         var dirs = new List<string>();
-        FontFolders.ParseConfig(Path.Combine(_dir, "fonts.conf"), dirs, "/xdg", "/home/u", [], 0);
+        FontFolders.ParseConfig(Path.Combine(_dir, "fonts.conf"), dirs, "/xdg", "/users/u", [], 0);
         Assert.Equal([fonts, Path.Combine("/xdg", "fonts-c"), more], dirs);
     }
 
