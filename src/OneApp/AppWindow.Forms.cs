@@ -11,6 +11,9 @@ public sealed partial class AppWindow
 {
     private sealed class FormChoosers(AppWindow window) : IFormHost
     {
+        // The calendar popup's Today button: the system clock in the system's time zone.
+        public DateTimeOffset? Now => DateTimeOffset.Now;
+
         public bool RequestFiles(FileChooserRequest request)
         {
             if (window.IsClosed || window._screen.Interactive is not { } page || AppShell.OnPhone)

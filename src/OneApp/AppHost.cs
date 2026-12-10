@@ -52,6 +52,14 @@ public sealed partial class AppHost : IDisposable
     private AppHost(AppOptions options, DBusConnection? bus, SingleInstance? single)
     {
         _options = options;
+        VisitedLinks = new VisitedLinks(options.TrackVisitedLinks);
+        VisitedLinks.Changed += () =>
+        {
+            foreach (var w in _windows.ToArray())
+            {
+                w.RefreshVisited();
+            }
+        };
         _spelling = new SpellingService(options.Spellcheck);
         _spelling.WordsChanged += () =>
         {
@@ -372,6 +380,12 @@ public sealed partial class AppHost : IDisposable
     /// names it). <see cref="Activated"/> is still raised.
     /// </summary>
     public event Action<PlatformException>? ActivationFailed;
+
+    /// <summary>
+    /// The history of followed links that <c>:visited</c> rules paint from, shared by every window. It records only when
+    /// <see cref="AppOptions.TrackVisitedLinks"/> is set; the app can fill it, read it and clear it.
+    /// </summary>
+    public VisitedLinks VisitedLinks { get; }
 
     /// <summary>
     /// Raised on the UI thread when a link in any window is followed, after that window's <see cref="AppWindow.LinkActivated"/>. See

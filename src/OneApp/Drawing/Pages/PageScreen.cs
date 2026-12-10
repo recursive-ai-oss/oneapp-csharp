@@ -313,6 +313,7 @@ internal sealed partial class PageScreen
             WatchDrags(made);
             made.FormHost = _formHost;
             made.SpellingHost = _spellingHost;
+            ApplyVisited(made);
             WatchMedia(made);
             _now = nowMs;
             _paint = new PaintOptions(w, h) { Scroll = made.Page.Scroll, Images = PageImageSource, Fonts = _options.Fonts.Provider, DevicePixelRatio = scale };
@@ -649,6 +650,8 @@ internal sealed partial class PageScreen
         }
 
         var buttons = _buttonsDown;
+        // A press on a resize handle starts a resize, not a text selection; the selection code would also edit the document under the drag.
+        var onHandle = action == PointerAction.Down && button == 0 && p.IsOverResizeHandle(x / _scale, y / _scale);
         var outcome = p.HandlePointer(new PointerInput { Action = action, X = x / _scale, Y = y / _scale, Button = button, Buttons = buttons, Modifiers = modifiers, Time = _now, PointerType = "mouse" });
         NoteContextMenuRequest(action, button, outcome);
         if (action == PointerAction.Move && p.IsDragging && OutsideWindow(x, y))
@@ -657,7 +660,7 @@ internal sealed partial class PageScreen
             HandOverDrag(p);
         }
 
-        if (action == PointerAction.Down && button == 0)
+        if (action == PointerAction.Down && button == 0 && !onHandle)
         {
             EndTouchSelection(collapse: false);
             SelectionPress(p, x, y, modifiers, outcome);
@@ -730,14 +733,9 @@ internal sealed partial class PageScreen
             return true;
         }
 
-        var (left, top) = (p.Scroll.ViewportX, p.Scroll.ViewportY);
-        var outcome = p.HandleWheel(new WheelInput { X = x / _scale, Y = y / _scale, DeltaX = dx, DeltaY = dy, Mode = WheelDeltaMode.Pixel, Buttons = _buttonsDown, Modifiers = modifiers, Time = _now });
+        // HostConsumed: the page's listeners see the step, but the page itself does not scroll by it, since the window takes it as a zoom.
+        var outcome = p.HandleWheel(new WheelInput { X = x / _scale, Y = y / _scale, DeltaX = dx, DeltaY = dy, Mode = WheelDeltaMode.Pixel, Buttons = _buttonsDown, Modifiers = modifiers, Time = _now, HostConsumed = true });
         var prevented = (outcome & InputOutcome.DefaultPrevented) != 0;
-        if (!prevented && (outcome & InputOutcome.Scrolled) != 0)
-        {
-            p.ScrollViewportTo(left, top);
-        }
-
         Apply(outcome);
         return !prevented;
     }

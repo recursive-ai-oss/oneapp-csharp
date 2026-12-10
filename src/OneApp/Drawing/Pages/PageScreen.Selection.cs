@@ -917,6 +917,12 @@ internal sealed partial class PageScreen
 
         double cx = x / _scale, cy = y / _scale;
         var info = p.GetCursor(cx, cy);
+        if (info.Kind == CursorKind.SeResize && info.Url is null && p.IsOverResizeHandle(cx, cy))
+        {
+            // The engine answers se-resize over a handle. In a right-to-left box the handle is at the bottom left, so the arrow points that way.
+            return IsRightToLeft(p, cx, cy) ? CursorKind.SwResize : CursorKind.SeResize;
+        }
+
         if (info.Kind != CursorKind.Text || info.Url is not null)
         {
             return info.Kind;
@@ -935,5 +941,18 @@ internal sealed partial class PageScreen
         }
 
         return UsedUserSelect(hit) == UserSelect.None ? CursorKind.Default : info.Kind;
+    }
+
+    // Whether the element under the point (the box that owns a resize handle there, or its text) lays out right to left.
+    private static bool IsRightToLeft(InteractivePage p, double cx, double cy)
+    {
+        var hit = p.ElementFromPoint(cx, cy);
+        if (hit.IsNull)
+        {
+            return false;
+        }
+
+        var styled = p.Page.Styled.FindBySource(hit.Index);
+        return styled.IsValid && ComputedStyleSerializer.Get(styled, "direction") == "rtl";
     }
 }
