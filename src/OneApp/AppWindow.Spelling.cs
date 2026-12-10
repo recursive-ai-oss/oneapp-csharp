@@ -39,7 +39,7 @@ public sealed partial class AppWindow
     }
 
     /// <summary>The fields this window's page was told hold misspellings, for the harness to look in.</summary>
-    internal IReadOnlyList<RecursiveAI.OneHtml.Node> SpelledFields => _spelling?.Fields ?? [];
+    internal IReadOnlyList<RecursiveAI.OneHtml.Node> SpelledFields => _spelling?.CurrentFields() ?? [];
 
     // The misspelled word an edit menu opened at a point belongs to, with its suggestions, then the menu. Without a word it is the plain edit menu.
     private void OpenEditMenuFor(EditContext context, float x, float y, Misspelling? word)
@@ -62,9 +62,24 @@ public sealed partial class AppWindow
             ShowEditContextMenu(context, x, y, new SpellMenu(word, [.. list.Take(MaxSuggestions)]));
         }
 
-        if (!page.RequestSuggestions(word, Show))
+        if (_spelling is { } spelling)
         {
-            Show([]);
+            spelling.SuggestionLanguage = WindowSpelling.LanguageOf(page, word.Element, word.Language);
+        }
+
+        try
+        {
+            if (!page.RequestSuggestions(word, Show))
+            {
+                Show([]);
+            }
+        }
+        finally
+        {
+            if (_spelling is { } active)
+            {
+                active.SuggestionLanguage = null;
+            }
         }
     }
 
@@ -105,7 +120,8 @@ public sealed partial class AppWindow
 
     private async Task ChangeWordsAsync(Misspelling word, bool add)
     {
-        var checker = await _host.Spelling.CheckerFor(word.Language).ConfigureAwait(true);
+        var language = _screen.Interactive is { } page ? WindowSpelling.LanguageOf(page, word.Element, word.Language) : word.Language;
+        var checker = await _host.Spelling.CheckerFor(language).ConfigureAwait(true);
         if (checker is null)
         {
             return;

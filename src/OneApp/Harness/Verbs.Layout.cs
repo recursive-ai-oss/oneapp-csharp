@@ -63,7 +63,9 @@ internal sealed partial class Verbs
             foreach (var name in names)
             {
                 w.WritePropertyName(name);
-                var value = styled.IsValid ? ComputedStyleSerializer.Get(styled, name.ToLowerInvariant(), fragment) : null;
+                // The page's own resolved-value query answers as if no link were visited (Selectors 4 section 8.3); the cascade's value covers what it does not compute.
+                var lower = name.ToLowerInvariant();
+                var value = styled.IsValid ? Page.Layout.GetResolvedValue(styled, lower) ?? ComputedStyleSerializer.Get(styled, lower, fragment) : null;
                 if (value is null)
                 {
                     w.WriteNullValue();

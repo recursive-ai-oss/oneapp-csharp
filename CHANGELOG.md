@@ -54,6 +54,9 @@ All notable changes to this project are documented in this file. The format foll
 - Drops from other programs reach script listeners on the page itself as real drags with files and text, and text dropped on a text field or `contenteditable` element is inserted without a handler.
 
 ### Fixed
+- Spell checking takes the language of a field from the document: the field's own `lang` or its nearest ancestor's (an empty `lang` leaves it to `AppOptions.Spellcheck`), also for suggestions and Add to dictionary. Before, a `style` or other box-less element before the field shifted the engine's lookup, so a field in a language with no dictionary, or in another installed one, was checked as the app's language.
+- Harness `spelling` lists the marked words of every field that has marks after an edit in a `contenteditable` or elsewhere rebuilt the page: it kept stale node handles and lost the single-line inputs' marks.
+- Harness `computed_style` answers as `getComputedStyle` does: a followed link reports its unvisited colour (Selectors 4 §8.3), and width, height, margins and paddings are used values.
 - A `copy` listener's `text/html` (and its other formats) now reaches the system clipboard when the copy is of the page's selection; before, only plain text did.
 - A fragment link whose `LinkActivated` hook changed the app's state failed with "The node belongs to another document" instead of scrolling.
 - Kit `Dialog` and `AlertDialog` opened from the page's own state (not by their trigger) return focus on close to the element that had it when they opened, else to the trigger. Before, focus was lost.
