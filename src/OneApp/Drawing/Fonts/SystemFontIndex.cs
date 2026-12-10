@@ -172,7 +172,7 @@ internal sealed class SystemFontIndex : ISystemFontProvider
         if (!_faces.TryGetValue(f, out var sf))
         {
             var path = f.Path;
-            sf = new SystemFontFace(f.Family, f.Weight, f.Italic ? FontStyleKind.Italic : FontStyleKind.Normal, f.Stretch, f.FullName, f.PostScriptName, () => ReadFile(path), f.FaceIndex);
+            sf = new SystemFontFace(f.Family, f.Weight, f.Italic ? FontStyleKind.Italic : FontStyleKind.Normal, f.Stretch, f.FullName, f.PostScriptName, () => ReadFile(path), f.FaceIndex) { FileKey = path };
             _faces[f] = sf;
         }
 
@@ -475,6 +475,46 @@ internal sealed class SystemFontIndex : ISystemFontProvider
             Scan();
             var f = Choose(codePoint, language);
             return f is null ? null : (f.Family, Path.GetFileName(f.Path), f.FaceIndex);
+        }
+    }
+
+    /// <summary>
+    /// Loads the installed colour emoji font for registering with the page fonts, when the platform has one and its file is small enough to read at start.
+    /// A collection such as Apple Color Emoji (about 190 MB) is too large to keep in memory for apps that never draw an emoji; it stays on the lazy
+    /// fallback path, which loads it the first time an emoji needs it.
+    /// </summary>
+    /// <param name="maxBytes">The largest file read.</param>
+    /// <returns>The face and its family, or null when there is no colour emoji font, it is too large, or it cannot be read.</returns>
+    public (OneFont.FontFace Face, string Family)? LoadColourEmoji(long maxBytes)
+    {
+        string path;
+        int faceIndex;
+        string family;
+        lock (_gate)
+        {
+            Scan();
+            var f = Choose(0x1F600, null);
+            if (f is null)
+            {
+                return null;
+            }
+
+            (path, faceIndex, family) = (f.Path, f.FaceIndex, f.Family);
+        }
+
+        try
+        {
+            if (new FileInfo(path).Length > maxBytes)
+            {
+                return null;
+            }
+
+            var bytes = ReadFile(path);
+            return bytes is null ? null : (OneFont.FontFace.Load(bytes, faceIndex), family);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or OneFont.FontFormatException)
+        {
+            return null;
         }
     }
 }

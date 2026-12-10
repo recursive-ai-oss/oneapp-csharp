@@ -12,7 +12,7 @@ public sealed class ColorEmojiTests
         + "<div id='c' style='opacity:.5'>\U0001F600</div></body>";
 
     private static AppHost Open(string page, IReadOnlyList<byte[]>? fonts = null) =>
-        AppHost.Create(new AppOptions(page) { Backend = PlatformBackendKind.Headless, Width = 240, Height = 200, Fonts = fonts ?? [] });
+        AppHost.Create(new AppOptions(page) { Backend = PlatformBackendKind.Headless, Width = 240, Height = 200, Fonts = fonts ?? [], SystemFonts = false });
 
     // Pixels that are clearly coloured (not white, not a grey of black text).
     private static int Coloured(CapturedFrame f, int x0, int y0, int x1, int y1)
@@ -145,12 +145,36 @@ public sealed class ColorEmojiTests
         Assert.InRange(Coloured(gpu, 0, 0, 240, 100), Coloured(raster, 0, 0, 240, 100) * 0.8, Coloured(raster, 0, 0, 240, 100) * 1.2);
     }
 
-    [Fact(Skip = "OneRender picks the face per character, so the keycap sequence 1 U+FE0F U+20E3 splits across faces and draws as three glyphs; waiting on an engine change")]
+    [Fact]
     public void AKeycapSequenceShapesToOneGlyph()
     {
         using var host = Open("<body style='margin:0;font:32px sans-serif'><span id='s'>1\uFE0F\u20E3</span><br><span id='one'>\U0001F600</span></body>");
         host.Step(0);
         Assert.True(host.BoundsOf("s")!.Value.W < host.BoundsOf("one")!.Value.W * 1.25f);
+    }
+
+    [Fact]
+    public void TheInstalledEmojiFontDrawsEmojiWhenThereIsOne()
+    {
+        // Noto Color Emoji on Linux, Segoe UI Emoji on Windows, Apple Color Emoji on macOS: the platform's own emoji font wins over the packaged fallback.
+        var installed = SystemFontIndex.ForThisPlatform().Describe(0x1F600, null);
+        Assert.SkipWhen(installed is null, "no emoji font is installed here");
+        using var host = AppHost.Create(new AppOptions("<body>\U0001F600</body>") { Backend = PlatformBackendKind.Headless, Width = 100, Height = 60 });
+        host.Step(0);
+        var shaped = host.Drawer.Fonts.TextProvider.Shaper.Shape("\U0001F600".AsSpan(), new OneRender.Text.FontRequest([OneRender.Text.FontFamilyName.OfGeneric(OneRender.Text.GenericFamily.SansSerif)], 16));
+        Assert.Equal(0, shaped.MissingGlyphCount);
+        Assert.Equal(installed.Value.Family, shaped.Segments[0].Face.FamilyName);
+        Assert.True(host.Drawer.Fonts.IsInstalled(installed.Value.Family));
+    }
+
+    [Fact]
+    public void ASelectorAfterATextCharacterAddsNoAdvance()
+    {
+        // U+FE0F is default-ignorable (UTS #51, Unicode DerivedCoreProperties): it never advances, whatever follows it.
+        using var host = Open("<body style='margin:0;font:32px sans-serif'><span id='a'>A</span><br><span id='b'>A\uFE0F</span><br><span id='h'>\u2764\uFE0F</span><br><span id='o'>\U0001F600</span></body>");
+        host.Step(0);
+        Assert.Equal(host.BoundsOf("a")!.Value.W, host.BoundsOf("b")!.Value.W, 0.5f);
+        Assert.True(host.BoundsOf("h")!.Value.W < host.BoundsOf("o")!.Value.W * 1.25f, "a red heart with the selector is one emoji wide");
     }
 
     private static double Mean(CapturedFrame f, int x0, int y0, int x1, int y1)

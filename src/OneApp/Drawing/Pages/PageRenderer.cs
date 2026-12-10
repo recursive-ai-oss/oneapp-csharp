@@ -19,12 +19,15 @@ internal readonly record struct PageFrame(int Width, int Height, float Scale, in
 /// <summary>What the last <see cref="PageRenderer.AddPasses(RenderGraph, GraphTexture, IReadOnlyList{PageScreen}, PageScopes, in PageFrame)"/> did.</summary>
 internal readonly record struct PageStats(int Passes, int Instances, int Layers, int Dropped, int MissingImages, int RefusedGlyphs, int PathBitmaps, int ArtPages, int GlyphPages);
 
-/// <summary>A colour bitmap glyph registered in the art atlas.</summary>
+/// <summary>A colour glyph picture registered in the art atlas.</summary>
 /// <param name="ArtId">Its id in the atlas.</param>
-/// <param name="Width">The decoded bitmap's width in pixels.</param>
-/// <param name="Height">The decoded bitmap's height in pixels.</param>
-/// <param name="Glyph">Its metrics in the font's strike.</param>
-internal readonly record struct ColorGlyphArt(string ArtId, int Width, int Height, ColorBitmapGlyph Glyph);
+/// <param name="Width">The picture's width in pixels.</param>
+/// <param name="Height">The picture's height in pixels.</param>
+/// <param name="LeftEm">The box's left edge from the pen position, in ems (x right).</param>
+/// <param name="TopEm">The box's top edge above the baseline, in ems.</param>
+/// <param name="WidthEm">The box's width in ems.</param>
+/// <param name="HeightEm">The box's height in ems.</param>
+internal readonly record struct ColorGlyphArt(string ArtId, int Width, int Height, float LeftEm, float TopEm, float WidthEm, float HeightEm);
 
 /// <summary>One display list to draw and the images it names.</summary>
 internal readonly record struct PageDraw(DisplayList List, PageImages? Images);
@@ -38,14 +41,13 @@ internal sealed class PageRenderer : IDisposable
     internal const int MaxInstances = 1 << 20;
     internal const int MaxClips = 4096;
     private const int MaxSvgKeys = 512;
-    private const int MaxColorGlyphs = 8192;
 
     private readonly GpuDevice _device;
     private readonly PageWalker _walker;
     private readonly List<PagePlan> _plans = [];
     private readonly List<PagePass> _passes = [];
     private readonly Dictionary<(ulong Key, uint Color), (string Id, int W, int H)> _svgs = [];
-    private readonly Dictionary<(ulong Face, int Glyph), ColorGlyphArt?> _colorGlyphs = [];
+    private readonly ColorGlyphCache _colorGlyphs;
     private readonly List<PageDraw> _draws = [];
     private int _planUsed;
     private int _passUsed;
@@ -59,6 +61,7 @@ internal sealed class PageRenderer : IDisposable
         _device = device;
         Gpu = new PageGpu(device, targetFormat);
         Textures = new PageTextures(Gpu, glyphs, art);
+        _colorGlyphs = new ColorGlyphCache(art);
         Ramps = new GradientRamps(Gpu);
         Coverage = new PathCoverageCache(Gpu);
         BlankGroup = Gpu.Sampled(Gpu.Blank);
@@ -203,45 +206,18 @@ internal sealed class PageRenderer : IDisposable
     }
 
     /// <summary>
-    /// Registers the PNG of one glyph of a colour bitmap font (the <c>CBDT</c> table) in the art atlas, once per face and glyph, so the glyph is drawn as an
-    /// image: colour glyphs carry their own pixels and are not coverage masks like outline glyphs.
+    /// Registers one glyph of a colour face that stores pictures (<c>CBDT</c>, <c>sbix</c> or <c>SVG </c>) in the art atlas at the size it is drawn at, once
+    /// per face, glyph and pixel size: such glyphs carry their own pixels and are not coverage masks like outline glyphs. The cache is bounded
+    /// (see <see cref="ColorGlyphCache"/>).
     /// </summary>
-    internal bool TryRegisterColorGlyph(ulong faceKey, OneFont.FontFace face, int glyphId, out ColorGlyphArt art)
-    {
-        if (_colorGlyphs.TryGetValue((faceKey, glyphId), out var known))
-        {
-            art = known.GetValueOrDefault();
-            return known is not null;
-        }
-
-        art = default;
-        if (_colorGlyphs.Count >= MaxColorGlyphs)
-        {
-            return false;
-        }
-
-        ColorGlyphArt? made = null;
-        if (ColorBitmapGlyphs.TryGet(face, glyphId, out var glyph) && glyph.Ppem > 0)
-        {
-            var name = $"page-glyph:{faceKey:x16}:{glyphId:x4}";
-            try
-            {
-                Textures.Art.AddImage(name, glyph.Png);
-                if (Textures.Art.TryGetNaturalSize(name, out var w, out var h))
-                {
-                    made = new ColorGlyphArt(name, w, h, glyph);
-                }
-            }
-            catch (AtlasAssetException)
-            {
-                // A damaged bitmap leaves the glyph undrawn, like a glyph the font has no picture for.
-            }
-        }
-
-        _colorGlyphs[(faceKey, glyphId)] = made;
-        art = made.GetValueOrDefault();
-        return made is not null;
-    }
+    /// <param name="faceKey">Identifies the face.</param>
+    /// <param name="face">The face.</param>
+    /// <param name="glyphId">The glyph.</param>
+    /// <param name="pixelsPerEm">Device pixels per em the glyph is drawn at.</param>
+    /// <param name="art">The picture's atlas id and its box.</param>
+    /// <returns>False when the font has no picture for the glyph or it cannot be decoded.</returns>
+    internal bool TryRegisterColorGlyph(ulong faceKey, OneFont.FontFace face, int glyphId, double pixelsPerEm, out ColorGlyphArt art) =>
+        _colorGlyphs.TryGet(faceKey, face, glyphId, pixelsPerEm, _frame, out art);
 
     /// <summary>Registers an SVG item's markup in the art atlas, with <c>currentColor</c> resolved, once per key and colour.</summary>
     internal bool TryRegisterSvg(ulong key, string markup, PaintColor color, out string id, out int width, out int height)

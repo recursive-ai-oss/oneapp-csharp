@@ -340,8 +340,8 @@ internal sealed partial class PageWalker
     {
         ItemKind.FillRect or ItemKind.FillRoundedRect or ItemKind.FillPath => leaf.Paint.Kind == PaintKind.Solid,
         ItemKind.Border or ItemKind.BoxShadow => true,
-        // A colour bitmap glyph is a picture, which cannot carry the opacity in its colour.
-        ItemKind.GlyphRun => leaf.GlyphRun.Blur <= 0f && !ColorBitmapGlyphs.HasBitmaps(leaf.GlyphRun.Face),
+        // A colour glyph that is a picture (bitmap strike or SVG document) cannot carry the opacity in its colour.
+        ItemKind.GlyphRun => leaf.GlyphRun.Blur <= 0f && !ColorBitmapGlyphs.HasBitmaps(leaf.GlyphRun.Face) && !SvgGlyphs.HasDocuments(leaf.GlyphRun.Face),
         _ => false,
     };
 

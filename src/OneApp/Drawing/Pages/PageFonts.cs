@@ -12,6 +12,9 @@ namespace OneApp.Rendering;
 /// </summary>
 internal sealed class PageFonts
 {
+    // The largest installed emoji font read at start (Noto Color Emoji is about 10 MB, Segoe UI Emoji about 15 MB).
+    private const long MaxEagerEmojiBytes = 48L << 20;
+
     private readonly FontLibrary _library;
     private readonly HashSet<string> _registered = new(StringComparer.OrdinalIgnoreCase);
 
@@ -25,9 +28,9 @@ internal sealed class PageFonts
         SystemFonts = systemFonts;
         // Generic keywords (monospace, serif, ...) and common names (Arial, Courier New, ...) map onto the packaged faces as in OneRender's default catalog;
         // families registered by the app are looked up first, so they win over an alias of the same name. The system's own UI, emoji and math keywords
-        // map to installed fonts when there are any. A collection such as a CJK .ttc can be tens of megabytes, so the input limit is raised from the
-        // web-font default.
-        Catalog = new FontCatalog(aliases: new SystemFontAliases(systemFonts), systemFonts: systemFonts, limits: new FontLimits { MaxInputBytes = 192 << 20, MaxDecodedBytes = 256 << 20 });
+        // map to installed fonts when there are any. Installed fonts are read under the engine's installed-font limits (FontCatalog.InstalledLimits, large enough
+        // for a colour emoji collection of a couple of hundred megabytes); web fonts keep the stricter default.
+        Catalog = new FontCatalog(aliases: new SystemFontAliases(systemFonts), systemFonts: systemFonts);
         TextProvider = new TextFontProvider(Catalog);
         Provider = TextProvider;
     }
@@ -56,12 +59,30 @@ internal sealed class PageFonts
     /// <exception cref="TextLimitException">The library is full.</exception>
     public void AddFallbackFaces()
     {
+        // The platform's own colour emoji font (Noto Color Emoji, Segoe UI Emoji, Apple Color Emoji) draws emoji when the system has one; the packaged
+        // Noto Color Emoji is the fallback for a system without. It is registered here, ahead of the symbol faces below, because those cover many emoji
+        // characters in outline form and registered faces are tried before the installed-font fallback. Both carry the family name "Noto Color Emoji" on
+        // Linux, so the packaged one is left out when the installed one is registered. A font too large to hold in memory (Apple's collection) stays on the
+        // fallback path, which loads it on first use.
+        var systemHasEmoji = false;
+        if (SystemFonts?.LoadColourEmoji(MaxEagerEmojiBytes) is { } emoji && IsColourEmojiFamily(emoji.Family))
+        {
+            _library.Add(emoji.Face, emoji.Family);
+            Catalog.AddFont(emoji.Face, emoji.Family, 400, FontStyleKind.Normal);
+            systemHasEmoji = true;
+        }
+
         foreach (var package in OptionalFonts.Packages)
         {
             string? lastFile = null;
             byte[]? bytes = null;
             foreach (var info in package.Faces)
             {
+                if (systemHasEmoji && IsColourEmojiFamily(info.Family))
+                {
+                    continue;
+                }
+
                 if (!string.Equals(lastFile, info.FileName, StringComparison.Ordinal))
                 {
                     bytes = info.ReadAllBytes();
@@ -81,6 +102,11 @@ internal sealed class PageFonts
         }
     }
 
+    // The colour emoji families of the platforms and of common Linux packages (a monochrome "Noto Emoji" does not count).
+    private static bool IsColourEmojiFamily(string family) =>
+        family.Contains("Color Emoji", StringComparison.OrdinalIgnoreCase) || family.Contains("Segoe UI Emoji", StringComparison.OrdinalIgnoreCase)
+        || family.Contains("Twemoji", StringComparison.OrdinalIgnoreCase) || family.Contains("EmojiOne", StringComparison.OrdinalIgnoreCase);
+
     private void AddInfo(byte[] bytes, FontFaceInfo info)
     {
         var face = FontFace.Load(bytes, info.FaceIndex);
@@ -95,7 +121,8 @@ internal sealed class PageFonts
     /// <param name="faceIndex">Which face of a collection.</param>
     /// <returns>The face id in the app's <see cref="FontLibrary"/>.</returns>
     /// <exception cref="FontFormatException">The file is not a usable font.</exception>
-    /// <exception cref="TextLimitException">The library is full or the file is over its limit.</exception>
+    /// <exception cref="TextLimitException">The library is full or the file is over <see cref="FontLibrary.MaxFontBytes"/>: fonts an app supplies are checked
+    /// against that limit, while installed fonts are read under the engine's installed-font limits.</exception>
     public int Add(byte[] fontData, string? family = null, int faceIndex = 0)
     {
         ArgumentNullException.ThrowIfNull(fontData);
