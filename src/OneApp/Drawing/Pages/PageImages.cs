@@ -30,7 +30,11 @@ internal sealed class PageImages : IImageSource, IImageResolver
     {
         ArgumentNullException.ThrowIfNull(art);
         _art = art;
+        Loader = new PageImageLoader(this);
     }
+
+    /// <summary>Loads the pictures pages name by <c>file:</c>, <c>http:</c> and <c>https:</c> address into this set.</summary>
+    internal PageImageLoader Loader { get; }
 
     /// <summary>How many addresses are registered.</summary>
     public int Count => _entries.Count;

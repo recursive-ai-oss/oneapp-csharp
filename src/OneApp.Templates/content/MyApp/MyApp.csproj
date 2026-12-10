@@ -18,6 +18,11 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- Pictures and other files the pages name by relative address (<img src="img/logo.png">): copied beside the program and into every package. -->
+    <OneAppAsset Include="img/**" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="RecursiveAI.OneApp" Version="0.0.0-oneapp" />
     <PackageReference Include="RecursiveAI.OneApp.Kit" Version="0.0.0-oneapp" />
   </ItemGroup>

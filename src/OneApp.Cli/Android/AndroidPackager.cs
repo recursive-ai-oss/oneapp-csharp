@@ -137,6 +137,8 @@ internal static class AndroidPackager
             libraries.Add((abi, built));
         }
 
+        // Files the project marked as assets (OneAppAsset) were copied beside the library by the publish, and listed in oneapp-assets.txt.
+        var assets = AppAssets(Path.Combine(work, "publish", abis[0]), log);
         var dex = await ActivityDexAsync(Path.Combine(work, "publish", abis[0], "activity"), work, sdk).ConfigureAwait(false);
 
         if (bundle)
@@ -144,7 +146,7 @@ internal static class AndroidPackager
             var aab = Path.Combine(Path.GetFullPath(output), $"{assembly}-{versionName}-android.aab");
             Directory.CreateDirectory(Path.GetDirectoryName(aab)!);
             var bcert = signing.IsDebugKey ? ApkSigner.DebugKey(out _) : ApkSigner.LoadKeyStore(signing.KeyStore!, signing.Password);
-            var bsha = BundleWriter.Write(baseApk, dex, libraries, library, aab, bcert);
+            var bsha = BundleWriter.Write(baseApk, dex, libraries, library, aab, bcert, assets);
             bcert.Dispose();
             return new ApkResult(aab, package, library, versionName, versionCode, abis, debuggable, signing.IsDebugKey ? "debug key" : "release key", bsha, new FileInfo(aab).Length);
         }
@@ -154,6 +156,11 @@ internal static class AndroidPackager
         using (var zip = ZipFile.Open(withLibs, ZipArchiveMode.Update))
         {
             zip.CreateEntryFromFile(dex, "classes.dex", CompressionLevel.Optimal);
+            foreach (var (name, file) in assets)
+            {
+                // The platform layer unpacks these (listed in assets/oneplatform-content.txt) into the app's working folder at start, which is its content root.
+                zip.CreateEntryFromFile(file, "assets/" + name, CompressionLevel.Optimal);
+            }
             foreach (var (abi, file) in libraries)
             {
                 // Stored, not deflated: the system maps the library straight out of the package, and zipalign aligns stored entries only.
@@ -172,6 +179,26 @@ internal static class AndroidPackager
         var sha = ApkSigner.Sign(aligned, apk, cert);
         cert.Dispose();
         return new ApkResult(apk, package, library, versionName, versionCode, abis, debuggable, describe, sha, new FileInfo(apk).Length);
+    }
+
+    /// <summary>The name that lists the unpacked assets, which the platform layer reads at start.</summary>
+    internal const string ContentList = "oneplatform-content.txt";
+
+    /// <summary>
+    /// The files a publish marked as app assets, as (name inside the package, file on disk), with the list the platform layer needs to find them.
+    /// </summary>
+    internal static List<(string Name, string File)> AppAssets(string publishDir, Action<string> log)
+    {
+        var result = AppAssetList.Read(publishDir);
+        if (result.Count > 0)
+        {
+            var list = Path.Combine(publishDir, ContentList);
+            File.WriteAllText(list, string.Join('\n', result.Select(a => a.Name)) + "\n");
+            log($"packaging {result.Count} asset file(s)");
+            result.Add((ContentList, list));
+        }
+
+        return result;
     }
 
     /// <summary>

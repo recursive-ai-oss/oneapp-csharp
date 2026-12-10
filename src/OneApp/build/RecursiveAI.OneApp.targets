@@ -90,4 +90,22 @@
     </ItemGroup>
   </Target>
 
+  <!-- Files the app's pages name by relative address (<img src="img/logo.png">, url(...) in a style sheet) are the app's assets: list them as
+       OneAppAsset items, for example <OneAppAsset Include="img/**" />, and they are copied beside the program on build and publish, keeping their
+       folders, which is where the app's content root is. An Android package carries them as assets and the platform layer unpacks them at start.
+       OneAppAsset items may set Link to choose the name inside the app's folder. A list of them is written next to the published files. -->
+  <Target Name="OneAppAssetItems" BeforeTargets="AssignTargetPaths" Condition="'@(OneAppAsset)' != ''">
+    <ItemGroup>
+      <_OaAsset Include="@(OneAppAsset)" Condition="'%(OneAppAsset.Link)' == ''" Link="%(OneAppAsset.Identity)" />
+      <_OaAsset Include="@(OneAppAsset)" Condition="'%(OneAppAsset.Link)' != ''" />
+      <Content Include="@(_OaAsset)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
+  <Target Name="OneAppAssetList" AfterTargets="Publish" DependsOnTargets="OneAppAssetItems" Condition="'@(OneAppAsset)' != ''">
+    <ItemGroup>
+      <_OaAssetName Include="@(_OaAsset->'%(Link)')" />
+    </ItemGroup>
+    <WriteLinesToFile File="$(PublishDir)oneapp-assets.txt" Lines="@(_OaAssetName->Replace('\', '/'))" Overwrite="true" />
+  </Target>
+
 </Project>

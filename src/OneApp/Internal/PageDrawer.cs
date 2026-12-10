@@ -179,6 +179,7 @@ internal sealed class PageDrawer : IDisposable
 
     public void Dispose()
     {
+        Images.Loader.Dispose();
         _graph?.Dispose();
         foreach (var renderer in _renderers.Values)
         {
