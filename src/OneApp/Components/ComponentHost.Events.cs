@@ -73,7 +73,23 @@ internal sealed partial class ComponentHost
         if (payload == typeof(U.ClipboardEvent))
         {
             var data = new U.DataTransfer();
-            if (type == "paste" && _page?.Clipboard?.GetText() is { Length: > 0 } text)
+            if (e is R.ClipboardEvent { ClipboardData: { } held })
+            {
+                // The clipboard's formats and files as the host gave them (paste); empty for copy and cut, which a handler fills.
+                foreach (var format in held.Types)
+                {
+                    if (format != "Files")
+                    {
+                        data.SetData(format, held.GetData(format));
+                    }
+                }
+
+                foreach (var file in held.Files)
+                {
+                    data.AddFile(new U.DataTransferFile(file.Name, file.Type, file.Size, file.Open));
+                }
+            }
+            else if (type == "paste" && _page?.Clipboard?.GetText() is { Length: > 0 } text)
             {
                 data.SetData("text/plain", text);
             }
@@ -115,8 +131,23 @@ internal sealed partial class ComponentHost
         switch (e, ui)
         {
             case (_, U.ClipboardEvent c) when e.Type is "copy" or "cut" && ui.DefaultPrevented:
-                // Clipboard API: a handler that cancels copy supplies the clipboard's content itself.
-                if (c.ClipboardData.GetData("text/plain") is { Length: > 0 } text)
+                // Clipboard API: a handler that cancels copy supplies the clipboard's content itself, in every format it set.
+                if (e is R.ClipboardEvent { ClipboardData: { } held })
+                {
+                    foreach (var format in c.ClipboardData.Types)
+                    {
+                        if (format != "Files")
+                        {
+                            held.SetData(format, c.ClipboardData.GetData(format));
+                        }
+                    }
+
+                    foreach (var file in c.ClipboardData.Files)
+                    {
+                        held.AddFile(new R.DataTransferFile(file.Name, file.MimeType, file.Size, file.Open));
+                    }
+                }
+                else if (c.ClipboardData.GetData("text/plain") is { Length: > 0 } text)
                 {
                     _page?.Clipboard?.SetText(text);
                 }
@@ -147,23 +178,17 @@ internal sealed partial class ComponentHost
         }
     }
 
-    // A drag that comes from another program: the window's drag-and-drop code raises the events itself and says here what they carry.
-    internal ExternalDrag? External { get; set; }
+    // True while the window runs a drag from another program through the page (the engine has ended its own drag session before it fires drop).
+    internal bool OutsideDrag { get; set; }
 
     // How an operating-system drag that began in this page ended, for the dragend that follows it.
     internal U.DragEffects? OsDropEffect { get; set; }
 
     private U.DragEvent ConvertDrag(R.DragEvent d, string type, int target)
     {
-        if (External is { } outside)
+        if (OutsideDrag)
         {
-            return new U.DragEvent(type)
-            {
-                Target = target, DataTransfer = outside.Data,
-                ClientX = outside.X, ClientY = outside.Y, PageX = outside.X, PageY = outside.Y, ScreenX = outside.X, ScreenY = outside.Y,
-                OffsetX = OffsetOf(d, outside.X, vertical: false), OffsetY = OffsetOf(d, outside.Y, vertical: true),
-                RelatedTarget = IdOf(d.RelatedTarget), Modifiers = outside.Modifiers,
-            };
+            return ConvertOutsideDrag(d, type, target);
         }
 
         var store = d.DataTransfer;
@@ -196,6 +221,47 @@ internal sealed partial class ComponentHost
         {
             data.DropEffect = took;
             OsDropEffect = null;
+        }
+
+        return new U.DragEvent(type)
+        {
+            Target = target, DataTransfer = data,
+            Button = d.Button, Buttons = (int)d.Buttons, Detail = d.Detail,
+            ClientX = d.ClientX, ClientY = d.ClientY, PageX = d.PageX, PageY = d.PageY, ScreenX = d.ScreenX, ScreenY = d.ScreenY,
+            OffsetX = OffsetOf(d, d.ClientX, vertical: false), OffsetY = OffsetOf(d, d.ClientY, vertical: true),
+            RelatedTarget = IdOf(d.RelatedTarget), Modifiers = Mods(d.Modifiers),
+        };
+    }
+
+    // A drag from another program: the engine's data transfer for this event, as the component model's. The formats are listed on every event
+    // (empty until the drop, as HTML hides the data), "Files" among them with a nameless stand-in until the files can be read.
+    private U.DragEvent ConvertOutsideDrag(R.DragEvent d, string type, int target)
+    {
+        var data = new U.DataTransfer();
+        if (d.DataTransfer is { } store)
+        {
+            foreach (var format in store.Types)
+            {
+                if (format != "Files")
+                {
+                    data.SetData(format, store.GetData(format));
+                    continue;
+                }
+
+                var files = store.Files;
+                if (files.Count == 0)
+                {
+                    data.AddFile(new U.DataTransferFile("", "", 0, () => Stream.Null));
+                }
+
+                foreach (var file in files)
+                {
+                    data.AddFile(new U.DataTransferFile(file.Name, file.Type, file.Size, file.Open));
+                }
+            }
+
+            data.EffectAllowed = EffectsOf(store.EffectAllowed);
+            data.DropEffect = EffectsOf(store.DropEffect);
         }
 
         return new U.DragEvent(type)
@@ -323,16 +389,4 @@ internal sealed partial class ComponentHost
 
         return r;
     }
-}
-
-/// <summary>What the events of a drag from another program carry: its data, where it is (CSS pixels) and the keys held.</summary>
-internal sealed class ExternalDrag
-{
-    public U.DataTransfer Data { get; set; } = new();
-
-    public double X { get; set; }
-
-    public double Y { get; set; }
-
-    public U.EventModifiers Modifiers { get; set; }
 }

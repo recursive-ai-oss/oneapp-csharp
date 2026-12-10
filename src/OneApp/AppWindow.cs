@@ -40,6 +40,7 @@ public sealed partial class AppWindow
         DrawPending = true;
         AttachLinks();
         AttachDragAndDrop();
+        AttachForms();
         if (screen.Components is { } components)
         {
             // A commit made outside input handling (a posted action, a timer) wakes the loop to draw it.

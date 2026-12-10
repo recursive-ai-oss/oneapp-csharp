@@ -32,8 +32,12 @@ All notable changes to this project are documented in this file. The format foll
 - Frameless title bars: `--app-region: drag` and `no-drag` (also read as `app-region` and `-webkit-app-region` once the engine computes them) move the window, a double click maximizes or restores, a right click opens the system window menu, and the border of a frameless, resizable window resizes it. Sample `samples/Frameless`.
 - Harness verbs `window_state` and `displays`; `windows` reports `x` and `y`.
 - Browser: `ElementHost.IsFullscreen` and `SetFullscreenAsync` use the Fullscreen API.
+- Form controls that need the system. A file input (`<input type=file>`, with `accept` and `multiple`) opens the operating system's file chooser (the portal on Linux, the Open dialog on Windows, the open panel on macOS) and fills the input with the chosen files; closing the chooser fires `cancel`. Colour and date inputs show the engine's own popup (the systems this runs on have no colour or date picker to hand over to). Headless runs answer the chooser with the `native_dialog` verb. `samples/Forms` tries them.
+- Clipboard events carry more than text: a `copy` or `cut` handler can set `text/html` and other formats or add files, and a `paste` handler reads them back (this app's copies keep their formats while the clipboard's text is unchanged; the system clipboard carries text).
+- Drops from other programs reach script listeners on the page itself as real drags with files and text, and text dropped on a text field or `contenteditable` element is inserted without a handler.
 
 ### Fixed
+- After a link to `#fragment` whose target cannot take focus, the next Tab starts from the target and the clicked link no longer holds focus (HTML, scroll to the fragment).
 - The system's colour emoji font is no longer read when the app starts, whatever its size: it is read the first time an emoji needs it, so an app whose text has no emoji pays nothing (the 48 MiB start-up read is gone).
 - The edit menu greys Undo and Redo when there is nothing to undo or redo (they were always enabled).
 - A right click in a text field puts the caret under the pointer, unless the pointer is inside the field's selection, which stays. Dragging a field's selection handle uses the engine's caret-from-point.
