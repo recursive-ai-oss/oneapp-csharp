@@ -60,6 +60,19 @@ internal sealed partial class PageScreen
     // ---- the pointer ------------------------------------------------------------------------------------------------------------------
 
     /// <summary>Called after the page took a pointer press. Starts a selection when the press is on selectable text and nothing took it.</summary>
+    private static bool IsInsideDraggable(Node n)
+    {
+        for (var e = n; !e.IsNull; e = e.Parent)
+        {
+            if (e.IsElement && e.GetAttribute("draggable") == "true")
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private void SelectionPress(InteractivePage p, float x, float y, KeyModifiers modifiers, InputOutcome outcome)
     {
         _selecting = false;
@@ -70,6 +83,13 @@ internal sealed partial class PageScreen
 
         double cx = x / _scale, cy = y / _scale;
         var hit = p.ElementFromPoint(cx, cy);
+        if (IsInsideDraggable(hit))
+        {
+            // HTML: a press on a draggable element starts a drag, not a text selection.
+            _selecting = false;
+            return;
+        }
+
         var control = hit.IsNull ? default : ControlOf(p, hit);
         if (!control.IsNull)
         {
@@ -158,6 +178,12 @@ internal sealed partial class PageScreen
     /// <summary>Called for a pointer move while a selection drag is on: moves the selection's focus to the text under the pointer.</summary>
     private void SelectionDrag(InteractivePage p, float x, float y)
     {
+        if (p.IsDragging)
+        {
+            // A drag the page runs (HTML drag and drop) moves nothing in the selection.
+            return;
+        }
+
         double cx = x / _scale, cy = y / _scale;
         if (!TextPositionNear(p, cx, cy, out var text, out var offset))
         {

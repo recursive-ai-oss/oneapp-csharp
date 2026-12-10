@@ -628,6 +628,20 @@ internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries, IEl
             AddRootListeners(path, e.Type);
         }
 
+        if (e.Type == "selectionchange" && target == 0)
+        {
+            // The document's selection changed: no template can put a handler on the document, so every component listening hears it.
+            foreach (var (id, set) in _listening)
+            {
+                if (set.Contains(e.Type))
+                {
+                    path.Add(id);
+                }
+            }
+
+            target = path.Count > 0 ? path[0] : 0;
+        }
+
         if (path.Count == 0 || target == 0)
         {
             return;
@@ -651,7 +665,8 @@ internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries, IEl
         // The handlers run now, so StopPropagation and PreventDefault reach the page's event, and their changes are committed as they are made:
         // the page applies a commit made during dispatch and keeps the event's path and default actions on the right nodes.
         Deliver([.. path], ui);
-        if (ui.DefaultPrevented)
+        TakeBack(e, ui);
+        if (ui.DefaultPrevented && OneUI.Components.DomEvents.IsCancelable(e.Type))
         {
             e.PreventDefault();
         }
@@ -683,84 +698,5 @@ internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries, IEl
                 break;
             }
         }
-    }
-
-    private UiEvent? Convert(OneRender.Interaction.DomEvent e, int target)
-    {
-        var type = e.Type;
-        var payload = OneUI.Components.DomEvents.PayloadOf(type);
-        if (payload == typeof(OneUI.Components.MouseEvent) && e is OneRender.Interaction.MouseEvent m)
-        {
-            var dx = 0.0;
-            var dy = 0.0;
-            if (e is WheelEvent w)
-            {
-                dx = w.DeltaX;
-                dy = w.DeltaY;
-            }
-
-            return new OneUI.Components.MouseEvent(type) { Target = target, Button = m.Button, ClientX = m.ClientX, ClientY = m.ClientY, DeltaX = dx, DeltaY = dy, Modifiers = Mods(m.Modifiers) };
-        }
-
-        if (payload == typeof(OneUI.Components.KeyboardEvent) && e is OneRender.Interaction.KeyboardEvent k)
-        {
-            return new OneUI.Components.KeyboardEvent(type) { Target = target, Key = k.Key, Code = k.Code, Repeat = k.Repeat, Modifiers = Mods(k.Modifiers) };
-        }
-
-        if (payload == typeof(OneUI.Components.InputEvent))
-        {
-            var value = "";
-            var isChecked = false;
-            var node = e.Target.Node;
-            if (!node.IsNull)
-            {
-                if (node.LocalName is "input" or "textarea")
-                {
-                    value = _page!.GetValue(node);
-                    isChecked = _page.IsChecked(node);
-                }
-            }
-
-            return new OneUI.Components.InputEvent(type) { Target = target, Value = value, Checked = isChecked };
-        }
-
-        if (payload == typeof(OneUI.Components.FocusEvent))
-        {
-            var related = 0;
-            if (e is OneRender.Interaction.FocusEvent f && f.RelatedTarget.IsElement && _ids.TryGetValue(_page!.MutableNodeOf(f.RelatedTarget.Node).Key, out var rid))
-            {
-                related = rid;
-            }
-
-            return new OneUI.Components.FocusEvent(type) { Target = target, RelatedTarget = related };
-        }
-
-        return payload is null ? null : new UiEvent(type) { Target = target };
-    }
-
-    private static EventModifiers Mods(KeyModifiers m)
-    {
-        var r = EventModifiers.None;
-        if ((m & KeyModifiers.Shift) != 0)
-        {
-            r |= EventModifiers.Shift;
-        }
-
-        if ((m & KeyModifiers.Control) != 0)
-        {
-            r |= EventModifiers.Control;
-        }
-
-        if ((m & KeyModifiers.Alt) != 0)
-        {
-            r |= EventModifiers.Alt;
-        }
-
-        if ((m & KeyModifiers.Meta) != 0)
-        {
-            r |= EventModifiers.Meta;
-        }
-
-        return r;
     }
 }

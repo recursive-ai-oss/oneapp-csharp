@@ -27,6 +27,8 @@ BrowserApp.Define("oneui-player", _ => new PlayerStage(), o => o.ElementProxies 
 // Defined once in a registry (which a native host reads too) and as a custom element.
 BrowserApp.Define(OneUI.Components.ComponentRegistry.Default, "oneui-roving2", () => new RovingTabs());
 
+BrowserApp.Define("oneui-events", _ => new EventsStage { Log = "" });
+
 // What a script runtime reads while the host is made: the element and the node its component renders into, in shadow and light mode.
 BrowserApp.Define("oneui-probe", host => new HostProbe(host, ProbeSeen.Last), o => o.ElementProxies = host => { ProbeSeen.Last = HostProbe.Describe(host); return new NoProxies(); });
 BrowserApp.Define("oneui-probe-light", host => new HostProbe(host, ProbeSeen.Last), o =>
