@@ -377,7 +377,8 @@ public sealed partial class AppWindow
             }
 
             var height = Math.Max(1, Window.Height - _layoutKeyboardHeight);
-            _screen.Prepare(Window.Width, height, Window.Scale > 0 ? Window.Scale : 1f, _host.Now);
+            // The system's text size scales the page like a zoom: the page lays out in fewer, bigger CSS pixels of the same window.
+            _screen.Prepare(Window.Width, height, (Window.Scale > 0 ? Window.Scale : 1f) * (float)_textZoom, _host.Now);
             // The keyboard sits where the navigation bar was, so the page ends at the keyboard's edge and keeps no bottom inset above it.
             var safe = Window.SafeArea;
             _screen.SetSafeArea(_layoutKeyboardHeight > 0 ? safe with { Bottom = 0 } : safe);

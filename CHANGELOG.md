@@ -20,6 +20,8 @@ All notable changes to this project are documented in this file. The format foll
 - `computed_style` reports `user-select`.
 - Kit: label, avatar, button, the select trigger and items, menu items and toasts are `user-select: none`, as in the design the kit follows.
 
+- Pages follow the operating system's appearance: `prefers-color-scheme` and `prefers-reduced-motion` match the system's setting (and the page's `color-scheme`, default colours, form controls and scrollbars follow the scheme), and a change of either restyles open windows with no restart. The system's text size (Android font size, iOS Dynamic Type, Windows text size, GNOME and KDE text scaling) zooms pages. New API: `AppHost.SystemAppearance`, `AppHost.AppearanceChanged`, `ColorSchemePreference`, `AppHost.ColorScheme`, `AppWindow.ColorScheme`, `AppWindow.Appearance`, `AppWindow.TextZoom`, `AppWindow.FollowTextScale`, `AppOptions.ColorScheme`/`FollowTextScale`, `AppWindowOptions.ColorScheme`/`FollowTextScale`; harness verb `appearance` to read and override it for tests. Not yet answered by pages: `prefers-reduced-transparency`, `prefers-contrast`, `forced-colors`, `pointer`, `hover`. See `docs/appearance.md`. Needs OnePlatform 1.6.
+
 ### Fixed
 - Colour emoji of every font format draw in a native window: `COLR` v0 and v1 (Segoe UI Emoji), `sbix` (Apple Color Emoji) and OpenType `SVG ` glyphs now draw in colour on the GPU and the CPU rasterizer alike; they showed as black outlines. Pictures are made once per face, glyph and pixel size at the size drawn and kept in a bounded cache (2048 pictures, 24 MiB).
 - Emoji sequences and variation selectors are one glyph with no gap: keycaps, flags, skin tones, ZWJ families, and U+FE0F adds no width (OneRender 1.8.0).

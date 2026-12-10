@@ -106,6 +106,12 @@ public sealed class AppWindowOptions
     /// <summary>Whether Tab and Shift+Tab wrap around at the ends of this window; see <see cref="AppOptions.WrapTabNavigation"/>.</summary>
     public bool WrapTabNavigation { get; init; } = true;
 
+    /// <summary>This window's colour scheme; <see cref="ColorSchemePreference.System"/>, the default, takes the app's (<see cref="AppHost.ColorScheme"/>).</summary>
+    public ColorSchemePreference ColorScheme { get; init; } = ColorSchemePreference.System;
+
+    /// <summary>Whether the system's text size scales this window's page; null, the default, follows <see cref="AppOptions.FollowTextScale"/>.</summary>
+    public bool? FollowTextScale { get; init; }
+
     /// <summary>Whether this window's sizes are logical units (true) or physical pixels (false); null, the default, follows <see cref="AppOptions.SizeInLogicalUnits"/>.</summary>
     public bool? SizeInLogicalUnits { get; init; }
 
@@ -163,5 +169,7 @@ public sealed class AppWindowOptions
         TouchScrollbars = from.TouchScrollbars;
         WrapTabNavigation = from.WrapTabNavigation;
         SystemBarStyle = from.SystemBarStyle;
+        ColorScheme = from.ColorScheme;
+        FollowTextScale = from.FollowTextScale;
     }
 }
