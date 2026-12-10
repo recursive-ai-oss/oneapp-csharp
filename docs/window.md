@@ -42,7 +42,7 @@ Where a window system sends no event for a move (X11 and Win32 report it with th
 
 - A press on a `drag` area asks the window system to move the window (`Window.StartMove`); a double click there maximizes, or restores a maximized window, unless `Resizable` is false. A right click opens the system's window menu where the window has no frame. A press on a `no-drag` area, or anywhere else, goes to the page.
 - The value is that of the nearest element at or above the press that sets it, so a button inside the bar opts out for itself and its children.
-- **This is an extension**, as Chromium's `-webkit-app-region` is for frameless web apps. It is spelled as a custom property because the engine does not compute a CSS property of that name yet; `app-region` and `-webkit-app-region` are read first, so a stylesheet written either way starts working when the engine and the markup compiler accept them.
+- **This is an extension**, like the `-webkit-app-region` property frameless web apps use. It is spelled as a custom property because the engine does not compute a CSS property of that name yet; `app-region` and `-webkit-app-region` are read first, so a stylesheet written either way starts working when the engine and the markup compiler accept them.
 - On a frameless, resizable window a border of six logical units around the page (twelve at the corners) shows the resize cursor and a press starts a resize (`Window.StartResize`). The page does not see pointer events on that border.
 - Not on macOS yet: the platform layer has no window move or resize start there, so a frameless window cannot be dragged by its title bar until it does. Keep the system frame on macOS, or give the window `Decorations = Auto`.
 
