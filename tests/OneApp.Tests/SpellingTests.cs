@@ -204,4 +204,59 @@ public sealed class SpellingTests
         Assert.NotEmpty(host.SpellcheckStatus.Reason);
         Assert.Null(Find(host, "field", "tset"));
     }
+
+    private static AppHost OpenPage(string page, int height = 140)
+    {
+        Assert.SkipUnless(HasEnglish(), "no English spelling dictionary is installed here");
+        var host = AppHost.Create(new AppOptions(page) { Backend = PlatformBackendKind.Headless, UseGpu = false, Width = 340, Height = height, });
+        host.Step(0);
+        return host;
+    }
+
+    private const string LangPage = "<body style='margin:0;background:#fff;font:16px/20px sans-serif;color:#000'>"
+        + "<input id='own' lang='tlh' style='position:absolute;left:10px;top:10px;width:300px'>"
+        + "<div lang='tlh'><textarea id='inherited' style='position:absolute;left:10px;top:50px;width:300px;height:40px'></textarea></div>"
+        + "</body>";
+
+    [Fact]
+    public void TheLangAttributeOfAFieldChoosesTheDictionaryAndAnUnknownOneLeavesWordsUnmarked()
+    {
+        using var host = OpenPage(LangPage);
+        var (x, y) = Centre(host, "own", 20);
+        Click(host, x, y);
+        Type(host, "Thiss is a tset ");
+        Pump(host, () => host.SpellcheckStatus.State == SpellcheckState.Unavailable, "tlh was not asked for");
+        Assert.Equal("tlh", host.SpellcheckStatus.Language);
+        Assert.Null(Find(host, "own", "tset"));
+    }
+
+    [Fact]
+    public void TheLangAttributeOfAnAncestorChoosesTheDictionary()
+    {
+        using var host = OpenPage(LangPage);
+        var (x, y) = Centre(host, "inherited", 20);
+        Click(host, x, y);
+        Type(host, "Thiss is a tset ");
+        Pump(host, () => host.SpellcheckStatus.State == SpellcheckState.Unavailable, "tlh was not asked for");
+        Assert.Equal("tlh", host.SpellcheckStatus.Language);
+        Assert.Null(Find(host, "inherited", "tset"));
+    }
+
+    [Fact]
+    public void TypingInAContenteditableKeepsTheMarksOfAnotherField()
+    {
+        using var host = OpenPage("<body style='margin:0;background:#fff;font:16px/20px sans-serif;color:#000'>"
+            + "<input id='field' style='position:absolute;left:10px;top:10px;width:300px'>"
+            + "<div id='edit' contenteditable='true' style='position:absolute;left:10px;top:50px;width:300px;height:30px'></div></body>");
+        var (fx, fy) = Centre(host, "field", 20);
+        Click(host, fx, fy);
+        Type(host, "Thiss tset ");
+        Pump(host, () => Find(host, "field", "tset") is not null, "the input was not marked");
+        var (x, y) = Centre(host, "edit", 20);
+        Click(host, x, y);
+        Type(host, "Hello wrold ");
+        Pump(host, () => Find(host, "edit", "wrold") is not null, "the editable was not marked");
+        Assert.NotNull(Find(host, "field", "tset"));
+        Assert.NotNull(Find(host, "field", "Thiss"));
+    }
 }
