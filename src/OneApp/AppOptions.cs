@@ -71,6 +71,8 @@ public sealed class AppOptions
         MaxHeight = other.MaxHeight;
         Resizable = other.Resizable;
         Frameless = other.Frameless;
+        Transparent = other.Transparent;
+        UrlSchemes = other.UrlSchemes;
         WindowState = other.WindowState;
         RememberPlacement = other.RememberPlacement;
         StateDirectory = other.StateDirectory;
@@ -280,6 +282,17 @@ public sealed class AppOptions
 
     /// <summary>Gives the main window no frame; the page draws its own title bar and marks it with <c>--app-region: drag</c>. See <see cref="AppWindowOptions.Frameless"/>.</summary>
     public bool Frameless { get; init; }
+
+    /// <summary>Makes the main window see-through where the page paints no background. See <see cref="AppWindowOptions.Transparent"/>.</summary>
+    public bool Transparent { get; init; }
+
+    /// <summary>
+    /// The URL schemes that open this app (<c>myapp</c> for <c>myapp:open?id=3</c>), lower case without the colon. Links with these schemes on the
+    /// command line, handed over by a second launch, or delivered by the system reach <see cref="AppHost.UrlOpened"/>. The system sends them to the app
+    /// only where they are declared: <c>oneapp install</c> and the packages write the declaration from the project's <c>OneAppUrlScheme</c> items,
+    /// and <see cref="AppHost.RegisterUrlSchemes"/> does it for a program run in place. Web, file and mail schemes are refused.
+    /// </summary>
+    public IReadOnlyList<string> UrlSchemes { get; init; } = [];
 
     /// <summary>How the main window starts: normal, maximized or fullscreen. See <see cref="AppWindowOptions.State"/>.</summary>
     public WindowState WindowState { get; init; }

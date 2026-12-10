@@ -1,0 +1,195 @@
+using OnePlatform;
+using OnePlatform.Shell;
+using EventKind = OnePlatform.PlatformEventKind;
+using PlatformUrlSchemes = OnePlatform.Shell.UrlSchemes;
+
+namespace OneApp;
+
+// How the app meets the rest of the system: links that open it, the foreground and background, permissions, and starting at login.
+public sealed partial class AppHost
+{
+    private AutostartState _simulatedAutostart = AutostartState.Disabled;
+    private readonly Dictionary<PermissionKind, PermissionStatus> _simulatedPermissions = [];
+
+    /// <summary>
+    /// Raised on the UI thread for each link that opened the app with one of <see cref="AppOptions.UrlSchemes"/>: the link on the command line at
+    /// launch, one handed over by a later launch of a single-instance app, one the system delivered to the running app (macOS, iOS, Android), and
+    /// <c>url_open</c> from the harness. A link given at launch is delivered once the host first runs, so a handler attached right after
+    /// <see cref="Create"/> sees it. The text comes from outside the app: parse it with <see cref="Uri.TryCreate(string?, UriKind, out Uri?)"/> and
+    /// check what it asks for before acting.
+    /// </summary>
+    public event Action<string>? UrlOpened;
+
+    /// <summary>
+    /// Raised on the UI thread when the app moves between the foreground and the background (<see cref="AppLifecycleState.Paused"/> and
+    /// <see cref="AppLifecycleState.Resumed"/>: Android and iOS), when the system wants memory back (<see cref="AppLifecycleState.LowMemory"/>: drop
+    /// caches you can rebuild), and when the user is logging out or shutting down (<see cref="AppLifecycleState.SessionEnding"/>: save state; the
+    /// system will not wait long). Desktop systems raise only the last.
+    /// </summary>
+    public event Action<AppLifecycleState>? LifecycleChanged;
+
+    /// <summary>
+    /// Whether the app is in the foreground: false between a <see cref="AppLifecycleState.Paused"/> and the next
+    /// <see cref="AppLifecycleState.Resumed"/>. Always true on a desktop.
+    /// </summary>
+    public bool IsInForeground { get; private set; } = true;
+
+    /// <summary>The schemes the app declared in <see cref="AppOptions.UrlSchemes"/>.</summary>
+    public IReadOnlyList<string> UrlSchemes => _options.UrlSchemes;
+
+    // Links and lifecycle changes arrive as platform events; this is the one place they become the app's events.
+    private bool RouteIntegration(in PlatformEvent e)
+    {
+        switch (e.Kind)
+        {
+            case EventKind.UrlOpened:
+                if (e.Text is { Length: > 0 } link)
+                {
+                    UrlOpened?.Invoke(link);
+                }
+
+                return true;
+            case EventKind.AppLifecycle:
+                if (e.Lifecycle == AppLifecycleState.Paused)
+                {
+                    IsInForeground = false;
+                }
+                else if (e.Lifecycle == AppLifecycleState.Resumed)
+                {
+                    IsInForeground = true;
+                }
+
+                LifecycleChanged?.Invoke(e.Lifecycle);
+                // Windows still need to see it: a window drawing for a background app stops.
+                return false;
+            default:
+                return false;
+        }
+    }
+
+    /// <summary>
+    /// Delivers a link to <see cref="UrlOpened"/> as the system would, from any thread. For tests, and for an app that learns of links by its own
+    /// route (a socket, a file watcher).
+    /// </summary>
+    /// <param name="url">The link; it needs a scheme.</param>
+    /// <returns>False when the text was dropped: empty, over <see cref="PlatformApp.MaxUrlLength"/>, with a control character or no scheme.</returns>
+    public bool PostUrl(string url) => _app.PostUrl(url);
+
+    /// <summary>
+    /// Makes this system send links of <see cref="AppOptions.UrlSchemes"/> to the program that is running: a desktop file and the default
+    /// handler on Linux, the per-user registry on Windows. An installed app gets this from its installer (<c>oneapp install</c>, the packages), so
+    /// call it only for a program that is run in place. It does nothing for a scheme already registered to this app.
+    /// </summary>
+    /// <exception cref="ShellUnavailableException">The system has no per-user scheme registry the library can write (macOS and the phones declare schemes in the app's manifest).</exception>
+    /// <remarks>Call it on the UI thread.</remarks>
+    public void RegisterUrlSchemes()
+    {
+        if (!PlatformUrlSchemes.CanRegister)
+        {
+            throw new ShellUnavailableException("URL schemes", "this system takes a program's schemes from the app's manifest (Info.plist or AndroidManifest.xml), written when the app is packaged");
+        }
+
+        foreach (var scheme in _options.UrlSchemes)
+        {
+            PlatformUrlSchemes.Register(new UrlSchemeRegistration { Scheme = scheme, AppId = _options.AppId, Name = _options.DisplayName ?? _options.Title });
+        }
+    }
+
+    /// <summary>Takes back what <see cref="RegisterUrlSchemes"/> wrote. A scheme this app did not register is left alone.</summary>
+    /// <exception cref="ShellUnavailableException">As for <see cref="RegisterUrlSchemes"/>.</exception>
+    public void UnregisterUrlSchemes()
+    {
+        if (!PlatformUrlSchemes.CanRegister)
+        {
+            throw new ShellUnavailableException("URL schemes", "this system takes a program's schemes from the app's manifest (Info.plist or AndroidManifest.xml), written when the app is packaged");
+        }
+
+        foreach (var scheme in _options.UrlSchemes)
+        {
+            PlatformUrlSchemes.Unregister(scheme, _options.AppId);
+        }
+    }
+
+    /// <summary>Whether the system can start the app at login (not Android, iOS or the browser). A headless app on stand-ins answers true.</summary>
+    public bool CanAutostart => Shell.IsSimulated || Autostart.IsSupported;
+
+    /// <summary>
+    /// Starts the app when the user logs in, under <see cref="AppOptions.AppId"/>: an autostart entry on Linux, a <c>Run</c> value on Windows, a login
+    /// item or launch agent on macOS. Calling it again replaces the entry. In a headless app (see <see cref="AppOptions.DesktopServices"/>) nothing
+    /// is written; the state is only remembered, so a test never changes the machine it runs on.
+    /// </summary>
+    /// <param name="arguments">Arguments the login launch passes, for example <c>--background</c>.</param>
+    /// <param name="cancellation">Cancels waiting for the system (the Background portal can ask the user).</param>
+    /// <exception cref="ShellUnavailableException">This system cannot do it, or refused.</exception>
+    public async Task EnableAutostartAsync(IReadOnlyList<string>? arguments = null, CancellationToken cancellation = default)
+    {
+        if (Shell.IsSimulated)
+        {
+            _simulatedAutostart = AutostartState.Enabled;
+            return;
+        }
+
+        await Autostart.EnableAsync(new AutostartOptions { AppId = _options.AppId, Name = _options.DisplayName ?? _options.Title, Arguments = arguments ?? [] }, cancellation).ConfigureAwait(false);
+    }
+
+    /// <summary>Stops the app starting at login. Nothing happens when it did not. A headless app only forgets the remembered state.</summary>
+    /// <param name="cancellation">Cancels waiting for the system.</param>
+    /// <exception cref="ShellUnavailableException">This system cannot do it, or refused.</exception>
+    public async Task DisableAutostartAsync(CancellationToken cancellation = default)
+    {
+        if (Shell.IsSimulated)
+        {
+            _simulatedAutostart = AutostartState.Disabled;
+            return;
+        }
+
+        await Autostart.DisableAsync(_options.AppId, cancellation).ConfigureAwait(false);
+    }
+
+    /// <summary>Whether the app starts at login. <see cref="AutostartState.Unknown"/> where the system cannot say; never throws for that.</summary>
+    /// <returns>The state.</returns>
+    public AutostartState GetAutostartState() => Shell.IsSimulated ? _simulatedAutostart : Autostart.Query(_options.AppId);
+
+    /// <summary>
+    /// What the system says about a permission, without asking: <see cref="PermissionStatus.NotDetermined"/> until the user was asked on Android and
+    /// iOS, <see cref="PermissionStatus.Unavailable"/> where there is nothing to ask for, <see cref="PermissionStatus.Granted"/> on desktops that
+    /// have no gate. On Android and iOS the app's manifest must declare it (the <c>OneAppPermissionUsage</c> items of the project do).
+    /// </summary>
+    /// <param name="permission">The capability.</param>
+    /// <param name="cancellation">Cancels the wait.</param>
+    /// <returns>The status.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="permission"/> is not a defined value.</exception>
+    public Task<PermissionStatus> GetPermissionStatusAsync(PermissionKind permission, CancellationToken cancellation = default) =>
+        Shell.IsSimulated ? Task.FromResult(SimulatedPermission(permission)) : _app.GetPermissionStatusAsync(permission, cancellation);
+
+    /// <summary>
+    /// Shows the system's prompt for a permission when the user was not asked yet and the system allows a prompt, and returns the answer. A
+    /// prompt needs a window in the foreground; the call completes when the user answers. Windows cannot prompt an unpackaged app: it returns the
+    /// standing answer of the privacy switch.
+    /// </summary>
+    /// <param name="permission">The capability.</param>
+    /// <param name="cancellation">Cancels the wait; the prompt stays on screen.</param>
+    /// <returns>What the user (or the system's standing answer) decided.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="permission"/> is not a defined value.</exception>
+    public Task<PermissionStatus> RequestPermissionAsync(PermissionKind permission, CancellationToken cancellation = default)
+    {
+        // A stand-in has no one to ask: it answers what the harness set (permission verb), Granted by default.
+        return Shell.IsSimulated ? Task.FromResult(SimulatedPermission(permission)) : _app.RequestPermissionAsync(permission, cancellation);
+    }
+
+    private PermissionStatus SimulatedPermission(PermissionKind permission)
+    {
+        if (!Enum.IsDefined(permission))
+        {
+            throw new ArgumentOutOfRangeException(nameof(permission));
+        }
+
+        return _simulatedPermissions.TryGetValue(permission, out var s) ? s : PermissionStatus.Granted;
+    }
+
+    // For the harness: the system reports a lifecycle change.
+    internal void SimulateLifecycle(AppLifecycleState state) => Route(new PlatformEvent { Kind = EventKind.AppLifecycle, Lifecycle = state });
+
+    // For the harness: what a stand-in answers for a permission.
+    internal void SetSimulatedPermission(PermissionKind permission, PermissionStatus status) => _simulatedPermissions[permission] = status;
+}

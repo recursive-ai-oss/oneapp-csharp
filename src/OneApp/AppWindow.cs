@@ -40,6 +40,11 @@ public sealed partial class AppWindow
         DrawPending = true;
         AttachLinks();
         AttachDragAndDrop();
+        if (window.IsTransparent && window.CanPresentPixels)
+        {
+            // A GPU swapchain does not carry alpha to the compositor on every system, so a see-through window is drawn on the CPU where the window can take pixels (macOS draws it with Metal, on a non-opaque layer).
+            _fallback = new PresenterStatus(window.CanPresentPixels ? PresenterKind.Cpu : PresenterKind.None, PresenterReason.Transparent);
+        }
         if (screen.Components is { } components)
         {
             // A commit made outside input handling (a posted action, a timer) wakes the loop to draw it.
@@ -318,7 +323,7 @@ public sealed partial class AppWindow
     {
         EnsurePage();
         var (w, h, scale) = _screen.Size;
-        return PageDrawer.Rasterize(_screen, w, h, scale);
+        return PageDrawer.Rasterize(_screen, w, h, scale, Window.IsTransparent);
     }
 
     /// <summary>Draws the page on the GPU into an offscreen image at the window's current size and scale and reads it back.</summary>
@@ -900,15 +905,18 @@ public sealed partial class AppWindow
         }
 
         RaiseBeforeFrame();
-        var frame = PageDrawer.Rasterize(_screen, w, h, scale);
+        var transparent = Window.IsTransparent;
+        var frame = PageDrawer.Rasterize(_screen, w, h, scale, transparent);
         var rgba = frame.Rgba;
         var bgra = new byte[rgba.Length];
         for (var i = 0; i + 3 < rgba.Length; i += 4)
         {
-            bgra[i] = rgba[i + 2];
-            bgra[i + 1] = rgba[i + 1];
-            bgra[i + 2] = rgba[i];
-            bgra[i + 3] = 255;
+            // A see-through window takes premultiplied pixels (the rasterizer's are straight); an opaque one ignores alpha.
+            var a = transparent ? rgba[i + 3] : (byte)255;
+            bgra[i] = transparent ? (byte)((rgba[i + 2] * a + 127) / 255) : rgba[i + 2];
+            bgra[i + 1] = transparent ? (byte)((rgba[i + 1] * a + 127) / 255) : rgba[i + 1];
+            bgra[i + 2] = transparent ? (byte)((rgba[i] * a + 127) / 255) : rgba[i];
+            bgra[i + 3] = a;
         }
 
         Window.OnPresenting();

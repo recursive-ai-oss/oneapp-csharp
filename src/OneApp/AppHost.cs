@@ -61,7 +61,7 @@ public sealed partial class AppHost : IDisposable
         _single = single;
         var backend = options.Backend;
         OverrideBackend(ref backend);
-        _app = PlatformApp.Create(new PlatformOptions { Backend = backend, DisplayName = options.DisplayName, EnableGamepadDevices = false, TouchEmulatesPointer = false });
+        _app = PlatformApp.Create(new PlatformOptions { Backend = backend, DisplayName = options.DisplayName, EnableGamepadDevices = false, TouchEmulatesPointer = false, UrlSchemes = options.UrlSchemes });
         if (SynchronizationContext.Current is null)
         {
             // Awaits begun on this thread come back to it (see HostSynchronizationContext).
@@ -475,6 +475,7 @@ public sealed partial class AppHost : IDisposable
         Parent = options.Parent?.Window,
         Overlay = options.Overlay,
         SizeInLogicalUnits = options.SizeInLogicalUnits ?? app.SizeInLogicalUnits,
+        Transparent = options.Transparent,
     };
 
     /// <summary>
@@ -956,6 +957,8 @@ public sealed partial class AppHost : IDisposable
 
         if (request is not null)
         {
+            // Links in the launch become UrlOpened events on the next turn of the loop.
+            _app.PostActivation(request);
             Activated?.Invoke(request);
         }
 
@@ -1013,6 +1016,11 @@ public sealed partial class AppHost : IDisposable
 
     private void Route(in PlatformEvent e)
     {
+        if (RouteIntegration(e))
+        {
+            return;
+        }
+
         switch (e.Kind)
         {
             case EventKind.QuitRequested:

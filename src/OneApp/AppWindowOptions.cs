@@ -79,6 +79,15 @@ public sealed class AppWindowOptions
     public bool Frameless { get; init; }
 
     /// <summary>
+    /// Makes the window see-through where the page paints no background (the page's <c>html</c> and <c>body</c> have none by default), so the desktop
+    /// shows through: a floating panel, a round-cornered widget, a heads-up overlay. Combine with <see cref="Frameless"/>: the system frame of a
+    /// see-through window is lost on some systems. A transparent window is drawn on the CPU (<see cref="AppWindow.Presenter"/> says so) and
+    /// pixels with no alpha let the mouse through on Windows. Available on Windows, Linux (Wayland; X11 with a compositing manager) and macOS; elsewhere
+    /// <see cref="AppHost.OpenWindow"/> throws <see cref="OnePlatform.PlatformException"/> with the reason. Headless windows accept it and capture alpha.
+    /// </summary>
+    public bool Transparent { get; init; }
+
+    /// <summary>
     /// How the window starts: normal, maximized or fullscreen. A remembered placement (<see cref="RememberPlacement"/>) wins when there is one.
     /// The window system may take a moment to agree; read <see cref="AppWindow.State"/> after the first frame.
     /// </summary>
@@ -168,6 +177,7 @@ public sealed class AppWindowOptions
         MaxHeight = app.MaxHeight,
         Resizable = app.Resizable,
         Frameless = app.Frameless,
+        Transparent = app.Transparent,
         State = app.WindowState,
         RememberPlacement = app.RememberPlacement,
         Setup = app.Setup,
@@ -202,6 +212,7 @@ public sealed class AppWindowOptions
         Overlay = from.Overlay;
         KeepAbove = from.KeepAbove;
         Frameless = from.Frameless;
+        Transparent = from.Transparent;
         State = from.State;
         X = from.X;
         Y = from.Y;

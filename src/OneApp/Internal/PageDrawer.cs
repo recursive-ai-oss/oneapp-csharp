@@ -157,7 +157,12 @@ internal sealed class PageDrawer : IDisposable
     }
 
     /// <summary>Paints the screen's current display list with OneRender's own rasterizer.</summary>
-    public static CapturedFrame Rasterize(PageScreen screen, int width, int height, float scale)
+    /// <param name="screen">The laid-out page.</param>
+    /// <param name="width">Width in pixels.</param>
+    /// <param name="height">Height in pixels.</param>
+    /// <param name="scale">Device pixels per CSS pixel.</param>
+    /// <param name="transparent">Start from a clear surface instead of white, so what the page does not paint keeps alpha 0 (straight alpha in the result).</param>
+    public static CapturedFrame Rasterize(PageScreen screen, int width, int height, float scale, bool transparent = false)
     {
         var list = screen.Draw?.List ?? throw new InvalidOperationException("The page has not been laid out yet.");
         var images = screen.Draw?.Images;
@@ -166,7 +171,7 @@ internal sealed class PageDrawer : IDisposable
             images.RasterScale = scale;
         }
 
-        var image = DisplayListRasterizer.Render(list, width, height, new RasterOptions { DevicePixelRatio = scale, Background = PaintColor.White, Images = images }, CancellationToken.None);
+        var image = DisplayListRasterizer.Render(list, width, height, new RasterOptions { DevicePixelRatio = scale, Background = transparent ? new PaintColor(0f, 0f, 0f, 0f) : PaintColor.White, Images = images }, CancellationToken.None);
         if (screen.Overlay is { } highlight)
         {
             // The selection highlight is a second list over the page: drawn on a clear surface, then blended onto the page's pixels.
