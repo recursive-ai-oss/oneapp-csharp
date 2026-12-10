@@ -8,7 +8,7 @@ internal sealed partial class Verbs
     private Verb AppearanceVerb => new("appearance",
         "Reads, and with arguments changes, the appearance the app sees. Changes go through the platform's appearance override, so nothing on the machine changes: "
         + "'colorScheme' (light|dark), 'reducedMotion', 'reducedTransparency', 'forcedColors' (booleans), 'contrast' (none|more|less|custom), 'textScale' (number, 1 = normal), "
-        + "'pointer' (fine|coarse|none, sets pointer and any-pointer), 'hover' (boolean, sets hover and any-hover), 'reset' (true: follow the system again). "
+        + "'pointer' (fine|coarse|none, sets pointer and any-pointer), 'hover' (boolean, sets hover and any-hover), 'accentColor' (#rrggbb, the AccentColor system colour; empty clears it), 'reset' (true: follow the system again). "
         + "'appColorScheme' (system|light|dark) sets the app's own choice, as AppHost.ColorScheme does; 'windowColorScheme' sets the addressed window's. "
         + "Returns {system, window, media, textZoom, source}: the system's values (with any override), what the window shows after the app's and window's choices, "
         + "and the media features the page answers its @media rules with right now.",
@@ -21,6 +21,7 @@ internal sealed partial class Verbs
             Prop("textScale", "number", "The system's text scale; 1 is normal."),
             OneOf("pointer", "The primary pointer: fine (mouse), coarse (finger), none.", "fine", "coarse", "none"),
             Prop("hover", "boolean", "Whether the primary pointer can hover."),
+            Prop("accentColor", "string", "The system's accent colour as #rrggbb; an empty string clears it."),
             Prop("reset", "boolean", "True to drop every override and follow the system."),
             OneOf("appColorScheme", "The app's own colour scheme choice.", "system", "light", "dark"),
             OneOf("windowColorScheme", "The addressed window's own colour scheme choice.", "system", "light", "dark"))),
@@ -88,6 +89,24 @@ internal sealed partial class Verbs
             if (a.Bool("hover") is { } hover)
             {
                 next = next with { Hover = hover, AnyHover = hover };
+                edited = true;
+            }
+
+            if (a.String("accentColor") is { } accent)
+            {
+                if (accent.Length == 0)
+                {
+                    next = next with { AccentColor = null };
+                }
+                else if (SystemColor.TryParse(accent, out var color))
+                {
+                    next = next with { AccentColor = color };
+                }
+                else
+                {
+                    throw HarnessException.Invalid("'appearance': 'accentColor' must be #rrggbb.");
+                }
+
                 edited = true;
             }
 

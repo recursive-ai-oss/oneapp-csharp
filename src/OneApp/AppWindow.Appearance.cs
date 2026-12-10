@@ -78,11 +78,12 @@ public sealed partial class AppWindow
     {
         var shown = Appearance;
         _textZoom = shown.TextScale;
+        _barStyleReassert = 3;
         var hadPage = _screen.Interactive is not null;
-        _screen.SetAppearance(shown.ColorScheme == OnePlatform.ColorScheme.Dark, shown.ReducedMotion);
+        _screen.SetAppearance(shown);
         if (hadPage)
         {
-            // Make the page again now, so a reader right after the change (a listener of AppearanceChanged) finds it restyled and not absent.
+            // A new text scale resizes the page in place now, so a reader right after the change (a listener of AppearanceChanged) finds it laid out.
             EnsurePage();
         }
 

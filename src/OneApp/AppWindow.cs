@@ -755,8 +755,19 @@ public sealed partial class AppWindow
             };
         }
 
+        if (_barStyleReassert > 0)
+        {
+            // The platform may reset the bar flags when its configuration changes (night mode), after our call and behind the window's own record of
+            // the style, which would then skip an equal request. Asking for Auto first makes the next request reach the platform.
+            _barStyleReassert--;
+            Window.SetSystemBarStyle(SystemBarStyle.Auto);
+        }
+
         Window.SetSystemBarStyle(style);
     }
+
+    // Frames left that re-send the bar style after an appearance change.
+    private int _barStyleReassert;
 
     internal void Present(Action<CapturedFrame>? grab)
     {

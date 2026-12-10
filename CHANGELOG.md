@@ -5,6 +5,8 @@ All notable changes to this project are documented in this file. The format foll
 ## [Unreleased]
 
 ### Added
+- Pages follow the whole system appearance and restyle in place: `prefers-reduced-transparency`, `prefers-contrast`, `forced-colors` (with the system's palette), `pointer`, `any-pointer`, `hover`, `any-hover` and the accent colour (`AccentColor`) now match, besides colour scheme and reduced motion. A change no longer makes the page again, so focus, caret, scroll and typed values stay and `matchMedia` watches fire. Harness `appearance` takes `accentColor`. See `docs/appearance.md`. Needs OneRender 1.8.
+- Android: the status bar style is sent again after an appearance change.
 - Touch text selection: a long press on a word in a text field, `contenteditable` element or selectable page text selects it, shows two draggable handles and the edit menu (Cut, Copy, Paste, Select All, Share) as Android's floating menu or iOS's edit menu, or a popup the app draws on other touch screens; an empty field offers Paste, and so does a tap on the caret of a focused field. See `docs/components.md`. Needs OnePlatform 1.6.
 - A right click, the Menu key and Shift+F10 open an edit menu after the page's cancelable `contextmenu` event: Undo, Redo, Cut, Copy, Paste, Delete and Select All in a field or `contenteditable` element, Copy and Select All over selected text. It is the system's popup on Windows and macOS and a popup the app draws on Linux. `AppOptions.DefaultContextMenu` turns it off.
 - Shift+Insert pastes and Ctrl+Insert copies on Windows and Linux.
