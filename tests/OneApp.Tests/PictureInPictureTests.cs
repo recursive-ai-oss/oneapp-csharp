@@ -31,6 +31,10 @@ public sealed class PictureInPictureTests : IDisposable
             Setup = setup,
         });
         host.Step(0);
+        // A host closed while its player is still opening can crash the decoder's teardown (seen without picture in picture too), so each test
+        // starts once the clip has loaded or failed.
+        var v = host.Page!.GetMedia(host.Page.FindElement("v"))!;
+        Until(host, () => v.ReadyState >= MediaReadyState.EnoughData || v.Error != MediaErrorCode.None, "the clip to load");
         return host;
     }
 
@@ -130,6 +134,8 @@ public sealed class PictureInPictureTests : IDisposable
         var first = host.PictureInPictureWindow!;
         var other = host.OpenWindow(new AppWindowOptions("<video id=w src='clip.mp4'></video>") { BaseUrl = new Uri(_dir + Path.DirectorySeparatorChar).AbsoluteUri });
         host.Step(0);
+        var w = other.Page!.GetMedia(other.Page.FindElement("w"))!;
+        Until(host, () => w.ReadyState >= MediaReadyState.EnoughData || w.Error != MediaErrorCode.None, "the second clip to load");
         other.RequestPictureInPicture("w");
         Assert.True(first.IsClosed);
         Assert.NotSame(first, host.PictureInPictureWindow);
@@ -166,8 +172,8 @@ public sealed class PictureInPictureTests : IDisposable
         Until(host, () => host.Media.Players.Single().FramesShown >= 1, "the first picture");
         host.MainWindow.RequestPictureInPicture("v");
         var pip = host.PictureInPictureWindow!;
-        var small = pip.Page ?? throw new InvalidOperationException("no page");
         host.Step(0);
+        var small = pip.Page ?? throw new InvalidOperationException("no page");
         var mirror = small.GetMedia(small.FindElement("pip"))!;
         Until(host, () => mirror.VideoWidth == 320, "the small window to receive the first picture");
         v.Play();
