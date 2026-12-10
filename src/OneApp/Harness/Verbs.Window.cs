@@ -8,7 +8,7 @@ internal sealed partial class Verbs
 {
     private Verb WindowStateVerb => new("window_state",
         "Reads, and with arguments sets, the window's state and place. Returns {state (normal, maximized or fullscreen), minimized, visible, focused, x, y, width, height (device pixels; x and y are 0 when canPlace is false), "
-        + "normal (the rectangle restore returns to), scale, decoration (none, serverSide or clientSide), canPlace, canHide, display (the display the window is on, when the platform lists them), titleBarMoves, edgeResizes, titleBarToggles}. "
+        + "normal (the rectangle restore returns to), scale, decoration (none, serverSide or clientSide), canPlace, canMinimize, canHide, display (the display the window is on, when the platform lists them), titleBarMoves, edgeResizes, titleBarToggles}. "
         + "'titleBarMoves' counts presses on an app-region: drag area that asked the window system to move the window; 'edgeResizes' counts presses on a frameless window's border that asked it to resize; "
         + "'titleBarToggles' counts double clicks that maximized or restored. Setting runs the app until the window system has agreed (up to a second). Errors: unavailable (the platform cannot: move on Wayland, hide on a real window).",
         Schema(Props(
@@ -151,6 +151,7 @@ internal sealed partial class Verbs
         w.WriteNumber("zoom", window.Zoom);
         w.WriteString("decoration", window.Window.Decoration switch { DecorationKind.None => "none", DecorationKind.ServerSide => "serverSide", _ => "clientSide" });
         w.WriteBoolean("canPlace", window.CanPlace);
+        w.WriteBoolean("canMinimize", window.CanMinimize);
         w.WriteBoolean("canHide", window.CanHide);
         if (window.Display is { } d)
         {

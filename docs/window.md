@@ -12,6 +12,7 @@ All sizes and positions of this API are **device pixels** in the screen's pixel 
 | `Maximize()`, `Minimize()`, `Restore()`, `Fullscreen = true/false`, `Focus()` | requests; the window system answers and the state changes when it agrees |
 | `Resize(w, h)`, `MoveTo(x, y)`, `SetSizeLimits(...)`, `Center(display?)`, `MoveToDisplay(display)` | size and place |
 | `Bounds`, `Placement`, `Scale`, `Display`, `CanPlace` | the current rectangle, the rectangle to restore to with the state, the scale, the display it is on |
+| `Minimize()`, `CanMinimize` | minimize; where the window system offers none (a Wayland compositor that leaves it out of its capabilities) `CanMinimize` is false and `Minimize` throws `WindowOperationUnavailableException` (`operation` `minimize`); a custom title bar leaves its button out. The harness `window_state` reports `canMinimize` and answers `unavailable` |
 | `Hide()`, `Show()`, `CanHide` | leave the screen and come back with the page and state kept |
 | `StateChanged`, `MinimizedChanged`, `BoundsChanged`, `FocusChanged` | events, raised on the UI thread |
 
@@ -65,3 +66,11 @@ In a custom element (`OneApp.Browser`) there is no window to move; the page and 
 ## Harness
 
 `window_state` reads and sets state, rectangle, visibility and centering; `displays` lists the screens; `windows` also reports `x` and `y`. See [harness.md](harness.md). Real input reaches `app-region` through the same pointer path as a person's, so `click` on a title bar counts as a press.
+
+## Dock click (macOS)
+
+A click on the app's Dock icon while it runs raises `AppHost.Reopened(hadVisibleWindow)`. When no window was on screen, the host first shows the window that was hidden last (`AppWindow.Hide` leaves it open), as Mac apps do; AppKit itself brings back minimized windows. A menu-bar app sets `AppOptions.ShowWindowOnReopen = false` and decides in the handler. Other systems never raise it.
+
+## When a system dialog cannot open
+
+Calls the app makes (`Shell.OpenFilesAsync`, `PrintAsync`, the tray, notifications) throw the typed error: on Linux a `PortalUnavailableException` whose message names the portal and what provides it, and which also covers a portal that is on the bus but whose backend does not answer within a few seconds. A page's own `<input type=file>` and `<input type=color>` cannot carry an exception: the page sees the dialog cancelled, and `AppHost.ServiceUnavailable` raises with the same exception so the app can tell the person ("Install xdg-desktop-portal-kde to choose files"). `AppWindow.PrintAsync` passes its window, so the print portal and the Windows dialog belong to it.

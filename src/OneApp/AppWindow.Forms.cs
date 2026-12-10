@@ -52,6 +52,8 @@ public sealed partial class AppWindow
             }
             catch (Exception e) when (e is ShellUnavailableException or PlatformException or OperationCanceledException)
             {
+                // The page cannot take an exception: it sees the dialog closed with no choice, and the app hears why.
+                window._host.ReportServiceFailure(e);
                 return;
             }
 
@@ -91,7 +93,8 @@ public sealed partial class AppWindow
             }
             catch (Exception e) when (e is ShellUnavailableException or OperationCanceledException or PlatformException)
             {
-                // No chooser on this system (a session with no portal): the page sees a cancelled chooser, not a hang.
+                // No chooser on this system (a session with no portal): the page sees a cancelled chooser, not a hang, and the app hears why.
+                window._host.ReportServiceFailure(e);
                 paths = [];
             }
 

@@ -80,6 +80,7 @@ public sealed class AppOptions
         Exit = other.Exit;
         SingleInstance = other.SingleInstance;
         ActivateOnSecondLaunch = other.ActivateOnSecondLaunch;
+        ShowWindowOnReopen = other.ShowWindowOnReopen;
         Accessibility = other.Accessibility;
         SessionBusAddress = other.SessionBusAddress;
         DesktopServices = other.DesktopServices;
@@ -359,6 +360,12 @@ public sealed class AppOptions
     /// and decide in the handler. Default true.
     /// </summary>
     public bool ActivateOnSecondLaunch { get; init; } = true;
+
+    /// <summary>
+    /// When a click on the Dock icon (macOS) finds the app running with no window on screen, show the window that was hidden last, as Mac apps do.
+    /// Set false for a menu-bar app that decides in <see cref="AppHost.Reopened"/>. Default true.
+    /// </summary>
+    public bool ShowWindowOnReopen { get; init; } = true;
 
     /// <summary>
     /// Whether the app's windows are offered to assistive technology such as screen readers (on Linux through the AT-SPI accessibility bus, on macOS through NSAccessibility, which only builds anything once a client asks).

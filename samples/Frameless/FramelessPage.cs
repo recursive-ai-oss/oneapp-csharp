@@ -24,6 +24,10 @@ public partial class FramelessPage
     [State]
     public partial string MaxLabel { get; set; }
 
+    // A compositor without minimize leaves the button out rather than offering one that throws.
+    [State]
+    public partial bool CanMinimize { get; set; }
+
     public FramelessPage()
     {
         VisText = "";
@@ -31,12 +35,14 @@ public partial class FramelessPage
         BoundsText = "";
         MaxGlyph = "\u25A1";
         MaxLabel = "Maximize";
+        CanMinimize = true;
     }
 
     /// <summary>Follows the window the page is shown in.</summary>
     public void Attach(AppWindow window)
     {
         _window = window;
+        CanMinimize = window.CanMinimize;
         window.StateChanged += _ => Refresh();
         window.BoundsChanged += _ => Refresh();
         Refresh();

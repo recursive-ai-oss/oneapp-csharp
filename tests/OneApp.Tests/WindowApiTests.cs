@@ -97,6 +97,42 @@ public sealed class WindowApiTests : IDisposable
     }
 
     [Fact]
+    public void ADockClickShowsTheWindowThatWasHiddenAndTellsTheApp()
+    {
+        using var host = Open();
+        var window = host.MainWindow;
+        var heard = new List<bool>();
+        host.Reopened += heard.Add;
+        window.Hide();
+        host.ReopenApp(false);
+        Assert.True(window.IsVisible);
+        host.ReopenApp(true);
+        Assert.Equal([false, true], heard);
+        Assert.True(window.CanMinimize);
+    }
+
+    [Fact]
+    public void ADockClickLeavesAMenuBarAppsWindowHiddenWhenAsked()
+    {
+        using var host = Open(new AppOptions(Bar) { Backend = PlatformBackendKind.Headless, UseGpu = false, ShowWindowOnReopen = false, StateDirectory = _dir });
+        host.MainWindow.Hide();
+        host.ReopenApp(false);
+        Assert.False(host.MainWindow.IsVisible);
+    }
+
+    [Fact]
+    public void AServiceThatCannotOpenReachesTheApp()
+    {
+        using var host = Open();
+        var heard = new List<Exception>();
+        host.ServiceUnavailable += heard.Add;
+        var error = new OnePlatform.Shell.PortalUnavailableException("File chooser", "org.freedesktop.portal.Desktop", "org.freedesktop.portal.FileChooser", "xdg-desktop-portal");
+        host.ReportServiceFailure(error);
+        host.ReportServiceFailure(new OperationCanceledException());
+        Assert.Same(error, Assert.Single(heard));
+    }
+
+    [Fact]
     public void OptionsStartTheWindowMaximizedAtAPlaceOrCentered()
     {
         Environment.SetEnvironmentVariable("ONEAPP_DISPLAYS", "0,0,1920,1080,1;1920,0,1280,720,2");

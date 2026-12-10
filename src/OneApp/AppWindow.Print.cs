@@ -91,7 +91,8 @@ public sealed partial class AppWindow
             var dialog = new PrintDialogOptions
             {
                 Title = title,
-                ParentWindow = OperatingSystem.IsWindows() ? "win32:" + Window.NativeHandle.Window.ToString("x", System.Globalization.CultureInfo.InvariantCulture) : "",
+                // The platform layer names the parent in the form each system wants (exported toplevel, X11 id, Win32 handle), so the dialog is modal to this window.
+                Window = Window,
                 Initial = options?.Initial,
             };
             var target = await _host.Shell.ShowPrintDialogAsync(dialog, options?.ShowDialog ?? true, options?.OutputFile, cancellationToken).ConfigureAwait(true);
