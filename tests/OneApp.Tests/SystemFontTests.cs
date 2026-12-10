@@ -258,4 +258,36 @@ public sealed class SystemFontTests : IDisposable
         Assert.Equal("1 > 0", tokens[0].Attributes["k"]);
         Assert.True(tokens[1].SelfClosing);
     }
+
+    private static int MissingAfterShaping(AppHost host, string text) =>
+        host.Drawer.Fonts.TextProvider.Shaper.Shape(text.AsSpan(), new OneRender.Text.FontRequest([OneRender.Text.FontFamilyName.OfGeneric(OneRender.Text.GenericFamily.SansSerif)], 16)).MissingGlyphCount;
+
+    [Fact]
+    public void TheInstalledColourEmojiFontIsReadOnTheFirstEmojiAndNotBefore()
+    {
+        var path = Write("emoji.ttf", TestFonts.Font(new("Test Color Emoji", [(0x1F600, 0x1F600)])));
+        var good = File.ReadAllBytes(path);
+        Assert.NotNull(new SystemFontIndex([_dir]).FindColorEmojiFace());
+
+        // Text only: the page starts and draws text without reading the emoji file. The file is damaged afterwards, so a read at start would have
+        // kept the good copy and the emoji below would still shape.
+        using var host = Host("<body>plain text</body>", [_dir]);
+        host.Step(0);
+        File.WriteAllBytes(path, [0, 1, 2, 3]);
+        Assert.Equal(0, MissingAfterShaping(host, "plain"));
+        Assert.True(MissingAfterShaping(host, "\U0001F600") > 0);
+
+        // The first emoji reads it.
+        File.WriteAllBytes(path, good);
+        using var second = Host("<body>plain text</body>", [_dir]);
+        second.Step(0);
+        Assert.Equal(0, MissingAfterShaping(second, "\U0001F600"));
+    }
+
+    [Fact]
+    public void AMonochromeEmojiFamilyIsNotTheColourEmojiFace()
+    {
+        Write("mono.ttf", TestFonts.Font(new("Noto Emoji", [(0x1F600, 0x1F600)])));
+        Assert.Null(new SystemFontIndex([_dir]).FindColorEmojiFace());
+    }
 }

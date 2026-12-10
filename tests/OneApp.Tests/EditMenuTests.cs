@@ -427,4 +427,86 @@ public sealed class EditMenuTests
         Choose(host, "Copy");
         Assert.Equal("Static words to select.", host.Platform.Clipboard.GetText());
     }
+
+    private static bool IsEnabled(AppHost host, string label) => Menu(host)!.Rows.First(r => r.Label == label).Enabled;
+
+    [Fact]
+    public void UndoAndRedoAreGreyUntilThereIsSomethingToUndoOrRedo()
+    {
+        using var host = Open();
+        var (x, y) = InField(host, "field");
+        RightClick(host, x, y);
+        Assert.False(IsEnabled(host, "Undo"));
+        Assert.False(IsEnabled(host, "Redo"));
+        Choose(host, "Select All");
+
+        Input(host).Text(host.Window.Id, "new");
+        host.Step(0);
+        RightClick(host, x, y);
+        Assert.True(IsEnabled(host, "Undo"));
+        Assert.False(IsEnabled(host, "Redo"));
+        Choose(host, "Undo");
+        Assert.Equal("typed value", Value(host, "field"));
+        RightClick(host, x, y);
+        Assert.True(IsEnabled(host, "Redo"));
+    }
+
+    [Fact]
+    public void ARightClickPutsTheCaretUnderThePointerButKeepsASelectionItLandsIn()
+    {
+        using var host = Open();
+        var f = host.Page!.FindElement("field");
+        var b = Box(host, "field");
+        var right = b.X + b.W - 8;
+
+        // Unfocused field: the click lands at the end of the text.
+        RightClick(host, right, b.Y + (b.H / 2));
+        Assert.True(host.Page.GetSelection(f, out var s0, out var e0));
+        Assert.Equal(("typed value".Length, "typed value".Length), (s0, e0));
+        Choose(host, "Select All");
+
+        // Inside the selection: it stays.
+        RightClick(host, b.X + 30, b.Y + (b.H / 2));
+        Assert.True(host.Page.GetSelection(f, out var s1, out var e1));
+        Assert.Equal((0, "typed value".Length), (s1, e1));
+        Choose(host, "Copy");
+
+        // Selection set elsewhere in the text: a click outside it moves the caret there.
+        host.Page.SetSelection(f, 0, 2);
+        host.Step(0);
+        RightClick(host, b.X + 45, b.Y + (b.H / 2));
+        Assert.True(host.Page.GetSelection(f, out var s2, out var e2));
+        Assert.Equal(s2, e2);
+        Assert.InRange(s2, 3, 8);
+    }
+
+    [Fact]
+    public void PageDownInATextareaMovesTheCaretAndScrollsAndShiftExtends()
+    {
+        var lines = string.Join("\n", Enumerable.Range(1, 40).Select(i => "line " + i));
+        using var host = AppHost.Create(new AppOptions("<body style='margin:0;font:16px/20px sans-serif'><textarea id='t' style='position:absolute;left:10px;top:10px;width:200px;height:100px;padding:0;border:0'>" + lines + "</textarea></body>")
+        { Backend = PlatformBackendKind.Headless, UseGpu = false, Width = 300, Height = 160 });
+        host.Step(0);
+        var t = host.Page!.FindElement("t");
+        var id = host.Window.Id;
+        var b = Box(host, "t");
+        Input(host).PointerMove(id, b.X + 20, b.Y + 5);
+        Input(host).PointerButton(id, MouseButton.Left, true);
+        Input(host).PointerButton(id, MouseButton.Left, false);
+        host.Step(0);
+        host.Page.GetSelection(t, out var before, out _);
+        Input(host).KeyPress(id, Key.PageDown);
+        host.Step(0);
+        host.Page.GetSelection(t, out var after, out var afterEnd);
+        Assert.True(after > before, $"caret {before} -> {after}");
+        Assert.Equal(after, afterEnd);
+        Assert.True(host.Page.Layout.ScrollTop(t) > 0, "scrolled");
+
+        Input(host).Key(id, Key.LeftShift, true);
+        Input(host).KeyPress(id, Key.PageDown);
+        Input(host).Key(id, Key.LeftShift, false);
+        host.Step(0);
+        host.Page.GetSelection(t, out var s, out var e);
+        Assert.True(e > s, "Shift+PageDown extends");
+    }
 }

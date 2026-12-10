@@ -90,8 +90,8 @@ Pictures (the last three) go through the window's art atlas at the size they are
 
 ## Big fonts
 
-Fonts the app supplies in `AppOptions.Fonts` are limited to 64 MiB a file. Installed fonts are read under the engine's installed-font limits (512 MiB a file), which cover Apple Color Emoji (about 190 MB); the faces of a collection share one read of the file. A colour emoji font up to 48 MiB is read when the app starts, so it draws emoji ahead of the packaged symbol faces; a larger one (Apple's) is read the first time an emoji needs it, and until then text with emoji does not pay for it.
+Fonts the app supplies in `AppOptions.Fonts` are limited to 64 MiB a file. Installed fonts are read under the engine's installed-font limits (512 MiB a file), which cover Apple Color Emoji (about 190 MB); the faces of a collection share one read of the file. The system's colour emoji font is only described when the app starts and read the first time an emoji needs it, whatever its size, so an app whose text has no emoji never reads it. Emoji draw ahead of the packaged symbol faces.
 
 A text shadow of a colour glyph is not drawn. `font-palette` applies to `COLR` colours; `CPAL` labels are not read.
 
-Known limits of the platform emoji fonts today: Apple Color Emoji forms its sequences (flags, families, keycaps, skin tones) with AAT tables the text engine does not read, so on macOS a flag or a family draws as its parts; an app that needs them referenced `RecursiveAI.OneRender.Fonts.Emoji` and gets Noto's, which the app prefers while Apple's collection is too large to read at start. Segoe UI Emoji has no flag glyphs (Windows shows the two letters, as its own apps do), gives U+FE0F a visible width, and its family sequences draw as one figure.
+Known limits of the platform emoji fonts today: Apple Color Emoji forms its sequences (flags, families, keycaps, skin tones) with AAT `morx` tables, which the text engine runs. Segoe UI Emoji has no flag glyphs (Windows shows the two letters, as its own apps do), and its family sequences draw as one figure.
