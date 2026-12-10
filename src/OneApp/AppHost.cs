@@ -69,6 +69,7 @@ public sealed partial class AppHost : IDisposable
             }
         };
         _spelling.StatusChanged += s => SpellcheckStatusChanged?.Invoke(s);
+        AppTrace.Configure(options.Trace);
         _colorScheme = options.ColorScheme;
         Icon = AppIcon.Load(options);
         _bus = bus;

@@ -302,6 +302,14 @@ public sealed class AppOptions
     public string? Harness { get; init; }
 
     /// <summary>
+    /// Development trace: a comma-separated list of <c>input</c>, <c>autofill</c> or <c>all</c>. Each named area writes one line per event to standard error
+    /// (on Android that is logcat, tag <c>oneplatform</c>): the input events a window takes and the focus changes, or the form and the fill traffic with the
+    /// system's autofill. Null reads the <c>ONEAPP_TRACE</c> environment variable, and with neither set nothing is written. Text typed by the person is never
+    /// written, only the kind of event and its position.
+    /// </summary>
+    public string? Trace { get; init; }
+
+    /// <summary>
     /// The application id: reverse-DNS such as <c>org.example.Notes</c>. It is the window's app id (which the window system matches to the app's
     /// <c>.desktop</c> file for its icon and grouping) and, with <see cref="SingleInstance"/>, the app's name on the session bus. Default <c>"oneapp"</c>.
     /// </summary>

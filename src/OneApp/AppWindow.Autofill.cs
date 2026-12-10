@@ -17,6 +17,11 @@ public sealed partial class AppWindow
     {
         if (_autofillOpen && !IsClosed)
         {
+            if (AppTrace.Autofill)
+            {
+                AppTrace.Write("autofill", "form submitted: commit");
+            }
+
             _autofillOpen = false;
             _autofillSent = [];
             Window.CompleteAutofill();
@@ -64,6 +69,11 @@ public sealed partial class AppWindow
             return;
         }
 
+        if (AppTrace.Autofill)
+        {
+            AppTrace.Write("autofill", $"describe {fields.Count} fields, focused={focusedId}, form={form}, windowFocused={Window.IsFocused}");
+        }
+
         _autofillOpen = true;
         _autofillForm = form;
         _autofillSent = fields;
@@ -76,6 +86,11 @@ public sealed partial class AppWindow
         if (!_autofillOpen)
         {
             return;
+        }
+
+        if (AppTrace.Autofill)
+        {
+            AppTrace.Write("autofill", cancel ? "cancel" : "end");
         }
 
         _autofillOpen = false;

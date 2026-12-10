@@ -16,7 +16,14 @@ apk=$(ls "$work"/apk/*.apk | head -1)
 sh "$here/create-avd.sh" || exit 1
 AVD_NAME=probe sh "$here/run-emulator.sh" > "$work/serial.txt" || { cat "$work/emulator.log" | tail -20; exit 1; }
 serial=$(tail -1 "$work/serial.txt")
-APK=$apk SERVICE_APK=$work/svc/testautofill.apk SERIAL=$serial OUT=${CAPTURES:-$work/captures} sh "$here/autofill.sh"
-status=$?
+# A fresh emulator pushes new autofill settings from Google Play services in its first minute, which ends a session that is open at that moment.
+sleep "${SETTLE:-60}"
+# RUNS repeats the whole walk-through on the same emulator, to see whether it is steady.
+status=0
+n=1
+while [ "$n" -le "${RUNS:-1}" ]; do
+  APK=$apk SERVICE_APK=$work/svc/testautofill.apk SERIAL=$serial OUT=${CAPTURES:-$work/captures}/run$n sh "$here/autofill.sh" || status=1
+  n=$((n + 1))
+done
 kill "$(cat "$work/emulator.pid")" 2>/dev/null
 exit $status
