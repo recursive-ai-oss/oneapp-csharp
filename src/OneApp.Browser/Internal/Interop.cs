@@ -69,6 +69,14 @@ internal static partial class Interop
     [return: JSMarshalAs<JSType.Array<JSType.Number>>]
     internal static partial double[] MediaState(int host, int node);
 
+    /// <summary>The address a media element plays (<c>currentSrc</c>), or empty.</summary>
+    [JSImport("mediaSource", Module)]
+    internal static partial string MediaSource(int host, int node);
+
+    /// <summary>The browser's answer to <c>canPlayType</c> for a media element: <c>probably</c>, <c>maybe</c> or empty.</summary>
+    [JSImport("mediaCanPlay", Module)]
+    internal static partial string MediaCanPlay(int host, int node, string type);
+
     /// <summary>Runs a media command (the number of <c>MediaCommand</c>) on an element.</summary>
     [JSImport("mediaControl", Module)]
     internal static partial bool MediaControl(int host, int node, int command, double value);

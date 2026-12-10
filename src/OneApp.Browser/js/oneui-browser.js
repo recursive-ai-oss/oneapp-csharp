@@ -793,12 +793,31 @@ function canvasPixels(hostId, nodeId, x, y, w, h) {
   return Array.from(el.getContext('2d').getImageData(x, y, w, h).data);
 }
 
-// Media elements for OneUI's MediaElement: the state as fourteen numbers (the order of MediaState), and the commands by their MediaCommand number.
+// Media elements for OneUI's MediaElement: the state as numbers (the order of MediaState, then three counted lists of time ranges), and the
+// commands by their MediaCommand number.
+function ranges(list) {
+  const out = [list.length];
+  for (let i = 0; i < list.length; i++) out.push(list.start(i), list.end(i));
+  return out;
+}
+
 function mediaState(hostId, nodeId) {
   const el = hosts.get(hostId)?.nodes.get(nodeId);
   if (!(el instanceof HTMLMediaElement)) return [];
   return [el.currentTime, Number.isFinite(el.duration) ? el.duration : 0, el.paused ? 1 : 0, el.ended ? 1 : 0, el.seeking ? 1 : 0, el.volume, el.muted ? 1 : 0,
-    el.playbackRate, el.loop ? 1 : 0, el.readyState, el.videoWidth || 0, el.videoHeight || 0, el.error ? el.error.code : 0, document.fullscreenElement === el ? 1 : 0];
+    el.playbackRate, el.loop ? 1 : 0, el.readyState, el.videoWidth || 0, el.videoHeight || 0, el.error ? el.error.code : 0, document.fullscreenElement === el ? 1 : 0,
+    document.pictureInPictureElement === el ? 1 : 0, el.defaultPlaybackRate, el.preservesPitch ? 1 : 0, el.disablePictureInPicture ? 1 : 0, el.networkState,
+    ...ranges(el.buffered), ...ranges(el.seekable), ...ranges(el.played)];
+}
+
+function mediaSource(hostId, nodeId) {
+  const el = hosts.get(hostId)?.nodes.get(nodeId);
+  return el instanceof HTMLMediaElement ? el.currentSrc : '';
+}
+
+function mediaCanPlay(hostId, nodeId, type) {
+  const el = hosts.get(hostId)?.nodes.get(nodeId);
+  return el instanceof HTMLMediaElement ? el.canPlayType(type) : '';
 }
 
 function mediaControl(hostId, nodeId, command, value) {
@@ -817,6 +836,16 @@ function mediaControl(hostId, nodeId, command, value) {
     case 7: el.loop = value !== 0; return true;
     case 8: if (el.tagName !== 'VIDEO' || typeof el.requestFullscreen !== 'function') return false; quiet(el.requestFullscreen()); return true;
     case 9: if (document.fullscreenElement === null) return false; quiet(document.exitFullscreen()); return true;
+    // The request is a promise: what the browser refuses later (no user gesture, no support) shows in PictureInPicture and as no event.
+    case 10:
+      if (el.tagName !== 'VIDEO' || !document.pictureInPictureEnabled || el.disablePictureInPicture || typeof el.requestPictureInPicture !== 'function') return false;
+      quiet(el.requestPictureInPicture());
+      return true;
+    case 11: if (document.pictureInPictureElement !== el) return false; quiet(document.exitPictureInPicture()); return true;
+    case 12: el.defaultPlaybackRate = value; return true;
+    case 13: el.preservesPitch = value !== 0; return true;
+    case 14: el.disablePictureInPicture = value !== 0; return true;
+    case 15: if (typeof el.fastSeek === 'function') el.fastSeek(value); else el.currentTime = value; return true;
     default: return false;
   }
 }
@@ -932,7 +961,7 @@ export async function boot(options = {}) {
   const { dotnet: loader } = await import(url);
   const runtime = await loader.create();
   runtime.setModuleImports('oneui-bridge', {
-    define, apply, canvasFrame, canvasMeasure, canvasPixels, mediaState, mediaControl, emit, emitJson, hostFetch, nodeOf, hostElement, hostRoot, hasNode, isFullscreen, setFullscreen, printPage, devicePixelRatio, takeFile, queryRect, queryViewport, queryScroll, queryTabbable, queryActive, queryContains, queryInert, startTimer, stopTimer, reloadPage,
+    define, apply, canvasFrame, canvasMeasure, canvasPixels, mediaState, mediaSource, mediaCanPlay, mediaControl, emit, emitJson, hostFetch, nodeOf, hostElement, hostRoot, hasNode, isFullscreen, setFullscreen, printPage, devicePixelRatio, takeFile, queryRect, queryViewport, queryScroll, queryTabbable, queryActive, queryContains, queryInert, startTimer, stopTimer, reloadPage,
   });
   const exports = await runtime.getAssemblyExports('OneApp.Browser.dll');
   dotnet = exports.OneApp.Browser.Internal.Exports;

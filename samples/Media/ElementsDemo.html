@@ -1,0 +1,19 @@
+<main class="elements">
+  <h1>Elements</h1>
+  <video id="video" ref="{Video}" src="{VideoSrc}" controls
+         on:loadedmetadata="Refresh" on:enterpictureinpicture='{Note("enter-pip")}' on:leavepictureinpicture='{Note("leave-pip")}'></video>
+  <div class="bar">
+    <button id="pip" on:click="TogglePip">Picture in picture</button>
+    <button id="rate" on:click="FasterByDefault">Default 1.5x</button>
+    <button id="probe" on:click="Probe">Can play?</button>
+  </div>
+  <p id="state">{State}</p>
+  <details id="more" on:toggle='{Note("details-toggle")}'>
+    <summary id="sum">More</summary>
+    <p>Shown while open.</p>
+  </details>
+  <button id="invoker" popovertarget="tip">Tip</button>
+  <div id="tip" popover on:beforetoggle='{Note("tip-beforetoggle")}' on:toggle='{Note("tip-toggle")}'>A tip</div>
+  <dialog id="dlg" on:cancel='{Note("dialog-cancel")}' on:close='{Note("dialog-close")}'><p>Close with Escape.</p></dialog>
+  <p id="log">{Log}</p>
+</main>
