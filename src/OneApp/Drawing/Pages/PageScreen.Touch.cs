@@ -17,10 +17,32 @@ internal sealed partial class PageScreen
     private void AdvanceTouch(double nowMs) => _touch?.Advance(nowMs);
 
     /// <summary>A finger touched down at a device position.</summary>
-    internal void TouchDown(int id, float x, float y) => Touches.Down(id, x / _scale, y / _scale, _now);
+    internal void TouchDown(int id, float x, float y, float pressure = 0.5f, OnePlatform.PointerKind kind = OnePlatform.PointerKind.Touch)
+    {
+        NoteContact(pressure, kind);
+        Touches.Down(id, x / _scale, y / _scale, _now);
+    }
+
+    // What the device said about the contact, for the pointer events the page raises: a pen is a "pen" with its own pressure.
+    private double _contactPressure = 0.5;
+    private string _contactType = "touch";
+
+    private void NoteContact(float pressure, OnePlatform.PointerKind kind)
+    {
+        _contactPressure = pressure > 0 ? pressure : 0.5;
+        _contactType = kind == OnePlatform.PointerKind.Pen ? "pen" : "touch";
+    }
 
     /// <summary>A finger moved to a device position.</summary>
-    internal void TouchMove(int id, float x, float y) => Touches.Move(id, x / _scale, y / _scale, _now);
+    internal void TouchMove(int id, float x, float y, float pressure = 0, OnePlatform.PointerKind kind = OnePlatform.PointerKind.Touch)
+    {
+        if (pressure > 0)
+        {
+            NoteContact(pressure, kind);
+        }
+
+        Touches.Move(id, x / _scale, y / _scale, _now);
+    }
 
     /// <summary>A finger lifted at a device position.</summary>
     internal void TouchUp(int id, float x, float y) => Touches.Up(id, x / _scale, y / _scale, _now);
@@ -245,8 +267,8 @@ internal sealed partial class PageScreen
                 Buttons = down ? MouseButtons.Primary : MouseButtons.None,
                 Time = screen._now,
                 PointerId = pointerId + 2,
-                PointerType = "touch",
-                Pressure = down ? 0.5 : 0,
+                PointerType = screen._contactType,
+                Pressure = down ? screen._contactPressure : 0,
             });
             if (tap)
             {

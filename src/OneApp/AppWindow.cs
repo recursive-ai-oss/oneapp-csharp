@@ -529,10 +529,10 @@ public sealed partial class AppWindow
                 break;
             case EventKind.TouchDown:
                 _touchesDown++;
-                _screen.TouchDown(e.TouchId, e.X, e.Y);
+                _screen.TouchDown(e.TouchId, e.X, e.Y, e.Pressure, e.PointerType);
                 break;
             case EventKind.TouchMove:
-                _screen.TouchMove(e.TouchId, e.X, e.Y);
+                _screen.TouchMove(e.TouchId, e.X, e.Y, e.Pressure, e.PointerType);
                 break;
             case EventKind.TouchUp:
                 _screen.TouchUp(e.TouchId, e.X, e.Y);
@@ -562,7 +562,7 @@ public sealed partial class AppWindow
                 break;
             case EventKind.PointerWheel:
                 // Wheel steps are lines; the page scrolls by CSS pixels, and DOM wheel deltas grow downwards.
-                _screen.Wheel(e.X, e.Y, -e.DeltaX * 48f, -e.DeltaY * 48f);
+                _screen.Wheel(e.X, e.Y, -e.DeltaX * 48f, -e.DeltaY * 48f, DomModifiersOf(e.Modifiers));
                 break;
             case EventKind.KeyDown when IsTypedCharacter(e):
                 _heldKey = e;

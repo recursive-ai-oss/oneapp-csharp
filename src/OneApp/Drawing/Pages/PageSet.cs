@@ -221,12 +221,12 @@ internal sealed class PageSet
     }
 
     /// <summary>Offers a wheel step to the shown screens, topmost first.</summary>
-    public bool Wheel(float x, float y, float dx, float dy)
+    public bool Wheel(float x, float y, float dx, float dy, KeyModifiers modifiers = KeyModifiers.None)
     {
         var screens = Screens;
         for (var i = screens.Count - 1; i >= 0; i--)
         {
-            if (screens[i].Wheel(x, y, dx, dy))
+            if (screens[i].Wheel(x, y, dx, dy, modifiers))
             {
                 return true;
             }

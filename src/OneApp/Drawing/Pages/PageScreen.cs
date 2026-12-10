@@ -278,7 +278,7 @@ internal sealed partial class PageScreen
                 BaseUrl = _options.BaseUrl,
                 StylesheetBytes = _options.StylesheetBytes,
             };
-            var interaction = new InteractionOptions { AnimationStartTime = nowMs, WrapTabNavigation = _options.WrapTabNavigation };
+            var interaction = new InteractionOptions { AnimationStartTime = nowMs, WrapTabNavigation = _options.WrapTabNavigation, DragAndDrop = true };
             var document = _components is not null ? _components.Document : MutableDocument.Parse(_html!);
             if (_components is null)
             {
@@ -648,7 +648,7 @@ internal sealed partial class PageScreen
     }
 
     /// <summary>Sends a wheel step at a device position. True when the page took it.</summary>
-    internal bool Wheel(float x, float y, float dx, float dy)
+    internal bool Wheel(float x, float y, float dx, float dy, KeyModifiers modifiers = KeyModifiers.None)
     {
         if (Interactive is not { } p)
         {
@@ -656,7 +656,7 @@ internal sealed partial class PageScreen
         }
 
         var covers = Covers(x, y);
-        Apply(p.HandleWheel(new WheelInput { X = x / _scale, Y = y / _scale, DeltaX = dx, DeltaY = dy, Mode = WheelDeltaMode.Pixel, Time = _now }));
+        Apply(p.HandleWheel(new WheelInput { X = x / _scale, Y = y / _scale, DeltaX = dx, DeltaY = dy, Mode = WheelDeltaMode.Pixel, Buttons = _buttonsDown, Modifiers = modifiers, Time = _now }));
         return covers;
     }
 
