@@ -1,18 +1,22 @@
+using System.Text;
+using OneApp.Rendering;
 using OnePlatform;
 using OneRender.Interaction;
 
 namespace OneApp;
 
 /// <summary>
-/// The page's copy and paste, wired to the system clipboard of the platform layer. The system clipboard carries text. What a copy or cut listener
-/// puts beside it (HTML, other formats, files) is kept in this process for as long as the text it was copied with is still the clipboard's text, so
-/// a paste in this app reads it back and another program's later copy never shows stale data.
+/// The page's copy and paste, wired to the system clipboard of the platform layer. Text, HTML, files and custom formats all travel on the
+/// system clipboard, so a paste in another program receives what a copy listener supplied and a paste listener here sees what other
+/// programs copied.
 /// </summary>
+/// <remarks>
+/// A system clipboard cannot be asked which custom formats it holds, so a paste lists the formats this app has written (when another program
+/// has copied since, the system no longer holds them and they are absent). HTML and files are always asked for.
+/// </remarks>
 internal sealed class PlatformDataClipboard(PlatformClipboard clipboard) : IDataClipboard
 {
-    private string? _text;
-    private readonly List<(string Type, string Data)> _extra = [];
-    private readonly List<DataTransferFile> _files = [];
+    private readonly HashSet<string> _written = new(StringComparer.OrdinalIgnoreCase);
 
     public string? GetText() => clipboard.IsAvailable ? clipboard.GetText() : null;
 
@@ -23,59 +27,78 @@ internal sealed class PlatformDataClipboard(PlatformClipboard clipboard) : IData
             clipboard.SetText(text);
         }
 
-        Forget();
+        _written.Clear();
     }
 
     public void Read(DataTransfer data)
     {
-        if (_text is null || !string.Equals(GetText(), _text, StringComparison.Ordinal))
+        if (!clipboard.IsAvailable)
         {
-            Forget();
             return;
         }
 
-        foreach (var (type, text) in _extra)
+        if (clipboard.GetHtml() is { Length: > 0 } html)
         {
-            data.SetData(type, text);
+            data.SetData("text/html", html);
         }
 
-        foreach (var file in _files)
+        if (clipboard.GetFiles() is { } files)
         {
-            data.AddFile(file);
+            foreach (var path in files)
+            {
+                PageScreen.AddFile(data, path);
+            }
+        }
+
+        foreach (var type in _written)
+        {
+            if (clipboard.GetData(type) is { } bytes)
+            {
+                data.SetData(type, Encoding.UTF8.GetString(bytes));
+            }
         }
     }
 
     public void Write(DataTransfer data)
     {
-        var text = data.GetData("text/plain");
-        var extra = new List<(string, string)>();
+        if (!clipboard.IsAvailable)
+        {
+            return;
+        }
+
+        var content = new ClipboardContent { Text = data.GetData("text/plain") };
+        var written = new List<string>();
         foreach (var type in data.Types)
         {
-            if (type is not ("Files" or "text/plain"))
+            if (type is "Files" || type.Equals("text/plain", StringComparison.OrdinalIgnoreCase) || type.Equals("text/html", StringComparison.OrdinalIgnoreCase) || type.Equals("text/uri-list", StringComparison.OrdinalIgnoreCase))
             {
-                extra.Add((type, data.GetData(type)));
+                if (type.Equals("text/html", StringComparison.OrdinalIgnoreCase))
+                {
+                    content.Html = data.GetData(type);
+                }
+
+                continue;
+            }
+
+            try
+            {
+                content.SetData(type, Encoding.UTF8.GetBytes(data.GetData(type)));
+                written.Add(type);
+            }
+            catch (ArgumentException)
+            {
+                // A name the system cannot carry as a format (not type/subtype), or too large: the other formats still go.
             }
         }
 
-        var files = data.Files.ToList();
-        if (clipboard.IsAvailable)
+        var paths = data.Files.Select(static f => f.Handle as string).Where(static p => p is not null).Select(static p => p!).ToList();
+        if (paths.Count > 0)
         {
-            clipboard.SetText(text);
+            content.Files = paths;
         }
 
-        Forget();
-        if (extra.Count > 0 || files.Count > 0)
-        {
-            _text = text;
-            _extra.AddRange(extra);
-            _files.AddRange(files);
-        }
-    }
-
-    private void Forget()
-    {
-        _text = null;
-        _extra.Clear();
-        _files.Clear();
+        clipboard.Set(content);
+        _written.Clear();
+        _written.UnionWith(written);
     }
 }

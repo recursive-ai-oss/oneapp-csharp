@@ -2,6 +2,7 @@ using OneRender.Interaction;
 using OneApp.Rendering;
 using OnePlatform;
 using OnePlatform.Shell;
+using RecursiveAI.OneHtml;
 
 namespace OneApp;
 
@@ -19,6 +20,56 @@ public sealed partial class AppWindow
             }
 
             _ = ChooseFilesAsync(page, request);
+            return true;
+        }
+
+        public bool RequestColor(ColorPickerRequest request)
+        {
+            if (window.IsClosed || window._screen.Interactive is not { } page || !ColorChooser.IsAvailable || window._host.Shell.IsSimulated
+                || !TryParseHex(request.Value, out var initial))
+            {
+                // Linux and Android have no system colour dialog: the engine's own popup opens.
+                return false;
+            }
+
+            _ = ChooseColorAsync(page, request.Input, initial);
+            return true;
+        }
+
+        private async Task ChooseColorAsync(InteractivePage page, Node input, ColorRgba initial)
+        {
+            ColorChooserResult result;
+            try
+            {
+                result = await ColorChooser.PickAsync(new ColorChooserOptions
+                {
+                    Initial = initial,
+                    ParentWindow = window.Window.GetPortalParent(),
+                }).ConfigureAwait(true);
+            }
+            catch (Exception e) when (e is ShellUnavailableException or PlatformException or OperationCanceledException)
+            {
+                return;
+            }
+
+            if (window.IsClosed || result.Cancelled)
+            {
+                return;
+            }
+
+            var c = result.Color;
+            window._screen.Complete(page, p => p.ChooseColor(input, $"#{c.R:x2}{c.G:x2}{c.B:x2}"));
+        }
+
+        private static bool TryParseHex(string value, out ColorRgba color)
+        {
+            color = default;
+            if (value.Length != 7 || value[0] != '#' || !int.TryParse(value.AsSpan(1), System.Globalization.NumberStyles.AllowHexSpecifier, System.Globalization.CultureInfo.InvariantCulture, out var rgb))
+            {
+                return false;
+            }
+
+            color = new ColorRgba((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb);
             return true;
         }
 
