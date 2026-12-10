@@ -278,7 +278,7 @@ public sealed class HostApiTests : IDisposable
             var text = string.Concat(Enumerable.Range(0, length).Select(n => (char)('a' + ((n * 7) % 26))));
             for (var i = 0; i < families.Length; i++)
             {
-                page.SetTextContent(page.FindElement("p" + i), text);
+                page.SetTextContent(page.FindElement("p" + i), text, TestContext.Current.CancellationToken);
             }
 
             host.Step(0);
