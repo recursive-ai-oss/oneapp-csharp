@@ -169,4 +169,25 @@ internal static partial class Exports
         i.Context.Dispatch(node, e);
         return (e.PropagationStopped ? 1 : 0) | (e.DefaultPrevented ? 2 : 0);
     }
+
+    /// <summary>
+    /// Delivers a DOM event with every field the real event has: <paramref name="detail"/> is one JSON object (see <c>RichEvents</c>). A
+    /// malformed or oversized detail is dropped with a diagnostic and answers as if nothing handled the event. The answer is a JSON object
+    /// whose <c>f</c> has bit 0 for stopped propagation and bit 1 for a cancelled default action; copy, cut and drag events add the data
+    /// and effects a handler set.
+    /// </summary>
+    [JSExport]
+    internal static string DispatchRich(int host, int node, int target, string type, int modifiers, string detail)
+    {
+        Instance i = Registry.Get(host);
+        DomEvent? e = RichEvents.Build(type, target, modifiers, detail);
+        if (e is null)
+        {
+            Console.Error.WriteLine("OneApp.Browser: dropped a malformed '" + type + "' event from the bridge.");
+            return "{\"f\":0}";
+        }
+
+        i.Context.Dispatch(node, e);
+        return RichEvents.Answer(e);
+    }
 }
