@@ -36,13 +36,13 @@ Where a window system sends no event for a move (X11 and Win32 report it with th
 `Frameless = true` (or `Decorations = DecorationPreference.None`) draws no frame. The page draws its own title bar and says where it is with CSS:
 
 ```css
-#bar { app-region: drag; }
+#bar { app-region: drag; }            /* in an HTML page; a component writes --app-region */
 #bar button { app-region: no-drag; }
 ```
 
 - A press on a `drag` area asks the window system to move the window (`Window.StartMove`); a double click there maximizes, or restores a maximized window, unless `Resizable` is false. A right click opens the system's window menu where the window has no frame. A press on a `no-drag` area, or anywhere else, goes to the page.
 - The border box of every `drag` element is a drag area and the border box of every `no-drag` element is cut out of it; where boxes overlap, the element later in the document wins. The property is not inherited.
-- **This is an extension**, like the `-webkit-app-region` property frameless web apps use; the engine computes `app-region` and `-webkit-app-region`. The earlier spelling, the custom property `--app-region` (which inherits), is still read when the engine finds no region at the point, and will go in a later release.
+- **This is an extension**, like the `-webkit-app-region` property frameless web apps use; the engine computes `app-region` and `-webkit-app-region`. In a markup component's stylesheet the build still rejects the property (OUI0101, the CSS table of OneUI predates it), so a component writes the earlier spelling, the custom property `--app-region`, which inherits and is still read when the engine finds no region at the point. A page given as HTML text can use either.
 - On a frameless, resizable window a border of six logical units around the page (twelve at the corners) shows the resize cursor and a press starts a resize (`Window.StartResize`). The page does not see pointer events on that border.
 - Not on macOS yet: the platform layer has no window move or resize start there, so a frameless window cannot be dragged by its title bar until it does. Keep the system frame on macOS, or give the window `Decorations = Auto`.
 
