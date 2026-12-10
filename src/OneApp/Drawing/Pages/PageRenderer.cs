@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using RecursiveAI.OneGpu;
 using OneRender.Painting;
+using OneRender.Text;
 
 namespace OneApp.Rendering;
 
@@ -17,6 +18,16 @@ internal readonly record struct PageFrame(int Width, int Height, float Scale, in
 
 /// <summary>What the last <see cref="PageRenderer.AddPasses(RenderGraph, GraphTexture, IReadOnlyList{PageScreen}, PageScopes, in PageFrame)"/> did.</summary>
 internal readonly record struct PageStats(int Passes, int Instances, int Layers, int Dropped, int MissingImages, int RefusedGlyphs, int PathBitmaps, int ArtPages, int GlyphPages);
+
+/// <summary>A colour glyph picture registered in the art atlas.</summary>
+/// <param name="ArtId">Its id in the atlas.</param>
+/// <param name="Width">The picture's width in pixels.</param>
+/// <param name="Height">The picture's height in pixels.</param>
+/// <param name="LeftEm">The box's left edge from the pen position, in ems (x right).</param>
+/// <param name="TopEm">The box's top edge above the baseline, in ems.</param>
+/// <param name="WidthEm">The box's width in ems.</param>
+/// <param name="HeightEm">The box's height in ems.</param>
+internal readonly record struct ColorGlyphArt(string ArtId, int Width, int Height, float LeftEm, float TopEm, float WidthEm, float HeightEm);
 
 /// <summary>One display list to draw and the images it names.</summary>
 internal readonly record struct PageDraw(DisplayList List, PageImages? Images);
@@ -36,6 +47,7 @@ internal sealed class PageRenderer : IDisposable
     private readonly List<PagePlan> _plans = [];
     private readonly List<PagePass> _passes = [];
     private readonly Dictionary<(ulong Key, uint Color), (string Id, int W, int H)> _svgs = [];
+    private readonly ColorGlyphCache _colorGlyphs;
     private readonly List<PageDraw> _draws = [];
     private int _planUsed;
     private int _passUsed;
@@ -49,6 +61,7 @@ internal sealed class PageRenderer : IDisposable
         _device = device;
         Gpu = new PageGpu(device, targetFormat);
         Textures = new PageTextures(Gpu, glyphs, art);
+        _colorGlyphs = new ColorGlyphCache(art);
         Ramps = new GradientRamps(Gpu);
         Coverage = new PathCoverageCache(Gpu);
         BlankGroup = Gpu.Sampled(Gpu.Blank);
@@ -191,6 +204,20 @@ internal sealed class PageRenderer : IDisposable
         _passCount += plan.StepCount + 1;
         Stats = new PageStats(_passCount, _instances, _layers, plan.Dropped, MissingImages, RefusedGlyphs, Coverage.Count, Textures.ArtPageCount, Textures.GlyphPageCount);
     }
+
+    /// <summary>
+    /// Registers one glyph of a colour face that stores pictures (<c>CBDT</c>, <c>sbix</c> or <c>SVG </c>) in the art atlas at the size it is drawn at, once
+    /// per face, glyph and pixel size: such glyphs carry their own pixels and are not coverage masks like outline glyphs. The cache is bounded
+    /// (see <see cref="ColorGlyphCache"/>).
+    /// </summary>
+    /// <param name="faceKey">Identifies the face.</param>
+    /// <param name="face">The face.</param>
+    /// <param name="glyphId">The glyph.</param>
+    /// <param name="pixelsPerEm">Device pixels per em the glyph is drawn at.</param>
+    /// <param name="art">The picture's atlas id and its box.</param>
+    /// <returns>False when the font has no picture for the glyph or it cannot be decoded.</returns>
+    internal bool TryRegisterColorGlyph(ulong faceKey, OneFont.FontFace face, int glyphId, double pixelsPerEm, out ColorGlyphArt art) =>
+        _colorGlyphs.TryGet(faceKey, face, glyphId, pixelsPerEm, _frame, out art);
 
     /// <summary>Registers an SVG item's markup in the art atlas, with <c>currentColor</c> resolved, once per key and colour.</summary>
     internal bool TryRegisterSvg(ulong key, string markup, PaintColor color, out string id, out int width, out int height)

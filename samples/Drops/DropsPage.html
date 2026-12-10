@@ -1,0 +1,8 @@
+<div id="page">
+  <h1>Drops</h1>
+  <div id="zone" class:over="{Hovering}" on:dragenter="Enter" on:dragover="Enter" on:dragleave="Leave" on:drop="Drop">
+    Drop files, text or a link here
+  </div>
+  <div id="item" draggable="true" on:dragstart="StartDrag" on:dragend="EndDrag">Drag this out: a file and some text</div>
+  <pre id="log">{Log}</pre>
+</div>

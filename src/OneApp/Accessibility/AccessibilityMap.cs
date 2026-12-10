@@ -24,9 +24,9 @@ internal static class AccessibilityMap
             Bounds = new AccessibleRect(n.Box.X, n.Box.Y, n.Box.W, n.Box.H),
             Children = n.Children.Select(c => c.Id).ToArray(),
             Level = n.Level,
-            Text = n.IsTextControl ? AtspiBridge.TextOf(n) : null,
-            SelectionStart = n.IsTextControl ? n.SelectionStart : 0,
-            SelectionEnd = n.IsTextControl ? n.SelectionEnd : 0,
+            Text = (n.IsTextControl || n.IsEditingHost) ? AtspiBridge.TextOf(n) : null,
+            SelectionStart = (n.IsTextControl || n.IsEditingHost) ? n.SelectionStart : 0,
+            SelectionEnd = (n.IsTextControl || n.IsEditingHost) ? n.SelectionEnd : 0,
         };
     }
 
@@ -94,7 +94,7 @@ internal static class AccessibilityMap
             a |= AccessibleActions.SetValue;
         }
 
-        if (n.IsTextControl)
+        if ((n.IsTextControl || n.IsEditingHost))
         {
             a |= AccessibleActions.SetSelection;
         }

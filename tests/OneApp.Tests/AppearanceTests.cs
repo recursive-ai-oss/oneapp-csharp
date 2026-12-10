@@ -1,0 +1,222 @@
+using OneRender.Interaction;
+using RecursiveAI.OneHtml.Css;
+using OnePlatform;
+
+namespace OneApp.Tests;
+
+/// <summary>The system's appearance, and the app's and window's own choices, reach the page's media queries and text size (Media Queries 5 sections 11 and 12).</summary>
+public sealed class AppearanceTests
+{
+    private const string Html = """
+        <style>
+          #box { width: 100px; height: 40px; background: rgb(250, 250, 250); }
+          @media (prefers-color-scheme: dark) { #box { background: rgb(10, 10, 10); } }
+          @media (prefers-reduced-motion: reduce) { #box { width: 50px; } }
+        </style>
+        <div id=box>x</div>
+        """;
+
+    private static AppHost Open(AppOptions? options = null) =>
+        AppHost.Create(options ?? new AppOptions(Html) { Backend = PlatformBackendKind.Headless, UseGpu = false, Width = 600, Height = 400 });
+
+    private static string Background(AppHost host) => host.MainWindow.Page!.GetResolvedValue(host.MainWindow.Page.FindElement("box"), "background-color")!;
+
+    private static void Change(AppHost host, Func<SystemAppearance, SystemAppearance> edit)
+    {
+        host.Step(0);
+        host.Platform.OverrideAppearance(edit(host.Platform.Appearance));
+        host.Step(0);
+    }
+
+    [Fact]
+    public void AnOverrideToDarkMakesTheDarkRulesApplyAndRaisesTheEvent()
+    {
+        using var host = Open();
+        host.Step(0);
+        Assert.Equal("rgb(250, 250, 250)", Background(host));
+        var seen = new List<SystemAppearance>();
+        host.AppearanceChanged += seen.Add;
+
+        Change(host, a => a with { ColorScheme = ColorScheme.Dark });
+
+        Assert.Equal("rgb(10, 10, 10)", Background(host));
+        Assert.Equal(PrefersColorScheme.Dark, host.MainWindow.Page!.MediaEnvironment.ColorScheme);
+        Assert.Equal(ColorScheme.Dark, host.MainWindow.Appearance.ColorScheme);
+        Assert.Single(seen);
+        Assert.Equal(ColorScheme.Dark, seen[0].ColorScheme);
+
+        host.Platform.OverrideAppearance(null);
+        host.Step(0);
+        Assert.Equal("rgb(250, 250, 250)", Background(host));
+    }
+
+    [Fact]
+    public void AnOverrideToReducedMotionMatchesThatQuery()
+    {
+        using var host = Open();
+        host.Step(0);
+        Assert.Equal(100, host.BoundsOf("box")!.Value.W);
+
+        Change(host, a => a with { ReducedMotion = true });
+
+        Assert.Equal(PrefersReduced.Reduce, host.MainWindow.Page!.MediaEnvironment.ReducedMotion);
+        Assert.Equal(50, host.BoundsOf("box")!.Value.W);
+    }
+
+    [Fact]
+    public void ThePageSurvivesTheRestyleWithItsContent()
+    {
+        using var host = Open();
+        host.Step(0);
+        var before = host.PageCreations;
+        Change(host, a => a with { ColorScheme = ColorScheme.Dark });
+        Assert.Equal(before, host.PageCreations);
+        Assert.Equal("x", host.TextOf("box"));
+
+        // A change that does not touch what the page answers restyles nothing.
+        Change(host, a => a with { Contrast = ContrastPreference.More });
+        Assert.Equal(before, host.PageCreations);
+    }
+
+    [Fact]
+    public void TheAppsOwnChoiceWinsOverTheSystemAndAWindowsOverTheApps()
+    {
+        using var host = Open(new AppOptions(Html) { Backend = PlatformBackendKind.Headless, UseGpu = false, ColorScheme = ColorSchemePreference.Dark });
+        host.Step(0);
+        Assert.Equal("rgb(10, 10, 10)", Background(host));
+        Assert.Equal(ColorScheme.Light, host.SystemAppearance.ColorScheme);
+
+        host.ColorScheme = ColorSchemePreference.Light;
+        host.Step(0);
+        Assert.Equal("rgb(250, 250, 250)", Background(host));
+
+        host.MainWindow.ColorScheme = ColorSchemePreference.Dark;
+        host.Step(0);
+        Assert.Equal("rgb(10, 10, 10)", Background(host));
+
+        // System again: the window takes the app's choice, then the system's.
+        host.MainWindow.ColorScheme = ColorSchemePreference.System;
+        host.ColorScheme = ColorSchemePreference.System;
+        Change(host, a => a with { ColorScheme = ColorScheme.Dark });
+        Assert.Equal("rgb(10, 10, 10)", Background(host));
+    }
+
+    [Fact]
+    public void ANewWindowStartsInItsOwnScheme()
+    {
+        using var host = Open();
+        host.Step(0);
+        var second = host.OpenWindow(new AppWindowOptions(Html) { ColorScheme = ColorSchemePreference.Dark });
+        host.Step(0);
+        Assert.Equal(PrefersColorScheme.Dark, second.Page!.MediaEnvironment.ColorScheme);
+        Assert.Equal(PrefersColorScheme.Light, host.MainWindow.Page!.MediaEnvironment.ColorScheme);
+    }
+
+    [Fact]
+    public void TheSystemTextScaleZoomsThePageUnlessTheAppOptsOut()
+    {
+        using var host = Open();
+        host.Step(0);
+        var width = host.MainWindow.Page!.Viewport.Width;
+        Assert.Equal(100, host.BoundsOf("box")!.Value.W);
+
+        Change(host, a => a with { TextScale = 2 });
+
+        Assert.Equal(2, host.MainWindow.TextZoom);
+        Assert.Equal(width / 2, host.MainWindow.Page!.Viewport.Width, 3);
+        Assert.Equal(200, host.BoundsOf("box")!.Value.W);
+
+        host.MainWindow.FollowTextScale = false;
+        host.Step(0);
+        Assert.Equal(1, host.MainWindow.TextZoom);
+        Assert.Equal(100, host.BoundsOf("box")!.Value.W);
+        Assert.Equal(2, host.SystemAppearance.TextScale);
+    }
+
+    [Fact]
+    public void AnAppThatOptsOutOfTextScaleIgnoresIt()
+    {
+        using var host = Open(new AppOptions(Html) { Backend = PlatformBackendKind.Headless, UseGpu = false, FollowTextScale = false });
+        host.Step(0);
+        Change(host, a => a with { TextScale = 1.5 });
+        Assert.Equal(1, host.MainWindow.TextZoom);
+        Assert.Equal(1, host.MainWindow.Appearance.TextScale);
+    }
+
+    // Media Queries 5 sections 11.2, 11.3 and 12.
+    [Fact]
+    public void EveryMediaFeatureFollowsAnOverride()
+    {
+        using var host = Open();
+        host.Step(0);
+        Change(host, a => a with
+        {
+            ReducedTransparency = true,
+            Contrast = ContrastPreference.More,
+            ForcedColors = true,
+            PrimaryPointer = PointerPrecision.Coarse,
+            AnyPointer = PointerPrecision.Coarse,
+            Hover = false,
+            AnyHover = false,
+        });
+        var media = host.MainWindow.Page!.MediaEnvironment;
+        Assert.Equal(PrefersReduced.Reduce, media.ReducedTransparency);
+        Assert.Equal(PrefersContrast.More, media.Contrast);
+        Assert.True(media.ForcedColors);
+        Assert.Equal(PointerCapability.Coarse, media.PrimaryPointer);
+        Assert.Equal(PointerCapability.Coarse, media.AnyPointer);
+        Assert.Equal(HoverCapability.None, media.Hover);
+        Assert.Equal(HoverCapability.None, media.AnyHover);
+    }
+
+    [Fact]
+    public void AFlipToDarkRestylesInPlaceAndKeepsFocusCaretScrollAndTypedValue()
+    {
+        const string form = """
+            <style>
+              body { margin: 0; background: white; color-scheme: light dark; }
+              @media (prefers-color-scheme: dark) { body { background: rgb(20, 20, 20); } }
+              input { display: block; width: 200px; height: 30px; }
+              #tall { height: 2000px; }
+            </style>
+            <input id=name><div id=tall>tall</div>
+            """;
+        using var host = Open(new AppOptions(form) { Backend = PlatformBackendKind.Headless, UseGpu = false, Width = 600, Height = 400 });
+        host.Step(0);
+        var page = host.MainWindow.Page!;
+        var made = host.PageCreations;
+        var b = host.BoundsOf("name")!.Value;
+        var inj = host.Platform.Injector;
+        inj.PointerMove(host.Window.Id, b.X + 3, b.Y + 3);
+        inj.PointerButton(host.Window.Id, MouseButton.Left, true);
+        inj.PointerButton(host.Window.Id, MouseButton.Left, false);
+        inj.Text(host.Window.Id, "hello");
+        host.Step(0);
+        page.ScrollViewportTo(0, 300);
+        host.Step(0);
+        var scroll = page.Layout.ScrollTop(page.Page.Document.Root.QuerySelector("html"));
+        Assert.Equal(300, scroll);
+        Assert.Equal("hello", page.GetValue(page.FocusedElement));
+
+        Change(host, a => a with { ColorScheme = ColorScheme.Dark });
+
+        Assert.Same(page, host.MainWindow.Page);
+        Assert.Equal(made, host.PageCreations);
+        Assert.Equal("name", page.FocusedElement.Id);
+        Assert.Equal("hello", page.GetValue(page.FocusedElement));
+        Assert.Equal(300, page.Layout.ScrollTop(page.Page.Document.Root.QuerySelector("html")));
+        Assert.Equal("rgb(20, 20, 20)", page.GetResolvedValue(page.Page.Document.Root.QuerySelector("body"), "background-color"));
+    }
+
+    // A page whose only top-edge colour is the canvas: the status bar's icons must contrast with the dark canvas the dark scheme gives it.
+    [Fact]
+    public void TheTopEdgeIsDarkWhenTheCanvasTurnsDark()
+    {
+        const string canvasOnly = "<style>:root { color-scheme: light dark; } body { margin: 16px; }</style><p id=a>text</p>";
+        using var host = Open(new AppOptions(canvasOnly) { Backend = PlatformBackendKind.Headless, UseGpu = false, Width = 600, Height = 400 });
+        host.Step(0);
+        Assert.True(host.MainWindow.Screen.TopEdgeIsLight());
+        Change(host, a => a with { ColorScheme = ColorScheme.Dark });
+        Assert.False(host.MainWindow.Screen.TopEdgeIsLight());
+    }
+}

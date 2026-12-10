@@ -15,6 +15,16 @@ public sealed class TouchTests
         public readonly List<(double X, double Y)> ScrollAt = [];
         public bool CanScroll = true;
 
+        public bool TakeLongPress;
+
+        public bool LongPress(double x, double y)
+        {
+            Log.Add("longpress");
+            return TakeLongPress;
+        }
+
+        public void LongPressEnded(double x, double y) => Log.Add("longpress-end");
+
         public void Pointer(PointerAction action, int pointerId, double x, double y) => Log.Add(action.ToString());
 
         public bool Scroll(double x, double y, double dx, double dy)
@@ -29,6 +39,44 @@ public sealed class TouchTests
             Scrolled += dy;
             return true;
         }
+    }
+
+    [Fact]
+    public void AFingerThatRestsForTheLongPressDelayIsALongPressTheSurfaceCanTake()
+    {
+        var r = new Recorder { TakeLongPress = true };
+        var g = new TouchGestures(r) { LongPressMilliseconds = 500 };
+        g.Down(1, 50, 50, 0);
+        Assert.Equal(500, g.NextWake(0));
+        g.Advance(499);
+        Assert.DoesNotContain("longpress", r.Log);
+        g.Advance(500);
+        g.Move(1, 52, 51, 520);
+        g.Up(1, 52, 51, 700);
+        Assert.Equal(["Down", "longpress", "Cancel", "Leave", "longpress-end"], r.Log);
+        Assert.Equal(double.PositiveInfinity, g.NextWake(700));
+    }
+
+    [Fact]
+    public void ALongPressTheSurfaceDeclinesStaysAPlainTap()
+    {
+        var r = new Recorder { TakeLongPress = false };
+        var g = new TouchGestures(r) { LongPressMilliseconds = 500 };
+        g.Down(1, 50, 50, 0);
+        g.Advance(600);
+        g.Up(1, 50, 50, 650);
+        Assert.Equal(["Down", "longpress", "Up", "Leave"], r.Log);
+    }
+
+    [Fact]
+    public void MovingPastTheSlopBeforeTheDelayIsAScrollNotALongPress()
+    {
+        var r = new Recorder { TakeLongPress = true };
+        var g = new TouchGestures(r) { LongPressMilliseconds = 500 };
+        g.Down(1, 50, 50, 0);
+        g.Move(1, 50, 80, 100);
+        g.Advance(600);
+        Assert.DoesNotContain("longpress", r.Log);
     }
 
     [Fact]

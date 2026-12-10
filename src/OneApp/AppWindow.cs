@@ -38,6 +38,33 @@ public sealed partial class AppWindow
         IsMain = isMain;
         Parent = parent;
         DrawPending = true;
+        AttachLinks();
+        AttachDragAndDrop();
+        AttachForms();
+        if (window.IsTransparent && window.CanPresentPixels)
+        {
+            // A GPU swapchain does not carry alpha to the compositor on every system, so a see-through window is drawn on the CPU where the window can take pixels (macOS draws it with Metal, on a non-opaque layer).
+            _fallback = new PresenterStatus(window.CanPresentPixels ? PresenterKind.Cpu : PresenterKind.None, PresenterReason.Transparent);
+        }
+        // An element's fullscreen button or requestFullscreen takes the whole window, as there is no browser around it to hold the element.
+        screen.FullscreenRequest = on =>
+        {
+            if (IsClosed)
+            {
+                return false;
+            }
+
+            Fullscreen = on;
+            // Where the window system sends no notice (no window manager running), the state the window now has is what the element hears.
+            _host.Post(() =>
+            {
+                if (!IsClosed && Window.IsFullscreen == on)
+                {
+                    _screen.ReportFullscreen(on);
+                }
+            });
+            return true;
+        };
         if (screen.Components is { } components)
         {
             // A commit made outside input handling (a posted action, a timer) wakes the loop to draw it.
@@ -300,6 +327,7 @@ public sealed partial class AppWindow
     {
         if (!Window.IsClosed)
         {
+            RememberPlacement();
             // The swapchain has to go before the surface it draws to.
             DropSwapchain();
             DrawPending = false;
@@ -315,7 +343,7 @@ public sealed partial class AppWindow
     {
         EnsurePage();
         var (w, h, scale) = _screen.Size;
-        return PageDrawer.Rasterize(_screen, w, h, scale);
+        return PageDrawer.Rasterize(_screen, w, h, scale, Window.IsTransparent);
     }
 
     /// <summary>Draws the page on the GPU into an offscreen image at the window's current size and scale and reads it back.</summary>
@@ -376,23 +404,29 @@ public sealed partial class AppWindow
             }
 
             var height = Math.Max(1, Window.Height - _layoutKeyboardHeight);
-            _screen.Prepare(Window.Width, height, Window.Scale > 0 ? Window.Scale : 1f, _host.Now);
+            // The system's text size scales the page like a zoom: the page lays out in fewer, bigger CSS pixels of the same window.
+            _screen.Prepare(Window.Width, height, (Window.Scale > 0 ? Window.Scale : 1f) * (float)_textZoom, _host.Now);
             // The keyboard sits where the navigation bar was, so the page ends at the keyboard's edge and keeps no bottom inset above it.
             var safe = Window.SafeArea;
             _screen.SetSafeArea(_layoutKeyboardHeight > 0 ? safe with { Bottom = 0 } : safe);
         }
     }
 
+    internal void ImagesArrived() => _screen.ImagesArrived();
+
     internal double NextWake(double now)
     {
-        var next = _screen.NextWake(now);
+        var next = Math.Min(_screen.NextWake(now), NextPlacementSave);
         return _pendingKeepAbove is null ? next : Math.Min(next, PresentedFrames == 0 ? now + 10 : Math.Max(_keepRetryAt, now + 1));
     }
 
     internal void Advance(double now)
     {
         ApplyPendingKeepAbove(now);
+        TrackChanges();
+        SavePlacementIfDue(now);
         _screen.Advance(now);
+        SyncTouchMenu();
         if (_screen.TakeChanged())
         {
             DrawPending = true;
@@ -424,7 +458,7 @@ public sealed partial class AppWindow
     // fallback keyword. cursor: none hides the cursor only as long as the page asks, and never undoes a hide the app made itself.
     private void UpdateCursor()
     {
-        if (!_pointerKnown || Window.IsClosed || _screen.CursorKindAt(_pointerX, _pointerY) is not { } kind)
+        if (!_pointerKnown || Window.IsClosed || _edge != ResizeEdge.None || _screen.CursorKindAt(_pointerX, _pointerY) is not { } kind)
         {
             return;
         }
@@ -457,6 +491,12 @@ public sealed partial class AppWindow
 
     internal void Handle(in PlatformEvent e)
     {
+        if (e.Kind is not (EventKind.TextInput or EventKind.TextComposition))
+        {
+            // An input method that cleared its preedit and sent no text after it cancelled the composition.
+            _screen.EndPendingComposition();
+        }
+
         if (_heldKey is { } held && e.Kind != EventKind.TextInput)
         {
             // No text came with the key (a synthetic key press, a layout with no text for it): the key is all there is.
@@ -513,10 +553,32 @@ public sealed partial class AppWindow
                 break;
             case EventKind.PointerMoved:
                 NotePointer(e.X, e.Y);
+                if (FramelessMove(e.X, e.Y))
+                {
+                    break;
+                }
+
                 _screen.Pointer(PointerAction.Move, e.X, e.Y, 0, DomModifiersOf(e.Modifiers));
+                break;
+            case EventKind.PointerInside when !e.Focused:
+                _screen.PointerLeft();
+                break;
+            case EventKind.DragEnter or EventKind.DragOver when e.Drag is { } offer:
+                _screen.DragOver(offer, e.X, e.Y, DomModifiersOf(e.Modifiers));
+                break;
+            case EventKind.DragLeave when e.Drag is { } gone:
+                _screen.DragLeft(gone);
+                break;
+            case EventKind.Drop when e.Drag is { } dropped:
+                _ = _screen.DropAsync(dropped, e.X, e.Y, DomModifiersOf(e.Modifiers));
                 break;
             case EventKind.PointerButtonDown:
                 NotePointer(e.X, e.Y);
+                if (FramelessDown(e))
+                {
+                    break;
+                }
+
                 _screen.Pointer(PointerAction.Down, e.X, e.Y, DomButton(e.Button), DomModifiersOf(e.Modifiers));
                 break;
             case EventKind.PointerButtonUp:
@@ -525,10 +587,10 @@ public sealed partial class AppWindow
                 break;
             case EventKind.TouchDown:
                 _touchesDown++;
-                _screen.TouchDown(e.TouchId, e.X, e.Y);
+                _screen.TouchDown(e.TouchId, e.X, e.Y, e.Pressure, e.PointerType);
                 break;
             case EventKind.TouchMove:
-                _screen.TouchMove(e.TouchId, e.X, e.Y);
+                _screen.TouchMove(e.TouchId, e.X, e.Y, e.Pressure, e.PointerType);
                 break;
             case EventKind.TouchUp:
                 _screen.TouchUp(e.TouchId, e.X, e.Y);
@@ -537,6 +599,9 @@ public sealed partial class AppWindow
             case EventKind.TouchCancel:
                 _screen.TouchCancel(e.TouchId);
                 TouchEnded();
+                break;
+            case EventKind.ContextMenuRequested:
+                OpenContextMenu(e);
                 break;
             case EventKind.BackRequested:
                 if (BackHandler?.Invoke() != true && !_screen.Back())
@@ -555,7 +620,7 @@ public sealed partial class AppWindow
                 break;
             case EventKind.PointerWheel:
                 // Wheel steps are lines; the page scrolls by CSS pixels, and DOM wheel deltas grow downwards.
-                _screen.Wheel(e.X, e.Y, -e.DeltaX * 48f, -e.DeltaY * 48f);
+                _screen.Wheel(e.X, e.Y, -e.DeltaX * 48f, -e.DeltaY * 48f, DomModifiersOf(e.Modifiers));
                 break;
             case EventKind.KeyDown when IsTypedCharacter(e):
                 _heldKey = e;
@@ -569,7 +634,10 @@ public sealed partial class AppWindow
                     // A keystroke that types a character arrives as a key and as the text it produced. The page gets the key for its
                     // listeners and the text for the field, and the key does not type a second copy.
                     _heldKey = null;
-                    KeyEvent(key, textFollows: true);
+                    if (KeyEvent(key, textFollows: true))
+                    {
+                        break;
+                    }
                 }
 
                 _screen.Text(e.Text);
@@ -579,12 +647,14 @@ public sealed partial class AppWindow
                 break;
         }
 
+        TrackChanges();
         var changed = _screen.TakeChanged();
         if (changed)
         {
             DrawPending = true;
         }
 
+        SyncTouchMenu();
         if (changed || e.Kind is EventKind.PointerMoved or EventKind.PointerButtonDown or EventKind.PointerButtonUp)
         {
             UpdateCursor();
@@ -605,9 +675,15 @@ public sealed partial class AppWindow
         && KeyNames.ToDomKey(e.Key, (e.Modifiers & OnePlatform.KeyModifiers.Shift) != 0).Length == 1
         && _screen.TextCaretArea() is not null;
 
-    /// <summary>Gives the page a key that was held back to see whether text followed it.</summary>
+    /// <summary>Gives the page a key that was held back to see whether text followed it, and ends a composition whose cleared preedit was followed by no text.</summary>
     internal void FlushHeldKey()
     {
+        _screen.EndPendingComposition();
+        if (_screen.TakeChanged())
+        {
+            DrawPending = true;
+        }
+
         if (_heldKey is { } held)
         {
             _heldKey = null;
@@ -646,12 +722,51 @@ public sealed partial class AppWindow
         return modifiers;
     }
 
-    internal void KeyEvent(in PlatformEvent e, bool textFollows)
+    // Returns true when a key hook took the key before the page saw it, so the character it types (if any) is not typed either.
+    internal bool KeyEvent(in PlatformEvent e, bool textFollows)
     {
         var shift = (e.Modifiers & OnePlatform.KeyModifiers.Shift) != 0;
         var modifiers = DomModifiersOf(e.Modifiers);
+        var domKey = KeyNames.ToDomKey(e.Key, shift);
+        var domCode = KeyNames.ToDomCode(e.Key);
+        var down = e.Kind == EventKind.KeyDown;
 
-        _screen.Key(KeyNames.ToDomKey(e.Key, shift), KeyNames.ToDomCode(e.Key), e.Kind == EventKind.KeyDown, modifiers, textFollows);
+        if (RaiseKey(PreviewKey, e, domKey, domCode, down))
+        {
+            return true;
+        }
+
+        _screen.Key(domKey, domCode, down, modifiers, textFollows);
+        if (_screen.LastKeyPrevented)
+        {
+            return false;
+        }
+
+        if (!RaiseKey(KeyUnhandled, e, domKey, domCode, down) && down && IsAccessKeyChord(e.Modifiers, OperatingSystem.IsMacOS()) && domKey.Length == 1)
+        {
+            _screen.RunAccessKey(domKey);
+        }
+
+        return false;
+    }
+
+    private bool RaiseKey(Action<WindowKey>? hook, in PlatformEvent e, string domKey, string domCode, bool down)
+    {
+        if (hook is null)
+        {
+            return false;
+        }
+
+        var args = new WindowKey(this, e.Key, domKey, domCode, down, e.Modifiers);
+        hook(args);
+        return args.Handled;
+    }
+
+    // HTML §6.7.3 leaves the chord to the user agent. Alt on Windows and Linux, Control+Option on macOS; Shift may be added on either, as browsers allow.
+    internal static bool IsAccessKeyChord(OnePlatform.KeyModifiers modifiers, bool mac)
+    {
+        var rest = modifiers & ~OnePlatform.KeyModifiers.Shift;
+        return mac ? rest == (OnePlatform.KeyModifiers.Control | OnePlatform.KeyModifiers.Alt) : rest == OnePlatform.KeyModifiers.Alt;
     }
 
     /// <summary>
@@ -810,15 +925,18 @@ public sealed partial class AppWindow
         }
 
         RaiseBeforeFrame();
-        var frame = PageDrawer.Rasterize(_screen, w, h, scale);
+        var transparent = Window.IsTransparent;
+        var frame = PageDrawer.Rasterize(_screen, w, h, scale, transparent);
         var rgba = frame.Rgba;
         var bgra = new byte[rgba.Length];
         for (var i = 0; i + 3 < rgba.Length; i += 4)
         {
-            bgra[i] = rgba[i + 2];
-            bgra[i + 1] = rgba[i + 1];
-            bgra[i + 2] = rgba[i];
-            bgra[i + 3] = 255;
+            // A see-through window takes premultiplied pixels (the rasterizer's are straight); an opaque one ignores alpha.
+            var a = transparent ? rgba[i + 3] : (byte)255;
+            bgra[i] = transparent ? (byte)((rgba[i + 2] * a + 127) / 255) : rgba[i + 2];
+            bgra[i + 1] = transparent ? (byte)((rgba[i + 1] * a + 127) / 255) : rgba[i + 1];
+            bgra[i + 2] = transparent ? (byte)((rgba[i] * a + 127) / 255) : rgba[i];
+            bgra[i + 3] = a;
         }
 
         Window.OnPresenting();

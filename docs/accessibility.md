@@ -33,8 +33,8 @@ new AppOptions(html) { Accessibility = AccessibilityMode.Auto }   // the default
 | `Application`, `Cache` | the application object | toolkit name, version, id; the whole tree in one `GetItems` |
 | `Component` | everything | extents, position, size, hit test (`GetAccessibleAtPoint`), `GrabFocus`; moving or resizing is refused |
 | `Action` | buttons, links, checkboxes, radios, switches, tabs, menu items, options, tree items, combo boxes that are not disabled | one action: `click` (`jump` for links) |
-| `Text` | text fields, static text, and any container that holds links | text, caret, selection, word and line granularities, extents, **attribute runs** |
-| `EditableText` | text fields that are not read-only | set, insert and delete text |
+| `Text` | text fields, `contenteditable` elements, static text, and any container that holds links | text, caret, selection, word and line granularities, extents, **attribute runs** |
+| `EditableText` | text fields and `contenteditable` elements that are not read-only | set, insert, delete, copy, cut and paste text |
 | `Value` | sliders, spin buttons, progress bars, meters, scroll bars | current, minimum and maximum (read-only) |
 | `Selection` | `listbox`, `tablist`, `tree`, `grid`, `treegrid`, `menu`, `menubar` that have selectable children | selected count and children, `IsChildSelected`, `SelectChild`; `DeselectChild`, `SelectAll` and `ClearSelection` on multi-selectable containers |
 | `Table` | `table`, `grid`, `treegrid` | rows, columns, caption, cell at row and column (spans included), indexes, extents, row and column headers and descriptions, selected rows |
@@ -67,8 +67,8 @@ Assistive technology acts through the page's own input, never around it:
 
 - `Action.DoAction` moves the pointer onto the element's centre and presses and releases the primary button, so hover and active states, `pointerdown`/`click` listeners and default actions run. An element that is off screen or covered gets the DOM's `click()` instead.
 - `Component.GrabFocus` is the DOM's `focus()`.
-- `EditableText` focuses the field, selects all and types the new text (Backspace for an empty one); `InsertText` and `DeleteText` compute the new text the same way and put the caret back. Cut, copy and paste are refused: the clipboard belongs to the person.
-- `SetCaretOffset` and the selection calls set the field's selection.
+- `EditableText` on a field focuses it, selects all and types the new text (Backspace for an empty one); `InsertText` and `DeleteText` compute the new text the same way and put the caret back. On a `contenteditable` element the calls select the range they name and type over it (Enter for a line break, Backspace to delete), so the page's own `beforeinput`/`input` handling decides what happens to its markup. The element's text has a line break for each `br` and between blocks, and offsets count UTF-16 units. `CopyText`, `CutText` and `PasteText` use the window's clipboard (a password field gives nothing to copy). Events: `text-changed` (insert or delete, with offset, length and text), then `text-caret-moved`, then `text-selection-changed`.
+- `SetCaretOffset` and the selection calls set the field's selection, or the page's document selection inside a `contenteditable` element.
 - `Value` is read-only; moving a slider is keyboard and pointer input.
 
 Messages from the bus are checked against the interface signatures; a malformed call gets `InvalidArgs`, a call to an object that has gone gets `UnknownObject`.
@@ -118,7 +118,7 @@ On Windows each window hands OnePlatform's `WindowAccessibility` the same provid
 | Tree, names, roles, states | yes | yes | yes |
 | Actions (press, focus, set value) | yes | yes | Invoke, Toggle, Value, RangeValue, ExpandCollapse, SelectionItem; `SetFocus` |
 | Focus and structure changes | yes | yes | yes |
-| Relations, tables, text attributes, live regions | yes | not yet | not yet |
+| Relations, tables, text attributes, live regions | yes | live regions spoken as notifications | live regions spoken as notifications |
 
 To try it, run an app and read it from a UI Automation client in the same desktop session: the window is found by its title, its buttons are children with the `Button` control type, `InvokePattern.Invoke()` runs a click handler and `SetFocus()` moves the keyboard focus (`AutomationElement.FocusedElement` follows).
 

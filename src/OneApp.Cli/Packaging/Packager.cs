@@ -647,7 +647,7 @@ internal static class Packager
                 .ToList();
             var arch = rid == "win-arm64" ? "arm64" : "x64";
             var logoPart = "Assets/Logo.png";
-            var manifest = new MsixManifest(appId, publisher, version, arch, displayName, publisherName, p.GetValueOrDefault("OneAppComment") is { Length: > 0 } c ? c : displayName, exe, logoPart);
+            var manifest = new MsixManifest(appId, publisher, version, arch, displayName, publisherName, p.GetValueOrDefault("OneAppComment") is { Length: > 0 } c ? c : displayName, exe, logoPart, Declarations.Schemes(p));
             var file = Path.Combine(output, $"{appId}_{version}_{arch}.msix");
             var time = long.TryParse(Environment.GetEnvironmentVariable("SOURCE_DATE_EPOCH"), out var sde) ? DateTimeOffset.FromUnixTimeSeconds(sde).UtcDateTime : DateTime.UtcNow;
             MsixPackage.Write(file, manifest, files, logo, time, reserveSignature: cert is not null);

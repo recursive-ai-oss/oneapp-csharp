@@ -30,6 +30,9 @@
     <PackageReference Include="RecursiveAI.OneImage" />
     <PackageReference Include="RecursiveAI.OneImage.Svg" />
     <PackageReference Include="RecursiveAI.OneGpu.Backends" />
+    <PackageReference Include="RecursiveAI.OnePlatform.Media" PrivateAssets="none" Condition="'$(OneAppSiblingSources)' != 'true'" />
+    <ProjectReference Condition="'$(OneAppSiblingSources)' == 'true'" Include="../../../oneplatform-csharp/src/OnePlatform.Media/OnePlatform.Media.csproj" />
+    <PackageReference Include="RecursiveAI.OneAudio.Devices" />
     <!-- Compiles Drawing/Pages/Shaders/*.hlsl during the build and generates the C# bindings. -->
     <PackageReference Include="RecursiveAI.OneShader.Build" PrivateAssets="all" />
   </ItemGroup>

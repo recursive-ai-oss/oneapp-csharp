@@ -1,0 +1,74 @@
+# Images
+
+A page names a picture by address, as in a browser: `<img src="img/logo.png">`, `srcset`, `<picture>`, and `url(...)` in CSS (`background`, `list-style-image`, `border-image`, `mask`). OneApp resolves the address, loads the file and draws it. The same markup works unchanged in the browser path, where the browser does the loading.
+
+## Where relative addresses start
+
+A relative address resolves against the page's base address (HTML "document base URL"):
+
+- the window's base address, `AppOptions.BaseUrl` or `AppWindowOptions.BaseUrl`, a `file:` address of a folder (an `https:` address makes relative pictures network pictures). The default is the **content root**: the folder of the running program, where publishing puts your assets. On Android it is the app's working folder, where the package's assets are unpacked at start;
+- moved by a `<base href="...">` in the page's `<head>` when there is one (read when the page is made).
+
+A `url(...)` in a linked style sheet resolves against that sheet's own address, so `url(../img/bg.png)` in `css/site.css` finds `img/bg.png`. In a component's own CSS, an inline `<style>` or a `style` attribute there is no sheet address and it resolves against the base address like `src` does.
+
+## Where pictures come from
+
+| Address | Loaded |
+|---|---|
+| relative | against the base address, then as below |
+| `file:` | read from disk when the page first asks (limit 64 MiB) |
+| `http:`, `https:` | fetched in the background (30 s timeout, limit 64 MiB, one try per address per app). The page lays out without the picture at first, then again when it arrives, as in a browser |
+| `data:` | decoded in place |
+
+A picture that is missing, unreadable, not an image or too big is a broken image: the box and the `alt` text lay out as in a browser, and the element gets an `error` event. Formats: PNG, JPEG, WebP, GIF (first frame), BMP, ICO and SVG. AVIF is not decoded. A picture registered by the app, or supplied by `AppOptions.ImageSource` (see [embedding](embedding.md)), under the address as written wins over loading.
+
+Network pictures need a network. On Android, a release package declares no internet permission unless the project sets `OneAppAndroidInternet` to `true`.
+
+## Shipping the files
+
+List the files the pages name as `OneAppAsset` items. They are copied beside the program on build and publish, keeping their folders, and every package carries them: AppImage, deb, MSIX, DMG, an Android `.apk` or `.aab` (as package assets, unpacked into the working folder at start) and an iOS bundle. A browser project keeps its pictures in `wwwroot`, and the browser resolves them against the page.
+
+```xml
+<ItemGroup>
+  <OneAppAsset Include="img/**" />
+</ItemGroup>
+```
+
+`Link="name/inside/app.png"` on an item chooses the name inside the app's folder. Files the app reads by other means (a `Content` item with `CopyToPublishDirectory`) are copied the same way on desktop; only `OneAppAsset` files go into an Android package.
+
+## `load` and `error`
+
+An `img` gets `load` when its picture is there and `error` when it cannot be had, once per address it shows (HTML "update the image data"). Neither bubbles. In a component:
+
+```html
+<img src="{Photo}" alt="Ada" on:load="Shown" on:error="Missing" />
+```
+
+In an HTML page add the listener to the element (`page.Events.AddEventListener(EventTarget.Of(page.FindElement("photo")), "error", ...)`). While a network picture is still on its way nothing fires.
+
+## `srcset`, `sizes` and `<picture>`
+
+OneApp picks the picture as HTML describes: a `<picture>` source whose `media` matches and whose `type` is decodable, else the `img`'s own `srcset` and `sizes`, else `src`; the lowest density that is at least the window's scale, else the highest. A `2x` picture is shown at half its pixel size. Media conditions understand `width`, `height`, `orientation` and `resolution` (including `min-` and `max-` forms and range syntax); `sizes` lengths understand `px`, `em`, `rem`, `vw`, `vh`, `vmin`, `vmax`, `pt`, `cm`, `mm` and `in` (not `calc()`, which counts as `100vw`). The choice is made when the page is laid out.
+
+## Example
+
+```csharp
+using OneApp;
+
+using var host = AppHost.Create(new AppOptions("""
+    <body style="margin:0;font:14px sans-serif">
+      <img src="img/logo.png" width="64" height="64" alt="Logo">
+      <img src="https://example.org/photo.jpg" width="200" alt="Photo">
+      <div style="width:120px;height:60px;background:url(img/pattern.png)"></div>
+    </body>
+    """) { Title = "Pictures" });
+host.Run();
+```
+
+with `<OneAppAsset Include="img/**" />` in the project file and the pictures in `img/`.
+
+## Limits
+
+- GIF and WebP animation is not played; the first frame shows.
+- A picture file that changes while the app runs is not reloaded.
+- `loading="lazy"` loads immediately.

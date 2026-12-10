@@ -10,17 +10,39 @@ internal sealed partial class PageScreen
 {
     private TouchGestures? _touch;
 
-    private TouchGestures Touches => _touch ??= new TouchGestures(new TouchSurface(this));
+    private TouchGestures Touches => _touch ??= new TouchGestures(new TouchSurface(this)) { LongPressMilliseconds = PlatformInput.LongPressTimeout.TotalMilliseconds };
 
     private double TouchWake(double now) => _touch?.NextWake(now) ?? double.PositiveInfinity;
 
     private void AdvanceTouch(double nowMs) => _touch?.Advance(nowMs);
 
     /// <summary>A finger touched down at a device position.</summary>
-    internal void TouchDown(int id, float x, float y) => Touches.Down(id, x / _scale, y / _scale, _now);
+    internal void TouchDown(int id, float x, float y, float pressure = 0.5f, OnePlatform.PointerKind kind = OnePlatform.PointerKind.Touch)
+    {
+        NoteContact(pressure, kind);
+        Touches.Down(id, x / _scale, y / _scale, _now);
+    }
+
+    // What the device said about the contact, for the pointer events the page raises: a pen is a "pen" with its own pressure.
+    private double _contactPressure = 0.5;
+    private string _contactType = "touch";
+
+    private void NoteContact(float pressure, OnePlatform.PointerKind kind)
+    {
+        _contactPressure = pressure > 0 ? pressure : 0.5;
+        _contactType = kind == OnePlatform.PointerKind.Pen ? "pen" : "touch";
+    }
 
     /// <summary>A finger moved to a device position.</summary>
-    internal void TouchMove(int id, float x, float y) => Touches.Move(id, x / _scale, y / _scale, _now);
+    internal void TouchMove(int id, float x, float y, float pressure = 0, OnePlatform.PointerKind kind = OnePlatform.PointerKind.Touch)
+    {
+        if (pressure > 0)
+        {
+            NoteContact(pressure, kind);
+        }
+
+        Touches.Move(id, x / _scale, y / _scale, _now);
+    }
 
     /// <summary>A finger lifted at a device position.</summary>
     internal void TouchUp(int id, float x, float y) => Touches.Up(id, x / _scale, y / _scale, _now);
@@ -151,6 +173,7 @@ internal sealed partial class PageScreen
 
         _ = p.Layout;
         var inner = p.Page;
+        var last = default(Node);
         for (var el = p.ElementFromPoint((_width / _scale) / 2, 1); !el.IsNull; el = el.Parent)
         {
             if (el.Kind != NodeKind.Element)
@@ -158,6 +181,7 @@ internal sealed partial class PageScreen
                 continue;
             }
 
+            last = el;
             var styled = inner.Styled.FindBySource(el.Index);
             if (!styled.IsValid || OneRender.Style.ComputedStyleSerializer.Get(styled, "background-color", default) is not { } css || !TryParseRgb(css, out var r, out var g, out var b, out var a) || a < 0.5)
             {
@@ -168,7 +192,12 @@ internal sealed partial class PageScreen
             return (0.2126 * Lin(r / 255.0)) + (0.7152 * Lin(g / 255.0)) + (0.0722 * Lin(b / 255.0)) > 0.179;
         }
 
-        return true;
+        // No box paints there, so the page's canvas shows: dark when the page opts into a dark scheme (`color-scheme`) and the system is dark
+        // (CSS Color Adjust 1 section 2), light otherwise.
+        var scheme = !last.IsNull && inner.Styled.FindBySource(last.Index) is { IsValid: true } root ? OneRender.Style.ComputedStyleSerializer.Get(root, "color-scheme", default) : null;
+        var darkCanvas = scheme is not null && scheme.Contains("dark", StringComparison.Ordinal)
+            && (!scheme.Contains("light", StringComparison.Ordinal) || _media.ColorScheme == RecursiveAI.OneHtml.Css.PrefersColorScheme.Dark);
+        return !darkCanvas;
     }
 
     // "rgb(r, g, b)" or "rgba(r, g, b, a)" as getComputedStyle writes a colour.
@@ -218,9 +247,17 @@ internal sealed partial class PageScreen
                 return;
             }
 
+            var tap = false;
             if (action is PointerAction.Down)
             {
                 screen._touchDown = true;
+                screen._focusedAtTouchDown = p.FocusedElement;
+                screen._touchMenuVisible = false;
+                screen.TouchMenu = null;
+            }
+            else if (action is PointerAction.Up && screen._touchDown)
+            {
+                tap = true;
             }
             else if (action is PointerAction.Up or PointerAction.Cancel or PointerAction.Leave)
             {
@@ -237,10 +274,57 @@ internal sealed partial class PageScreen
                 Buttons = down ? MouseButtons.Primary : MouseButtons.None,
                 Time = screen._now,
                 PointerId = pointerId + 2,
-                PointerType = "touch",
-                Pressure = down ? 0.5 : 0,
+                PointerType = screen._contactType,
+                Pressure = down ? screen._contactPressure : 0,
             });
+            if (tap)
+            {
+                var wasSelecting = screen._touchSelecting;
+                var statics = screen._touchControl.IsNull;
+                if (wasSelecting)
+                {
+                    screen.EndTouchSelection(collapse: false);
+                    if (statics)
+                    {
+                        p.RemoveSelection();
+                    }
+                }
+                else
+                {
+                    screen.TapOnCaret(p, x, y);
+                }
+            }
+
             screen.Apply(outcome);
+        }
+
+        public bool LongPress(double x, double y)
+        {
+            if (!screen.TouchLongPress(x, y))
+            {
+                return false;
+            }
+
+            Haptics.Play(HapticKind.SelectionChanged);
+            return true;
+        }
+
+        public void LongPressEnded(double x, double y) => screen.TouchLongPressEnded();
+
+        public bool HandleAt(double x, double y) => screen.HandleHit(x, y);
+
+        public void HandleGrabbed()
+        {
+            screen._touchMenuVisible = false;
+            screen.TouchMenu = null;
+        }
+
+        public void HandleDrag(double x, double y, bool done)
+        {
+            if (screen.Interactive is { } p)
+            {
+                screen.DragHandle(p, x, y, done);
+            }
         }
 
         public bool Scroll(double x, double y, double dx, double dy)
@@ -251,6 +335,13 @@ internal sealed partial class PageScreen
             }
 
             var outcome = p.HandleWheel(new WheelInput { X = x, Y = y, DeltaX = dx, DeltaY = dy, Mode = WheelDeltaMode.Pixel, Time = screen._now });
+            if ((outcome & InputOutcome.Scrolled) != 0 && screen._touchSelecting)
+            {
+                // The menu follows the selection, so it waits while the page moves under it.
+                screen._touchMenuVisible = false;
+                screen.TouchMenu = null;
+            }
+
             screen.Apply(outcome);
             return (outcome & InputOutcome.Scrolled) != 0;
         }

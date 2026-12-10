@@ -63,6 +63,8 @@ The same MSBuild properties `oneapp install` reads, plus the ones a package need
 | `OneAppCategories` | the entry's `Categories` | none |
 | `OneAppIcon` | PNG or SVG, path relative to the project | none (required for an AppImage) |
 | `OneAppVersion` | package version | `1.0.0` |
+| `OneAppUrlScheme` (items, or `OneAppUrlSchemes`, `;`-separated) | URL schemes that open the app: desktop entry and defaults, MSIX protocol or per-user registry, `CFBundleURLTypes`, Android intent filter; see [integration.md](integration.md) | none |
+| `OneAppPermissionUsage` (items, `Description` metadata) | why the app asks for Camera, Microphone, Notifications or Location: `Info.plist` usage strings, Android permissions | none |
 | `OneAppMaintainer` | deb `Maintainer`, `Name <address>` | required for a deb |
 | `OneAppPackageName` | deb package name (lower case letters, digits, `+ - .`) | the assembly name, lower-cased |
 | `OneAppDescription` | extra paragraphs of the deb description | none |

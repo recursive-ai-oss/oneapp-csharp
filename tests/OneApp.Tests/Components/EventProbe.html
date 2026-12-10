@@ -1,0 +1,12 @@
+<div id="root">
+  <input id="field" type="text"
+    on:paste="OnPaste" on:beforeinput="OnBeforeInput" on:keydown="OnKey"
+    on:compositionstart="OnComposition" on:compositionupdate="OnComposition" on:compositionend="OnComposition" />
+  <div id="box" on:wheel="OnWheel" on:pointerdown="OnPointer" on:pointerup="OnPointer" on:click="OnClick">
+    <div id="wide">wide content that is much wider than the box so it scrolls sideways</div>
+  </div>
+  <div id="src" draggable="true" on:dragstart="OnDragStart" on:dragend="OnDragEnd" on:drag="OnDragEnter">drag me</div>
+  <div id="dst" on:dragenter="OnDragEnter" on:dragleave="OnDragEnter" on:dragover="OnDragOver" on:drop="OnDrop">drop here</div>
+  <span id="hits">{Hits}</span>
+  <p id="text" on:selectionchange="OnSelection">Some selectable words in a paragraph.</p>
+</div>

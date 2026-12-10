@@ -473,7 +473,7 @@ internal sealed class EditableTextHandler(AtspiBridge bridge, int id) : AtspiHan
         {
             case "SetTextContents":
                 Expect(m, "s");
-                return [Bool(Bridge.ReplaceText(n, m.Body[0].GetString(), -1))];
+                return [Bool(n.IsEditingHost ? Bridge.Edit(n, 0, t.Length, m.Body[0].GetString(), m.Body[0].GetString().Length) : Bridge.ReplaceText(n, m.Body[0].GetString(), -1))];
             case "InsertText":
                 Expect(m, "isi");
                 var pos = m.Body[0].GetInt32();
@@ -489,7 +489,7 @@ internal sealed class EditableTextHandler(AtspiBridge bridge, int id) : AtspiHan
                     text = text[..len];
                 }
 
-                return [Bool(Bridge.ReplaceText(n, t[..pos] + text + t[pos..], pos + text.Length))];
+                return [Bool(Bridge.Edit(n, pos, pos, text, pos + text.Length))];
             case "DeleteText":
                 Expect(m, "ii");
                 var (s, e) = (m.Body[0].GetInt32(), m.Body[1].GetInt32());
@@ -498,10 +498,13 @@ internal sealed class EditableTextHandler(AtspiBridge bridge, int id) : AtspiHan
                     return [Bool(false)];
                 }
 
-                return [Bool(Bridge.ReplaceText(n, t[..s] + t[e..], s))];
-            case "CopyText" or "CutText" or "PasteText":
-                // The clipboard belongs to the person using the app; assistive technology edits through the text itself.
-                return [Bool(false)];
+                return [Bool(Bridge.Edit(n, s, e, "", s))];
+            case "CopyText" or "CutText":
+                Expect(m, "ii");
+                return [Bool(Bridge.Clipboard(n, m.Member, m.Body[0].GetInt32(), m.Body[1].GetInt32(), 0))];
+            case "PasteText":
+                Expect(m, "i");
+                return [Bool(m.Body[0].GetInt32() >= 0 && m.Body[0].GetInt32() <= t.Length && Bridge.Clipboard(n, m.Member, 0, 0, m.Body[0].GetInt32()))];
             default:
                 return null;
         }

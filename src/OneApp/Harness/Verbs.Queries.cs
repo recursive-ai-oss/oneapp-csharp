@@ -75,6 +75,8 @@ internal sealed partial class Verbs
         w.WriteString("title", win.Title);
         w.WriteNumber("width", win.Width);
         w.WriteNumber("height", win.Height);
+        w.WriteNumber("x", win.X);
+        w.WriteNumber("y", win.Y);
         w.WriteNumber("scale", win.Scale);
         w.WriteBoolean("focused", win.IsFocused);
         w.WriteBoolean("minimized", win.IsMinimized);

@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>MediaSample</RootNamespace>
+    <AssemblyName>media-demo</AssemblyName>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+    <OneAppId>org.recursiveai.MediaDemo</OneAppId>
+    <OneAppName>Media Demo</OneAppName>
+    <OneAppComment>Plays an audio or video file</OneAppComment>
+    <OneAppCategories>AudioVideo;Player;</OneAppCategories>
+    <OneAppIcon>../../assets/icon.png</OneAppIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/OneApp/OneApp.csproj" />
+  </ItemGroup>
+
+</Project>

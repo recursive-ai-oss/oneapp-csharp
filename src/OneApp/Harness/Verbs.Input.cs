@@ -177,7 +177,7 @@ internal sealed partial class Verbs
         _before = new PointSnapshot(json, focused.IsNull ? null : Describe(focused), OverlayCounts(), _host.Windows.Count);
     }
 
-    private VerbResult PointResult(double x, double y, Node el)
+    private VerbResult PointResult(double x, double y, Node el, Action<System.Text.Json.Utf8JsonWriter>? extra = null)
     {
         el = Unpin(el);
         var before = _before;
@@ -261,6 +261,7 @@ internal sealed partial class Verbs
         }
 
         w.WriteEndObject();
+        extra?.Invoke(w);
         w.WriteEndObject();
         return new VerbResult(o.Finish());
     }
@@ -301,18 +302,101 @@ internal sealed partial class Verbs
         });
 
     private Verb Wheel => new("wheel",
-        "Turns the mouse wheel over the element's centre (or x, y). Amounts are notches: positive dy scrolls the page down, positive dx right.",
-        Schema(SelectorProp + "," + IndexProp + "," + PointProps + "," + Prop("dx", "number", "Horizontal notches (default 0).") + "," + Prop("dy", "number", "Vertical notches (default 0).")), true,
+        "Turns the mouse wheel over the element's centre (or x, y). Amounts are notches: positive dy scrolls the page down, positive dx right. 'modifiers' (such as Shift or Ctrl+Shift) holds those keys during the turn: Shift turns a vertical wheel into a horizontal scroll, and a page's wheel handler sees ctrlKey and the rest.",
+        Schema(SelectorProp + "," + IndexProp + "," + PointProps + "," + Prop("dx", "number", "Horizontal notches (default 0).") + "," + Prop("dy", "number", "Vertical notches (default 0).")
+            + "," + Prop("modifiers", "string", "Modifier keys held during the turn, joined with +: Ctrl, Shift, Alt, Meta.")), true,
         a =>
         {
             var dx = a.Number("dx") ?? 0;
             var dy = a.Number("dy") ?? 0;
+            var mods = ParseModifiers(a.String("modifiers"));
             var (x, y, el) = Target(a, needVisible: false);
             MoveTo(x, y);
+            var inj = _host.Platform.Injector;
+            foreach (var m in mods)
+            {
+                inj.Key(W.Window.Id, m, true);
+            }
+
             // The platform's wheel deltas point the way a host's do (positive is up and left); the verb's follow the DOM (positive scrolls down and right).
-            _host.Platform.Injector.Wheel(W.Window.Id, (float)-dx, (float)-dy);
+            inj.Wheel(W.Window.Id, (float)-dx, (float)-dy);
+            Settle();
+            for (var i = mods.Count - 1; i >= 0; i--)
+            {
+                inj.Key(W.Window.Id, mods[i], false);
+            }
+
             Settle();
             return PointResult(x, y, el);
+        });
+
+    private static List<Key> ParseModifiers(string? chord)
+    {
+        if (string.IsNullOrWhiteSpace(chord))
+        {
+            return [];
+        }
+
+        // A chord of modifiers alone: reuse the chord parser by naming a placeholder key it then drops.
+        var (mods, _) = ParseChord(chord + "+A");
+        return mods;
+    }
+
+    private Verb Pen => new("pen",
+        "Draws with a pen: contact at the element's centre (or x, y) with the given pressure, then a stroke by dx, dy CSS pixels, then lift. The page gets pointer events of type 'pen' with that pressure.",
+        Schema(SelectorProp + "," + IndexProp + "," + PointProps + "," + Prop("pressure", "number", "Pressure, 0 to 1 (default 0.5).", ",\"minimum\":0,\"maximum\":1")
+            + "," + Prop("dx", "number", "Horizontal stroke in CSS px (default 0).") + "," + Prop("dy", "number", "Vertical stroke in CSS px (default 0).")), true,
+        a =>
+        {
+            var pressure = (float)(a.Number("pressure") ?? 0.5);
+            var dx = a.Number("dx") ?? 0;
+            var dy = a.Number("dy") ?? 0;
+            var (x, y, el) = Target(a, needVisible: false);
+            var inj = _host.Platform.Injector;
+            var id = W.Window.Id;
+            var s = Scale;
+            inj.TouchDown(id, 1, (float)(x * s), (float)(y * s), pressure, PointerKind.Pen);
+            _host.Step(0);
+            if (dx != 0 || dy != 0)
+            {
+                for (var i = 1; i <= 4; i++)
+                {
+                    inj.TouchMove(id, 1, (float)((x + (dx * i / 4)) * s), (float)((y + (dy * i / 4)) * s), pressure, PointerKind.Pen);
+                    _host.Step(0);
+                }
+            }
+
+            inj.TouchUp(id, 1, (float)((x + dx) * s), (float)((y + dy) * s));
+            Settle();
+            return PointResult(x + dx, y + dy, el);
+        });
+
+    private Verb Compose => new("compose",
+        "Types through an input method: shows 'preedit' in the focused field as uncommitted text (compositionstart/compositionupdate), and with 'commit' true then commits 'text' (or the preedit) as the composition's result (compositionend).",
+        Schema(Props(Prop("preedit", "string", "The uncommitted text the input method shows."), Prop("commit", "boolean", "Commit after showing the preedit."), Prop("text", "string", "What to commit (default the preedit)."))), true,
+        a =>
+        {
+            var preedit = a.String("preedit") ?? "";
+            var inj = _host.Platform.Injector;
+            var id = W.Window.Id;
+            if (preedit.Length > 0)
+            {
+                inj.Composition(id, preedit);
+                Settle();
+            }
+
+            if (a.Bool("commit") ?? false)
+            {
+                inj.Composition(id, "");
+                inj.Text(id, a.String("text") ?? preedit);
+                Settle();
+            }
+
+            using var o = new JsonOut();
+            o.Writer.WriteStartObject();
+            o.Writer.WriteString("value", Page.FocusedElement.IsNull ? "" : Page.GetValue(Page.FocusedElement));
+            o.Writer.WriteEndObject();
+            return new VerbResult(o.Finish());
         });
 
     private Verb Focus => new("focus",

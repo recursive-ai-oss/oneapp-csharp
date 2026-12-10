@@ -1,0 +1,49 @@
+#if ONEAPP_HARNESS
+namespace OneApp.Tests;
+
+/// <summary>The media harness verb: lists the page's audio and video elements, drives one, and shows the state a person sees.</summary>
+[Collection("Harness listeners")]
+public sealed class MediaVerbTests : IDisposable
+{
+    private readonly HarnessTests _harness = new();
+
+    public void Dispose() => _harness.Dispose();
+
+    [Fact]
+    public void TheMediaVerbListsPlaysSeeksAndReportsAVideo()
+    {
+        var clip = new Uri(Path.Combine(AppContext.BaseDirectory, "TestMedia", "clip.mp4")).AbsoluteUri;
+        using var host = _harness.Start(html: $"<body style='margin:0'><video id=v src='{clip}' controls style='display:block;width:320px;height:180px'></video><p id=other>text</p></body>");
+        HarnessTests.Drive(host, null, async s =>
+        {
+            var listed = await s.Call("media", "{}");
+            Assert.False(listed.IsError, listed.Json.ToString());
+            Assert.Equal(1, listed.Json.GetProperty("media").GetArrayLength());
+            for (var i = 0; i < 100 && (await s.Call("media", "{\"selector\":\"#v\"}")).Json.GetProperty("media")[0].GetProperty("readyState").GetInt32() < 4; i++)
+            {
+                await Task.Delay(50);
+            }
+
+            var m = (await s.Call("media", "{\"selector\":\"#v\"}")).Json.GetProperty("media")[0];
+            Assert.SkipWhen(m.GetProperty("error").ValueKind != System.Text.Json.JsonValueKind.Null && m.GetProperty("error").GetProperty("code").GetString() == "srcNotSupported", "no H.264 decoder here");
+            Assert.Equal("video", m.GetProperty("tag").GetString());
+            Assert.Equal(320, m.GetProperty("videoWidth").GetInt32());
+            Assert.True(m.GetProperty("paused").GetBoolean());
+
+            var sought = (await s.Call("media", "{\"selector\":\"#v\",\"seek\":1.5,\"volume\":0.5,\"muted\":true}")).Json.GetProperty("media")[0];
+            Assert.Equal(0.5, sought.GetProperty("volume").GetDouble(), 3);
+            Assert.True(sought.GetProperty("muted").GetBoolean());
+            var playing = (await s.Call("media", "{\"selector\":\"#v\",\"play\":true}")).Json.GetProperty("media")[0];
+            Assert.False(playing.GetProperty("paused").GetBoolean());
+            await Task.Delay(500);
+            var later = (await s.Call("media", "{\"selector\":\"#v\"}")).Json.GetProperty("media")[0];
+            Assert.True(later.GetProperty("currentTime").GetDouble() > 1.5);
+            Assert.True(later.GetProperty("picturesShown").GetInt64() > 1);
+
+            var notMedia = await s.Call("media", "{\"selector\":\"#other\",\"play\":true}");
+            Assert.True(notMedia.IsError);
+            return 0;
+        });
+    }
+}
+#endif

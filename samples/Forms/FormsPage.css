@@ -1,0 +1,5 @@
+#page { font: 14px system-ui, sans-serif; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+h1 { font-size: 20px; margin: 0; }
+.row { display: flex; gap: 8px; align-items: center; }
+#zone { height: 70px; border: 2px dashed #888; border-radius: 8px; display: flex; align-items: center; justify-content: center; color: #555; }
+#log { margin: 0; white-space: pre-wrap; font: 12px ui-monospace, monospace; }

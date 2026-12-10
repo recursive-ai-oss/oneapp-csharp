@@ -21,7 +21,7 @@ const hosts = new Map();    // host id -> Host, for every connected custom eleme
 let nextHost = 1;
 let onCommit = null;        // optional boot() callback that receives the cost of each applied commit
 let applying = 0;           // > 0 while a commit is being applied: events the DOM raises meanwhile wait in `deferred`
-const deferred = [];        // [host, node id, type, ...Dispatch arguments] raised during apply, delivered once it has finished
+const deferred = [];        // [host, node id, target id, type, modifiers, detail] (the DispatchRich arguments) raised during apply, delivered once it has finished
 let dotnet = null;          // the .NET exports, once boot() has loaded the runtime
 const sheetCache = new Map(); // CSS text -> CSSStyleSheet, shared by every element that adopts it
 
@@ -114,16 +114,132 @@ function addStyleSheet(host, key, css) {
   }
 }
 
+/** A DataTransfer as the component model reads it: the formats with their text (readable in the events where the browser allows it) and the files' descriptions. */
+function transferOf(dt) {
+  if (!dt) return null;
+  const data = {};
+  for (const format of dt.types) {
+    if (format === 'Files') continue;
+    try { data[format] = dt.getData(format); } catch { /* protected mode */ }
+  }
+  const files = [];
+  for (const f of dt.files ?? []) files.push({ name: f.name, type: f.type, size: f.size });
+  // Before the drop a browser lists the files as the "Files" type only; the page can still tell that files are coming.
+  const hasFiles = Array.prototype.includes.call(dt.types, 'Files');
+  return { data, files, hasFiles, effectAllowed: dt.effectAllowed, dropEffect: dt.dropEffect };
+}
+
+/** The content of dropped files, by handle, from the drop until the handlers of that event have run. A File can only be read asynchronously. */
+const droppedFiles = new Map();
+let nextFileHandle = 1;
+const MAX_DROPPED_BYTES = 64 * 1024 * 1024;
+const dropReads = new WeakMap();
+
+/** Reads the files of a drop once per event, however many components listen: resolves with a handle per file (0 when it was too big or unreadable). */
+function readDrop(e) {
+  let read = dropReads.get(e);
+  if (read === undefined) {
+    const files = Array.from(e.dataTransfer.files);
+    read = Promise.all(files.map(async (f) => {
+      if (f.size > MAX_DROPPED_BYTES) return 0;
+      try {
+        const handle = nextFileHandle++;
+        droppedFiles.set(handle, new Uint8Array(await f.arrayBuffer()));
+        return handle;
+      } catch { return 0; }
+    }));
+    dropReads.set(e, read);
+    // The handlers read what they want while they run, and the .NET side keeps its own copy; the bridge's copy goes with the event.
+    read.then((handles) => setTimeout(() => { for (const h of handles) droppedFiles.delete(h); }, 0));
+  }
+  return read;
+}
+
+/** The bytes of a dropped file for the .NET side; an empty array when the handle is gone. */
+function takeFile(handle) {
+  return droppedFiles.get(handle) ?? new Uint8Array(0);
+}
+
+/** The fields of a real event that its .NET payload class reads, as one object. */
+function detailOf(host, e, t, type) {
+  const d = {};
+  const id = (n) => (n ? host.idOf(n) : 0);
+  if ('clientX' in e) {
+    d.button = e.button | 0; d.buttons = e.buttons | 0; d.detail = e.detail | 0;
+    d.clientX = e.clientX; d.clientY = e.clientY; d.pageX = e.pageX; d.pageY = e.pageY;
+    d.screenX = e.screenX; d.screenY = e.screenY; d.offsetX = e.offsetX; d.offsetY = e.offsetY;
+    d.relatedTarget = id(e.relatedTarget);
+  }
+  if (typeof PointerEvent !== 'undefined' && e instanceof PointerEvent) {
+    d.pointerId = e.pointerId; d.pointerType = e.pointerType; d.isPrimary = e.isPrimary;
+    d.width = e.width; d.height = e.height; d.pressure = e.pressure; d.tangentialPressure = e.tangentialPressure;
+    d.tiltX = e.tiltX; d.tiltY = e.tiltY; d.twist = e.twist;
+    d.altitudeAngle = e.altitudeAngle; d.azimuthAngle = e.azimuthAngle;
+  }
+  if (type === 'wheel') { d.deltaX = e.deltaX; d.deltaY = e.deltaY; d.deltaZ = e.deltaZ; d.deltaMode = e.deltaMode; }
+  if (type === 'keydown' || type === 'keyup' || type === 'keypress') {
+    d.key = e.key || ''; d.code = e.code || ''; d.repeat = e.repeat; d.isComposing = e.isComposing; d.location = e.location;
+  }
+  if (type === 'input' || type === 'change' || type === 'beforeinput') {
+    const isForm = type !== 'beforeinput';
+    d.value = isForm && t && typeof t.value === 'string' ? t.value : '';
+    d.checked = !!(isForm && t && t.checked);
+    d.inputType = e.inputType || ''; d.data = e.data ?? null; d.isComposing = !!e.isComposing;
+    if (e.dataTransfer) d.dataTransfer = transferOf(e.dataTransfer);
+  }
+  if (type.startsWith('composition')) d.data = e.data || '';
+  if (type === 'copy' || type === 'cut' || type === 'paste') d.clipboardData = transferOf(e.clipboardData);
+  if (type.startsWith('drag') || type === 'drop') d.dataTransfer = transferOf(e.dataTransfer);
+  if (type.startsWith('touch')) {
+    const list = (l) => Array.from(l ?? [], (p) => ({
+      identifier: p.identifier, target: id(p.target), clientX: p.clientX, clientY: p.clientY, pageX: p.pageX, pageY: p.pageY,
+      screenX: p.screenX, screenY: p.screenY, radiusX: p.radiusX, radiusY: p.radiusY, rotationAngle: p.rotationAngle, force: p.force,
+    }));
+    d.touches = list(e.touches); d.targetTouches = list(e.targetTouches); d.changedTouches = list(e.changedTouches);
+  }
+  if (type === 'focus' || type === 'blur' || type === 'focusin' || type === 'focusout') d.relatedTarget = id(e.relatedTarget);
+  return d;
+}
+
+/** Applies what the handlers decided (the data of a copy, a drag's effects) to the real event. */
+function applyAnswer(e, type, answer) {
+  if (answer.f & 1) e.stopPropagation();
+  if (answer.f & 2) e.preventDefault();
+  if (answer.d === undefined) return;
+  const dt = type === 'copy' || type === 'cut' ? e.clipboardData : e.dataTransfer;
+  if (!dt) return;
+  if (type === 'dragstart' || type === 'copy' || type === 'cut') {
+    // Only a handler that took the event over (copy) or set data (dragstart) replaces what the browser would use.
+    if (type !== 'dragstart' && !(answer.f & 2)) return;
+    for (const format of Object.keys(answer.d)) dt.setData(format, answer.d[format]);
+  }
+  if (type === 'dragstart') dt.effectAllowed = answer.allowed;
+  if (type === 'dragenter' || type === 'dragover') dt.dropEffect = answer.drop;
+}
+
+/** Where a listener is attached: the document's selection changes are announced on the document, and every listening component hears them. */
+function listenTarget(node, type) {
+  return type === 'selectionchange' && node.nodeName !== 'INPUT' && node.nodeName !== 'TEXTAREA' ? document : node;
+}
+
 function listenerFor(host, id, type) {
   return (e) => {
     const t = e.target;
-    const isForm = type === 'input' || type === 'change';
-    const flags = (e.repeat ? 1 : 0) | (isForm && t && t.checked ? 2 : 0);
     const mods = (e.shiftKey ? 1 : 0) | (e.ctrlKey ? 2 : 0) | (e.altKey ? 4 : 0) | (e.metaKey ? 8 : 0);
-    const value = isForm && t && typeof t.value === 'string' ? t.value : '';
-    const related = e.relatedTarget ? host.idOf(e.relatedTarget) : 0;
-    const args = [host.id, id, host.idOf(t), type, mods, e.button | 0, e.clientX || 0, e.clientY || 0,
-      e.deltaX || 0, e.deltaY || 0, e.key || '', e.code || '', flags, value, related];
+    if (type === 'drop' && e.dataTransfer && e.dataTransfer.files.length > 0 && applying === 0) {
+      // A File's content arrives asynchronously, so the handlers run once it has. The page listens for drop, so it takes the files itself: the
+      // browser must not open them in place of the page (that decision cannot wait), and stopPropagation of such a drop arrives too late to count.
+      e.preventDefault();
+      const detailNow = detailOf(host, e, t, type);
+      const targetId = host.idOf(t);
+      readDrop(e).then((handles) => {
+        detailNow.dataTransfer.files.forEach((f, i) => { f.handle = handles[i] ?? 0; });
+        dotnet.DispatchRich(host.id, id, targetId, type, mods, JSON.stringify(detailNow));
+      });
+      return;
+    }
+    const detail = JSON.stringify(detailOf(host, e, t, type));
+    const args = [host.id, id, host.idOf(t), type, mods, detail];
     if (applying > 0) {
       // element.focus() raises focus events synchronously, inside the commit; the component model is not re-entered from there.
       // Such an event is not cancelable, so there is nothing to answer.
@@ -131,15 +247,13 @@ function listenerFor(host, id, type) {
       deferred.push(args);
       return;
     }
-    const r = dotnet.Dispatch(...args);
-    if (r & 1) e.stopPropagation();
-    if (r & 2) e.preventDefault();
+    applyAnswer(e, type, JSON.parse(dotnet.DispatchRich(...args)));
   };
 }
 
 function flushDeferred() {
   // Dispatching can commit again and raise more events; those append to the same queue and run in order.
-  for (let i = 0; i < deferred.length; i++) dotnet.Dispatch(...deferred[i]);
+  for (let i = 0; i < deferred.length; i++) dotnet.DispatchRich(...deferred[i]);
   deferred.length = 0;
 }
 
@@ -151,6 +265,27 @@ export function nodeOf(hostId, nodeId) {
 /** The custom element of a host, or null once it was unmounted. */
 function hostElement(hostId) {
   return hosts.get(hostId)?.element ?? null;
+}
+
+/**
+ * Whether an element is the page's fullscreen element, or holds it. The Fullscreen API's answer, so it follows Escape and the browser's own exit.
+ */
+function isFullscreen(hostId) {
+  const e = hosts.get(hostId)?.element;
+  const f = document.fullscreenElement;
+  return e != null && f != null && (f === e || e.contains(f) || f.contains(e));
+}
+
+/** Enters fullscreen with the element, or leaves it. Rejects the way the Fullscreen API does (no user gesture, not allowed by policy). */
+async function setFullscreen(hostId, on) {
+  const e = hosts.get(hostId)?.element;
+  if (e == null) throw new Error('oneui: fullscreen for an unmounted element');
+  if (on) {
+    if (!document.fullscreenEnabled) throw new Error('fullscreen is not available in this document');
+    await e.requestFullscreen();
+  } else if (document.fullscreenElement != null) {
+    await document.exitFullscreen();
+  }
 }
 
 /** The node the host's component renders into: the shadow root, or the element without one. Null once unmounted. */
@@ -293,7 +428,7 @@ function apply(hostId, view) {
         if (!byType.has(type)) {
           const fn = listenerFor(host, id, type);
           byType.set(type, fn);
-          node.addEventListener(type, fn);
+          listenTarget(node, type).addEventListener(type, fn);
         }
         break;
       }
@@ -301,7 +436,7 @@ function apply(hostId, view) {
         const id = r.int(), type = strings[r.int()], node = host.node(id);
         const fn = host.listeners.get(id)?.get(type);
         if (fn !== undefined) {
-          node.removeEventListener(type, fn);
+          listenTarget(node, type).removeEventListener(type, fn);
           host.listeners.get(id).delete(type);
         }
         break;
@@ -466,6 +601,206 @@ function reloadPage() {
   for (const host of [...hosts.values()]) host.element.remount?.();
 }
 
+// ---- Canvas 2D: .NET records the drawing of a component as commands (OneUI.Canvas); each frame arrives as JSON and is replayed on the element's own context.
+
+const canvasState = new WeakMap(); // canvas element -> { images: Map(url -> HTMLImageElement) }
+
+function canvasEnv(host, el) {
+  let st = canvasState.get(el);
+  if (st === undefined) { st = { images: new Map() }; canvasState.set(el, st); }
+  return st;
+}
+
+function pixelsCanvas(d) {
+  const c = document.createElement('canvas');
+  c.width = d.w; c.height = d.h;
+  if (d.w > 0 && d.h > 0) {
+    const bin = atob(d.b), bytes = new Uint8ClampedArray(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    c.getContext('2d').putImageData(new ImageData(bytes, d.w, d.h), 0, 0);
+  }
+  return c;
+}
+
+function canvasSource(host, el, s) {
+  if (s === null) return null;
+  if (s.k === 'e') return host.nodes.get(s.n) ?? null;
+  if (s.k === 'u') {
+    const st = canvasEnv(host, el);
+    let img = st.images.get(s.u);
+    if (img === undefined) { img = new Image(); img.src = s.u; st.images.set(s.u, img); }
+    return img.complete && img.naturalWidth > 0 ? img : null;
+  }
+  return pixelsCanvas(s);
+}
+
+function canvasPaint(host, el, g, p) {
+  if (p.k === 'c') return p.v;
+  if (p.k === 'g') {
+    const q = p.p;
+    const grad = p.t === 'Linear' ? g.createLinearGradient(q[0], q[1], q[2], q[3])
+      : p.t === 'Radial' ? g.createRadialGradient(q[0], q[1], q[2], q[3], q[4], q[5])
+      : g.createConicGradient(q[0], q[1], q[2]);
+    for (const [o, c] of p.s) grad.addColorStop(o, c);
+    return grad;
+  }
+  const img = canvasSource(host, el, p.src);
+  if (img === null) return 'rgba(0,0,0,0)';
+  const pat = g.createPattern(img, p.rep);
+  if (pat !== null && p.m) pat.setTransform(new DOMMatrix(p.m));
+  return pat ?? 'rgba(0,0,0,0)';
+}
+
+function canvasPath(path, segs) {
+  for (const c of segs) {
+    const [op, a, b, c2, d, e, f, , nums] = c;
+    switch (op) {
+      case 'ClosePath': path.closePath(); break;
+      case 'MoveTo': path.moveTo(a, b); break;
+      case 'LineTo': path.lineTo(a, b); break;
+      case 'BezierCurveTo': path.bezierCurveTo(a, b, c2, d, e, f); break;
+      case 'QuadraticCurveTo': path.quadraticCurveTo(a, b, c2, d); break;
+      case 'Arc': path.arc(a, b, c2, d, e, f === 1); break;
+      case 'ArcTo': path.arcTo(a, b, c2, d, e); break;
+      case 'Ellipse': path.ellipse(nums[0], nums[1], nums[2], nums[3], nums[4], nums[5], nums[6], nums[7] === 1); break;
+      case 'Rect': path.rect(a, b, c2, d); break;
+      case 'RoundRect': path.roundRect(a, b, c2, d, [{ x: nums[0], y: nums[1] }, { x: nums[2], y: nums[3] }, { x: nums[4], y: nums[5] }, { x: nums[6], y: nums[7] }]); break;
+    }
+  }
+  return path;
+}
+
+const FILL_RULE = (t) => (t === 'evenodd' ? 'evenodd' : 'nonzero');
+
+function replayCanvas(host, el, g, cmds) {
+  for (const cmd of cmds) {
+    const [op, a, b, c, d, e, f, text, nums, arg] = cmd;
+    switch (op) {
+      case 'ClosePath': g.closePath(); break;
+      case 'MoveTo': g.moveTo(a, b); break;
+      case 'LineTo': g.lineTo(a, b); break;
+      case 'BezierCurveTo': g.bezierCurveTo(a, b, c, d, e, f); break;
+      case 'QuadraticCurveTo': g.quadraticCurveTo(a, b, c, d); break;
+      case 'Arc': g.arc(a, b, c, d, e, f === 1); break;
+      case 'ArcTo': g.arcTo(a, b, c, d, e); break;
+      case 'Ellipse': g.ellipse(nums[0], nums[1], nums[2], nums[3], nums[4], nums[5], nums[6], nums[7] === 1); break;
+      case 'Rect': g.rect(a, b, c, d); break;
+      case 'RoundRect': g.roundRect(a, b, c, d, [{ x: nums[0], y: nums[1] }, { x: nums[2], y: nums[3] }, { x: nums[4], y: nums[5] }, { x: nums[6], y: nums[7] }]); break;
+      case 'BeginPath': g.beginPath(); break;
+      case 'Save': g.save(); break;
+      case 'Restore': g.restore(); break;
+      case 'Reset': g.reset(); break;
+      case 'Scale': g.scale(a, b); break;
+      case 'Rotate': g.rotate(a); break;
+      case 'Translate': g.translate(a, b); break;
+      case 'Transform': g.transform(a, b, c, d, e, f); break;
+      case 'SetTransform': g.setTransform(a, b, c, d, e, f); break;
+      case 'SetGlobalAlpha': g.globalAlpha = a; break;
+      case 'SetGlobalCompositeOperation': g.globalCompositeOperation = text; break;
+      case 'SetFillStyle': g.fillStyle = canvasPaint(host, el, g, arg); break;
+      case 'SetStrokeStyle': g.strokeStyle = canvasPaint(host, el, g, arg); break;
+      case 'SetLineWidth': g.lineWidth = a; break;
+      case 'SetLineCap': g.lineCap = text; break;
+      case 'SetLineJoin': g.lineJoin = text; break;
+      case 'SetMiterLimit': g.miterLimit = a; break;
+      case 'SetLineDash': g.setLineDash(nums ?? []); break;
+      case 'SetLineDashOffset': g.lineDashOffset = a; break;
+      case 'SetShadowBlur': g.shadowBlur = a; break;
+      case 'SetShadowColor': g.shadowColor = text; break;
+      case 'SetShadowOffsetX': g.shadowOffsetX = a; break;
+      case 'SetShadowOffsetY': g.shadowOffsetY = a; break;
+      case 'SetFilter': g.filter = text; break;
+      case 'SetImageSmoothingEnabled': g.imageSmoothingEnabled = a === 1; break;
+      case 'SetImageSmoothingQuality': g.imageSmoothingQuality = text; break;
+      case 'SetFont': g.font = text; break;
+      case 'SetTextAlign': g.textAlign = text; break;
+      case 'SetTextBaseline': g.textBaseline = text; break;
+      case 'SetDirection': g.direction = text; break;
+      case 'SetLetterSpacing': g.letterSpacing = text; break;
+      case 'SetWordSpacing': g.wordSpacing = text; break;
+      case 'ClearRect': g.clearRect(a, b, c, d); break;
+      case 'FillRect': g.fillRect(a, b, c, d); break;
+      case 'StrokeRect': g.strokeRect(a, b, c, d); break;
+      case 'Fill': g.fill(FILL_RULE(text)); break;
+      case 'Stroke': g.stroke(); break;
+      case 'Clip': g.clip(FILL_RULE(text)); break;
+      case 'FillPath': g.fill(canvasPath(new Path2D(), arg.segs), FILL_RULE(text)); break;
+      case 'StrokePath': g.stroke(canvasPath(new Path2D(), arg.segs)); break;
+      case 'ClipPath': g.clip(canvasPath(new Path2D(), arg.segs), FILL_RULE(text)); break;
+      case 'FillText': if (c === null) g.fillText(text, a, b); else g.fillText(text, a, b, c); break;
+      case 'StrokeText': if (c === null) g.strokeText(text, a, b); else g.strokeText(text, a, b, c); break;
+      case 'DrawImage': {
+        const img = canvasSource(host, el, arg);
+        if (img !== null) g.drawImage(img, ...nums);
+        break;
+      }
+      case 'PutImageData': {
+        const bin = atob(arg.b), bytes = new Uint8ClampedArray(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        const img = new ImageData(bytes, arg.w, arg.h);
+        if (nums) g.putImageData(img, a, b, nums[0], nums[1], nums[2], nums[3]); else g.putImageData(img, a, b);
+        break;
+      }
+    }
+  }
+}
+
+function canvasFrame(hostId, nodeId, width, height, reset, json) {
+  const host = hosts.get(hostId);
+  const el = host?.nodes.get(nodeId);
+  if (el === undefined || typeof el.getContext !== 'function') return;
+  // Setting the size is what resets a canvas (HTML Standard §4.12.5), the state included.
+  if (reset) { el.width = width; el.height = height; }
+  replayCanvas(host, el, el.getContext('2d'), JSON.parse(json));
+}
+
+function canvasMeasure(hostId, nodeId, text, font, align, baseline, direction, letterSpacing, wordSpacing) {
+  const el = hosts.get(hostId)?.nodes.get(nodeId);
+  if (el === undefined || typeof el.getContext !== 'function') return [];
+  const g = el.getContext('2d');
+  g.save();
+  g.font = font; g.textAlign = align; g.textBaseline = baseline; g.direction = direction;
+  g.letterSpacing = letterSpacing; g.wordSpacing = wordSpacing;
+  const m = g.measureText(text);
+  g.restore();
+  return [m.width, m.actualBoundingBoxLeft, m.actualBoundingBoxRight, m.actualBoundingBoxAscent, m.actualBoundingBoxDescent,
+    m.fontBoundingBoxAscent, m.fontBoundingBoxDescent, m.emHeightAscent, m.emHeightDescent, m.hangingBaseline, m.alphabeticBaseline, m.ideographicBaseline];
+}
+
+function canvasPixels(hostId, nodeId, x, y, w, h) {
+  const el = hosts.get(hostId)?.nodes.get(nodeId);
+  if (el === undefined || typeof el.getContext !== 'function') return [];
+  return Array.from(el.getContext('2d').getImageData(x, y, w, h).data);
+}
+
+// Media elements for OneUI's MediaElement: the state as fourteen numbers (the order of MediaState), and the commands by their MediaCommand number.
+function mediaState(hostId, nodeId) {
+  const el = hosts.get(hostId)?.nodes.get(nodeId);
+  if (!(el instanceof HTMLMediaElement)) return [];
+  return [el.currentTime, Number.isFinite(el.duration) ? el.duration : 0, el.paused ? 1 : 0, el.ended ? 1 : 0, el.seeking ? 1 : 0, el.volume, el.muted ? 1 : 0,
+    el.playbackRate, el.loop ? 1 : 0, el.readyState, el.videoWidth || 0, el.videoHeight || 0, el.error ? el.error.code : 0, document.fullscreenElement === el ? 1 : 0];
+}
+
+function mediaControl(hostId, nodeId, command, value) {
+  const el = hosts.get(hostId)?.nodes.get(nodeId);
+  if (!(el instanceof HTMLMediaElement)) return false;
+  // A refused play (no user gesture yet) leaves the element paused; the caller reads that from its state, so the rejection is not an unhandled one.
+  const quiet = (p) => { if (p && typeof p.catch === 'function') p.catch(() => {}); };
+  switch (command) {
+    case 0: quiet(el.play()); return true;
+    case 1: el.pause(); return true;
+    case 2: el.load(); return true;
+    case 3: el.currentTime = value; return true;
+    case 4: el.volume = value; return true;
+    case 5: el.muted = value !== 0; return true;
+    case 6: el.playbackRate = value; return true;
+    case 7: el.loop = value !== 0; return true;
+    case 8: if (el.tagName !== 'VIDEO' || typeof el.requestFullscreen !== 'function') return false; quiet(el.requestFullscreen()); return true;
+    case 9: if (document.fullscreenElement === null) return false; quiet(document.exitFullscreen()); return true;
+    default: return false;
+  }
+}
+
 function define(tag, shadow, attributes) {
   const props = attributes.map((attribute) => [attribute, camel(attribute)]);
 
@@ -572,7 +907,7 @@ export async function boot(options = {}) {
   const { dotnet: loader } = await import(url);
   const runtime = await loader.create();
   runtime.setModuleImports('oneui-bridge', {
-    define, apply, emit, emitJson, hostFetch, nodeOf, hostElement, hostRoot, hasNode, queryRect, queryViewport, queryScroll, queryTabbable, queryActive, queryContains, queryInert, startTimer, stopTimer, reloadPage,
+    define, apply, canvasFrame, canvasMeasure, canvasPixels, mediaState, mediaControl, emit, emitJson, hostFetch, nodeOf, hostElement, hostRoot, hasNode, isFullscreen, setFullscreen, takeFile, queryRect, queryViewport, queryScroll, queryTabbable, queryActive, queryContains, queryInert, startTimer, stopTimer, reloadPage,
   });
   const exports = await runtime.getAssemblyExports('OneApp.Browser.dll');
   dotnet = exports.OneApp.Browser.Internal.Exports;

@@ -49,12 +49,15 @@ public sealed class AppOptions
         Backend = other.Backend;
         DisplayName = other.DisplayName;
         Fonts = other.Fonts;
+        SystemFonts = other.SystemFonts;
+        SystemFontFolders = other.SystemFontFolders;
         UseGpu = other.UseGpu;
         Setup = other.Setup;
         ElementInterop = other.ElementInterop;
         BaseUrl = other.BaseUrl;
         ImageSource = other.ImageSource;
         StylesheetBytes = other.StylesheetBytes;
+        Documents = other.Documents;
         Scrollbars = other.Scrollbars;
         TouchScrollbars = other.TouchScrollbars;
         WrapTabNavigation = other.WrapTabNavigation;
@@ -65,12 +68,23 @@ public sealed class AppOptions
         MinWidth = other.MinWidth;
         MinHeight = other.MinHeight;
         KeepAbove = other.KeepAbove;
+        MaxWidth = other.MaxWidth;
+        MaxHeight = other.MaxHeight;
+        Resizable = other.Resizable;
+        Frameless = other.Frameless;
+        Transparent = other.Transparent;
+        UrlSchemes = other.UrlSchemes;
+        WindowState = other.WindowState;
+        RememberPlacement = other.RememberPlacement;
+        StateDirectory = other.StateDirectory;
         Exit = other.Exit;
         SingleInstance = other.SingleInstance;
         ActivateOnSecondLaunch = other.ActivateOnSecondLaunch;
         Accessibility = other.Accessibility;
         SessionBusAddress = other.SessionBusAddress;
         DesktopServices = other.DesktopServices;
+        OpenLinks = other.OpenLinks;
+        UrlOpener = other.UrlOpener;
     }
 
     /// <summary>The document to show; empty exactly when the app shows a component (<see cref="Root"/>). The constructors make the two sources exclusive: one of them is always set, never both.</summary>
@@ -119,9 +133,26 @@ public sealed class AppOptions
     public string? DisplayName { get; init; }
 
     /// <summary>
-    /// Extra font files (TTF/OTF/TTC bytes) added to the fonts that ship with OneRender. Their family names come from the files.
+    /// Extra font files (TTF/OTF/TTC bytes) added to the fonts that ship with OneRender. Their family names come from the files. A file the font reader
+    /// cannot load is skipped with a message on standard error and listed in <see cref="AppHost.SkippedFonts"/>; it never stops the app from starting.
+    /// A file may be at most 64 MiB; installed fonts have a larger limit. Colour emoji: the system's own emoji font draws them, and the <c>RecursiveAI.OneRender.Fonts.Emoji</c> package supplies Noto Color Emoji as the fallback for a system without one.
     /// </summary>
     public IReadOnlyList<byte[]> Fonts { get; init; } = [];
+
+    /// <summary>
+    /// Whether pages may use the fonts installed on the system: a family named in <c>font-family</c> that the app and OneRender's fonts don't have is
+    /// looked up among them, <c>system-ui</c> and its siblings map to the platform's fonts, and a character no listed family has is drawn from an installed
+    /// font that has it, chosen by script and the text's <c>lang</c>. Default true. Set false for output that is the same on every machine (tests and pixel
+    /// comparisons); setting the environment variable <c>ONEAPP_SYSTEM_FONTS</c> to <c>off</c> does the same without a code change. Pages only; the
+    /// app's own element-tree screens keep using the app's and packaged fonts.
+    /// </summary>
+    public bool SystemFonts { get; init; } = true;
+
+    /// <summary>
+    /// The folders searched for installed fonts, recursively. Null (the default) searches the operating system's own font folders. A list replaces them,
+    /// which gives an app or a test exactly the fonts it names. Ignored when <see cref="SystemFonts"/> is false.
+    /// </summary>
+    public IReadOnlyList<string>? SystemFontFolders { get; init; }
 
     /// <summary>
     /// Whether to draw on the GPU. When false (or when no GPU device can be made, or the user sets <c>ONEAPP_PRESENTER=cpu</c>) windows that can show
@@ -143,6 +174,15 @@ public sealed class AppOptions
     public IElementInterop? ElementInterop { get; init; }
 
     /// <summary>
+    /// Decides which HTML documents the page's <c>iframe</c>, <c>object</c> and <c>embed</c> elements show. It is called on the UI thread, once per address, with the
+    /// absolute address, and answers <see cref="DocumentAnswer.Allow"/>, <see cref="DocumentAnswer.Deny"/>, <see cref="DocumentAnswer.Supply"/> (the app hands over
+    /// the document) or <see cref="DocumentAnswer.Default"/>. <c>srcdoc</c> and <c>data:</c> documents are part of the page and never asked about. Default rule: files inside the
+    /// page's own folder are read, everything else, network addresses included, is refused, since remote content inside an app is a security choice that is the
+    /// app's to make; answer <see cref="DocumentAnswer.Allow"/> for an address to fetch it in the background (the frame shows once it arrives; layout does not wait). A hook that throws refuses the document.
+    /// </summary>
+    public Func<DocumentRequest, DocumentAnswer>? Documents { get; init; }
+
+    /// <summary>
     /// Supplies images and <c>canvas</c> bitmaps the page's own images (<c>data:</c> URLs and the ones the app registers) do not have, for
     /// a library that draws into bitmaps, such as a script runtime. It is asked after the app's own images, on the UI thread, for <c>img</c>, <c>url()</c> and
     /// <c>canvas</c> (OneRender's <c>IImageSource</c>: <c>TryGetImage</c>, <c>TryGetElementSource</c>, <c>TryGetCanvas</c>). The handles it returns are its own; the pixels
@@ -153,9 +193,10 @@ public sealed class AppOptions
     public IImageSource? ImageSource { get; init; }
 
     /// <summary>
-    /// The address the app's pages are deemed to have: a relative <c>href</c> of <c>&lt;link rel="stylesheet"&gt;</c> or <c>@import</c> resolves against it
-    /// (the HTML and CSS specifications' base URL). Null, the default, is the folder of the running application (<see cref="AppContext.BaseDirectory"/>) as a
-    /// <c>file:</c> address, so a <c>.css</c> file copied next to the program is found. A window can set its own (<see cref="AppWindowOptions.BaseUrl"/>).
+    /// The address the app's pages are deemed to have: a relative <c>href</c> of <c>&lt;link rel="stylesheet"&gt;</c> or <c>@import</c>, and a relative
+    /// <c>src</c> or <c>url()</c> of a picture, resolves against it (the HTML and CSS specifications' base URL; a <c>&lt;base href&gt;</c> in the page moves it). Null, the
+    /// default, is the app's content root: the folder of the running application (<see cref="AppContext.BaseDirectory"/>), or the working folder on Android, as a
+    /// <c>file:</c> address, so a <c>.css</c> or image file copied next to the program is found (see <c>OneAppAsset</c> in <c>docs/images.md</c>). A window can set its own (<see cref="AppWindowOptions.BaseUrl"/>).
     /// </summary>
     public string? BaseUrl { get; init; }
 
@@ -183,11 +224,32 @@ public sealed class AppOptions
     public OneRender.Layout.ScrollbarMode TouchScrollbars { get; init; } = OneRender.Layout.ScrollbarMode.Hidden;
 
     /// <summary>
+    /// Whether a right click, the Menu key and Shift+F10 open the built-in edit menu (Undo, Redo, Cut, Copy, Paste, Delete, Select All in a text field or
+    /// editing host; Copy and Select All over selected text). Default true. A page turns it off for one element by cancelling that element's
+    /// <c>contextmenu</c> event (<c>preventDefault</c>), as in a browser, and an app can draw its own menu from the event. On Windows and macOS the menu
+    /// is the system's own; elsewhere it is a popup the app draws.
+    /// </summary>
+    public bool DefaultContextMenu { get; init; } = true;
+
+    /// <summary>
     /// Whether Tab pressed on the last focusable element moves focus to the first, and Shift+Tab on the first to the last. The default is true: an
     /// application window has no browser toolbar for focus to move out to, so it cycles within the window, as native toolkits' windows do. When false,
     /// focus is cleared after the last element going forward and before the first going backward, so a host that has controls of its own can take it from there.
     /// </summary>
     public bool WrapTabNavigation { get; init; } = true;
+
+    /// <summary>
+    /// The colour scheme the app's windows start with: <see cref="ColorSchemePreference.System"/> (the default) follows the operating system's light or dark
+    /// setting, <c>Light</c> or <c>Dark</c> fixes it. Changed later with <see cref="AppHost.ColorScheme"/>.
+    /// </summary>
+    public ColorSchemePreference ColorScheme { get; init; } = ColorSchemePreference.System;
+
+    /// <summary>
+    /// Whether the operating system's text size scales pages (Android's font size, iOS's Dynamic Type, Windows' Text size, the desktop's text scaling on
+    /// GNOME and KDE). Default true: a page is laid out at the system's text scale times the display scale, so lengths in the page grow with it as a mobile
+    /// browser's text zoom does. Set false for an app that has its own size setting, or per window with <see cref="AppWindow.FollowTextScale"/>.
+    /// </summary>
+    public bool FollowTextScale { get; init; } = true;
 
     /// <summary>
     /// The colour of the status bar's icons and text on a phone or tablet. <c>Auto</c> (the default) follows the page: light icons over a dark colour at
@@ -218,6 +280,38 @@ public sealed class AppOptions
 
     /// <summary>Smallest height in logical units (like CSS pixels) the user can resize the main window to; 0 for no limit.</summary>
     public int MinHeight { get; init; }
+
+    /// <summary>Largest width in logical units (like CSS pixels) the user can resize the main window to; 0 for no limit.</summary>
+    public int MaxWidth { get; init; }
+
+    /// <summary>Largest height in logical units (like CSS pixels) the user can resize the main window to; 0 for no limit.</summary>
+    public int MaxHeight { get; init; }
+
+    /// <summary>Whether the user can resize the main window. Default true.</summary>
+    public bool Resizable { get; init; } = true;
+
+    /// <summary>Gives the main window no frame; the page draws its own title bar and marks it with <c>--app-region: drag</c>. See <see cref="AppWindowOptions.Frameless"/>.</summary>
+    public bool Frameless { get; init; }
+
+    /// <summary>Makes the main window see-through where the page paints no background. See <see cref="AppWindowOptions.Transparent"/>.</summary>
+    public bool Transparent { get; init; }
+
+    /// <summary>
+    /// The URL schemes that open this app (<c>myapp</c> for <c>myapp:open?id=3</c>), lower case without the colon. Links with these schemes on the
+    /// command line, handed over by a second launch, or delivered by the system reach <see cref="AppHost.UrlOpened"/>. The system sends them to the app
+    /// only where they are declared: <c>oneapp install</c> and the packages write the declaration from the project's <c>OneAppUrlScheme</c> items,
+    /// and <see cref="AppHost.RegisterUrlSchemes"/> does it for a program run in place. Web, file and mail schemes are refused.
+    /// </summary>
+    public IReadOnlyList<string> UrlSchemes { get; init; } = [];
+
+    /// <summary>How the main window starts: normal, maximized or fullscreen. See <see cref="AppWindowOptions.State"/>.</summary>
+    public WindowState WindowState { get; init; }
+
+    /// <summary>Remembers the main window's place, size and state between runs. See <see cref="AppWindowOptions.RememberPlacement"/>.</summary>
+    public bool RememberPlacement { get; init; }
+
+    /// <summary>The folder the app keeps its per-user state in, such as remembered window places. Default: the app's folder (<see cref="AppId"/>) under the user's local application data.</summary>
+    public string? StateDirectory { get; init; }
 
     /// <summary>Asks for the main window to be kept above ordinary windows once it is shown; see <see cref="AppWindow.KeepAbove"/>.</summary>
     public bool KeepAbove { get; init; }
@@ -250,6 +344,18 @@ public sealed class AppOptions
     /// so a headless run never reaches the desktop it was started from. See <c>docs/shell.md</c>.
     /// </summary>
     public DesktopServicesMode DesktopServices { get; init; } = DesktopServicesMode.Auto;
+
+    /// <summary>
+    /// Whether following a link to an <c>http</c>, <c>https</c>, <c>mailto</c> or <c>tel</c> address opens it in the system's handler when no
+    /// <see cref="AppWindow.LinkActivated"/> handler took the link. Default true. Set it to false for an app that handles every link itself.
+    /// </summary>
+    public bool OpenLinks { get; init; } = true;
+
+    /// <summary>
+    /// Opens addresses instead of the system's handler, for <see cref="AppHost.OpenUrl"/> and followed links: an app that shows addresses in its own
+    /// window, or a test that records them. It gets the absolute address on the UI thread. Null (the default) uses the system's handler.
+    /// </summary>
+    public Action<string>? UrlOpener { get; init; }
 
     // For tests: the session bus to find the accessibility bus on, instead of the one the environment names.
     internal string? SessionBusAddress { get; init; }

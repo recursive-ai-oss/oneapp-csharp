@@ -50,6 +50,29 @@ internal static partial class Interop
     [JSImport("queryInert", Module)]
     internal static partial bool QueryInert(int host, int node);
 
+    /// <summary>Replays a canvas frame (JSON, see <c>CanvasJson</c>) on the element's 2D context.</summary>
+    [JSImport("canvasFrame", Module)]
+    internal static partial void CanvasFrame(int host, int node, int width, int height, bool reset, string commandsJson);
+
+    /// <summary>Measures text with the element's 2D context; twelve numbers in the order of <c>TextMetrics</c>, or none when the node is no canvas.</summary>
+    [JSImport("canvasMeasure", Module)]
+    [return: JSMarshalAs<JSType.Array<JSType.Number>>]
+    internal static partial double[] CanvasMeasure(int host, int node, string text, string font, string align, string baseline, string direction, string letterSpacing, string wordSpacing);
+
+    /// <summary>Reads RGBA pixels of a canvas element, 4 bytes per pixel.</summary>
+    [JSImport("canvasPixels", Module)]
+    [return: JSMarshalAs<JSType.Array<JSType.Number>>]
+    internal static partial byte[] CanvasPixels(int host, int node, int x, int y, int width, int height);
+
+    /// <summary>Reads an <c>audio</c> or <c>video</c> element's state as fourteen numbers (the order of <c>MediaState</c>), or none when the node is no media element.</summary>
+    [JSImport("mediaState", Module)]
+    [return: JSMarshalAs<JSType.Array<JSType.Number>>]
+    internal static partial double[] MediaState(int host, int node);
+
+    /// <summary>Runs a media command (the number of <c>MediaCommand</c>) on an element.</summary>
+    [JSImport("mediaControl", Module)]
+    internal static partial bool MediaControl(int host, int node, int command, double value);
+
     /// <summary>Calls <c>setTimeout</c>; the bridge calls <see cref="Exports.Fire"/> with <paramref name="timer"/> when it expires.</summary>
     [JSImport("startTimer", Module)]
     internal static partial void StartTimer(int timer, int milliseconds);
@@ -74,9 +97,23 @@ internal static partial class Interop
     [JSImport("hostRoot", Module)]
     internal static partial JSObject? HostRoot(int host);
 
+    /// <summary>Whether the element is the page's fullscreen element or holds or is inside it.</summary>
+    [JSImport("isFullscreen", Module)]
+    internal static partial bool IsFullscreen(int host);
+
+    /// <summary>Enters or leaves fullscreen with the element; the promise rejects as the Fullscreen API's does.</summary>
+    [JSImport("setFullscreen", Module)]
+    [return: JSMarshalAs<JSType.Promise<JSType.Void>>]
+    internal static partial Task SetFullscreen(int host, bool on);
+
     /// <summary>Whether a host still knows a node id (false once the node was removed).</summary>
     [JSImport("hasNode", Module)]
     internal static partial bool HasNode(int host, int node);
+
+    /// <summary>The bytes of a file a user dropped, by the handle the drop event carried; empty once the bridge let it go.</summary>
+    [JSImport("takeFile", Module)]
+    [return: JSMarshalAs<JSType.Array<JSType.Number>>]
+    internal static partial byte[] TakeFile(int handle);
 
     /// <summary>Dispatches a <c>CustomEvent</c> on an element.</summary>
     [JSImport("emit", Module)]
@@ -168,5 +205,27 @@ internal static partial class Exports
 
         i.Context.Dispatch(node, e);
         return (e.PropagationStopped ? 1 : 0) | (e.DefaultPrevented ? 2 : 0);
+    }
+
+    /// <summary>
+    /// Delivers a DOM event with every field the real event has: <paramref name="detail"/> is one JSON object (see <c>RichEvents</c>). A
+    /// malformed or oversized detail is dropped with a diagnostic and answers as if nothing handled the event. The answer is a JSON object
+    /// whose <c>f</c> has bit 0 for stopped propagation and bit 1 for a cancelled default action; copy, cut and drag events add the data
+    /// and effects a handler set.
+    /// </summary>
+    [JSExport]
+    internal static string DispatchRich(int host, int node, int target, string type, int modifiers, string detail)
+    {
+        Instance i = Registry.Get(host);
+        RichEvents.FileSource ??= Interop.TakeFile;
+        DomEvent? e = RichEvents.Build(type, target, modifiers, detail);
+        if (e is null)
+        {
+            Console.Error.WriteLine("OneApp.Browser: dropped a malformed '" + type + "' event from the bridge.");
+            return "{\"f\":0}";
+        }
+
+        i.Context.Dispatch(node, e);
+        return RichEvents.Answer(e);
     }
 }

@@ -1,6 +1,7 @@
 using System.Numerics;
 using RecursiveAI.OneGpu;
 using OneRender.Painting;
+using OneRender.Text;
 
 namespace OneApp.Rendering;
 
@@ -470,6 +471,14 @@ internal sealed partial class PageWalker
             return;
         }
 
+        if (ColorBitmapGlyphs.HasBitmaps(run.Face))
+        {
+            DrawPictureGlyphs(run);
+            return;
+        }
+
+        // A face with SVG glyph documents may still have plain outlines for the glyphs it has no document for (OpenType 'SVG ' table).
+        var svgFace = run.Blur <= 0f && SvgGlyphs.HasDocuments(run.Face);
         var blur = run.Blur > 0f;
         var saveAlpha = _alpha;
         var parent = _cur;
@@ -503,6 +512,11 @@ internal sealed partial class PageWalker
             {
                 ix = px.X;
                 step = 0;
+            }
+
+            if (svgFace && DrawPictureGlyph(run, n))
+            {
+                continue;
             }
 
             if (glyphs.TryGet(faceId, ids[n], bitmapSize, step, out var info) != AtlasStatus.Ok)
@@ -549,5 +563,43 @@ internal sealed partial class PageWalker
             _openDraw = -1;
             BlurAndComposite(child, run.Blur * 0.5f * _scale);
         }
+    }
+
+    // A run in a face whose colour glyphs are pictures (CBDT/CBLC strikes, sbix strikes): each glyph is drawn as its picture, placed by the box the
+    // engine reports, as the CPU rasterizer places it. The text colour does not apply; the picture carries its own colours, and a group's opacity
+    // reaches it through the layer around the group. A text shadow of a picture is not drawn. A glyph with no picture is not drawn (as in the rasterizer).
+    private void DrawPictureGlyphs(in GlyphRunView run)
+    {
+        if (run.Blur > 0f)
+        {
+            return;
+        }
+
+        for (var n = 0; n < run.GlyphIds.Length; n++)
+        {
+            DrawPictureGlyph(run, n);
+        }
+    }
+
+    // One glyph as its picture (CBDT, sbix or an SVG document). False when the font has none for it, so the caller may draw its outline.
+    private bool DrawPictureGlyph(in GlyphRunView run, int n)
+    {
+        var ppem = run.FontSize * MathF.Sqrt(MathF.Abs((_ctm.M11 * _ctm.M22) - (_ctm.M12 * _ctm.M21)));
+        if (!_renderer.TryRegisterColorGlyph(run.FaceKey, run.Face, run.GlyphIds[n], ppem, out var art))
+        {
+            return false;
+        }
+
+        if (_renderer.Textures.Art.TryGetScaled(art.ArtId, 1f, out var region) != AtlasStatus.Ok)
+        {
+            _renderer.MissingImages++;
+            return true;
+        }
+
+        var size = run.FontSize;
+        var dst = new RectF(run.OriginX + run.X[n] + (art.LeftEm * size), run.OriginY + run.Y[n] - (art.TopEm * size), art.WidthEm * size, art.HeightEm * size);
+        var group = _renderer.Textures.ArtGroup(region, false, out var pageW, out var pageH);
+        DrawRegion(region, pageW, pageH, group, new RectF(0, 0, art.Width, art.Height), art.Width, art.Height, dst, default, 0, 0, false);
+        return true;
     }
 }

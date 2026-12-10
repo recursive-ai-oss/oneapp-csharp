@@ -30,6 +30,9 @@ public enum PresenterReason : byte
 
     /// <summary>Creating the swapchain, drawing or presenting on the GPU failed for this window; it draws on the CPU from then on.</summary>
     GpuFailed,
+
+    /// <summary>The window is see-through (<see cref="AppWindowOptions.Transparent"/>), which the CPU presenter carries to the compositor.</summary>
+    Transparent,
 }
 
 /// <summary>How a window is presented and, when it is not on the GPU, why. It is decided once and does not flap back.</summary>

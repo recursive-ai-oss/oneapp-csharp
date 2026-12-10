@@ -21,6 +21,8 @@
     <EmbeddedResource Include="../../samples/Hello/Page.html" LogicalName="Page.html" />
     <Compile Include="../../samples/Hello/HelloApp.cs" Link="HelloApp.cs" />
     <PackageReference Include="RecursiveAI.OneModelContext" />
+    <!-- The colour bitmap font the emoji tests draw with; referencing it registers it as the fallback for emoji. -->
+    <PackageReference Include="RecursiveAI.OneRender.Fonts.Emoji" />
     <ProjectReference Condition="'$(OneAppSiblingSources)' == 'true'" Include="../../../oneui-csharp/src/OneUI/OneUI.csproj" />
     <PackageReference Include="RecursiveAI.OneUI" Condition="'$(OneAppSiblingSources)' != 'true'" />
     <ProjectReference Condition="'$(OneAppSiblingSources)' == 'true'" Include="../../../oneui-csharp/src/OneUI.Generators/OneUI.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
@@ -34,6 +36,14 @@
   <Import Condition="'$(OneAppSiblingSources)' == 'true'" Project="../../../oneui-csharp/src/OneUI/build/RecursiveAI.OneUI.targets" />
   <ItemGroup>
     <AdditionalFiles Include="Components/*.html;Components/*.css" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- A tiny MP3; the media tests repeat its frames into a clip of a few seconds. -->
+    <None Include="TestMedia/plain.mp3" CopyToOutputDirectory="PreserveNewest" />
+    <!-- A 3 s, 10 fps H.264 test pattern with a frame counter drawn in it, with and without its AAC track (made with ffmpeg's lavfi sources). -->
+    <None Include="TestMedia/clip.mp4" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="TestMedia/silent.mp4" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

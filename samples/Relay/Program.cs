@@ -21,7 +21,9 @@ internal static class Program
             (width, height) = (pw, ph);
         }
 
-        using var host = AppHost.Create(new AppOptions(new RelayApp { Dark = args.Contains("--dark"), Screen = ArgValue(args, "--screen") ?? "overview" })
+        // The dark tokens are the app's own state: they start from the system's colour scheme unless --dark says otherwise, and follow it while the app runs.
+        var relay = new RelayApp { Dark = args.Contains("--dark"), Screen = ArgValue(args, "--screen") ?? "overview" };
+        using var host = AppHost.Create(new AppOptions(relay)
         {
             Title = "Relay",
             AppId = "dev.oneapp.relay",
@@ -30,6 +32,12 @@ internal static class Program
             Backend = headless ? PlatformBackendKind.Headless : PlatformBackendKind.Auto,
             UseGpu = !headless,
         });
+
+        if (!args.Contains("--dark"))
+        {
+            relay.Dark = host.SystemAppearance.ColorScheme == ColorScheme.Dark;
+            host.AppearanceChanged += a => relay.Dark = a.ColorScheme == ColorScheme.Dark;
+        }
 
         host.Run();
         return 0;

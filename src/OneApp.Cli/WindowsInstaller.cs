@@ -73,6 +73,7 @@ internal static class WindowsInstaller
     [SupportedOSPlatform("windows")]
     private static async Task<int> InstallFilesAsync(CliArgs args, string project, string projectDir, Dictionary<string, string> p, string appId)
     {
+        CheckSchemesFree(appId, Declarations.Schemes(p));
         var name = p.GetValueOrDefault("AssemblyName") is { Length: > 0 } an ? an : Path.GetFileNameWithoutExtension(project);
         var display = FileName(p.GetValueOrDefault("OneAppName") is { Length: > 0 } dn ? dn : appId[(appId.LastIndexOf('.') + 1)..]);
         var version = p.GetValueOrDefault("OneAppVersion") is { Length: > 0 } v ? v : "1.0.0";
@@ -159,7 +160,10 @@ internal static class WindowsInstaller
             key.SetValue("EstimatedSize", (int)Math.Min(int.MaxValue, bytes / 1024), Microsoft.Win32.RegistryValueKind.DWord);
         }
 
-        Console.Out.WriteLine(Installer.Json(("appId", appId), ("mode", "files"), ("dir", dir), ("exec", exe), ("shortcut", shortcut), ("uninstallKey", @"HKCU\" + UninstallRoot + appId), ("signed", "false")));
+        var schemes = Declarations.Schemes(p);
+        WriteSchemes(appId, display, exe, schemes);
+
+        Console.Out.WriteLine(Installer.Json(("appId", appId), ("mode", "files"), ("urlSchemes", string.Join(';', schemes)), ("dir", dir), ("exec", exe), ("shortcut", shortcut), ("uninstallKey", @"HKCU\" + UninstallRoot + appId), ("signed", "false")));
         return 0;
     }
 
@@ -233,12 +237,71 @@ internal static class WindowsInstaller
             removed.Add(dir);
         }
 
+        RemoveSchemes(appId, removed);
         using var root = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(UninstallRoot.TrimEnd('\\'), writable: true);
         if (root?.OpenSubKey(appId) is { } existing)
         {
             existing.Dispose();
             root.DeleteSubKeyTree(appId);
             removed.Add(@"HKCU\" + UninstallRoot + appId);
+        }
+    }
+
+    private const string ClassesRoot = @"Software\Classes\";
+    private const string SchemeMarker = "OneAppId";
+
+    // A scheme another program registered is not ours to take over: the install stops before it changes anything.
+    [SupportedOSPlatform("windows")]
+    private static void CheckSchemesFree(string appId, IReadOnlyList<string> schemes)
+    {
+        foreach (var scheme in schemes)
+        {
+            using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(ClassesRoot + scheme);
+            if (key is not null && !string.Equals(key.GetValue(SchemeMarker) as string, appId, StringComparison.Ordinal))
+            {
+                throw new CliException("scheme_taken", $"The URL scheme '{scheme}' is already registered to another program for this user; remove it there or pick another OneAppUrlScheme.", 1);
+            }
+        }
+    }
+
+    // The per-user registration of a URL scheme (Registering an Application to a URI Scheme): the key, its URL Protocol value and the open command.
+    // The marker value says the key is this app's, so removal never touches another program's.
+    [SupportedOSPlatform("windows")]
+    private static void WriteSchemes(string appId, string display, string exe, IReadOnlyList<string> schemes)
+    {
+        foreach (var scheme in schemes)
+        {
+            using var key = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(ClassesRoot + scheme);
+            key.SetValue("", "URL:" + display);
+            key.SetValue("URL Protocol", "");
+            key.SetValue(SchemeMarker, appId);
+            using var command = key.CreateSubKey(@"shell\open\command");
+            command.SetValue("", $"\"{exe}\" \"%1\"");
+        }
+    }
+
+    [SupportedOSPlatform("windows")]
+    private static void RemoveSchemes(string appId, List<string> removed)
+    {
+        using var classes = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(ClassesRoot.TrimEnd('\\'), writable: true);
+        if (classes is null)
+        {
+            return;
+        }
+
+        foreach (var name in classes.GetSubKeyNames())
+        {
+            bool ours;
+            using (var key = classes.OpenSubKey(name))
+            {
+                ours = string.Equals(key?.GetValue(SchemeMarker) as string, appId, StringComparison.Ordinal);
+            }
+
+            if (ours)
+            {
+                classes.DeleteSubKeyTree(name);
+                removed.Add(@"HKCU\" + ClassesRoot + name);
+            }
         }
     }
 
@@ -264,6 +327,7 @@ internal static class WindowsInstaller
         $ErrorActionPreference = 'SilentlyContinue'
         Remove-Item -LiteralPath '{{Quote(shortcut)}}' -Force
         Remove-Item -LiteralPath 'HKCU:\{{UninstallRoot}}{{appId}}' -Recurse -Force
+        Get-ChildItem -LiteralPath 'HKCU:\Software\Classes' | Where-Object { (Get-ItemProperty -LiteralPath $_.PSPath -Name OneAppId).OneAppId -eq '{{appId}}' } | Remove-Item -Recurse -Force
         # The folder holds this script, so it is removed by a process that starts after this one has ended.
         Start-Process -WindowStyle Hidden -FilePath cmd.exe -ArgumentList '/c ping -n 3 127.0.0.1 >nul & rmdir /s /q "{{Quote(dir)}}"'
 
