@@ -150,3 +150,14 @@ Under test the same page is selected and copied without a window: `drag` from th
 
 `samples/Native` opens the browser sample's todo list (`Native todo`), its roving tab strip (`Native tabs`) or the kit gallery (`Native gallery`)
 in a native window. The components are the other samples' source files, compiled again; the kit is a reference to `RecursiveAI.OneApp.Kit`.
+
+
+### Spell checking
+
+Text fields (`input` of type text and search, `textarea`) and `contenteditable` elements are spell checked by default, in the language of the element's `lang` (inherited), else `AppOptions.Spellcheck`'s language, else the user's. The system's checker does the work: Hunspell dictionaries on Linux (install one such as `hunspell-en-us`; the folders searched are `/usr/share/hunspell`, `/usr/share/myspell` and the XDG data folders), the system spell checkers on Windows, macOS, iOS and Android. A misspelled word gets a red squiggle (style it with `::spelling-error`); a word the caret is still in is checked when the caret leaves it. `spellcheck="false"` on a field or an ancestor turns it off, `spellcheck="true"` turns it on for a read-only field.
+
+The right-click menu (and the Menu key and Shift+F10) on a misspelled word shows up to five suggestions first, then **Add to dictionary** (the app's personal word list, kept between runs) and **Ignore** (until the app closes), then the usual rows. A right click on the word selects it. Choosing a suggestion replaces the word as typing does: undoable, one step, with `beforeinput` and `input` of type `insertReplacementText`.
+
+`AppOptions.Spellcheck = SpellcheckSetting.Off` turns it off for the app; `SpellcheckSetting.ForLanguage("de-DE")` sets the language for text that names none. When the system has no checker or no dictionary for a language nothing is marked and `AppHost.SpellcheckStatus` says why (`State` `Unavailable`, with a `Reason` naming the package to install); `SpellcheckStatusChanged` reports changes. The harness verb `spelling` lists the marked words with their boxes and can replace one; open the menu on one with `click` `button: right` at its `x`, `y`, then `edit_menu`. Suggestions arrive a moment after the click, so poll `edit_menu` until `menuOpen`.
+
+In the browser (`OneApp.Browser`) the browser's own spell checker does this: the `spellcheck` attribute passes through to the real element and nothing here runs.

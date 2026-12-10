@@ -1,3 +1,4 @@
+using OneRender.Interaction;
 using OneApp.Rendering;
 using OnePlatform;
 using EventKind = OnePlatform.PlatformEventKind;
@@ -48,6 +49,7 @@ public sealed partial class AppWindow
 
         float x, y;
         EditContext context;
+        Misspelling? word = null;
         if (float.IsNaN(e.X) || float.IsNaN(e.Y))
         {
             if (!_screen.DispatchKeyboardContextMenu())
@@ -57,6 +59,7 @@ public sealed partial class AppWindow
 
             (x, y) = _screen.KeyboardMenuPoint();
             context = _screen.EditContextNow();
+            word = _screen.MisspellingAtCaret();
         }
         else
         {
@@ -68,16 +71,23 @@ public sealed partial class AppWindow
 
             (x, y) = (e.X, e.Y);
             context = _screen.PrepareContextMenu(x, y);
+            var scale = _screen.Size.Scale;
+            word = _screen.MisspellingAt(x / scale, y / scale);
+            if (word is not null)
+            {
+                _screen.SelectMisspelling(word, x / scale, y / scale);
+            }
         }
 
         if (context.Kind != EditKind.None)
         {
-            ShowEditContextMenu(context, x, y);
+            OpenEditMenuFor(context, x, y, word);
         }
     }
 
-    private void ShowEditContextMenu(EditContext context, float x, float y)
+    private void ShowEditContextMenu(EditContext context, float x, float y, SpellMenu? spell)
     {
+        _spellMenu = spell;
         var layout = PageScreen.MenuLayout(context);
         if (layout.Count == 0)
         {
@@ -88,6 +98,18 @@ public sealed partial class AppWindow
         if (Window.IsContextMenuSupported)
         {
             var native = new List<NativeMenuItem>();
+            if (spell is not null)
+            {
+                for (var i = 0; i < spell.Suggestions.Count; i++)
+                {
+                    native.Add(new NativeMenuItem(SpellSuggestionId + i, spell.Suggestions[i]));
+                }
+
+                native.Add(new NativeMenuItem(SpellAddId, SpellLabel(SpellAddId)));
+                native.Add(new NativeMenuItem(SpellIgnoreId, SpellLabel(SpellIgnoreId)));
+                native.Add(NativeMenuItem.Separator);
+            }
+
             foreach (var action in layout)
             {
                 if (action == EditActions.None)
@@ -107,6 +129,19 @@ public sealed partial class AppWindow
         }
 
         var items = new List<MenuItem>();
+        if (spell is not null)
+        {
+            for (var i = 0; i < spell.Suggestions.Count; i++)
+            {
+                var id = SpellSuggestionId + i;
+                items.Add(new MenuItem(spell.Suggestions[i], () => RunSpell(id)));
+            }
+
+            items.Add(new MenuItem(SpellLabel(SpellAddId), () => RunSpell(SpellAddId)));
+            items.Add(new MenuItem(SpellLabel(SpellIgnoreId), () => RunSpell(SpellIgnoreId)));
+            items.Add(MenuItem.Separator());
+        }
+
         foreach (var action in layout)
         {
             if (action == EditActions.None)
@@ -144,7 +179,14 @@ public sealed partial class AppWindow
             var result = await pending.ConfigureAwait(true);
             if (result.IsChosen && !IsClosed)
             {
-                RunEdit((EditActions)result.Id);
+                if (result.Id >= SpellSuggestionId)
+                {
+                    RunSpell(result.Id);
+                }
+                else
+                {
+                    RunEdit((EditActions)result.Id);
+                }
             }
         }
         catch (Exception ex) when (ex is ObjectDisposedException or OperationCanceledException)

@@ -40,6 +40,7 @@ public sealed partial class AppHost : IDisposable
     private DBusConnection? _bus;
     private AppShell? _shell;
     private MenuPopup? _menu;
+    private readonly SpellingService _spelling;
 
     internal MenuPopup? OpenMenuPopup => _menu is { IsOpen: true } ? _menu : null;
     private AppWindow? _first;
@@ -51,6 +52,15 @@ public sealed partial class AppHost : IDisposable
     private AppHost(AppOptions options, DBusConnection? bus, SingleInstance? single)
     {
         _options = options;
+        _spelling = new SpellingService(options.Spellcheck);
+        _spelling.WordsChanged += () =>
+        {
+            foreach (var w in _windows.ToArray())
+            {
+                w.InvalidateSpelling();
+            }
+        };
+        _spelling.StatusChanged += s => SpellcheckStatusChanged?.Invoke(s);
         _colorScheme = options.ColorScheme;
         Icon = AppIcon.Load(options);
         _bus = bus;
@@ -446,6 +456,17 @@ public sealed partial class AppHost : IDisposable
     /// <summary>Raised on the UI thread when <see cref="AccessibilityStatus"/> changes. It is also raised once while the host is created, before this event can be subscribed to; read the property for that first value.</summary>
     public event Action<AccessibilityStatus>? AccessibilityStatusChanged;
 
+    /// <summary>
+    /// Whether text fields are spell checked, and when they cannot be, why: no spell checker on the system, or no dictionary for the language (on Linux
+    /// install a Hunspell dictionary such as <c>hunspell-en-us</c>). Fields are then left unmarked; nothing is thrown. Read on the UI thread.
+    /// </summary>
+    public SpellcheckStatus SpellcheckStatus => _spelling.Status;
+
+    /// <summary>Raised on the UI thread when <see cref="SpellcheckStatus"/> changes, for instance when the first field that asks finds no dictionary.</summary>
+    public event Action<SpellcheckStatus>? SpellcheckStatusChanged;
+
+    internal SpellingService Spelling => _spelling;
+
     /// <summary>The desktop services: notifications, file dialogs, tray, global hotkeys, screenshots. Created on first use.</summary>
     public AppShell Shell => _shell ??= new AppShell(this);
 
@@ -820,6 +841,7 @@ public sealed partial class AppHost : IDisposable
         _a11y?.Dispose();
         _ax?.Dispose();
         _shell?.Dispose();
+        _spelling.Dispose();
         _single?.Dispose();
         _releaseLocal?.Invoke();
         _bus?.Dispose();

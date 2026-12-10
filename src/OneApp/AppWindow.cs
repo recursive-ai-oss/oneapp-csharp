@@ -41,6 +41,7 @@ public sealed partial class AppWindow
         AttachLinks();
         AttachDragAndDrop();
         AttachForms();
+        AttachSpelling();
         screen.PictureInPicture = host.PictureInPictureState;
         screen.PictureInPictureWindow = this;
         Closed += () => host.PictureInPictureState.Forget(screen);
