@@ -570,6 +570,7 @@ public sealed partial class AppHost : IDisposable
         opened.StartAppearance(options.ColorScheme, options.FollowTextScale);
         opened.StartZoom(options.Zoom ?? _options.Zoom, options.ZoomShortcuts ?? _options.ZoomShortcuts);
         opened.PrintShortcut = options.PrintShortcut ?? _options.PrintShortcut;
+        opened.FindShortcut = options.FindShortcut ?? _options.FindShortcut;
         opened.StartPlacement(options, remembered is not null, memory);
         if (options.KeepAbove)
         {

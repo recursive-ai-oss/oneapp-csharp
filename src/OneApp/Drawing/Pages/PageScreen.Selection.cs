@@ -850,7 +850,8 @@ internal sealed partial class PageScreen
 
         _selectionDirty = false;
         _scratchRects.Clear();
-        if (p.DocumentSelection.RangeCount > 0 && !p.DocumentSelection.IsCollapsed)
+        // A find in progress makes the active match the selection and paints it itself (orange); the selection colour over it would muddy it.
+        if (!_findShown && p.DocumentSelection.RangeCount > 0 && !p.DocumentSelection.IsCollapsed)
         {
             Collect(p, _scratchRects);
         }

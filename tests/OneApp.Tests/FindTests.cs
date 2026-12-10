@@ -1,0 +1,132 @@
+#if ONEAPP_HARNESS
+using OnePlatform;
+using Xunit;
+
+namespace OneApp.Tests;
+
+/// <summary>Find in page, driven the way a person drives it: Ctrl+F, typing, Enter, Escape, and the bar's own verb.</summary>
+[Collection("Harness listeners")]
+public sealed class FindTests : IDisposable
+{
+    private const string Html = """
+        <body style="margin:0;font:16px/24px sans-serif">
+        <p id="a" style="margin:0;padding:8px">The quick brown fox jumps over the lazy dog. The end.</p>
+        <p id="b" style="margin:0;padding:8px">Another paragraph, and then the second one.</p>
+        <input id="f" value="in the field" style="margin:8px;width:300px">
+        <div style="height:1200px"></div>
+        <p id="far" style="margin:0;padding:8px">Down here is the last the.</p>
+        </body>
+        """;
+
+    private readonly HarnessTests _h = new();
+
+    public void Dispose() => _h.Dispose();
+
+    private static string Ctrl => OperatingSystem.IsMacOS() ? "Meta" : "Ctrl";
+
+    private AppHost Start(bool shortcut = true) =>
+        AppHost.Create(new AppOptions(Html)
+        {
+            Title = "Find",
+            Width = 640,
+            Height = 360,
+            Backend = PlatformBackendKind.Headless,
+            UseGpu = false,
+            FindShortcut = shortcut,
+            Harness = "unix:" + _h.SocketPath("find"),
+        });
+
+    private static string Shot(string name)
+    {
+        var dir = Path.Combine(Environment.GetEnvironmentVariable("ONEAPP_TEST_CAPTURES") ?? Path.GetTempPath(), "find");
+        Directory.CreateDirectory(dir);
+        return Path.Combine(dir, name);
+    }
+
+    [Fact]
+    public void TheKeysOpenTheBarSearchStepAndCloseIt()
+    {
+        using var host = Start();
+        var window = host.MainWindow;
+        HarnessTests.Drive(host, null, async s =>
+        {
+            Assert.False(window.IsFindOpen);
+            await s.Call("press", "{\"keys\":\"" + Ctrl + "+F\"}");
+            Assert.True(window.IsFindOpen);
+            await s.Call("capture", "{\"source\":\"raster\",\"path\":\"" + Shot("bar-empty.png").Replace("\\", "\\\\") + "\"}");
+
+            // Typing goes to the bar, not to the field the page may have had focus in.
+            await s.Call("type", "{\"text\":\"the\"}");
+            Assert.Equal("the", window.FindQuery);
+            // Three in the first paragraph, three in the second ("Another", "then", "the"), the field's value, and two in the far paragraph.
+            Assert.Equal(9, window.FindCount);
+            Assert.Equal(0, window.FindActiveIndex);
+            await s.Call("capture", "{\"source\":\"raster\",\"path\":\"" + Shot("bar-the.png").Replace("\\", "\\\\") + "\"}");
+
+            await s.Call("press", "{\"keys\":\"Enter\"}");
+            Assert.Equal(1, window.FindActiveIndex);
+            await s.Call("press", "{\"keys\":\"Shift+Enter\"}");
+            await s.Call("press", "{\"keys\":\"Shift+Enter\"}");
+            Assert.Equal(8, window.FindActiveIndex);
+            // The last match is far down the page: it was scrolled to.
+            var far = (await s.Call("query", "{\"selector\":\"#far\"}")).Json.GetProperty("matches")[0];
+            Assert.True(far.GetProperty("visible").GetBoolean());
+            await s.Call("capture", "{\"source\":\"raster\",\"path\":\"" + Shot("bar-last.png").Replace("\\", "\\\\") + "\"}");
+
+            await s.Call("press", "{\"keys\":\"Backspace\"}");
+            Assert.Equal("th", window.FindQuery);
+            await s.Call("type", "{\"text\":\"zzz\"}");
+            Assert.Equal(0, window.FindCount);
+            await s.Call("capture", "{\"source\":\"raster\",\"path\":\"" + Shot("bar-none.png").Replace("\\", "\\\\") + "\"}");
+
+            await s.Call("press", "{\"keys\":\"Escape\"}");
+            Assert.False(window.IsFindOpen);
+            Assert.Equal("", window.FindQuery);
+            return 0;
+        });
+    }
+
+    [Fact]
+    public void TheVerbDrivesTheSameBarAndAnAppCanTurnTheKeyOff()
+    {
+        using var host = Start(shortcut: false);
+        HarnessTests.Drive(host, null, async s =>
+        {
+            await s.Call("press", "{\"keys\":\"" + Ctrl + "+F\"}");
+            Assert.False((await s.Call("find")).Json.GetProperty("open").GetBoolean());
+
+            var j = (await s.Call("find", "{\"query\":\"the\"}")).Json;
+            Assert.True(j.GetProperty("open").GetBoolean());
+            Assert.Equal(9, j.GetProperty("count").GetInt32());
+            Assert.Equal(0, j.GetProperty("active").GetInt32());
+            j = (await s.Call("find", "{\"step\":\"previous\"}")).Json;
+            Assert.Equal(8, j.GetProperty("active").GetInt32());
+            j = (await s.Call("find", "{\"close\":true}")).Json;
+            Assert.False(j.GetProperty("open").GetBoolean());
+            Assert.True((await s.Call("find", "{\"step\":\"next\"}")).IsError);
+            return 0;
+        });
+    }
+
+    [Fact]
+    public void TheBarsButtonsAreClickable()
+    {
+        using var host = Start();
+        var window = host.MainWindow;
+        HarnessTests.Drive(host, null, async s =>
+        {
+            await s.Call("find", "{\"query\":\"the\"}");
+            // The buttons sit in the bar's right end: previous, next, close, 28 px each with 4 px between, 7 px from the right edge of a bar 16 px in from the window's.
+            var right = 640 - 16 - 7;
+            double At(int fromRight) => right - fromRight;
+            await s.Call("click", "{\"x\":" + At(14 + (2 * 32)) + ",\"y\":32}");
+            Assert.Equal(8, window.FindActiveIndex);
+            await s.Call("click", "{\"x\":" + At(14 + 32) + ",\"y\":32}");
+            Assert.Equal(0, window.FindActiveIndex);
+            await s.Call("click", "{\"x\":" + At(14) + ",\"y\":32}");
+            Assert.False(window.IsFindOpen);
+            return 0;
+        });
+    }
+}
+#endif

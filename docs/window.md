@@ -57,6 +57,12 @@ Every window has a zoom, as a browser tab does. `AppWindow.Zoom` is a factor fro
 - **Wheel and the page.** The engine scrolls for every wheel step, so a zoom step puts the page's own scroll position back; a scroll container under the pointer that is not the viewport can still move by the step. [Engine ask: no default scroll for a wheel step the host takes as zoom.]
 - **Harness.** `zoom` reads and sets it; `query` bounds stay in CSS pixels, `window_state` and `windows` report `zoom` beside the display `scale`.
 
+## Find in page
+
+Ctrl and F (Command and F on macOS) open a find bar in the window's top right corner, as a browser's does. The bar is a small page of its own drawn over the window's page, so it is not in the app's DOM, tree or layout, and it follows the system's light or dark scheme. Typing searches as it goes (case-insensitive, runs of white space match one space, field values are searched too) and highlights every match, the active one in orange; Enter and Shift+Enter, Ctrl+G and Ctrl+Shift+G, F3, or the bar's arrows move the active match, wrapping, and scroll it into view; Escape or the close button closes the bar and clears the highlights. The active match is the page's selection, so Copy takes it. Zoom and print keys keep working with the bar open; other keys belong to the bar. A page that cancels Ctrl+F keeps it, and `AppWindow.PreviewKey` still sees the key first.
+
+`AppWindow.OpenFind`, `SetFindQuery`, `FindNext`, `CloseFind` and the read-only `IsFindOpen`, `FindQuery`, `FindCount` and `FindActiveIndex` drive it from code; `AppOptions.FindShortcut`, `AppWindowOptions.FindShortcut` and `AppWindow.FindShortcut` turn the key off for an app with its own search. The harness verb `find` opens, steps and closes it. Not done: an input method's preedit is not shown in the bar (the text it commits is typed), the bar is not in the accessibility tree, and there are no match-case or whole-word switches.
+
 ## Browser
 
 In the browser the browser owns zoom and printing: `BrowserHost.DevicePixelRatio` reports the display scale times the zoom the person set (there is no setter), and `BrowserHost.Print()` is `window.print()`. See [printing.md](printing.md).

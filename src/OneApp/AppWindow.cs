@@ -414,6 +414,7 @@ public sealed partial class AppWindow
             // The keyboard sits where the navigation bar was, so the page ends at the keyboard's edge and keeps no bottom inset above it.
             var safe = Window.SafeArea;
             _screen.SetSafeArea(_layoutKeyboardHeight > 0 ? safe with { Bottom = 0 } : safe);
+            RefreshFindBar();
         }
     }
 
@@ -508,6 +509,11 @@ public sealed partial class AppWindow
 
     internal void Handle(in PlatformEvent e)
     {
+        if (_findOpen && FindInput(e))
+        {
+            return;
+        }
+
         if (e.Kind is not (EventKind.TextInput or EventKind.TextComposition))
         {
             // An input method that cleared its preedit and sent no text after it cancelled the composition.
@@ -782,7 +788,7 @@ public sealed partial class AppWindow
             return false;
         }
 
-        if (down && (TryZoomKey(e, domKey, domCode) || TryPrintKey(e, domKey)))
+        if (down && (TryZoomKey(e, domKey, domCode) || TryPrintKey(e, domKey) || TryFindKey(e, domKey)))
         {
             return false;
         }
@@ -1054,10 +1060,10 @@ public sealed partial class AppWindow
     // Tells the window system whether a text field has focus and where its caret is, so input methods can place their popup.
     private void SyncTextInput()
     {
-        var area = _screen.TextCaretArea();
+        var area = _findOpen ? FindInputArea() : _screen.TextCaretArea();
         var wanted = area is not null;
         var rect = area ?? default;
-        var options = wanted ? _screen.TextInputOptions() : new TextInputOptions();
+        var options = wanted && !_findOpen ? _screen.TextInputOptions() : new TextInputOptions();
         if (wanted == _textInputWanted && options == _textInputOptions && rect == _textInputArea)
         {
             return;

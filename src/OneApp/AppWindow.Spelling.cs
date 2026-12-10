@@ -62,24 +62,9 @@ public sealed partial class AppWindow
             ShowEditContextMenu(context, x, y, new SpellMenu(word, [.. list.Take(MaxSuggestions)]));
         }
 
-        if (_spelling is { } spelling)
+        if (!page.RequestSuggestions(word, Show))
         {
-            spelling.SuggestionLanguage = WindowSpelling.LanguageOf(page, word.Element, word.Language);
-        }
-
-        try
-        {
-            if (!page.RequestSuggestions(word, Show))
-            {
-                Show([]);
-            }
-        }
-        finally
-        {
-            if (_spelling is { } active)
-            {
-                active.SuggestionLanguage = null;
-            }
+            Show([]);
         }
     }
 
@@ -120,8 +105,7 @@ public sealed partial class AppWindow
 
     private async Task ChangeWordsAsync(Misspelling word, bool add)
     {
-        var language = _screen.Interactive is { } page ? WindowSpelling.LanguageOf(page, word.Element, word.Language) : word.Language;
-        var checker = await _host.Spelling.CheckerFor(language).ConfigureAwait(true);
+        var checker = await _host.Spelling.CheckerFor(word.Language).ConfigureAwait(true);
         if (checker is null)
         {
             return;
