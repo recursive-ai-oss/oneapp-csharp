@@ -30,6 +30,23 @@ public sealed class WindowApiTests : IDisposable
         AppHost.Create(options ?? new AppOptions(Bar) { Backend = PlatformBackendKind.Headless, UseGpu = false, Width = 400, Height = 300, StateDirectory = _dir });
 
     [Fact]
+    public void AScaleChangeRaisesScaleChangedOnceWithThePageAlreadyLaidOutAtIt()
+    {
+        using var host = Open();
+        host.Step(0);
+        var window = host.MainWindow;
+        var seen = new List<float>();
+        window.ScaleChanged += seen.Add;
+
+        // A new surface is not a new scale.
+        window.Handle(new PlatformEvent { Kind = PlatformEventKind.SurfaceCreated, WindowId = host.Window.Id });
+        Assert.Empty(seen);
+
+        window.Handle(new PlatformEvent { Kind = PlatformEventKind.WindowScaleChanged, WindowId = host.Window.Id, Scale = 1.5f });
+        Assert.Equal(new[] { window.Scale }, seen);
+    }
+
+    [Fact]
     public void StateChangesAreRequestsThatShowInTheStateAndRaiseEvents()
     {
         using var host = Open();

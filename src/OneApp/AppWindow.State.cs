@@ -67,6 +67,13 @@ public sealed partial class AppWindow
     /// <summary>The window's scale: device pixels per logical unit. All sizes and positions of this API are in device pixels.</summary>
     public float Scale => Window.Scale > 0 ? Window.Scale : 1f;
 
+    /// <summary>
+    /// Raised when the window's <see cref="Scale"/> changes: the person changed the display scale, or the window moved to a display with another one.
+    /// The argument is the new scale. The page has been laid out at it already, and the window keeps its size in logical units, so
+    /// <see cref="Bounds"/> (device pixels) changes with it. Raised on the UI thread.
+    /// </summary>
+    public event Action<float>? ScaleChanged;
+
     /// <summary>The display most of the window is on, or null when the window system gives no display list (<see cref="AppHost.Displays"/> is empty) or the window's place is unknown (<see cref="CanPlace"/> is false).</summary>
     public AppDisplay? Display
     {

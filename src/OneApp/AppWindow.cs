@@ -561,6 +561,11 @@ public sealed partial class AppWindow
                 DrawPending = true;
                 break;
             case EventKind.WindowScaleChanged:
+                // The page is laid out at the new scale before an app hears of it, so a handler reading bounds or sizes sees the new ones.
+                EnsurePage();
+                DrawPending = true;
+                ScaleChanged?.Invoke(Scale);
+                break;
             case EventKind.SurfaceCreated:
                 EnsurePage();
                 DrawPending = true;
