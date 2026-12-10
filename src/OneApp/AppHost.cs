@@ -360,6 +360,76 @@ public sealed partial class AppHost : IDisposable
     /// </summary>
     public event Action<PlatformException>? ActivationFailed;
 
+    /// <summary>
+    /// Raised on the UI thread when a link in any window is followed, after that window's <see cref="AppWindow.LinkActivated"/>. See
+    /// <see cref="LinkActivation"/> for what the default does and how to take the link over.
+    /// </summary>
+    public event Action<LinkActivation>? LinkActivated;
+
+    /// <summary>
+    /// Raised on the UI thread when opening the address of a followed link failed (nothing on the desktop opens addresses, or the portal did not
+    /// answer). The arguments are the address and the exception <see cref="OpenUrl"/> threw. Without a handler the failure is dropped, as a browser
+    /// drops a link that nothing handles.
+    /// </summary>
+    public event Action<string, Exception>? LinkOpenFailed;
+
+    /// <summary>
+    /// Opens an address in the system's handler: the default browser for <c>http</c> and <c>https</c>, the mail program for <c>mailto</c>, the
+    /// dialer for <c>tel</c> (Linux: the XDG OpenURI portal; Windows: <c>ShellExecute</c>; macOS: <c>NSWorkspace</c>; Android and iOS: the
+    /// system's open-URL call). It returns once the request was handed over. With <see cref="AppOptions.UrlOpener"/> that opener gets the address
+    /// instead; a headless app on stand-ins (<see cref="AppOptions.DesktopServices"/>) records it for the harness's <c>opened_urls</c> verb.
+    /// </summary>
+    /// <param name="url">An absolute <c>http</c>, <c>https</c>, <c>mailto</c> or <c>tel</c> address.</param>
+    /// <exception cref="ArgumentException"><paramref name="url"/> is not such an address.</exception>
+    /// <exception cref="MobileCapabilityException">This backend has no handler to give the address to (a headless or browser backend without stand-ins).</exception>
+    /// <exception cref="ShellUnavailableException">On a desktop, the portal or application that opens addresses is missing or does not answer.</exception>
+    /// <remarks>Call it on the UI thread.</remarks>
+    public void OpenUrl(string url)
+    {
+        ArgumentNullException.ThrowIfNull(url);
+        if (_options.UrlOpener is { } opener)
+        {
+            var address = CheckedAddress(url);
+            _openedUrls.Add(address);
+            opener(address);
+        }
+        else if (Shell.IsSimulated)
+        {
+            _openedUrls.Add(CheckedAddress(url));
+        }
+        else
+        {
+            _app.OpenUrl(url);
+        }
+    }
+
+    private readonly List<string> _openedUrls = [];
+
+    /// <summary>The addresses handed to <see cref="AppOptions.UrlOpener"/> or recorded on stand-ins, oldest first.</summary>
+    internal IReadOnlyList<string> OpenedUrls => _openedUrls;
+
+    internal void ClearOpenedUrls() => _openedUrls.Clear();
+
+    private static string CheckedAddress(string url) =>
+        Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https" or "mailto" or "tel"
+            ? uri.AbsoluteUri
+            : throw new ArgumentException("The address must be an absolute http, https, mailto or tel URL.", nameof(url));
+
+    internal void RaiseLinkActivated(LinkActivation args) => LinkActivated?.Invoke(args);
+
+    // The default action of a followed link: failures go to LinkOpenFailed, not up through the input handler that found the link.
+    internal void OpenLink(string url)
+    {
+        try
+        {
+            OpenUrl(url);
+        }
+        catch (Exception ex) when (ex is ArgumentException or MobileCapabilityException or ShellUnavailableException or PlatformException)
+        {
+            LinkOpenFailed?.Invoke(url, ex);
+        }
+    }
+
     /// <summary>The reason the last second launch could not raise the main window, or null when it could (or none has happened).</summary>
     public PlatformException? LastActivationFailure { get; private set; }
 

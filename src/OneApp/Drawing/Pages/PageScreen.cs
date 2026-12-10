@@ -292,6 +292,7 @@ internal sealed partial class PageScreen
             Interactive = made;
             ResetSelectionState();
             WatchSelection(made);
+            WatchLinks(made);
             _now = nowMs;
             _paint = new PaintOptions(w, h) { Scroll = made.Page.Scroll, Images = PageImageSource, Fonts = _options.Fonts.Provider, DevicePixelRatio = scale };
             _painter.Paint(made.Page.Fragments, _list, _paint);
@@ -383,6 +384,7 @@ internal sealed partial class PageScreen
         outcome |= page.Flush();
         outcome |= _quietOutcome;
         _quietOutcome = InputOutcome.None;
+        outcome |= FollowPendingLink(page);
 
         // A listener that edits the page (SetTextContent and the like) lays it out again inside the dispatch; the generation shows it
         // even when the input's own outcome does not.
@@ -664,6 +666,7 @@ internal sealed partial class PageScreen
     /// </summary>
     internal bool Key(string key, string? code, bool down, KeyModifiers modifiers, bool textFollows = false)
     {
+        LastKeyPrevented = false;
         if (Interactive is not { } p)
         {
             return false;
@@ -685,7 +688,8 @@ internal sealed partial class PageScreen
             outcome |= p.Blur();
         }
 
-        if (down && (outcome & InputOutcome.DefaultPrevented) == 0)
+        LastKeyPrevented = (outcome & InputOutcome.DefaultPrevented) != 0;
+        if (down && !LastKeyPrevented)
         {
             outcome |= SelectionKey(p, key, modifiers);
         }
