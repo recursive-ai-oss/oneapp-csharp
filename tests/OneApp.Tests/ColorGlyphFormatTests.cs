@@ -159,4 +159,34 @@ public sealed class ColorGlyphFormatTests
         Assert.True(art.TryGetNaturalSize(again.ArtId, out var w, out _) && w > 0);
         Assert.True(cache.Bytes <= ColorGlyphCache.MaxBytes);
     }
+
+    [Fact]
+    public void AnInstalledColourFontOverTheAppFontLimitLoads()
+    {
+        // Colour emoji fonts are big (Apple's collection is about 190 MB). Installed fonts are read under the engine's installed-font limits, not the
+        // 64 MiB limit that applies to a font file an app hands over.
+        var small = ColorFontMaker.Sbix();
+        var padded = new byte[(70 << 20) + small.Length];
+        small.CopyTo(padded, 0);
+        Assert.True(padded.Length > FontLibrary.MaxFontBytes);
+        var dir = Path.Combine(Path.GetTempPath(), "oneapp-bigfont-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            File.WriteAllBytes(Path.Combine(dir, "big.ttf"), padded);
+            var page = "<body style='margin:0;background:#fff;font:160px/160px SbixTest'>A</body>";
+            using var host = AppHost.Create(new AppOptions(page) { Backend = PlatformBackendKind.Headless, Width = 200, Height = 200, SystemFonts = true, SystemFontFolders = [dir] });
+            host.Step(0);
+            Assert.True(Near(At(host.CaptureRasterized(), 80, 80), 0, 0, 255), "the installed font draws its colour glyph");
+            var refused = AppHost.Create(new AppOptions(page) { Backend = PlatformBackendKind.Headless, Width = 200, Height = 200, Fonts = [padded], SystemFonts = false });
+            using (refused)
+            {
+                Assert.Equal([0], refused.SkippedFonts);
+            }
+        }
+        finally
+        {
+            Directory.Delete(dir, true);
+        }
+    }
 }

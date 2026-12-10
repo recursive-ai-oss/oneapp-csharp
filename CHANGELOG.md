@@ -14,11 +14,14 @@ All notable changes to this project are documented in this file. The format foll
 - Kit: label, avatar, button, the select trigger and items, menu items and toasts are `user-select: none`, as in the design the kit follows.
 
 ### Fixed
+- Colour emoji of every font format draw in a native window: `COLR` v0 and v1 (Segoe UI Emoji), `sbix` (Apple Color Emoji) and OpenType `SVG ` glyphs now draw in colour on the GPU and the CPU rasterizer alike; they showed as black outlines. Pictures are made once per face, glyph and pixel size at the size drawn and kept in a bounded cache (2048 pictures, 24 MiB).
+- Emoji sequences and variation selectors are one glyph with no gap: keycaps, flags, skin tones, ZWJ families, and U+FE0F adds no width (OneRender 1.8.0).
+- The system's colour emoji font (Noto Color Emoji, Segoe UI Emoji, Apple Color Emoji) now draws emoji by default, ahead of the packaged symbol faces; the `RecursiveAI.OneRender.Fonts.Emoji` package is the fallback for a system without one. Installed font collections over 64 MiB (Apple Color Emoji) load: installed fonts are read under the engine's installed-font limits; fonts in `AppOptions.Fonts` stay limited to 64 MiB a file. See `docs/fonts.md`.
 - Colour emoji are drawn in a native window's GPU path (they were invisible there while the CPU rasterizer and PDF export drew them): glyphs of colour bitmap fonts such as Noto Color Emoji draw in text, buttons, inputs and text areas at every display scale, ignore the text color and follow `opacity`.
 - A file in `AppOptions.Fonts` that the font reader rejects (for example a colour bitmap font with no outline table, as system emoji fonts are) no longer stops `AppHost.Create` with an unhandled exception: it is skipped with a message on standard error and listed in the new `AppHost.SkippedFonts`. See `docs/fonts.md`.
 
 ### Changed
-- Needs `RecursiveAI.OneRender` 1.8.0 (and its `.Fonts`, `.Image` and `.Pdf` packages; installed fonts in collections, language-aware system fallback and alias targets among installed fonts), which also computes `user-select`, and `RecursiveAI.OneUI` 1.5.0, whose markup compiler accepts it in component CSS.
+- Needs `RecursiveAI.OneRender` 1.8.0 and `RecursiveAI.OneFont` 1.9.0 (and its `.Fonts`, `.Image` and `.Pdf` packages; installed fonts in collections, language-aware system fallback and alias targets among installed fonts), which also computes `user-select`, and `RecursiveAI.OneUI` 1.5.0, whose markup compiler accepts it in component CSS.
 
 ## [1.6.1] - 2026-12-09
 

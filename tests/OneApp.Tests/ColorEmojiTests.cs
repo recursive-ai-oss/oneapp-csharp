@@ -154,6 +154,20 @@ public sealed class ColorEmojiTests
     }
 
     [Fact]
+    public void TheInstalledEmojiFontDrawsEmojiWhenThereIsOne()
+    {
+        // Noto Color Emoji on Linux, Segoe UI Emoji on Windows, Apple Color Emoji on macOS: the platform's own emoji font wins over the packaged fallback.
+        var installed = SystemFontIndex.ForThisPlatform().Describe(0x1F600, null);
+        Assert.SkipWhen(installed is null, "no emoji font is installed here");
+        using var host = AppHost.Create(new AppOptions("<body>\U0001F600</body>") { Backend = PlatformBackendKind.Headless, Width = 100, Height = 60 });
+        host.Step(0);
+        var shaped = host.Drawer.Fonts.TextProvider.Shaper.Shape("\U0001F600".AsSpan(), new OneRender.Text.FontRequest([OneRender.Text.FontFamilyName.OfGeneric(OneRender.Text.GenericFamily.SansSerif)], 16));
+        Assert.Equal(0, shaped.MissingGlyphCount);
+        Assert.Equal(installed.Value.Family, shaped.Segments[0].Face.FamilyName);
+        Assert.True(host.Drawer.Fonts.IsInstalled(installed.Value.Family));
+    }
+
+    [Fact]
     public void ASelectorAfterATextCharacterAddsNoAdvance()
     {
         // U+FE0F is default-ignorable (UTS #51, Unicode DerivedCoreProperties): it never advances, whatever follows it.

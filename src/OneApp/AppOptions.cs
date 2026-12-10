@@ -123,7 +123,7 @@ public sealed class AppOptions
     /// <summary>
     /// Extra font files (TTF/OTF/TTC bytes) added to the fonts that ship with OneRender. Their family names come from the files. A file the font reader
     /// cannot load is skipped with a message on standard error and listed in <see cref="AppHost.SkippedFonts"/>; it never stops the app from starting.
-    /// Colour emoji: the <c>RecursiveAI.OneRender.Fonts.Emoji</c> package supplies Noto Color Emoji as the fallback for emoji.
+    /// A file may be at most 64 MiB; installed fonts have a larger limit. Colour emoji: the system's own emoji font draws them, and the <c>RecursiveAI.OneRender.Fonts.Emoji</c> package supplies Noto Color Emoji as the fallback for a system without one.
     /// </summary>
     public IReadOnlyList<byte[]> Fonts { get; init; } = [];
 

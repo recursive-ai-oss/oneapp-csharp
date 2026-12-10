@@ -12,6 +12,9 @@ namespace OneApp.Rendering;
 /// </summary>
 internal sealed class PageFonts
 {
+    // The largest installed emoji font read at start (Noto Color Emoji is about 10 MB, Segoe UI Emoji about 15 MB).
+    private const long MaxEagerEmojiBytes = 48L << 20;
+
     private readonly FontLibrary _library;
     private readonly HashSet<string> _registered = new(StringComparer.OrdinalIgnoreCase);
 
@@ -56,12 +59,30 @@ internal sealed class PageFonts
     /// <exception cref="TextLimitException">The library is full.</exception>
     public void AddFallbackFaces()
     {
+        // The platform's own colour emoji font (Noto Color Emoji, Segoe UI Emoji, Apple Color Emoji) draws emoji when the system has one; the packaged
+        // Noto Color Emoji is the fallback for a system without. It is registered here, ahead of the symbol faces below, because those cover many emoji
+        // characters in outline form and registered faces are tried before the installed-font fallback. Both carry the family name "Noto Color Emoji" on
+        // Linux, so the packaged one is left out when the installed one is registered. A font too large to hold in memory (Apple's collection) stays on the
+        // fallback path, which loads it on first use.
+        var systemHasEmoji = false;
+        if (SystemFonts?.LoadColourEmoji(MaxEagerEmojiBytes) is { } emoji && IsColourEmojiFamily(emoji.Family))
+        {
+            _library.Add(emoji.Face, emoji.Family);
+            Catalog.AddFont(emoji.Face, emoji.Family, 400, FontStyleKind.Normal);
+            systemHasEmoji = true;
+        }
+
         foreach (var package in OptionalFonts.Packages)
         {
             string? lastFile = null;
             byte[]? bytes = null;
             foreach (var info in package.Faces)
             {
+                if (systemHasEmoji && IsColourEmojiFamily(info.Family))
+                {
+                    continue;
+                }
+
                 if (!string.Equals(lastFile, info.FileName, StringComparison.Ordinal))
                 {
                     bytes = info.ReadAllBytes();
@@ -80,6 +101,11 @@ internal sealed class PageFonts
             }
         }
     }
+
+    // The colour emoji families of the platforms and of common Linux packages (a monochrome "Noto Emoji" does not count).
+    private static bool IsColourEmojiFamily(string family) =>
+        family.Contains("Color Emoji", StringComparison.OrdinalIgnoreCase) || family.Contains("Segoe UI Emoji", StringComparison.OrdinalIgnoreCase)
+        || family.Contains("Twemoji", StringComparison.OrdinalIgnoreCase) || family.Contains("EmojiOne", StringComparison.OrdinalIgnoreCase);
 
     private void AddInfo(byte[] bytes, FontFaceInfo info)
     {

@@ -75,15 +75,21 @@ oneapp call fonts '{"text":"日本","lang":"ja","family":"sans-serif"}'
 
 ## Colour emoji
 
-Reference `RecursiveAI.OneRender.Fonts.Emoji` and emoji draw in colour with no further code: the package registers Noto Color Emoji as the fallback for characters the page's own fonts lack. A colour glyph is a picture, so it keeps its own colours (the text `color` does not tint it), scales with the font size, and follows `opacity` like any other content. Emoji sequences that the font maps to one glyph (skin tones, flags, ZWJ families) are one glyph in layout and in drawing.
+Emoji draw in colour with no further code. On a system that has a colour emoji font, that font draws them: Noto Color Emoji on Linux, Segoe UI Emoji on Windows, Apple Color Emoji on macOS. Reference `RecursiveAI.OneRender.Fonts.Emoji` and a system without one (a minimal container, a kiosk) gets Noto Color Emoji from the package instead; where the system font exists it wins, so the same text looks as native apps do. `AppOptions.SystemFonts = false` leaves only the packaged font.
 
-The GPU drawing and the CPU rasterizer (`capture --source raster`, PDF export) show the same picture at every display scale, in text, buttons, inputs and text areas; the caret and the selection are drawn around them as for any text.
+A colour glyph keeps its own colours (the text `color` does not tint it), scales with the font size, and follows `opacity` like any other content. A sequence is one glyph in layout and in drawing: a keycap (`1` U+FE0F U+20E3), a skin tone, a flag, a ZWJ family. A variation selector never takes space: U+FE0F after a character with an emoji form asks for the colour face, U+FE0E for a text face, and CSS `font-variant-emoji` chooses the same per element (UTS #51). The GPU drawing and the CPU rasterizer (`capture --source raster`, PDF export) show the same picture at every display scale, in text, buttons, inputs and text areas; the caret and the selection are drawn around them as for any text.
 
-What is supported today:
-
-| Format | Where it is found | Drawn |
+| Format | Fonts | How it is drawn |
 |---|---|---|
-| `CBDT`/`CBLC` PNG bitmaps | Noto Color Emoji (the package's build) | yes |
-| `COLR`/`CPAL`, `sbix`, `SVG ` | Segoe UI Emoji, Apple Color Emoji, newer Noto builds | not yet: the glyph shows as its plain outline, or not at all |
+| `COLR` v0 and v1 with `CPAL` | Segoe UI Emoji, newer Noto builds | The engine turns each glyph into ordinary drawing items (clips, fills, gradients, transforms, groups with blend modes) and the window draws them like any other content. A composite mode a group cannot express (`src-in`, `xor`, ...) draws as `src-over`, and variable (`Var*`) paints use their default values. |
+| `CBDT`/`CBLC` PNG strikes | Noto Color Emoji | A picture per glyph. |
+| `sbix` PNG or JPEG strikes | Apple Color Emoji | A picture per glyph, from the smallest strike at least as large as the size drawn (the largest when none is). |
+| `SVG ` documents | Some OpenType-SVG fonts | A picture per glyph, rendered at the size drawn. A glyph with no document draws as its outline. |
 
-A text shadow of a colour glyph is not drawn.
+Pictures (the last three) go through the window's art atlas at the size they are drawn at, so 16 px text takes a few hundred bytes a glyph, not the 136 px strike. The cache is made once per face, glyph and pixel size and holds at most 2048 pictures and 24 MiB of pixels. When it is over either, the pictures that were not drawn in the current frame and were drawn least recently are dropped, down to three quarters of the budget, and their textures are freed; a glyph asked for again is made again. Pictures drawn in the current frame are never dropped.
+
+## Big fonts
+
+Fonts the app supplies in `AppOptions.Fonts` are limited to 64 MiB a file. Installed fonts are read under the engine's installed-font limits (512 MiB a file), which cover Apple Color Emoji (about 190 MB); the faces of a collection share one read of the file. A colour emoji font up to 48 MiB is read when the app starts, so it draws emoji ahead of the packaged symbol faces; a larger one (Apple's) is read the first time an emoji needs it, and until then text with emoji does not pay for it.
+
+A text shadow of a colour glyph is not drawn. `font-palette` applies to `COLR` colours; `CPAL` labels are not read.
