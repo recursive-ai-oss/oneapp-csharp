@@ -147,8 +147,25 @@ internal sealed partial class ComponentHost
         }
     }
 
+    // A drag that comes from another program: the window's drag-and-drop code raises the events itself and says here what they carry.
+    internal ExternalDrag? External { get; set; }
+
+    // How an operating-system drag that began in this page ended, for the dragend that follows it.
+    internal U.DragEffects? OsDropEffect { get; set; }
+
     private U.DragEvent ConvertDrag(R.DragEvent d, string type, int target)
     {
+        if (External is { } outside)
+        {
+            return new U.DragEvent(type)
+            {
+                Target = target, DataTransfer = outside.Data,
+                ClientX = outside.X, ClientY = outside.Y, PageX = outside.X, PageY = outside.Y, ScreenX = outside.X, ScreenY = outside.Y,
+                OffsetX = OffsetOf(d, outside.X, vertical: false), OffsetY = OffsetOf(d, outside.Y, vertical: true),
+                RelatedTarget = IdOf(d.RelatedTarget), Modifiers = outside.Modifiers,
+            };
+        }
+
         var store = d.DataTransfer;
         if (type == "dragstart" || _dragData is null)
         {
@@ -173,6 +190,12 @@ internal sealed partial class ComponentHost
             }
 
             data.DropEffect = EffectsOf(store.DropEffect);
+        }
+
+        if (type == "dragend" && OsDropEffect is { } took)
+        {
+            data.DropEffect = took;
+            OsDropEffect = null;
         }
 
         return new U.DragEvent(type)
@@ -275,7 +298,7 @@ internal sealed partial class ComponentHost
         }
     }
 
-    private static U.EventModifiers Mods(R.KeyModifiers m)
+    internal static U.EventModifiers Mods(R.KeyModifiers m)
     {
         var r = U.EventModifiers.None;
         if ((m & R.KeyModifiers.Shift) != 0)
@@ -300,4 +323,16 @@ internal sealed partial class ComponentHost
 
         return r;
     }
+}
+
+/// <summary>What the events of a drag from another program carry: its data, where it is (CSS pixels) and the keys held.</summary>
+internal sealed class ExternalDrag
+{
+    public U.DataTransfer Data { get; set; } = new();
+
+    public double X { get; set; }
+
+    public double Y { get; set; }
+
+    public U.EventModifiers Modifiers { get; set; }
 }

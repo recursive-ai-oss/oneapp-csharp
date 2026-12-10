@@ -58,5 +58,28 @@ public partial class EventsStage
         Add($"drop:{e.DataTransfer.GetData("text/plain")}");
     }
 
+    private bool _filesSeen;
+
+    private void OnFilesOver(DragEvent e)
+    {
+        e.PreventDefault();
+        e.DataTransfer.DropEffect = DragEffects.Copy;
+        if (!_filesSeen)
+        {
+            _filesSeen = true;
+            Add("filesover:types=" + string.Join("+", e.DataTransfer.Types));
+        }
+    }
+
+    private void OnFiles(DragEvent e)
+    {
+        e.PreventDefault();
+        foreach (var file in e.DataTransfer.Files)
+        {
+            using var reader = new StreamReader(file.Open());
+            Add($"file:{file.Name}:{file.MimeType}:{file.Size}:{reader.ReadToEnd()}");
+        }
+    }
+
     private void OnSelection(DomEvent e) => Add("selectionchange");
 }

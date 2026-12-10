@@ -1,0 +1,6 @@
+#page { font: 14px system-ui, sans-serif; padding: 16px; }
+h1 { font-size: 20px; margin: 0 0 12px; }
+#zone { height: 110px; border: 2px dashed #888; border-radius: 8px; display: flex; align-items: center; justify-content: center; color: #555; }
+#zone.over { border-color: #2563eb; background: #eff6ff; color: #1d4ed8; }
+#item { margin-top: 12px; padding: 10px 12px; width: 300px; border: 1px solid #ccc; border-radius: 6px; background: #f4f4f5; }
+#log { margin-top: 12px; white-space: pre-wrap; font: 12px ui-monospace, monospace; }

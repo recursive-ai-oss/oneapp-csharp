@@ -39,6 +39,30 @@ public sealed class RichEventTests
     }
 
     [Fact]
+    public void ADroppedFileCanBeReadInsideTheDropAndALaterDragOnlySaysFilesAreComing()
+    {
+        RichEvents.FileSource = static handle => handle == 41 ? "hello"u8.ToArray() : [];
+        try
+        {
+            var drop = Assert.IsType<DragEvent>(RichEvents.Build("drop", 1, 0, "{\"dataTransfer\":{\"data\":{},\"files\":[{\"name\":\"a.txt\",\"type\":\"text/plain\",\"size\":5,\"handle\":41},{\"name\":\"big.bin\",\"type\":\"\",\"size\":9,\"handle\":0}]}}"));
+            Assert.Equal(2, drop.DataTransfer.Files.Count);
+            using (var reader = new StreamReader(drop.DataTransfer.Files[0].Open()))
+            {
+                Assert.Equal("hello", reader.ReadToEnd());
+            }
+
+            Assert.Throws<NotSupportedException>(() => drop.DataTransfer.Files[1].Open());
+        }
+        finally
+        {
+            RichEvents.FileSource = null;
+        }
+
+        var over = Assert.IsType<DragEvent>(RichEvents.Build("dragover", 1, 0, "{\"dataTransfer\":{\"data\":{},\"files\":[],\"hasFiles\":true}}"));
+        Assert.Contains("Files", over.DataTransfer.Types);
+    }
+
+    [Fact]
     public void ACopyHandlerTheDataGoesBack()
     {
         var e = Assert.IsType<ClipboardEvent>(RichEvents.Build("copy", 1, 0, "{\"clipboardData\":{\"data\":{}}}"));

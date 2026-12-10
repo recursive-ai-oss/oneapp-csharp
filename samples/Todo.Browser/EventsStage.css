@@ -6,3 +6,4 @@
 #src { width: 100px; height: 30px; background: #cde; margin-top: 6px; }
 #dst { width: 100px; height: 30px; background: #edc; margin-top: 6px; }
 #log { margin-top: 8px; white-space: pre-wrap; font: 11px ui-monospace, monospace; }
+#files { width: 160px; height: 30px; background: #ece; margin-top: 6px; }

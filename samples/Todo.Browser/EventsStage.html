@@ -8,6 +8,7 @@
   <div id="touch" on:touchstart="OnTouch" on:touchend="OnTouch">touch here</div>
   <div id="src" draggable="true" on:dragstart="OnDragStart">drag me</div>
   <div id="dst" on:dragenter="OnDragEnter" on:dragover="OnDragEnter" on:drop="OnDrop">drop here</div>
+  <div id="files" on:dragover="OnFilesOver" on:drop="OnFiles">drop files here</div>
   <p id="text" on:selectionchange="OnSelection">Some selectable words in a paragraph.</p>
   <pre id="log">{Log}</pre>
 </div>

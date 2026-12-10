@@ -1,0 +1,4 @@
+#root { padding: 8px; }
+#zone { width: 200px; height: 60px; background: #edc; }
+#plain { width: 200px; height: 60px; margin-top: 8px; background: #dde; }
+#item { width: 120px; height: 30px; margin-top: 8px; background: #cde; }

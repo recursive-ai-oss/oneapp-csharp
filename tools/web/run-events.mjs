@@ -2,7 +2,7 @@
 // through the DevTools protocol, and a paste and a drop carrying a DataTransfer, reach the component's handlers with their fields; what the
 // handlers decide (a cancelled beforeinput, a paste taken over, a drop accepted) reaches the real events.
 //
-//   node tools/web/run-events.mjs --site <published wwwroot> --out <dir>
+//   node tools/web/run-events.mjs --site <published wwwroot> --out <dir> [--files <dir with hello.txt and data.json>]
 
 import { launch, check, failed } from './cdp.mjs';
 
@@ -101,6 +101,23 @@ try {
   await b.sleep(150);
   lines = await log();
   check('dragstart ran and the drop saw the data', has(lines, 'dragstart') && has(lines, 'drop:payload'), lines);
+
+  // Real files dropped from outside the page: Chrome's drag protocol with file paths. The drop's handler reads each file's content in C#.
+  if (args.files) {
+    const dir = args.files;
+    const dropData = { items: [], files: [`${dir}/hello.txt`, `${dir}/data.json`], dragOperationsMask: 1 };
+    const [fx2, fy2] = await center('files');
+    await b.cdp('Input.dispatchDragEvent', { type: 'dragEnter', x: fx2, y: fy2, data: dropData });
+    await b.cdp('Input.dispatchDragEvent', { type: 'dragOver', x: fx2, y: fy2, data: dropData });
+    await b.cdp('Input.dispatchDragEvent', { type: 'dragOver', x: fx2 + 1, y: fy2, data: dropData });
+    await b.cdp('Input.dispatchDragEvent', { type: 'drop', x: fx2, y: fy2, data: dropData });
+    for (let i = 0; i < 100 && !(await log()).some((l) => l.startsWith('file:data.json')); i++) await b.sleep(50);
+    lines = await log();
+    console.log(lines.filter((l) => l.startsWith('file')).join('\n'));
+    check('dragover sees the Files type before the drop', lines.some((l) => l.startsWith('filesover:types=') && l.includes('Files')), lines);
+    check('the drop reads the text file in C#', has(lines, 'file:hello.txt:text/plain:11:hello world'), lines);
+    check('the drop reads the second file in C#', has(lines, 'file:data.json:application/json:'), lines);
+  }
 
   // Selection: a triple click selects the paragraph, and the document announces it.
   const [px, py] = await center('text');
