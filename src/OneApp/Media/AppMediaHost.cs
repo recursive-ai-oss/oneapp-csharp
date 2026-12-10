@@ -21,14 +21,15 @@ internal sealed class AppMediaHost(Action<Action> post) : IMediaHost
     };
 
     /// <inheritdoc/>
-    public IMediaPlayer? Open(MediaPlayerRequest request) => Open(request, null, 0);
+    public IMediaPlayer? Open(MediaPlayerRequest request) => Open(request, null, 0, 0);
 
     /// <summary>Opens a player whose pictures, if the resource has any, are shown through <paramref name="presenter"/> under <paramref name="key"/>.</summary>
     /// <param name="request">What the engine asks for.</param>
     /// <param name="presenter">Takes the video pictures; null shows none.</param>
     /// <param name="key">Names the element's picture to the presenter.</param>
+    /// <param name="elementKey">The element's stable key in the page's document, for the harness.</param>
     /// <returns>The player.</returns>
-    internal IMediaPlayer? Open(MediaPlayerRequest request, IVideoPresenter? presenter, int key)
+    internal IMediaPlayer? Open(MediaPlayerRequest request, IVideoPresenter? presenter, int key, ulong elementKey)
     {
         string? path;
         var temporary = false;
@@ -48,7 +49,7 @@ internal sealed class AppMediaHost(Action<Action> post) : IMediaHost
             return new NoPlayer();
         }
 
-        var player = new AudioPlayer(request, post, path, temporary, presenter, key);
+        var player = new AudioPlayer(request, post, path, temporary, presenter, key, elementKey);
         Players.Add(player);
         return new Tracked(player, this);
     }

@@ -45,7 +45,6 @@ internal sealed partial class PageScreen
     {
         private int _next;
         private readonly Dictionary<Node, MediaSink> _sinks = [];
-        private Node? _fullscreen;
 
         public MediaCanPlay CanPlayType(string type) => owner._options.Media!.CanPlayType(type);
 
@@ -58,23 +57,26 @@ internal sealed partial class PageScreen
                 return owner._options.Media!.Open(request);
             }
 
-            return host.Open(request, this, key);
+            return host.Open(request, this, key, owner.Interactive is { } page ? page.MutableNodeOf(request.Element).Key : 0);
         }
 
         public bool SetFullscreen(Node element, bool enter)
         {
-            if (owner.FullscreenRequest is not { } request || !request(enter))
+            if (owner.FullscreenRequest is not { } request)
             {
                 return false;
             }
 
-            _fullscreen = enter ? element : null;
-            if (enter)
+            // The window may report the new state before the request returns, so who asked is remembered first.
+            var previous = _fullscreenSink;
+            _fullscreenSink = _sinks.GetValueOrDefault(element);
+            if (request(enter))
             {
-                _fullscreenSink = _sinks.GetValueOrDefault(element);
+                return true;
             }
 
-            return true;
+            _fullscreenSink = previous;
+            return false;
         }
 
         private MediaSink? _fullscreenSink;
@@ -85,7 +87,6 @@ internal sealed partial class PageScreen
             if (!on)
             {
                 _fullscreenSink = null;
-                _fullscreen = null;
             }
 
             sink?.FullscreenChanged(on);

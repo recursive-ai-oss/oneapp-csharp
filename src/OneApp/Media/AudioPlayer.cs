@@ -50,10 +50,11 @@ internal sealed partial class AudioPlayer : IMediaPlayer
     private bool _wantPlay;
     private double _pendingSeek = -1;
 
-    public AudioPlayer(MediaPlayerRequest request, Action<Action> post, string path, bool temporary, IVideoPresenter? presenter = null, int key = 0)
+    public AudioPlayer(MediaPlayerRequest request, Action<Action> post, string path, bool temporary, IVideoPresenter? presenter = null, int key = 0, ulong elementKey = 0)
     {
         _presenter = presenter;
         Element = request.Element;
+        ElementKey = elementKey;
         _key = key;
         _temporary = temporary ? path : null;
         _sink = request.Sink;
@@ -77,6 +78,9 @@ internal sealed partial class AudioPlayer : IMediaPlayer
 
     /// <summary>The page element this player plays for.</summary>
     public RecursiveAI.OneHtml.Node Element { get; }
+
+    /// <summary>A key of the element that stays the same across the page's snapshots (<c>MutableNode.Key</c>); 0 when unknown.</summary>
+    public ulong ElementKey { get; }
 
     /// <summary>The duration in seconds; 0 until the file was read.</summary>
     public double Duration => _duration;

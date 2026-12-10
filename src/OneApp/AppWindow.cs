@@ -49,6 +49,14 @@ public sealed partial class AppWindow
             }
 
             Fullscreen = on;
+            // Where the window system sends no notice (no window manager running), the state the window now has is what the element hears.
+            _host.Post(() =>
+            {
+                if (!IsClosed && Window.IsFullscreen == on)
+                {
+                    _screen.ReportFullscreen(on);
+                }
+            });
             return true;
         };
         if (screen.Components is { } components)

@@ -100,7 +100,7 @@ internal sealed partial class Verbs
             {
                 if (page.GetMedia(node) is { } m)
                 {
-                    WriteMedia(w, sel, node, m);
+                    WriteMedia(w, page, sel, node, m);
                 }
                 else if (selector is not null)
                 {
@@ -113,7 +113,7 @@ internal sealed partial class Verbs
             return new VerbResult(o.Finish());
         });
 
-    private void WriteMedia(Utf8JsonWriter w, string selector, Node node, HtmlMediaElement m)
+    private void WriteMedia(Utf8JsonWriter w, InteractivePage page, string selector, Node node, HtmlMediaElement m)
     {
         w.WriteStartObject();
         w.WriteString("selector", selector);
@@ -146,7 +146,7 @@ internal sealed partial class Verbs
         w.WriteNumber("videoWidth", m.VideoWidth);
         w.WriteNumber("videoHeight", m.VideoHeight);
         w.WriteBoolean("fullscreen", m.Fullscreen);
-        var player = _host.Media.Players.FirstOrDefault(p => p.Element == node);
+        var player = _host.Media.Players.FirstOrDefault(p => p.ElementKey != 0 ? p.ElementKey == page.MutableNodeOf(node).Key : p.Element == node);
         w.WriteNumber("picturesShown", player?.FramesShown ?? 0);
         w.WriteNumber("picturesDropped", player?.FramesDropped ?? 0);
         w.WriteBoolean("soundDevice", player?.UsesDevice ?? false);
