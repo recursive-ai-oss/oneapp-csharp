@@ -70,6 +70,51 @@ public sealed class AppWindowOptions
     /// <summary>Who draws the frame. Default: the window system where it can, otherwise the platform layer.</summary>
     public DecorationPreference Decorations { get; init; } = DecorationPreference.Auto;
 
+    /// <summary>
+    /// Gives the window no frame: no title bar, no border. The page draws its own title bar and marks it with <c>--app-region: drag</c> (and its
+    /// buttons with <c>no-drag</c>) so the person can move the window by it; see <c>docs/window.md</c>. Where <see cref="Resizable"/>, a thin
+    /// border around the page starts a resize. Has no effect when <see cref="Decorations"/> is set to something other than
+    /// <see cref="DecorationPreference.Auto"/>.
+    /// </summary>
+    public bool Frameless { get; init; }
+
+    /// <summary>
+    /// Makes the window see-through where the page paints no background (the page's <c>html</c> and <c>body</c> have none by default), so the desktop
+    /// shows through: a floating panel, a round-cornered widget, a heads-up overlay. Combine with <see cref="Frameless"/>: the system frame of a
+    /// see-through window is lost on some systems. A transparent window is drawn on the CPU (<see cref="AppWindow.Presenter"/> says so) and
+    /// pixels with no alpha let the mouse through on Windows. Available on Windows, Linux (Wayland; X11 with a compositing manager) and macOS; elsewhere
+    /// <see cref="AppHost.OpenWindow"/> throws <see cref="OnePlatform.PlatformException"/> with the reason. Headless windows accept it and capture alpha.
+    /// </summary>
+    public bool Transparent { get; init; }
+
+    /// <summary>
+    /// How the window starts: normal, maximized or fullscreen. A remembered placement (<see cref="RememberPlacement"/>) wins when there is one.
+    /// The window system may take a moment to agree; read <see cref="AppWindow.State"/> after the first frame.
+    /// </summary>
+    public WindowState State { get; init; }
+
+    /// <summary>
+    /// Where the window's left edge starts, in screen pixels (the space <see cref="AppHost.Displays"/> uses), or null to let the window system
+    /// choose. Ignored where a program cannot place windows (<see cref="OnePlatform.Window.CanPlace"/>: Wayland, macOS, phones, browsers).
+    /// </summary>
+    public int? X { get; init; }
+
+    /// <summary>Where the window's top edge starts, in screen pixels, or null; see <see cref="X"/>.</summary>
+    public int? Y { get; init; }
+
+    /// <summary>Centers the window in the primary display's work area when it opens, for what <see cref="X"/> and <see cref="Y"/> leave open. Ignored where windows cannot be placed.</summary>
+    public bool Center { get; init; }
+
+    /// <summary>
+    /// Remembers this window's rectangle and state when it closes and restores them the next time a window with the same <see cref="PlacementId"/>
+    /// opens, in a per-user file (<see cref="AppOptions.StateDirectory"/>). A remembered rectangle that no connected display would show is moved onto
+    /// one first. A missing or unreadable file is treated as nothing remembered.
+    /// </summary>
+    public bool RememberPlacement { get; init; }
+
+    /// <summary>The name the window's remembered placement is kept under. Default <c>main</c>; give each remembered window of an app its own.</summary>
+    public string PlacementId { get; init; } = "main";
+
     /// <summary>Makes the window a dialog of this window. It must belong to the same host and be open.</summary>
     public AppWindow? Parent { get; init; }
 
@@ -97,6 +142,9 @@ public sealed class AppWindowOptions
     /// <summary>Supplies linked style sheets for this window's pages; null uses <see cref="AppOptions.StylesheetBytes"/>. When set it wins over the app's, and replaces the default disk lookup. See there.</summary>
     public Func<string, byte[]?>? StylesheetBytes { get; init; }
 
+    /// <summary>Decides which documents this window's frames show; null uses <see cref="AppOptions.Documents"/>. When set it wins over the app's.</summary>
+    public Func<DocumentRequest, DocumentAnswer>? Documents { get; init; }
+
     /// <summary>Scrollbar layout for this window's page; see <see cref="AppOptions.Scrollbars"/>.</summary>
     public OneRender.Layout.ScrollbarMode Scrollbars { get; init; } = OneRender.Layout.ScrollbarMode.Classic;
 
@@ -105,6 +153,12 @@ public sealed class AppWindowOptions
 
     /// <summary>Whether Tab and Shift+Tab wrap around at the ends of this window; see <see cref="AppOptions.WrapTabNavigation"/>.</summary>
     public bool WrapTabNavigation { get; init; } = true;
+
+    /// <summary>This window's colour scheme; <see cref="ColorSchemePreference.System"/>, the default, takes the app's (<see cref="AppHost.ColorScheme"/>).</summary>
+    public ColorSchemePreference ColorScheme { get; init; } = ColorSchemePreference.System;
+
+    /// <summary>Whether the system's text size scales this window's page; null, the default, follows <see cref="AppOptions.FollowTextScale"/>.</summary>
+    public bool? FollowTextScale { get; init; }
 
     /// <summary>Whether this window's sizes are logical units (true) or physical pixels (false); null, the default, follows <see cref="AppOptions.SizeInLogicalUnits"/>.</summary>
     public bool? SizeInLogicalUnits { get; init; }
@@ -122,6 +176,13 @@ public sealed class AppWindowOptions
         MinHeight = app.MinHeight,
         Decorations = app.Decorations,
         KeepAbove = app.KeepAbove,
+        MaxWidth = app.MaxWidth,
+        MaxHeight = app.MaxHeight,
+        Resizable = app.Resizable,
+        Frameless = app.Frameless,
+        Transparent = app.Transparent,
+        State = app.WindowState,
+        RememberPlacement = app.RememberPlacement,
         Setup = app.Setup,
         ElementInterop = app.ElementInterop,
         Scrollbars = app.Scrollbars,
@@ -153,15 +214,26 @@ public sealed class AppWindowOptions
         Parent = from.Parent;
         Overlay = from.Overlay;
         KeepAbove = from.KeepAbove;
+        Frameless = from.Frameless;
+        Transparent = from.Transparent;
+        State = from.State;
+        X = from.X;
+        Y = from.Y;
+        Center = from.Center;
+        RememberPlacement = from.RememberPlacement;
+        PlacementId = from.PlacementId;
         IsMain = from.IsMain;
         Setup = from.Setup;
         ElementInterop = from.ElementInterop;
         BaseUrl = from.BaseUrl;
         ImageSource = from.ImageSource;
         StylesheetBytes = from.StylesheetBytes;
+        Documents = from.Documents;
         Scrollbars = from.Scrollbars;
         TouchScrollbars = from.TouchScrollbars;
         WrapTabNavigation = from.WrapTabNavigation;
         SystemBarStyle = from.SystemBarStyle;
+        ColorScheme = from.ColorScheme;
+        FollowTextScale = from.FollowTextScale;
     }
 }

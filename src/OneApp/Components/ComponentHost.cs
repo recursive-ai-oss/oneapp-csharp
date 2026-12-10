@@ -1,5 +1,6 @@
 using OneApp.Rendering;
 using OneRender.Interaction;
+using OneUI.Canvas;
 using OneUI.Components;
 using RecursiveAI.OneHtml;
 using RecursiveAI.OneHtml.Mutation;
@@ -27,7 +28,7 @@ namespace OneApp.Components;
 /// Everything here runs on the UI thread.
 /// </para>
 /// </remarks>
-internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries, IElementEvents
+internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries, IElementEvents, ICanvasHost, OneUI.Media.IMediaHost
 {
     private readonly IElementInterop? _interop;
     private readonly ProxyAdapter? _proxies;
@@ -42,7 +43,6 @@ internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries, IEl
     private readonly HashSet<string> _registered = [];
     private readonly Queue<(int[] Path, UiEvent Event)> _held = new();
     private readonly Queue<MutableNode> _focus = new();
-    private readonly List<int> _imageChecks = [];
     private readonly List<MutableNode> _staleNodes = [];
     private readonly List<MutableNode> _staleRoots = [];
     private PageScreen? _screen;
@@ -54,7 +54,8 @@ internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries, IEl
     /// <param name="root">The top-level component.</param>
     /// <param name="scheduler">The clock the components' timers use; null when the host has none.</param>
     /// <param name="interop">Takes part in custom elements' properties and listeners; null for none.</param>
-    public ComponentHost(Component root, IUiScheduler? scheduler = null, IElementInterop? interop = null)
+    /// <param name="canvasFonts">The fonts canvas text is drawn with; null draws no text.</param>
+    public ComponentHost(Component root, IUiScheduler? scheduler = null, IElementInterop? interop = null, FontLibrary? canvasFonts = null)
     {
         ArgumentNullException.ThrowIfNull(root);
         Root = root;
@@ -67,6 +68,12 @@ internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries, IEl
         _ids[_body.Key] = ChangeSetProtocol.RootNode;
         Context = new UiContext(this) { Scheduler = scheduler, ElementProxies = _proxies = interop is null ? null : new ProxyAdapter(this) };
         interop?.Attach(this);
+        if (canvasFonts is not null)
+        {
+            // Components draw as they mount, before any window code could hand the fonts over.
+            Canvases.Fonts = canvasFonts;
+        }
+
         Context.Mount(root);
     }
 
@@ -104,6 +111,9 @@ internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries, IEl
         return true;
     }
 
+    /// <summary>The element the components render into: the document's body.</summary>
+    internal MutableNode Body => _body;
+
     /// <summary>The component model's id for a node of the document, or 0 when the node was not made by a component.</summary>
     /// <param name="node">A node of <see cref="Document"/>.</param>
     public int NodeIdOf(MutableNode node) => !node.IsNull && _ids.TryGetValue(node.Key, out var id) ? id : 0;
@@ -119,13 +129,19 @@ internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries, IEl
     }
 
     /// <summary>True when events or focus changes are waiting for <see cref="Settle"/>.</summary>
-    public bool HasWork => _held.Count > 0 || _focus.Count > 0 || _staleRoots.Count > 0 || (_imageChecks.Count > 0 && _screen is not null);
+    public bool HasWork => _held.Count > 0 || _focus.Count > 0 || _staleRoots.Count > 0;
 
     /// <summary>Connects a (new) page: registers the event listeners the components asked for so far.</summary>
     public void Attach(PageScreen screen, InteractivePage page)
     {
         _screen = screen;
         _page = page;
+        // Canvases drawn before the page existed could not be matched to their elements: the page asks for them again.
+        if (_canvases is { } known)
+        {
+            known.AnnounceAll();
+        }
+
         _registered.Clear();
         foreach (var set in _listening.Values)
         {
@@ -224,10 +240,6 @@ internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries, IEl
                 {
                     FreeRemoved();
                 }
-                else if (_imageChecks.Count > 0 && _screen is not null && _page is not null)
-                {
-                    CheckImages();
-                }
                 else
                 {
                     break;
@@ -302,11 +314,6 @@ internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries, IEl
                 break;
             case ChangeKind.SetAttribute:
                 Get(c.Node).SetAttribute(c.Name!, c.Value ?? "");
-                if (c.Name == "src" && Get(c.Node).LocalName == "img" && !_imageChecks.Contains(c.Node))
-                {
-                    _imageChecks.Add(c.Node);
-                }
-
                 break;
             case ChangeKind.RemoveAttribute:
                 Get(c.Node).RemoveAttribute(c.Name!);
@@ -396,29 +403,6 @@ internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries, IEl
         return _nodes[id];
     }
 
-    // HTML ("update the image data"): an img whose picture cannot be had fires error at it, so a component can swap in its fallback. The engine
-    // only draws images, it never reports a failed one, so the host does: once per address, after the commit that set it has been shown.
-    private void CheckImages()
-    {
-        var ids = _imageChecks.ToArray();
-        _imageChecks.Clear();
-        foreach (var id in ids)
-        {
-            if (id <= 0 || id >= _nodes.Count || _nodes[id].IsNull || _nodes[id].LocalName != "img")
-            {
-                continue;
-            }
-
-            var src = _nodes[id].GetAttribute("src");
-            if (string.IsNullOrEmpty(src) || _screen!.HasImage(src))
-            {
-                continue;
-            }
-
-            Raise(new UiEvent("error") { Target = id }, bubbles: false);
-        }
-    }
-
     private void Add(int id, MutableNode node)
     {
         if (id != _nodes.Count)
@@ -455,6 +439,7 @@ internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries, IEl
                 _nodes[nid] = default;
                 _listening.Remove(nid);
                 _proxies?.Forget(nid);
+                Canvases.Forget(nid);
             }
 
             _staleNodes.Add(n);
@@ -654,6 +639,27 @@ internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries, IEl
             return;
         }
 
+        if (target == ChangeSetProtocol.RootNode && e is OneRender.Interaction.KeyboardEvent)
+        {
+            // With nothing focused a key goes to the body (UI Events), which no template can put a handler on. The components' top elements
+            // stand in for it, so a root element's on:keydown sees app-wide keys such as a palette shortcut.
+            AddRootListeners(path, e.Type);
+        }
+
+        if (e.Type == "selectionchange" && target == 0)
+        {
+            // The document's selection changed: no template can put a handler on the document, so every component listening hears it.
+            foreach (var (id, set) in _listening)
+            {
+                if (set.Contains(e.Type))
+                {
+                    path.Add(id);
+                }
+            }
+
+            target = path.Count > 0 ? path[0] : 0;
+        }
+
         if (path.Count == 0 || target == 0)
         {
             return;
@@ -677,9 +683,29 @@ internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries, IEl
         // The handlers run now, so StopPropagation and PreventDefault reach the page's event, and their changes are committed as they are made:
         // the page applies a commit made during dispatch and keeps the event's path and default actions on the right nodes.
         Deliver([.. path], ui);
-        if (ui.DefaultPrevented)
+        TakeBack(e, ui);
+        if (ui.DefaultPrevented && OneUI.Components.DomEvents.IsCancelable(e.Type))
         {
             e.PreventDefault();
+        }
+
+        // The page shows the handlers' edits before the event's own default action runs. Left pending, the page would show them in the middle
+        // of that action (focus, a drag candidate), after it had named nodes of the numbering the edits replace, and the page would then
+        // follow nodes that are no longer in its document. Shown inside the dispatch, it keeps the nodes the action holds findable.
+        if (_page is not null && _page.HasPendingChanges)
+        {
+            _page.Flush();
+        }
+    }
+
+    private void AddRootListeners(List<int> path, string type)
+    {
+        foreach (var child in _body.Children)
+        {
+            if (child.Kind == NodeKind.Element && _ids.TryGetValue(child.Key, out var id) && _listening.TryGetValue(id, out var set) && set.Contains(type))
+            {
+                path.Add(id);
+            }
         }
     }
 
@@ -698,84 +724,5 @@ internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries, IEl
                 break;
             }
         }
-    }
-
-    private UiEvent? Convert(OneRender.Interaction.DomEvent e, int target)
-    {
-        var type = e.Type;
-        var payload = OneUI.Components.DomEvents.PayloadOf(type);
-        if (payload == typeof(OneUI.Components.MouseEvent) && e is OneRender.Interaction.MouseEvent m)
-        {
-            var dx = 0.0;
-            var dy = 0.0;
-            if (e is WheelEvent w)
-            {
-                dx = w.DeltaX;
-                dy = w.DeltaY;
-            }
-
-            return new OneUI.Components.MouseEvent(type) { Target = target, Button = m.Button, ClientX = m.ClientX, ClientY = m.ClientY, DeltaX = dx, DeltaY = dy, Modifiers = Mods(m.Modifiers) };
-        }
-
-        if (payload == typeof(OneUI.Components.KeyboardEvent) && e is OneRender.Interaction.KeyboardEvent k)
-        {
-            return new OneUI.Components.KeyboardEvent(type) { Target = target, Key = k.Key, Code = k.Code, Repeat = k.Repeat, Modifiers = Mods(k.Modifiers) };
-        }
-
-        if (payload == typeof(OneUI.Components.InputEvent))
-        {
-            var value = "";
-            var isChecked = false;
-            var node = e.Target.Node;
-            if (!node.IsNull)
-            {
-                if (node.LocalName is "input" or "textarea")
-                {
-                    value = _page!.GetValue(node);
-                    isChecked = _page.IsChecked(node);
-                }
-            }
-
-            return new OneUI.Components.InputEvent(type) { Target = target, Value = value, Checked = isChecked };
-        }
-
-        if (payload == typeof(OneUI.Components.FocusEvent))
-        {
-            var related = 0;
-            if (e is OneRender.Interaction.FocusEvent f && f.RelatedTarget.IsElement && _ids.TryGetValue(_page!.MutableNodeOf(f.RelatedTarget.Node).Key, out var rid))
-            {
-                related = rid;
-            }
-
-            return new OneUI.Components.FocusEvent(type) { Target = target, RelatedTarget = related };
-        }
-
-        return payload is null ? null : new UiEvent(type) { Target = target };
-    }
-
-    private static EventModifiers Mods(KeyModifiers m)
-    {
-        var r = EventModifiers.None;
-        if ((m & KeyModifiers.Shift) != 0)
-        {
-            r |= EventModifiers.Shift;
-        }
-
-        if ((m & KeyModifiers.Control) != 0)
-        {
-            r |= EventModifiers.Control;
-        }
-
-        if ((m & KeyModifiers.Alt) != 0)
-        {
-            r |= EventModifiers.Alt;
-        }
-
-        if ((m & KeyModifiers.Meta) != 0)
-        {
-            r |= EventModifiers.Meta;
-        }
-
-        return r;
     }
 }

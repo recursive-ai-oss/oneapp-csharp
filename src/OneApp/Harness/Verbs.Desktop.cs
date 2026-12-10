@@ -199,6 +199,30 @@ internal sealed partial class Verbs
             return new VerbResult(o.Finish());
         });
 
+    private Verb OpenedUrls => new("opened_urls",
+        "The addresses the app asked to open (AppHost.OpenUrl, and links followed in a page), when a headless app's stand-ins or AppOptions.UrlOpener received them rather than the desktop: {\"urls\": [...]}, oldest first. 'clear' empties the list.",
+        Schema(Props(Prop("clear", "boolean", "Empty the list after reading it."))), true,
+        a =>
+        {
+            using var o = new JsonOut();
+            var w = o.Writer;
+            w.WriteStartObject();
+            w.WriteStartArray("urls");
+            foreach (var u in _host.OpenedUrls)
+            {
+                w.WriteStringValue(u);
+            }
+
+            w.WriteEndArray();
+            w.WriteEndObject();
+            if (a.Bool("clear") == true)
+            {
+                _host.ClearOpenedUrls();
+            }
+
+            return new VerbResult(o.Finish());
+        });
+
     private VerbResult SimulatedDialogVerb(HarnessArgs a)
     {
         var action = a.Choice("action", "status", "cancel", "accept") ?? "status";

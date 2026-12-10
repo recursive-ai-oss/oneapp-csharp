@@ -13,24 +13,40 @@ namespace OneApp.Rendering;
 internal sealed class PageFonts
 {
     private readonly FontLibrary _library;
+    private readonly HashSet<string> _registered = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Creates an empty set of page fonts over the app's library.</summary>
     /// <param name="library">The library faces are shared with.</param>
-    public PageFonts(FontLibrary library)
+    /// <param name="systemFonts">The installed fonts pages may name and fall back to; null for the packaged and app fonts only.</param>
+    public PageFonts(FontLibrary library, SystemFontIndex? systemFonts = null)
     {
         ArgumentNullException.ThrowIfNull(library);
         _library = library;
+        SystemFonts = systemFonts;
         // Generic keywords (monospace, serif, ...) and common names (Arial, Courier New, ...) map onto the packaged faces as in OneRender's default catalog;
-        // families registered by the app are looked up first, so they win over an alias of the same name.
-        Catalog = new FontCatalog(aliases: new PackagedAliases());
-        Provider = new TextFontProvider(Catalog);
+        // families registered by the app are looked up first, so they win over an alias of the same name. The system's own UI, emoji and math keywords
+        // map to installed fonts when there are any. Installed fonts are read under the engine's installed-font limits (FontCatalog.InstalledLimits, large enough
+        // for a colour emoji collection of a couple of hundred megabytes); web fonts keep the stricter default.
+        Catalog = new FontCatalog(aliases: new SystemFontAliases(systemFonts), systemFonts: systemFonts);
+        TextProvider = new TextFontProvider(Catalog);
+        Provider = TextProvider;
     }
+
+    /// <summary>The installed fonts, or null when the app turned them off.</summary>
+    public SystemFontIndex? SystemFonts { get; }
 
     /// <summary>OneRender's font catalog.</summary>
     public FontCatalog Catalog { get; }
 
     /// <summary>The font provider a page is created with.</summary>
     public IFontProvider Provider { get; }
+
+    /// <summary>The same provider, for shaping text outside a page.</summary>
+    public TextFontProvider TextProvider { get; }
+
+    /// <summary>Whether a family name is one of the system's installed fonts and not a packaged or app font.</summary>
+    /// <param name="family">A family name a resolved face reports.</param>
+    public bool IsInstalled(string family) => SystemFonts is not null && !_registered.Contains(family) && SystemFonts.GetFaces(family).Count > 0;
 
     /// <summary>
     /// Registers the faces that only supply characters the listed families lack, last so they never win over a family a page names: the opt-in fonts
@@ -40,12 +56,22 @@ internal sealed class PageFonts
     /// <exception cref="TextLimitException">The library is full.</exception>
     public void AddFallbackFaces()
     {
+        // The platform's own colour emoji font (Noto Color Emoji, Segoe UI Emoji, Apple Color Emoji) is found by the engine through
+        // SystemFontIndex.FindColorEmojiFace and read on the first emoji, so nothing is loaded here. The packaged Noto Color Emoji is the fallback
+        // for a system without one, and is left out when the system has one so its bytes are never read.
+        var systemHasEmoji = SystemFonts?.FindColorEmojiFace() is not null;
+
         foreach (var package in OptionalFonts.Packages)
         {
             string? lastFile = null;
             byte[]? bytes = null;
             foreach (var info in package.Faces)
             {
+                if (systemHasEmoji && SystemFontIndex.IsColourEmojiFamily(info.Family))
+                {
+                    continue;
+                }
+
                 if (!string.Equals(lastFile, info.FileName, StringComparison.Ordinal))
                 {
                     bytes = info.ReadAllBytes();
@@ -69,6 +95,7 @@ internal sealed class PageFonts
     {
         var face = FontFace.Load(bytes, info.FaceIndex);
         _library.Add(face, info.Family);
+        _registered.Add(info.Family);
         Catalog.AddFont(face, info.Family, info.Weight, info.Slant == FontSlant.Italic ? FontStyleKind.Italic : FontStyleKind.Normal, info.Stretch);
     }
 
@@ -78,7 +105,8 @@ internal sealed class PageFonts
     /// <param name="faceIndex">Which face of a collection.</param>
     /// <returns>The face id in the app's <see cref="FontLibrary"/>.</returns>
     /// <exception cref="FontFormatException">The file is not a usable font.</exception>
-    /// <exception cref="TextLimitException">The library is full or the file is over its limit.</exception>
+    /// <exception cref="TextLimitException">The library is full or the file is over <see cref="FontLibrary.MaxFontBytes"/>: fonts an app supplies are checked
+    /// against that limit, while installed fonts are read under the engine's installed-font limits.</exception>
     public int Add(byte[] fontData, string? family = null, int faceIndex = 0)
     {
         ArgumentNullException.ThrowIfNull(fontData);
@@ -90,12 +118,8 @@ internal sealed class PageFonts
         var face = FontFace.Load(fontData, faceIndex);
         var name = string.IsNullOrWhiteSpace(family) ? face.FamilyName : family.Trim();
         var id = _library.Add(face, name);
+        _registered.Add(name);
         Catalog.AddFont(face, name, face.Weight, face.IsItalic ? FontStyleKind.Italic : FontStyleKind.Normal);
         return id;
-    }
-
-    private sealed class PackagedAliases : IFontFamilyAliases
-    {
-        public bool TryResolve(ReadOnlySpan<char> name, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out string? family) => DefaultFonts.TryResolveFamily(name, out family);
     }
 }

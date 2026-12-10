@@ -33,6 +33,12 @@ internal sealed class PageOptions
     /// <summary>The address the page is deemed to have; relative <c>href</c>s of linked style sheets resolve against it. Null for none.</summary>
     public string? BaseUrl { get; init; }
 
+    /// <summary>Plays the page's media elements; null for none.</summary>
+    public IMediaHost? Media { get; init; }
+
+    /// <summary>The app's rule for the documents <c>iframe</c>, <c>object</c> and <c>embed</c> ask for; null is the built-in rule.</summary>
+    public Func<DocumentRequest, DocumentAnswer>? Documents { get; init; }
+
     /// <summary>Returns the bytes of a linked or imported style sheet for an absolute address, or null when there is none. Null means no sheet can be loaded.</summary>
     public Func<string, byte[]?>? StylesheetBytes { get; init; }
 
@@ -166,7 +172,7 @@ internal sealed partial class PageScreen
     /// <summary>True when something that shows changed since the last call, then false until the next change.</summary>
     // What the page asks for images: the app's set, with the host's source chained after it when there is one.
     private IImageSource? PageImageSource =>
-        _options.Images is { } own && _options.ImageSource is { } host ? _windowImages ??= new WindowImages(own, host) : _options.Images;
+        WrapImages(_options.Images is { } own && _options.ImageSource is { } host ? _windowImages ??= new WindowImages(own, host) : _options.Images);
 
     /// <summary>The options the screen was made with (fonts, images, base address, style sheet lookup).</summary>
     internal PageOptions Options => _options;
@@ -175,7 +181,7 @@ internal sealed partial class PageScreen
     internal IImageSource? ImageSource => PageImageSource;
 
     /// <summary>Whether the page's image source can supply the picture at this address (registered, a decodable data: URL, or the host's).</summary>
-    internal bool HasImage(string address) => PageImageSource is { } images && images.TryGetImage(address, out _);
+    internal bool HasImage(string address) => ImageStatus(address) == Rendering.ImageStatus.Loaded;
 
     /// <summary>
     /// The pixels behind a handle of the host image source changed and kept their size: takes them again and repaints what shows them.
@@ -201,6 +207,7 @@ internal sealed partial class PageScreen
 
     internal bool TakeChanged()
     {
+        TakeMediaPaint();
         var changed = _changed;
         _changed = false;
         return changed;
@@ -272,22 +279,35 @@ internal sealed partial class PageScreen
                 ViewportWidth = w,
                 ViewportHeight = h,
                 Images = PageImageSource,
-                Replaced = PageImageSource is { } known ? new PageImageSizes(known) : null,
+                Replaced = MakeResolver(),
                 DevicePixelRatio = scale,
                 Scrollbars = _options.Scrollbars,
                 BaseUrl = _options.BaseUrl,
                 StylesheetBytes = _options.StylesheetBytes,
+                Media = _media,
+                SystemColors = _systemColors,
             };
-            var interaction = new InteractionOptions { AnimationStartTime = nowMs, WrapTabNavigation = _options.WrapTabNavigation };
-            var made = _components is not null
-                ? InteractivePage.Create(_components.Document, hp, interaction)
-                : InteractivePage.Create(MutableDocument.Parse(_html!), hp, interaction);
+            var interaction = new InteractionOptions { AnimationStartTime = nowMs, WrapTabNavigation = _options.WrapTabNavigation, DragAndDrop = true };
+            var document = _components is not null ? _components.Document : MutableDocument.Parse(_html!);
+            if (_components is null)
+            {
+                // A new document: what the old one's images announced does not apply to it.
+                _imageStates.Clear();
+                _unannounced = 0;
+            }
+
+            ReadBase(document);
+            var made = InteractivePage.Create(document, hp, interaction);
             Interactive = made;
             ResetSelectionState();
             WatchSelection(made);
+            WatchLinks(made);
+            WatchDrags(made);
+            made.FormHost = _formHost;
+            WatchMedia(made);
             _now = nowMs;
             _paint = new PaintOptions(w, h) { Scroll = made.Page.Scroll, Images = PageImageSource, Fonts = _options.Fonts.Provider, DevicePixelRatio = scale };
-            _painter.Paint(made.Page.Fragments, _list, _paint);
+            made.Repaint(_painter, _list, _paint); // not Painter.Paint: nested documents (iframe, object, embed) are painted only by the page
             _components?.Attach(this, made);
         }
         else
@@ -325,6 +345,8 @@ internal sealed partial class PageScreen
         {
             Apply(InputOutcome.None);
         }
+
+        AnnounceImages();
     }
 
     /// <summary>
@@ -372,6 +394,9 @@ internal sealed partial class PageScreen
         // Edits made to the document (the components', or a host's through MutableDocument, from a listener, a timer or a posted action) show now,
         // with the focus and hover changes they cause.
         outcome |= page.Flush();
+        outcome |= _quietOutcome;
+        _quietOutcome = InputOutcome.None;
+        outcome |= FollowPendingLink(page);
 
         // A listener that edits the page (SetTextContent and the like) lays it out again inside the dispatch; the generation shows it
         // even when the input's own outcome does not.
@@ -403,6 +428,20 @@ internal sealed partial class PageScreen
         _list.ClearDamage();
         Draw = new PageDraw(_list.Current, _options.Images);
         UpdateSelectionOverlay(page, outcome);
+        if (_quietOutcome != InputOutcome.None)
+        {
+            // The overlay measured a field's caret by moving it: draw the field as it ended up.
+            var late = _quietOutcome;
+            _quietOutcome = InputOutcome.None;
+            _changed = true;
+            if ((late & (InputOutcome.Relaid | InputOutcome.EditChanged)) != 0)
+            {
+                page.Repaint(_painter, _list, _paint);
+                _list.ClearDamage();
+                Draw = new PageDraw(_list.Current, _options.Images);
+            }
+        }
+
         if (_components is { HasWork: true })
         {
             // Events held while a commit was applied, focus requests and freed nodes: run them, then show what they changed.
@@ -412,6 +451,8 @@ internal sealed partial class PageScreen
                 Apply(InputOutcome.None);
             }
         }
+
+        AnnounceImages();
     }
 
     /// <summary>Whether an element with this name exists (an <c>id</c> or a form control's <c>name</c> in HTML; <c>SetName</c> in a builder tree).</summary>
@@ -579,8 +620,9 @@ internal sealed partial class PageScreen
     /// <summary>Sends a pointer event at a device position. True when the page took it.</summary>
     internal bool Pointer(PointerAction action, float x, float y, int button, KeyModifiers modifiers = KeyModifiers.None)
     {
-        if (Interactive is not { } p)
+        if (Interactive is not { } p || _osDragRunning)
         {
+            // The system's drag owns the pointer until it ends; a release or move that still reaches the window is not the page's.
             return false;
         }
 
@@ -599,8 +641,16 @@ internal sealed partial class PageScreen
 
         var buttons = _buttonsDown;
         var outcome = p.HandlePointer(new PointerInput { Action = action, X = x / _scale, Y = y / _scale, Button = button, Buttons = buttons, Modifiers = modifiers, Time = _now, PointerType = "mouse" });
+        NoteContextMenuRequest(action, button, outcome);
+        if (action == PointerAction.Move && p.IsDragging && OutsideWindow(x, y))
+        {
+            // The page's drag went past the window's edge: the system's drag takes over.
+            HandOverDrag(p);
+        }
+
         if (action == PointerAction.Down && button == 0)
         {
+            EndTouchSelection(collapse: false);
             SelectionPress(p, x, y, modifiers, outcome);
         }
         else if (action == PointerAction.Move && _selecting && (buttons & MouseButtons.Primary) != 0)
@@ -617,7 +667,7 @@ internal sealed partial class PageScreen
     }
 
     /// <summary>Sends a wheel step at a device position. True when the page took it.</summary>
-    internal bool Wheel(float x, float y, float dx, float dy)
+    internal bool Wheel(float x, float y, float dx, float dy, KeyModifiers modifiers = KeyModifiers.None)
     {
         if (Interactive is not { } p)
         {
@@ -625,7 +675,7 @@ internal sealed partial class PageScreen
         }
 
         var covers = Covers(x, y);
-        Apply(p.HandleWheel(new WheelInput { X = x / _scale, Y = y / _scale, DeltaX = dx, DeltaY = dy, Mode = WheelDeltaMode.Pixel, Time = _now }));
+        Apply(p.HandleWheel(new WheelInput { X = x / _scale, Y = y / _scale, DeltaX = dx, DeltaY = dy, Mode = WheelDeltaMode.Pixel, Buttons = _buttonsDown, Modifiers = modifiers, Time = _now }));
         return covers;
     }
 
@@ -635,12 +685,18 @@ internal sealed partial class PageScreen
     /// </summary>
     internal bool Key(string key, string? code, bool down, KeyModifiers modifiers, bool textFollows = false)
     {
+        LastKeyPrevented = false;
         if (Interactive is not { } p)
         {
             return false;
         }
 
         var hadFocus = !p.FocusedElement.IsNull;
+        if (down && _touchSelecting && key is not ("Shift" or "Control" or "Alt" or "Meta" or "AltGraph" or "CapsLock"))
+        {
+            // Typing, deleting or moving the caret ends a touch selection's handles and menu, as it does on a phone.
+            EndTouchSelection(collapse: false);
+        }
 
         // With wrapping off, Shift+Tab on the first stop must leave the page as Tab on the last does. OneRender's page hands focus straight back at the
         // last stop in that case (it assumes a host with no controls of its own), so note the case here and clear focus after the key has run.
@@ -651,7 +707,8 @@ internal sealed partial class PageScreen
             outcome |= p.Blur();
         }
 
-        if (down && (outcome & InputOutcome.DefaultPrevented) == 0)
+        LastKeyPrevented = (outcome & InputOutcome.DefaultPrevented) != 0;
+        if (down && !LastKeyPrevented)
         {
             outcome |= SelectionKey(p, key, modifiers);
         }
@@ -674,8 +731,44 @@ internal sealed partial class PageScreen
             return false;
         }
 
+        if (_touchSelecting)
+        {
+            EndTouchSelection(collapse: false);
+        }
+
+        if (_composeEndPending)
+        {
+            // An input method commits by clearing its preedit and then sending the result as text. The composition ends with that text
+            // (UI Events: compositionend carries the committed string), not with an empty one followed by a separate insertion.
+            _composeEndPending = false;
+            if (p.IsComposing)
+            {
+                Apply(p.CompositionEnd(text, _now));
+                return true;
+            }
+        }
+
         Apply(p.InsertText(text, _now));
         return true;
+    }
+
+    // An empty preedit while composing ends the composition, but whether it was cancelled or committed is told by the text event that may
+    // follow it, so the end waits for the next event (or the next frame) to find out.
+    private bool _composeEndPending;
+
+    /// <summary>Ends a composition whose preedit was cleared and for which no committed text followed: the input method cancelled it.</summary>
+    internal void EndPendingComposition()
+    {
+        if (!_composeEndPending)
+        {
+            return;
+        }
+
+        _composeEndPending = false;
+        if (Interactive is { } p && p.IsComposing)
+        {
+            Apply(p.CompositionEnd("", _now));
+        }
     }
 
     /// <summary>Starts or updates an input-method preedit in the focused text field. True when one had focus.</summary>
@@ -686,7 +779,23 @@ internal sealed partial class PageScreen
             return false;
         }
 
-        Apply(string.IsNullOrEmpty(preedit) ? p.CompositionEnd("", _now) : p.CompositionUpdate(preedit, cursorStart, -1, -1, _now));
+        if (_touchSelecting)
+        {
+            EndTouchSelection(collapse: false);
+        }
+
+        if (string.IsNullOrEmpty(preedit))
+        {
+            if (p.IsComposing)
+            {
+                _composeEndPending = true;
+            }
+
+            return true;
+        }
+
+        _composeEndPending = false;
+        Apply(p.CompositionUpdate(preedit, cursorStart, -1, -1, _now));
         return true;
     }
 

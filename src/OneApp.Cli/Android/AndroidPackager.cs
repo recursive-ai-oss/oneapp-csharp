@@ -94,7 +94,7 @@ internal static class AndroidPackager
         var manifest = Path.Combine(work, "AndroidManifest.xml");
         var internet = debuggable || string.Equals(p.GetValueOrDefault("OneAppAndroidInternet"), "true", StringComparison.OrdinalIgnoreCase);
         var permissions = (p.GetValueOrDefault("OneAppAndroidPermissions") ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        await File.WriteAllTextAsync(manifest, Manifest(package, label, library, debuggable, internet, permissions, p.GetValueOrDefault("OneAppAndroidOrientation") is { Length: > 0 } o ? o : "unspecified", icon is not null)).ConfigureAwait(false);
+        await File.WriteAllTextAsync(manifest, Manifest(package, label, library, debuggable, internet, [.. permissions, .. Declarations.AndroidPermissions(Declarations.Usage(p))], p.GetValueOrDefault("OneAppAndroidOrientation") is { Length: > 0 } o ? o : "unspecified", icon is not null, Declarations.Schemes(p))).ConfigureAwait(false);
 
         var res = Path.Combine(work, "res");
         string? resources = null;
@@ -137,6 +137,8 @@ internal static class AndroidPackager
             libraries.Add((abi, built));
         }
 
+        // Files the project marked as assets (OneAppAsset) were copied beside the library by the publish, and listed in oneapp-assets.txt.
+        var assets = AppAssets(Path.Combine(work, "publish", abis[0]), log);
         var dex = await ActivityDexAsync(Path.Combine(work, "publish", abis[0], "activity"), work, sdk).ConfigureAwait(false);
 
         if (bundle)
@@ -144,7 +146,7 @@ internal static class AndroidPackager
             var aab = Path.Combine(Path.GetFullPath(output), $"{assembly}-{versionName}-android.aab");
             Directory.CreateDirectory(Path.GetDirectoryName(aab)!);
             var bcert = signing.IsDebugKey ? ApkSigner.DebugKey(out _) : ApkSigner.LoadKeyStore(signing.KeyStore!, signing.Password);
-            var bsha = BundleWriter.Write(baseApk, dex, libraries, library, aab, bcert);
+            var bsha = BundleWriter.Write(baseApk, dex, libraries, library, aab, bcert, assets);
             bcert.Dispose();
             return new ApkResult(aab, package, library, versionName, versionCode, abis, debuggable, signing.IsDebugKey ? "debug key" : "release key", bsha, new FileInfo(aab).Length);
         }
@@ -154,6 +156,11 @@ internal static class AndroidPackager
         using (var zip = ZipFile.Open(withLibs, ZipArchiveMode.Update))
         {
             zip.CreateEntryFromFile(dex, "classes.dex", CompressionLevel.Optimal);
+            foreach (var (name, file) in assets)
+            {
+                // The platform layer unpacks these (listed in assets/oneplatform-content.txt) into the app's working folder at start, which is its content root.
+                zip.CreateEntryFromFile(file, "assets/" + name, CompressionLevel.Optimal);
+            }
             foreach (var (abi, file) in libraries)
             {
                 // Stored, not deflated: the system maps the library straight out of the package, and zipalign aligns stored entries only.
@@ -172,6 +179,26 @@ internal static class AndroidPackager
         var sha = ApkSigner.Sign(aligned, apk, cert);
         cert.Dispose();
         return new ApkResult(apk, package, library, versionName, versionCode, abis, debuggable, describe, sha, new FileInfo(apk).Length);
+    }
+
+    /// <summary>The name that lists the unpacked assets, which the platform layer reads at start.</summary>
+    internal const string ContentList = "oneplatform-content.txt";
+
+    /// <summary>
+    /// The files a publish marked as app assets, as (name inside the package, file on disk), with the list the platform layer needs to find them.
+    /// </summary>
+    internal static List<(string Name, string File)> AppAssets(string publishDir, Action<string> log)
+    {
+        var result = AppAssetList.Read(publishDir);
+        if (result.Count > 0)
+        {
+            var list = Path.Combine(publishDir, ContentList);
+            File.WriteAllText(list, string.Join('\n', result.Select(a => a.Name)) + "\n");
+            log($"packaging {result.Count} asset file(s)");
+            result.Add((ContentList, list));
+        }
+
+        return result;
     }
 
     /// <summary>
@@ -234,7 +261,7 @@ internal static class AndroidPackager
     }
 
     /// <summary>The manifest text: one launcher activity, the platform's activity class (a NativeActivity), loading the app's library.</summary>
-    internal static string Manifest(string package, string label, string library, bool debuggable, bool internet, string[] permissions, string orientation, bool icon)
+    internal static string Manifest(string package, string label, string library, bool debuggable, bool internet, string[] permissions, string orientation, bool icon, IReadOnlyList<string>? schemes = null)
     {
         static string X(string s) => SecurityElement.Escape(s) ?? "";
         var sb = new StringBuilder();
@@ -242,7 +269,7 @@ internal static class AndroidPackager
         sb.Append($"<manifest xmlns:android='http://schemas.android.com/apk/res/android' package='{X(package)}'>\n");
         // A phone needs no touch screen declared as required: a tablet, a TV or a desktop-class device with a mouse can run the app too.
         sb.Append("  <uses-feature android:name='android.hardware.touchscreen' android:required='false'/>\n");
-        var all = new List<string>(permissions);
+        var all = new List<string>(permissions.Distinct(StringComparer.Ordinal));
         if (internet && !all.Contains("android.permission.INTERNET", StringComparer.Ordinal))
         {
             // Development builds listen on a loopback socket for the tools; a socket needs the permission even without a network.
@@ -268,6 +295,7 @@ internal static class AndroidPackager
         sb.Append($"        android:configChanges='{ConfigChanges}'>\n");
         sb.Append($"      <meta-data android:name='android.app.lib_name' android:value='{X(library)}'/>\n");
         sb.Append("      <intent-filter><action android:name='android.intent.action.MAIN'/><category android:name='android.intent.category.LAUNCHER'/></intent-filter>\n");
+        sb.Append(Declarations.AndroidIntentFilters(schemes ?? []));
         sb.Append("    </activity>\n  </application>\n</manifest>\n");
         return sb.ToString();
     }

@@ -505,7 +505,7 @@ public sealed class AppShell : IDisposable
                 _shortcuts = session;
             }
 
-            return await _shortcuts.BindAsync(request, "", ct).ConfigureAwait(false);
+            return await _shortcuts.BindAsync(request, PortalParentOf(_host.MainWindow), ct).ConfigureAwait(false);
         }, cancellationToken);
     }
 
@@ -545,7 +545,7 @@ public sealed class AppShell : IDisposable
                 return file;
             }
 
-            var uri = await new ScreenshotPortal(SessionBus).TakeAsync(interactive, "", ct).ConfigureAwait(false);
+            var uri = await new ScreenshotPortal(SessionBus).TakeAsync(interactive, PortalParentOf(_host.MainWindow), ct).ConfigureAwait(false);
             return uri is null ? null : new Uri(uri).LocalPath;
         }, cancellationToken);
 
@@ -647,9 +647,14 @@ public sealed class AppShell : IDisposable
         return _notifications = service;
     }
 
+    // The handle a portal or system dialog takes to stay on top of a window (Window.GetPortalParent). The Wayland export talks to the compositor, so
+    // it is asked on the UI thread only; a call from another thread gets a dialog with no parent, which every system accepts.
+    private string PortalParentOf(AppWindow? parent) =>
+        parent is { IsClosed: false } && !IsSimulated && _host.IsOnUiThread ? parent.Window.GetPortalParent() : "";
+
     private static List<string> Paths(FileChooserResult r) => r.Cancelled ? [] : [.. r.Paths];
 
-    private static FileChooserOptions Chooser(FileDialogOptions? o)
+    private FileChooserOptions Chooser(FileDialogOptions? o)
     {
         o ??= new FileDialogOptions();
         var filters = new List<FileFilter>();
@@ -665,7 +670,7 @@ public sealed class AppShell : IDisposable
             CurrentFolder = o.Folder,
             CurrentName = o.SuggestedName,
             Filters = filters,
-            ParentWindow = OperatingSystem.IsWindows() && o.Parent is { IsClosed: false } parent ? "win32:" + parent.Window.NativeHandle.Window.ToString("x", System.Globalization.CultureInfo.InvariantCulture) : "",
+            ParentWindow = PortalParentOf(o.Parent),
         };
     }
 

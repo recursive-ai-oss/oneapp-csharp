@@ -1,6 +1,7 @@
 using System.Numerics;
 using RecursiveAI.OneGpu;
 using OneRender.Painting;
+using OneRender.Text;
 
 namespace OneApp.Rendering;
 
@@ -339,7 +340,8 @@ internal sealed partial class PageWalker
     {
         ItemKind.FillRect or ItemKind.FillRoundedRect or ItemKind.FillPath => leaf.Paint.Kind == PaintKind.Solid,
         ItemKind.Border or ItemKind.BoxShadow => true,
-        ItemKind.GlyphRun => leaf.GlyphRun.Blur <= 0f,
+        // A colour glyph that is a picture (bitmap strike or SVG document) cannot carry the opacity in its colour.
+        ItemKind.GlyphRun => leaf.GlyphRun.Blur <= 0f && !ColorBitmapGlyphs.HasBitmaps(leaf.GlyphRun.Face) && !SvgGlyphs.HasDocuments(leaf.GlyphRun.Face),
         _ => false,
     };
 

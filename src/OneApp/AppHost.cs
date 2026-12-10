@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using OneApp.Rendering;
+using OneRender.Painting;
 using OnePlatform;
 using OnePlatform.DBus;
 using OnePlatform.Shell;
@@ -39,6 +40,8 @@ public sealed partial class AppHost : IDisposable
     private DBusConnection? _bus;
     private AppShell? _shell;
     private MenuPopup? _menu;
+
+    internal MenuPopup? OpenMenuPopup => _menu is { IsOpen: true } ? _menu : null;
     private AppWindow? _first;
     private bool _quit;
     private bool _disposed;
@@ -48,6 +51,7 @@ public sealed partial class AppHost : IDisposable
     private AppHost(AppOptions options, DBusConnection? bus, SingleInstance? single)
     {
         _options = options;
+        _colorScheme = options.ColorScheme;
         Icon = AppIcon.Load(options);
         _bus = bus;
         if (bus is not null)
@@ -58,7 +62,7 @@ public sealed partial class AppHost : IDisposable
         _single = single;
         var backend = options.Backend;
         OverrideBackend(ref backend);
-        _app = PlatformApp.Create(new PlatformOptions { Backend = backend, DisplayName = options.DisplayName, EnableGamepadDevices = false, TouchEmulatesPointer = false });
+        _app = PlatformApp.Create(new PlatformOptions { Backend = backend, DisplayName = options.DisplayName, EnableGamepadDevices = false, TouchEmulatesPointer = false, UrlSchemes = options.UrlSchemes });
         if (SynchronizationContext.Current is null)
         {
             // Awaits begun on this thread come back to it (see HostSynchronizationContext).
@@ -87,7 +91,16 @@ public sealed partial class AppHost : IDisposable
                 }
             }
 
-            _drawer = new PageDrawer(_device, options.Fonts);
+            _drawer = new PageDrawer(_device, options.Fonts, SystemFontsFor(options));
+            _drawer.Media = Media = new Media.AppMediaHost(Post);
+            _drawer.Images.Loader.Configure(Post, () =>
+            {
+                // A picture fetched in the background arrived (or failed): every window that shows pages asks for its pictures again.
+                foreach (var w in _windows.ToArray())
+                {
+                    w.ImagesArrived();
+                }
+            });
             _first = OpenWindow(FirstWindow(options));
             if (_device is null)
             {
@@ -126,6 +139,16 @@ public sealed partial class AppHost : IDisposable
             _app.Dispose();
             throw;
         }
+    }
+
+    private static SystemFontIndex? SystemFontsFor(AppOptions options)
+    {
+        if (!options.SystemFonts || string.Equals(Environment.GetEnvironmentVariable("ONEAPP_SYSTEM_FONTS"), "off", StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        return options.SystemFontFolders is { } folders ? new SystemFontIndex(folders) : SystemFontIndex.ForThisPlatform();
     }
 
     private static AppWindowOptions FirstWindow(AppOptions options)
@@ -340,6 +363,76 @@ public sealed partial class AppHost : IDisposable
     /// </summary>
     public event Action<PlatformException>? ActivationFailed;
 
+    /// <summary>
+    /// Raised on the UI thread when a link in any window is followed, after that window's <see cref="AppWindow.LinkActivated"/>. See
+    /// <see cref="LinkActivation"/> for what the default does and how to take the link over.
+    /// </summary>
+    public event Action<LinkActivation>? LinkActivated;
+
+    /// <summary>
+    /// Raised on the UI thread when opening the address of a followed link failed (nothing on the desktop opens addresses, or the portal did not
+    /// answer). The arguments are the address and the exception <see cref="OpenUrl"/> threw. Without a handler the failure is dropped, as a browser
+    /// drops a link that nothing handles.
+    /// </summary>
+    public event Action<string, Exception>? LinkOpenFailed;
+
+    /// <summary>
+    /// Opens an address in the system's handler: the default browser for <c>http</c> and <c>https</c>, the mail program for <c>mailto</c>, the
+    /// dialer for <c>tel</c> (Linux: the XDG OpenURI portal; Windows: <c>ShellExecute</c>; macOS: <c>NSWorkspace</c>; Android and iOS: the
+    /// system's open-URL call). It returns once the request was handed over. With <see cref="AppOptions.UrlOpener"/> that opener gets the address
+    /// instead; a headless app on stand-ins (<see cref="AppOptions.DesktopServices"/>) records it for the harness's <c>opened_urls</c> verb.
+    /// </summary>
+    /// <param name="url">An absolute <c>http</c>, <c>https</c>, <c>mailto</c> or <c>tel</c> address.</param>
+    /// <exception cref="ArgumentException"><paramref name="url"/> is not such an address.</exception>
+    /// <exception cref="MobileCapabilityException">This backend has no handler to give the address to (a headless or browser backend without stand-ins).</exception>
+    /// <exception cref="ShellUnavailableException">On a desktop, the portal or application that opens addresses is missing or does not answer.</exception>
+    /// <remarks>Call it on the UI thread.</remarks>
+    public void OpenUrl(string url)
+    {
+        ArgumentNullException.ThrowIfNull(url);
+        if (_options.UrlOpener is { } opener)
+        {
+            var address = CheckedAddress(url);
+            _openedUrls.Add(address);
+            opener(address);
+        }
+        else if (Shell.IsSimulated)
+        {
+            _openedUrls.Add(CheckedAddress(url));
+        }
+        else
+        {
+            _app.OpenUrl(url);
+        }
+    }
+
+    private readonly List<string> _openedUrls = [];
+
+    /// <summary>The addresses handed to <see cref="AppOptions.UrlOpener"/> or recorded on stand-ins, oldest first.</summary>
+    internal IReadOnlyList<string> OpenedUrls => _openedUrls;
+
+    internal void ClearOpenedUrls() => _openedUrls.Clear();
+
+    private static string CheckedAddress(string url) =>
+        Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https" or "mailto" or "tel"
+            ? uri.AbsoluteUri
+            : throw new ArgumentException("The address must be an absolute http, https, mailto or tel URL.", nameof(url));
+
+    internal void RaiseLinkActivated(LinkActivation args) => LinkActivated?.Invoke(args);
+
+    // The default action of a followed link: failures go to LinkOpenFailed, not up through the input handler that found the link.
+    internal void OpenLink(string url)
+    {
+        try
+        {
+            OpenUrl(url);
+        }
+        catch (Exception ex) when (ex is ArgumentException or MobileCapabilityException or ShellUnavailableException or PlatformException)
+        {
+            LinkOpenFailed?.Invoke(url, ex);
+        }
+    }
+
     /// <summary>The reason the last second launch could not raise the main window, or null when it could (or none has happened).</summary>
     public PlatformException? LastActivationFailure { get; private set; }
 
@@ -367,14 +460,16 @@ public sealed partial class AppHost : IDisposable
     public (float X, float Y, float W, float H)? BoundsOf(string id) => _first!.BoundsOf(id);
 
     // What the platform window is made from. Sizes are logical units (like CSS pixels) unless the window or the app opted out.
-    internal static WindowOptions PlatformWindowOptions(AppWindowOptions options, AppOptions app) => new()
+    internal static WindowOptions PlatformWindowOptions(AppWindowOptions options, AppOptions app, WindowPlacement? remembered = null) => new()
     {
+        Placement = remembered,
+        Fullscreen = options.State == WindowState.Fullscreen && remembered is null,
         Title = options.Title ?? app.Title,
         Width = options.Width,
         Height = options.Height,
         Resizable = options.Resizable,
         AppId = app.AppId,
-        Decorations = options.Decorations,
+        Decorations = options.Frameless && options.Decorations == DecorationPreference.Auto ? DecorationPreference.None : options.Decorations,
         MinWidth = options.MinWidth,
         MinHeight = options.MinHeight,
         MaxWidth = options.MaxWidth,
@@ -382,6 +477,7 @@ public sealed partial class AppHost : IDisposable
         Parent = options.Parent?.Window,
         Overlay = options.Overlay,
         SizeInLogicalUnits = options.SizeInLogicalUnits ?? app.SizeInLogicalUnits,
+        Transparent = options.Transparent,
     };
 
     /// <summary>
@@ -403,26 +499,107 @@ public sealed partial class AppHost : IDisposable
             throw new ArgumentException("The parent window belongs to another host or is closed.", nameof(options));
         }
 
-        var window = _app.CreateWindow(PlatformWindowOptions(options, _options));
+        var memory = options.RememberPlacement ? Memory : null;
+        var remembered = memory?.Load(options.PlacementId);
+        if (remembered is { HasPosition: true } at && Displays.Count > 0)
+        {
+            // The platform layer clamps to the work areas it can read; the display list covers the systems where it cannot (macOS).
+            remembered = at.ClampTo(Displays.Select(d => d.WorkArea).ToArray());
+        }
+
+        var window = _app.CreateWindow(PlatformWindowOptions(options, _options, remembered));
         if (Icon is { } icon)
         {
             // Wayland and X11 draw the app's own pictures; the name only helps where the theme really has it. Other backends keep what they have.
             window.SetIcon(icon, AppIcon.IsInstalled(_options.AppId) ? _options.AppId : null);
         }
 
-        Components.ComponentHost? components = options.Root is { } root ? new Components.ComponentHost(root, new Components.HostScheduler(this), options.ElementInterop) : null;
+        Components.ComponentHost? components = options.Root is { } root ? new Components.ComponentHost(root, new Components.HostScheduler(this), options.ElementInterop, _drawer.Library) : null;
         var scrollbars = RunningOn.Phone ? options.TouchScrollbars : options.Scrollbars;
         var imageSource = options.ImageSource ?? _options.ImageSource;
         var sheets = StylesheetSource.For(options.BaseUrl ?? _options.BaseUrl, options.StylesheetBytes ?? _options.StylesheetBytes);
-        var screen = components is not null ? _drawer.CreateScreen(components, options.Setup, scrollbars, sheets, imageSource, options.WrapTabNavigation) : _drawer.CreateScreen(options.Html, options.Setup, scrollbars, sheets, imageSource, options.WrapTabNavigation);
+        if (components is not null)
+        {
+            // Canvases the components draw are bitmaps this host makes; the page asks for them before the app's own image source.
+            imageSource = new Rendering.CanvasImages(components.Canvases, imageSource);
+        }
+
+        var screen = components is not null ? _drawer.CreateScreen(components, options.Setup, scrollbars, sheets, imageSource, options.WrapTabNavigation, options.Documents ?? _options.Documents) : _drawer.CreateScreen(options.Html, options.Setup, scrollbars, sheets, imageSource, options.WrapTabNavigation, options.Documents ?? _options.Documents);
         var opened = Register(window, screen, options.IsMain ?? (options.Parent is null && options.Overlay is null), options.Parent);
+        if (components is not null)
+        {
+            ConnectCanvases(components, opened, sheets.BaseUrl);
+        }
+
         opened.SystemBarStyle = options.SystemBarStyle;
+        opened.StartAppearance(options.ColorScheme, options.FollowTextScale);
+        opened.StartPlacement(options, remembered is not null, memory);
         if (options.KeepAbove)
         {
             opened.RequestKeepAbove(true);
         }
 
         return opened;
+    }
+
+    // A canvas drew: the page shows the new pixels in its next frame. A bitmap of a new size needs a new layout, which waits for the next step so it
+    // never runs inside the commit that drew.
+    private void ConnectCanvases(Components.ComponentHost components, AppWindow window, string baseUrl)
+    {
+        var canvases = components.Canvases;
+        var pending = new HashSet<int>();
+        var resized = false;
+        canvases.NodeOf = components.NodeIdOf;
+        canvases.Pictures = (node, address) =>
+        {
+            address ??= components.AttributeOf(node, "src");
+            if (string.IsNullOrEmpty(address))
+            {
+                return null;
+            }
+
+            var absolute = OneRender.ResourceAddress.Resolve(baseUrl, address);
+            var images = _drawer.Images;
+            if (!((IImageSource)images).TryGetImage(address, out var info) && !((IImageSource)images).TryGetImage(absolute, out info))
+            {
+                if (images.Loader.Request(absolute) != Rendering.ImageStatus.Loaded || !((IImageSource)images).TryGetImage(absolute, out info))
+                {
+                    return null;
+                }
+            }
+
+            return images.Resolve(info.Handle) is { } rgba ? new Rendering.PixelImage(rgba.Width, rgba.Height, rgba.Pixels) : null;
+        };
+        canvases.Changed = (node, sizeChanged) =>
+        {
+            resized |= sizeChanged;
+            if (!pending.Add(node) || pending.Count > 1)
+            {
+                return;
+            }
+
+            Post(() =>
+            {
+                var nodes = pending.ToArray();
+                var layout = resized;
+                pending.Clear();
+                resized = false;
+                if (window.IsClosed)
+                {
+                    return;
+                }
+
+                if (layout)
+                {
+                    window.ImagesArrived();
+                }
+
+                foreach (var n in nodes)
+                {
+                    window.InvalidateImage(new ImageHandle(Rendering.CanvasSurfaces.HandleBase | n));
+                }
+            });
+        };
     }
 
     /// <summary>
@@ -630,6 +807,11 @@ public sealed partial class AppHost : IDisposable
             SynchronizationContext.SetSynchronizationContext(null);
         }
 
+        foreach (var w in _windows)
+        {
+            w.RememberPlacement();
+        }
+
         DetachHarness();
         DetachHotReload();
         _menu = null;
@@ -703,6 +885,16 @@ public sealed partial class AppHost : IDisposable
 
     internal PageDrawer Drawer => _drawer;
 
+    /// <summary>Plays the windows' media elements.</summary>
+    internal Media.AppMediaHost Media { get; private set; } = null!;
+
+    /// <summary>
+    /// The indexes in <see cref="AppOptions.Fonts"/> of the font files that could not be loaded and were skipped: a file the font reader rejects (damaged,
+    /// or a colour bitmap font with no outline table) is logged to standard error and left out instead of stopping <see cref="Create"/>. Empty when
+    /// every file loaded. May be read from any thread.
+    /// </summary>
+    public IReadOnlyList<int> SkippedFonts => _drawer.SkippedFonts;
+
     /// <summary>Replaces the real clock so tests can make time pass by exact amounts; null uses the stopwatch.</summary>
     internal Func<double>? TimeSource { get; set; }
 
@@ -730,6 +922,11 @@ public sealed partial class AppHost : IDisposable
     }
 
     // Removes windows that are gone (closed by the program, the user, or the window system) and tells their owners.
+    private WindowMemory? _memory;
+
+    // The remembered window placements, kept in the app's per-user state folder.
+    private WindowMemory Memory => _memory ??= new WindowMemory(_options.StateDirectory ?? WindowMemory.DefaultDirectory(_options.AppId));
+
     internal void Reap()
     {
         for (var i = _windows.Count - 1; i >= 0; i--)
@@ -742,6 +939,7 @@ public sealed partial class AppHost : IDisposable
 
             _windows.RemoveAt(i);
             _byId.Remove(w.Window.Id);
+            w.RememberPlacement();
             w.ReleaseGpu();
             w.RaiseClosed();
             NoteAccessibilityChange();
@@ -835,6 +1033,8 @@ public sealed partial class AppHost : IDisposable
 
         if (request is not null)
         {
+            // Links in the launch become UrlOpened events on the next turn of the loop.
+            _app.PostActivation(request);
             Activated?.Invoke(request);
         }
 
@@ -848,7 +1048,7 @@ public sealed partial class AppHost : IDisposable
     private AppWindow Register(Window window, Rendering.PageScreen screen, bool isMain, AppWindow? parent)
     {
         var aw = new AppWindow(this, window, screen, isMain, parent);
-        screen.Clipboard = new PlatformTextClipboard(_app.Clipboard);
+        screen.Clipboard = new PlatformDataClipboard(_app.Clipboard);
         _windows.Add(aw);
         _byId[window.Id] = aw;
         _ax?.Attach(aw);
@@ -892,10 +1092,18 @@ public sealed partial class AppHost : IDisposable
 
     private void Route(in PlatformEvent e)
     {
+        if (RouteIntegration(e))
+        {
+            return;
+        }
+
         switch (e.Kind)
         {
             case EventKind.QuitRequested:
                 _quit = true;
+                return;
+            case EventKind.AppearanceChanged:
+                FollowAppearance(raise: true);
                 return;
             case EventKind.PopupDismissed:
                 // The window system already closed the popup; Reap tells whoever owns it.

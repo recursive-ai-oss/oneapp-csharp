@@ -226,8 +226,10 @@ internal sealed class ArtLimits
 /// </example>
 internal sealed class ArtAtlas
 {
-    private sealed class Source(bool svg, byte[] data, int width, int height, NineSlice slice)
+    private sealed class Source(bool svg, byte[] data, int width, int height, NineSlice slice, bool raw = false)
     {
+        // Raw: Data is width x height straight-alpha RGBA, not an encoded file.
+        public readonly bool Raw = raw;
         public readonly bool Svg = svg;
         public readonly byte[] Data = data;
         public readonly int Width = width;
@@ -317,6 +319,50 @@ internal sealed class ArtAtlas
     /// <param name="slice">Nine-slice insets in image pixels, or zero.</param>
     /// <exception cref="AtlasAssetException">The file is too large, damaged, or larger than <see cref="ArtLimits.MaxRasterDimension"/>.</exception>
     public void AddImage(string id, ReadOnlyMemory<byte> data, NineSlice slice = default) => Add(id, data, slice, svg: false);
+
+    /// <summary>Registers a picture that is already decoded, such as a colour glyph a font stores or draws as pixels.</summary>
+    /// <param name="id">The resource id used by display list <c>Image</c> commands.</param>
+    /// <param name="width">Width in pixels.</param>
+    /// <param name="height">Height in pixels.</param>
+    /// <param name="pixels">Exactly <c>width * height * 4</c> bytes of straight-alpha RGBA. The atlas keeps the array and never changes it; the caller must not either.</param>
+    /// <exception cref="AtlasAssetException">The size is not positive, is beyond the limits, or the atlas already holds too many resources.</exception>
+    public void AddPixels(string id, int width, int height, byte[] pixels)
+    {
+        ArgumentNullException.ThrowIfNull(id);
+        ArgumentNullException.ThrowIfNull(pixels);
+        if (_sources.Count >= _limits.MaxResources && !_sources.ContainsKey(id))
+        {
+            throw new AtlasAssetException($"The atlas already holds {_limits.MaxResources} resources.");
+        }
+
+        if (width <= 0 || height <= 0 || width > _limits.MaxRasterDimension || height > _limits.MaxRasterDimension
+            || (long)width * height > _limits.MaxRasterPixels || (long)width * height * 4 != pixels.Length)
+        {
+            throw new AtlasAssetException($"'{id}' is {width}x{height} pixels with {pixels.Length} bytes; the limit is {_limits.MaxRasterDimension} per side and {_limits.MaxRasterPixels} pixels.");
+        }
+
+        var replaced = _sources.ContainsKey(id);
+        _sources[id] = new Source(false, pixels, width, height, default, raw: true);
+        if (replaced)
+        {
+            Forget(id);
+        }
+    }
+
+    /// <summary>Forgets a registered resource and frees the textures it took, so a cache over the atlas can stay within a budget.</summary>
+    /// <param name="id">The resource id.</param>
+    /// <returns>False when the id was not registered.</returns>
+    public bool Remove(string id)
+    {
+        ArgumentNullException.ThrowIfNull(id);
+        if (!_sources.Remove(id))
+        {
+            return false;
+        }
+
+        Forget(id);
+        return true;
+    }
 
     /// <summary>Returns the natural size of a registered resource: the SVG's own size, or the image's pixel size.</summary>
     /// <param name="id">The resource id.</param>
@@ -924,6 +970,12 @@ internal sealed class ArtAtlas
         }
 
         _sources[id] = new Source(svg, copy, w, h, slice);
+        Forget(id);
+    }
+
+    // Drops the cached rasters of a resource, and the textures standing alone for them.
+    private void Forget(string id)
+    {
         List<StandaloneArt>? stale = null;
         foreach (var kv in _entries)
         {
@@ -971,6 +1023,14 @@ internal sealed class ArtAtlas
             return false;
         }
 
+        if (s.Raw)
+        {
+            width = s.Width;
+            height = s.Height;
+            pixels = (byte[])s.Data.Clone();
+            return true;
+        }
+
         try
         {
             var image = Image.Load(s.Data, LoadOptionsFor(s.Svg));
@@ -1013,6 +1073,21 @@ internal sealed class ArtAtlas
 
     private byte[] Rasterize(Source s, int width, int height)
     {
+        if (s.Raw)
+        {
+            var premultiplied = new byte[s.Data.Length];
+            for (var i = 0; i < premultiplied.Length; i += 4)
+            {
+                var a = s.Data[i + 3];
+                premultiplied[i] = (byte)(((s.Data[i] * a) + 127) / 255);
+                premultiplied[i + 1] = (byte)(((s.Data[i + 1] * a) + 127) / 255);
+                premultiplied[i + 2] = (byte)(((s.Data[i + 2] * a) + 127) / 255);
+                premultiplied[i + 3] = a;
+            }
+
+            return premultiplied;
+        }
+
         var image = Image.Load(s.Data, LoadOptionsFor(s.Svg));
         if (s.Svg || image.Width != width || image.Height != height)
         {

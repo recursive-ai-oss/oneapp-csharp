@@ -46,6 +46,21 @@ public sealed class ElementHost
         _element = _root = null;
     }
 
+    /// <summary>
+    /// Whether the element is the page's fullscreen element (or holds it): what the Fullscreen API says now, so it also follows the person leaving with Escape.
+    /// Call on the UI thread.
+    /// </summary>
+    public bool IsFullscreen => Interop.IsFullscreen(Id);
+
+    /// <summary>
+    /// Makes the element fill the screen, or leaves fullscreen, through the browser's Fullscreen API. The browser only allows entering from a user
+    /// gesture such as a click handler, so call this from one. Call on the UI thread.
+    /// </summary>
+    /// <param name="fullscreen">True to enter, false to leave.</param>
+    /// <returns>A task that completes when the browser has agreed.</returns>
+    /// <exception cref="JSException">The browser refused (no user gesture, or fullscreen is not allowed here).</exception>
+    public Task SetFullscreenAsync(bool fullscreen) => Interop.SetFullscreen(Id, fullscreen);
+
     /// <summary>The id the bridge gave this element; the first argument of <c>nodeOf(host, node)</c> exported by <c>oneui-browser.js</c>.</summary>
     public int Id { get; }
 

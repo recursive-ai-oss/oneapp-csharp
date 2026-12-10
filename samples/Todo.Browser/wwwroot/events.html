@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <link rel="icon" href="data:,">
+  <title>oneui-events</title>
+</head>
+<body style="margin:0">
+  <oneui-events id="el"></oneui-events>
+  <script type="module">
+    import { boot } from './oneui-browser.js';
+    await boot();
+    window.ready = true;
+  </script>
+</body>
+</html>

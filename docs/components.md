@@ -75,8 +75,29 @@ Page text in a native window is selectable with the mouse and copyable, as in a 
 - The copied text is what a reader sees: white space is collapsed as the page shows it (`white-space: pre` is kept), a line break separates blocks, a blank line follows a `<p>`, a tab separates table cells, and text that is not rendered or not selectable is left out. `AppWindow.SelectedText` returns it.
 - **`user-select`** controls it per element: `auto` (the default, selectable like a browser's text; it takes its parent's value), `text`, `none` (not selectable: a press starting on it selects nothing and leaves the current selection, and a selection that crosses it skips it) and `all` (a click, or a drag or Shift+click that reaches into the element from either side, selects the whole element, and a drag that starts inside it keeps it whole). A `<select>` is `none` by default, and a text area's or select's inner content is never page text.
 - **Cursor:** `cursor: auto` is the text beam over selectable text and the arrow over text that is `user-select: none`; an explicit `cursor` is always honoured.
-- Dragging past the edge of the window does not scroll it yet, touch selection (long press and handles) is not part of this, and `::selection` colors are not read: the highlight is the browser default blue.
+- Dragging past the edge of the window does not scroll it yet, and `::selection` colors are not read: the highlight is the browser default blue. Touch selection and the edit menus are below.
+- **Clipboard keys:** besides Ctrl+C, Ctrl+X and Ctrl+V (Cmd on macOS), Windows and Linux also take **Shift+Insert** (paste), **Ctrl+Insert** (copy) and **Shift+Delete** (cut) in a text field, and Ctrl+Insert copies selected page text. PageUp and PageDown in a `textarea` do not move the caret yet.
 - Tests drive it with the harness: `drag` selects, `selection` reads or sets the selection, `press Ctrl+C` copies and `clipboard` reads the clipboard back (see [harness.md](harness.md)).
+
+### Touch selection
+
+On a touch screen a **long press** (the system's long-press delay: Android's setting, half a second elsewhere) on a word in an `input`, `textarea`, `contenteditable` element or selectable page text selects the word, gives a light selection haptic and shows two **handles** at the ends of the selection with the platform's **edit menu** over it: Cut, Copy, Paste and Select All as they apply (Cut and Paste only in an editable field, Paste only when the clipboard has text), and Share on Android and iOS. A long press on an empty field puts the caret there and offers Paste; a tap on the caret of a focused field offers Paste too. Dragging a handle moves that end of the selection and the menu waits until the finger lifts; scrolling hides the menu. Copy, Cut and Paste end the selection, Select All keeps it. A tap elsewhere clears it. Text the page keeps from being selected (`user-select: none`) and a long press whose `contextmenu` event the page cancels do nothing.
+
+The menu is Android's floating action mode and iOS's edit menu where the system has one, and a popup the app draws (the same one as the right-click menu) on any other touch screen. The handles are drawn by the app.
+
+### Edit menu on right click
+
+A right click (or the Menu key, or Shift+F10) fires the page's cancelable `contextmenu` event first. If nothing cancels it:
+
+- in a text field or `contenteditable` element it focuses the field, keeping its caret and selection, and opens **Undo, Redo, Cut, Copy, Paste, Delete, Select All** with the ones that cannot apply greyed out; a read-only field has Copy and Select All only;
+- over selected page text it opens **Copy, Select All**;
+- anywhere else it opens nothing.
+
+On Windows and macOS this is the system's own popup menu; on Linux it is a popup window the app draws (keyboard navigable: arrows, Enter, Escape; a click elsewhere closes it). In the browser path the browser's own menu applies.
+
+Turn it off for the whole app with `AppOptions.DefaultContextMenu = false`, or for one element by calling `preventDefault` on its `contextmenu` event; either way the event still reaches the page, which can open a menu of its own (`AppHost.ShowMenu`).
+
+Known limits: a right click in a field keeps the caret where it was instead of moving it to the click; Undo and Redo are always enabled in an editable field.
 
 A component with selectable text and a toolbar that is not selectable. `user-select` goes in the component's own stylesheet like any other property, and the build checks its value:
 

@@ -20,19 +20,29 @@ internal sealed class PageDrawer : IDisposable
     private RenderGraph? _graph;
     private int _frame = 1;
 
-    public PageDrawer(GpuDevice? device, IReadOnlyList<byte[]> extraFonts)
+    public PageDrawer(GpuDevice? device, IReadOnlyList<byte[]> extraFonts, SystemFontIndex? systemFonts = null)
     {
         Device = device;
         Library = new FontLibrary();
-        Fonts = new PageFonts(Library);
+        Fonts = new PageFonts(Library, systemFonts);
         foreach (var face in DefaultFonts.Faces)
         {
             Fonts.Add(face.ReadAllBytes(), face.Family);
         }
 
-        foreach (var font in extraFonts)
+        for (var i = 0; i < extraFonts.Count; i++)
         {
-            Fonts.Add(font);
+            try
+            {
+                Fonts.Add(extraFonts[i]);
+            }
+            catch (Exception ex) when (ex is OneFont.FontFormatException or TextLimitException)
+            {
+                // One unusable file must not take the app down: a font the engine cannot read (for example a colour bitmap font with no outline
+                // table at all) is skipped, and the page falls back to the faces that did load.
+                Console.Error.WriteLine($"oneapp: AppOptions.Fonts[{i}] ({extraFonts[i].Length} bytes) was skipped: {ex.Message}");
+                SkippedFonts.Add(i);
+            }
         }
 
         // Last, so they only supply characters no family the page names has (key symbols, arrows, scripts the app's packages add).
@@ -45,6 +55,9 @@ internal sealed class PageDrawer : IDisposable
 
     public GpuDevice? Device { get; }
 
+    /// <summary>Indexes in <see cref="AppOptions.Fonts"/> of the files that could not be loaded.</summary>
+    public List<int> SkippedFonts { get; } = [];
+
     public FontLibrary Library { get; }
 
     public PageFonts Fonts { get; }
@@ -55,10 +68,13 @@ internal sealed class PageDrawer : IDisposable
 
     public PageImages Images { get; }
 
+    /// <summary>What plays the pages' <c>video</c> and <c>audio</c> elements; null leaves them empty.</summary>
+    public OneRender.Interaction.IMediaHost? Media { get; set; }
+
     /// <summary>Frames drawn on the GPU so far.</summary>
     public int GpuFrames => _frame - 1;
 
-    public PageScreen CreateScreen(string html, Action<InteractivePage>? setup, ScrollbarMode scrollbars = ScrollbarMode.Classic, StylesheetSource? sheets = null, IImageSource? imageSource = null, bool wrapTab = true) =>
+    public PageScreen CreateScreen(string html, Action<InteractivePage>? setup, ScrollbarMode scrollbars = ScrollbarMode.Classic, StylesheetSource? sheets = null, IImageSource? imageSource = null, bool wrapTab = true, Func<DocumentRequest, DocumentAnswer>? documents = null) =>
         PageScreen.FromHtml(html, new PageOptions(Fonts)
         {
             Images = Images,
@@ -66,11 +82,13 @@ internal sealed class PageDrawer : IDisposable
             WrapTabNavigation = wrapTab,
             BaseUrl = sheets?.BaseUrl,
             StylesheetBytes = sheets?.Bytes,
+            Documents = documents,
+            Media = Media,
             ImageSource = imageSource,
             Setup = setup is null ? null : s => setup(s.Interactive!),
         });
 
-    public PageScreen CreateScreen(OneApp.Components.ComponentHost components, Action<InteractivePage>? setup, ScrollbarMode scrollbars = ScrollbarMode.Classic, StylesheetSource? sheets = null, IImageSource? imageSource = null, bool wrapTab = true) =>
+    public PageScreen CreateScreen(OneApp.Components.ComponentHost components, Action<InteractivePage>? setup, ScrollbarMode scrollbars = ScrollbarMode.Classic, StylesheetSource? sheets = null, IImageSource? imageSource = null, bool wrapTab = true, Func<DocumentRequest, DocumentAnswer>? documents = null) =>
         PageScreen.FromComponents(components, new PageOptions(Fonts)
         {
             Images = Images,
@@ -78,6 +96,8 @@ internal sealed class PageDrawer : IDisposable
             WrapTabNavigation = wrapTab,
             BaseUrl = sheets?.BaseUrl,
             StylesheetBytes = sheets?.Bytes,
+            Documents = documents,
+            Media = Media,
             ImageSource = imageSource,
             Setup = setup is null ? null : s => setup(s.Interactive!),
         });
@@ -144,7 +164,12 @@ internal sealed class PageDrawer : IDisposable
     }
 
     /// <summary>Paints the screen's current display list with OneRender's own rasterizer.</summary>
-    public static CapturedFrame Rasterize(PageScreen screen, int width, int height, float scale)
+    /// <param name="screen">The laid-out page.</param>
+    /// <param name="width">Width in pixels.</param>
+    /// <param name="height">Height in pixels.</param>
+    /// <param name="scale">Device pixels per CSS pixel.</param>
+    /// <param name="transparent">Start from a clear surface instead of white, so what the page does not paint keeps alpha 0 (straight alpha in the result).</param>
+    public static CapturedFrame Rasterize(PageScreen screen, int width, int height, float scale, bool transparent = false)
     {
         var list = screen.Draw?.List ?? throw new InvalidOperationException("The page has not been laid out yet.");
         var images = screen.Draw?.Images;
@@ -153,7 +178,7 @@ internal sealed class PageDrawer : IDisposable
             images.RasterScale = scale;
         }
 
-        var image = DisplayListRasterizer.Render(list, width, height, new RasterOptions { DevicePixelRatio = scale, Background = PaintColor.White, Images = images }, CancellationToken.None);
+        var image = DisplayListRasterizer.Render(list, width, height, new RasterOptions { DevicePixelRatio = scale, Background = transparent ? new PaintColor(0f, 0f, 0f, 0f) : PaintColor.White, Images = images }, CancellationToken.None);
         if (screen.Overlay is { } highlight)
         {
             // The selection highlight is a second list over the page: drawn on a clear surface, then blended onto the page's pixels.
@@ -166,6 +191,7 @@ internal sealed class PageDrawer : IDisposable
 
     public void Dispose()
     {
+        Images.Loader.Dispose();
         _graph?.Dispose();
         foreach (var renderer in _renderers.Values)
         {

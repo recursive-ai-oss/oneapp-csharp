@@ -30,7 +30,11 @@ internal sealed class PageImages : IImageSource, IImageResolver
     {
         ArgumentNullException.ThrowIfNull(art);
         _art = art;
+        Loader = new PageImageLoader(this);
     }
+
+    /// <summary>Loads the pictures pages name by <c>file:</c>, <c>http:</c> and <c>https:</c> address into this set.</summary>
+    internal PageImageLoader Loader { get; }
 
     /// <summary>How many addresses are registered.</summary>
     public int Count => _entries.Count;
@@ -112,6 +116,41 @@ internal sealed class PageImages : IImageSource, IImageResolver
         _entries.Add(Register("page-img:" + handle, png));
         _addresses.Add("host-image:" + handle);
         return _mirrors[(owner, outside.Value)] = new ImageHandle(handle);
+    }
+
+    /// <summary>
+    /// Registers, or replaces, a picture that changes often (a video's current frame) from straight-alpha RGBA pixels, without encoding them. The same
+    /// <paramref name="key"/> keeps the same handle.
+    /// </summary>
+    /// <param name="owner">Who owns the key; keys of different owners do not clash.</param>
+    /// <param name="key">The caller's name for the picture.</param>
+    /// <param name="width">Width in pixels.</param>
+    /// <param name="height">Height in pixels.</param>
+    /// <param name="pixels">Exactly <c>width * height * 4</c> bytes; the atlas keeps the array, so the caller must not change it afterwards.</param>
+    /// <returns>The handle the display list uses.</returns>
+    /// <exception cref="AtlasAssetException">The set is full or the bitmap is too large.</exception>
+    internal ImageHandle SetPixels(object owner, int key, int width, int height, byte[] pixels)
+    {
+        if (_mirrors.TryGetValue((owner, key), out var known))
+        {
+            var id = _entries[known.Value - 1].ArtId;
+            _art.AddPixels(id, width, height, pixels);
+            _entries[known.Value - 1] = new PageImageEntry(id, false, width, height);
+            _decoded.Remove(known.Value);
+            return known;
+        }
+
+        if (_entries.Count >= MaxImages)
+        {
+            throw new AtlasAssetException($"A page image set holds at most {MaxImages} images.");
+        }
+
+        var handle = _entries.Count + 1;
+        var artId = "page-img:" + handle;
+        _art.AddPixels(artId, width, height, pixels);
+        _entries.Add(new PageImageEntry(artId, false, width, height));
+        _addresses.Add("host-image:" + handle);
+        return _mirrors[(owner, key)] = new ImageHandle(handle);
     }
 
     /// <summary>The handle of an address, if it is registered.</summary>

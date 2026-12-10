@@ -135,6 +135,10 @@ internal sealed class PlatformAccessibility : IDisposable
                 case AccessibilityNotificationKind.ValueChanged: access.NotifyValueChanged(change.Id); break;
                 case AccessibilityNotificationKind.StatesChanged: access.NotifyStatesChanged(change.Id); break;
                 case AccessibilityNotificationKind.SelectionChanged: access.NotifySelectionChanged(change.Id); break;
+                case AccessibilityNotificationKind.LiveRegionChanged: access.NotifyLiveRegionChanged(change.Id); break;
+                case AccessibilityNotificationKind.Announcement:
+                    access.Announce(change.Text ?? "", change.Assertive ? AnnouncementPriority.Assertive : AnnouncementPriority.Polite);
+                    break;
             }
 
             touched.Add(p);

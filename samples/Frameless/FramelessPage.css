@@ -1,0 +1,12 @@
+#frame { display: flex; flex-direction: column; height: 100vh; font: 14px system-ui, sans-serif; background: #fff; border: 1px solid #d4d4d8; box-sizing: border-box; }
+#bar { --app-region: drag; display: flex; align-items: center; height: 36px; padding: 0 0 0 12px; background: #18181b; color: #fafafa; flex: none; }
+#title { font-weight: 600; }
+#spacer { flex: 1; }
+#bar button { --app-region: no-drag; width: 46px; height: 36px; border: 0; background: transparent; color: inherit; font-size: 14px; }
+#bar button:hover { background: #3f3f46; }
+#bar #close:hover { background: #dc2626; }
+#content { padding: 16px; }
+#content p { margin: 0 0 10px; }
+#state { font-weight: 600; }
+#bounds { font: 12px ui-monospace, monospace; color: #52525b; }
+#full { height: 32px; padding: 0 12px; border: 1px solid #d4d4d8; border-radius: 6px; background: #f4f4f5; }

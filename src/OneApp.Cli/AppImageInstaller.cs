@@ -49,7 +49,9 @@ internal static class AppImageInstaller
             }
 
             Directory.CreateDirectory(Path.GetDirectoryName(desktopPath)!);
-            File.WriteAllText(desktopPath, entry.Rewrite(Installer.ExecQuote(target) + " %U", target), new UTF8Encoding(false));
+            var rewritten = entry.Rewrite(Installer.ExecQuote(target) + " %U", target);
+            File.WriteAllText(desktopPath, rewritten, new UTF8Encoding(false));
+            Declarations.SetLinuxDefaults(Declarations.MimeAppsPath(), appId + ".desktop", Declarations.SchemesOfDesktopEntry(rewritten));
 
             // A rename within one folder is atomic and leaves a running copy of the old file alone.
             File.Move(staged, target, overwrite: true);

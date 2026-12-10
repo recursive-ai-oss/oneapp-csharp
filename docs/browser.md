@@ -45,6 +45,7 @@ registers the tags, and returns when `Main` has returned. Elements already in th
   and the `create` factory included, through `OnDisposed`. When the element is unmounted they are disposed and throw `InvalidOperationException`; a
   reconnected element has a new `ElementHost`. A library that runs its own code against the page's DOM reads them there.
   `samples/Todo.Browser/HostProbe.cs` and `tools/web/run-hostprobe.mjs` exercise this in headless Chrome.
+  `ElementHost.IsFullscreen` and `SetFullscreenAsync` take the element fullscreen through the Fullscreen API (from a click; the promise rejects otherwise). Window state, position and title bars have no browser counterpart: [window.md](window.md).
 - **Defining after initialisation.** Elements already in the page connect while `BrowserApp.Define` runs, and mount at once. Call `Define`
   and `DefineAll` after any asynchronous initialisation your `Main` does (a script runtime starting up, configuration loading), so a component
   that needs it finds it ready.

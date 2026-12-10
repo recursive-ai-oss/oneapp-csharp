@@ -4,8 +4,8 @@
   </PropertyGroup>
   <PropertyGroup>
     <!-- The sibling libraries as packages (OneAppSiblingSources=false). Override on the command line to build against a local feed. -->
-    <OnePlatformVersion Condition="'$(OnePlatformVersion)' == ''">1.5.0</OnePlatformVersion>
-    <OneUIVersion Condition="'$(OneUIVersion)' == ''">1.5.0</OneUIVersion>
+    <OnePlatformVersion Condition="'$(OnePlatformVersion)' == ''">1.6.0-preview.10</OnePlatformVersion>
+    <OneUIVersion Condition="'$(OneUIVersion)' == ''">1.5.0-preview.4</OneUIVersion>
   </PropertyGroup>
   <ItemGroup>
     <PackageVersion Include="RecursiveAI.OnePlatform" Version="$(OnePlatformVersion)" />
@@ -13,18 +13,22 @@
   </ItemGroup>
   <ItemGroup>
     <!-- The engine, from nuget.org. -->
-    <PackageVersion Include="RecursiveAI.OneHtml" Version="1.9.1" />
-    <PackageVersion Include="RecursiveAI.OneHtml.Accessibility" Version="1.9.1" />
-    <PackageVersion Include="RecursiveAI.OneRender" Version="1.7.1" />
-    <PackageVersion Include="RecursiveAI.OneRender.Fonts" Version="1.7.1" />
-    <PackageVersion Include="RecursiveAI.OneRender.Image" Version="1.7.1" />
-    <PackageVersion Include="RecursiveAI.OneRender.Pdf" Version="1.7.1" />
-    <PackageVersion Include="RecursiveAI.OneFont" Version="1.8.0" />
+    <PackageVersion Include="RecursiveAI.OneHtml" Version="1.10.0-preview.1" />
+    <PackageVersion Include="RecursiveAI.OneHtml.Accessibility" Version="1.10.0-preview.1" />
+    <PackageVersion Include="RecursiveAI.OneRender" Version="1.8.0-preview.11" />
+    <PackageVersion Include="RecursiveAI.OneRender.Fonts" Version="1.8.0-preview.11" />
+    <PackageVersion Include="RecursiveAI.OneRender.Fonts.Emoji" Version="1.7.0" />
+    <PackageVersion Include="RecursiveAI.OneRender.Image" Version="1.8.0-preview.11" />
+    <PackageVersion Include="RecursiveAI.OneRender.Pdf" Version="1.8.0-preview.11" />
+    <PackageVersion Include="RecursiveAI.OneFont" Version="1.9.0-preview.2" />
     <PackageVersion Include="RecursiveAI.OneImage" Version="1.11.6" />
     <PackageVersion Include="RecursiveAI.OneImage.Svg" Version="1.11.6" />
     <PackageVersion Include="RecursiveAI.OneGpu" Version="1.1.0" />
     <PackageVersion Include="RecursiveAI.OneGpu.Backends" Version="1.1.0" />
     <PackageVersion Include="RecursiveAI.OneGpu.Vulkan" Version="1.1.0" />
+    <!-- Media elements: the operating system's decoders (OnePlatform.Media) and the audio output device. -->
+    <PackageVersion Include="RecursiveAI.OnePlatform.Media" Version="$(OnePlatformVersion)" />
+    <PackageVersion Include="RecursiveAI.OneAudio.Devices" Version="1.9.0" />
     <!-- The harness speaks MCP. -->
     <PackageVersion Include="RecursiveAI.OneModelContext" Version="1.0.2" />
     <!-- Compiles the page shaders at build time. -->

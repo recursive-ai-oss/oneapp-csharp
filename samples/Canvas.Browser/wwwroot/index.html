@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <link rel="icon" href="data:,">
+  <title>oneui-canvas</title>
+  <style>body { margin: 0; background: #fff; }</style>
+</head>
+<body>
+  <oneui-canvas id="stage"></oneui-canvas>
+  <script type="module">
+    import { boot } from './oneui-browser.js';
+    await boot();
+    window.ready = true;
+  </script>
+</body>
+</html>
