@@ -25,7 +25,7 @@ public sealed class FontsVerbTests : IDisposable
             Backend = PlatformBackendKind.Headless,
             UseGpu = false,
             SystemFontFolders = [_dir],
-            Harness = "unix:" + Path.Combine(_dir, "h.sock"),
+            Harness = "unix:auto",
         });
         HarnessTests.Drive(host, null, async s =>
         {
