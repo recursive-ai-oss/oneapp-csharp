@@ -88,6 +88,14 @@ public sealed partial class AppHost : IDisposable
             }
 
             _drawer = new PageDrawer(_device, options.Fonts);
+            _drawer.Images.Loader.Configure(Post, () =>
+            {
+                // A picture fetched in the background arrived (or failed): every window that shows pages asks for its pictures again.
+                foreach (var w in _windows.ToArray())
+                {
+                    w.ImagesArrived();
+                }
+            });
             _first = OpenWindow(FirstWindow(options));
             if (_device is null)
             {

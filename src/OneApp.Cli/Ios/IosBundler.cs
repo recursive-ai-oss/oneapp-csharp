@@ -109,6 +109,14 @@ internal static class IosBundler
             Directory.CreateDirectory(bundle);
             File.Copy(Path.Combine(stage, exe), Path.Combine(bundle, exe));
             Installer.MakeExecutable(Path.Combine(bundle, exe));
+            foreach (var (assetName, assetFile) in AppAssetList.Read(stage))
+            {
+                // Files the project marked as assets sit beside the program in the bundle, which is the app's content root.
+                var target = Path.Combine(bundle, assetName);
+                Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                File.Copy(assetFile, target, overwrite: true);
+            }
+
             var hasIcon = false;
             var iconFiles = new List<string>();
             if (p.GetValueOrDefault("OneAppIcon") is { Length: > 0 } icon)

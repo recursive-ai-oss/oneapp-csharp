@@ -44,6 +44,13 @@ public sealed class AvatarFallbackTests
         using var host = Open(stage);
         host.Step(0);
         host.Step(0);
+
+        // A picture on a server is fetched in the background: the page gives up on it when the fetch fails, a moment later.
+        for (var until = DateTime.UtcNow.AddSeconds(20); Images(host) > 0 && DateTime.UtcNow < until;)
+        {
+            host.Step(20);
+        }
+
         var frame = host.CaptureRasterized();
         if (Environment.GetEnvironmentVariable("AVATAR_CAPTURE_DIR") is { Length: > 0 } dir)
         {

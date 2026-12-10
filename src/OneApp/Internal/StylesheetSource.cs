@@ -27,9 +27,18 @@ internal sealed class StylesheetSource
 
     public Func<string, byte[]?> Bytes { get; }
 
-    // The source for one window. With nothing set the default is the running application's folder.
-    internal static StylesheetSource For(string? baseUrl, Func<string, byte[]?>? custom) =>
-        new(baseUrl ?? new Uri(Path.GetFullPath(AppContext.BaseDirectory).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar).AbsoluteUri, custom);
+    // The source for one window. With nothing set the default is the app's content root.
+    internal static StylesheetSource For(string? baseUrl, Func<string, byte[]?>? custom) => new(baseUrl ?? ContentRoot(), custom);
+
+    // The folder the app's own files live in, as a file: address that ends in a separator: beside the program, where publishing copies project assets.
+    // An Android app keeps them in the working folder, where the platform layer unpacks the package's assets.
+    internal static string ContentRoot()
+    {
+        var folder = OperatingSystem.IsAndroid() || Environment.GetEnvironmentVariable("ANDROID_ROOT") is { Length: > 0 }
+            ? Directory.GetCurrentDirectory()
+            : AppContext.BaseDirectory;
+        return new Uri(Path.GetFullPath(folder).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar).AbsoluteUri;
+    }
 
     private byte[]? Load(string address)
     {

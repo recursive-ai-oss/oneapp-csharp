@@ -153,9 +153,10 @@ public sealed class AppOptions
     public IImageSource? ImageSource { get; init; }
 
     /// <summary>
-    /// The address the app's pages are deemed to have: a relative <c>href</c> of <c>&lt;link rel="stylesheet"&gt;</c> or <c>@import</c> resolves against it
-    /// (the HTML and CSS specifications' base URL). Null, the default, is the folder of the running application (<see cref="AppContext.BaseDirectory"/>) as a
-    /// <c>file:</c> address, so a <c>.css</c> file copied next to the program is found. A window can set its own (<see cref="AppWindowOptions.BaseUrl"/>).
+    /// The address the app's pages are deemed to have: a relative <c>href</c> of <c>&lt;link rel="stylesheet"&gt;</c> or <c>@import</c>, and a relative
+    /// <c>src</c> or <c>url()</c> of a picture, resolves against it (the HTML and CSS specifications' base URL; a <c>&lt;base href&gt;</c> in the page moves it). Null, the
+    /// default, is the app's content root: the folder of the running application (<see cref="AppContext.BaseDirectory"/>), or the working folder on Android, as a
+    /// <c>file:</c> address, so a <c>.css</c> or image file copied next to the program is found (see <c>OneAppAsset</c> in <c>docs/images.md</c>). A window can set its own (<see cref="AppWindowOptions.BaseUrl"/>).
     /// </summary>
     public string? BaseUrl { get; init; }
 

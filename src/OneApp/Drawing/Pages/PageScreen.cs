@@ -166,7 +166,7 @@ internal sealed partial class PageScreen
     /// <summary>True when something that shows changed since the last call, then false until the next change.</summary>
     // What the page asks for images: the app's set, with the host's source chained after it when there is one.
     private IImageSource? PageImageSource =>
-        _options.Images is { } own && _options.ImageSource is { } host ? _windowImages ??= new WindowImages(own, host) : _options.Images;
+        WrapImages(_options.Images is { } own && _options.ImageSource is { } host ? _windowImages ??= new WindowImages(own, host) : _options.Images);
 
     /// <summary>The options the screen was made with (fonts, images, base address, style sheet lookup).</summary>
     internal PageOptions Options => _options;
@@ -175,7 +175,7 @@ internal sealed partial class PageScreen
     internal IImageSource? ImageSource => PageImageSource;
 
     /// <summary>Whether the page's image source can supply the picture at this address (registered, a decodable data: URL, or the host's).</summary>
-    internal bool HasImage(string address) => PageImageSource is { } images && images.TryGetImage(address, out _);
+    internal bool HasImage(string address) => ImageStatus(address) == Rendering.ImageStatus.Loaded;
 
     /// <summary>
     /// The pixels behind a handle of the host image source changed and kept their size: takes them again and repaints what shows them.
@@ -279,9 +279,16 @@ internal sealed partial class PageScreen
                 StylesheetBytes = _options.StylesheetBytes,
             };
             var interaction = new InteractionOptions { AnimationStartTime = nowMs, WrapTabNavigation = _options.WrapTabNavigation };
-            var made = _components is not null
-                ? InteractivePage.Create(_components.Document, hp, interaction)
-                : InteractivePage.Create(MutableDocument.Parse(_html!), hp, interaction);
+            var document = _components is not null ? _components.Document : MutableDocument.Parse(_html!);
+            if (_components is null)
+            {
+                // A new document: what the old one's images announced does not apply to it.
+                _imageStates.Clear();
+                _unannounced = 0;
+            }
+
+            ReadBase(document);
+            var made = InteractivePage.Create(document, hp, interaction);
             Interactive = made;
             ResetSelectionState();
             WatchSelection(made);
@@ -325,6 +332,8 @@ internal sealed partial class PageScreen
         {
             Apply(InputOutcome.None);
         }
+
+        AnnounceImages();
     }
 
     /// <summary>
@@ -412,6 +421,8 @@ internal sealed partial class PageScreen
                 Apply(InputOutcome.None);
             }
         }
+
+        AnnounceImages();
     }
 
     /// <summary>Whether an element with this name exists (an <c>id</c> or a form control's <c>name</c> in HTML; <c>SetName</c> in a builder tree).</summary>

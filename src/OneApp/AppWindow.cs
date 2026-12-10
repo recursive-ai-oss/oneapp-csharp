@@ -383,6 +383,8 @@ public sealed partial class AppWindow
         }
     }
 
+    internal void ImagesArrived() => _screen.ImagesArrived();
+
     internal double NextWake(double now)
     {
         var next = _screen.NextWake(now);
