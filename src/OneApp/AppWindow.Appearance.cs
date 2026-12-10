@@ -78,9 +78,14 @@ public sealed partial class AppWindow
     {
         var shown = Appearance;
         _textZoom = shown.TextScale;
+        var hadPage = _screen.Interactive is not null;
         _screen.SetAppearance(shown.ColorScheme == OnePlatform.ColorScheme.Dark, shown.ReducedMotion);
-        // Make the page now, so a reader right after the change (a listener of AppearanceChanged) finds it restyled and not absent.
-        EnsurePage();
+        if (hadPage)
+        {
+            // Make the page again now, so a reader right after the change (a listener of AppearanceChanged) finds it restyled and not absent.
+            EnsurePage();
+        }
+
         DrawPending = true;
     }
 }
