@@ -30,9 +30,19 @@ internal sealed class PageDrawer : IDisposable
             Fonts.Add(face.ReadAllBytes(), face.Family);
         }
 
-        foreach (var font in extraFonts)
+        for (var i = 0; i < extraFonts.Count; i++)
         {
-            Fonts.Add(font);
+            try
+            {
+                Fonts.Add(extraFonts[i]);
+            }
+            catch (Exception ex) when (ex is OneFont.FontFormatException or TextLimitException)
+            {
+                // One unusable file must not take the app down: a font the engine cannot read (for example a colour bitmap font with no outline
+                // table at all) is skipped, and the page falls back to the faces that did load.
+                Console.Error.WriteLine($"oneapp: AppOptions.Fonts[{i}] ({extraFonts[i].Length} bytes) was skipped: {ex.Message}");
+                SkippedFonts.Add(i);
+            }
         }
 
         // Last, so they only supply characters no family the page names has (key symbols, arrows, scripts the app's packages add).
@@ -44,6 +54,9 @@ internal sealed class PageDrawer : IDisposable
     }
 
     public GpuDevice? Device { get; }
+
+    /// <summary>Indexes in <see cref="AppOptions.Fonts"/> of the files that could not be loaded.</summary>
+    public List<int> SkippedFonts { get; } = [];
 
     public FontLibrary Library { get; }
 

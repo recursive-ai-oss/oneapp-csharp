@@ -703,6 +703,13 @@ public sealed partial class AppHost : IDisposable
 
     internal PageDrawer Drawer => _drawer;
 
+    /// <summary>
+    /// The indexes in <see cref="AppOptions.Fonts"/> of the font files that could not be loaded and were skipped: a file the font reader rejects (damaged,
+    /// or a colour bitmap font with no outline table) is logged to standard error and left out instead of stopping <see cref="Create"/>. Empty when
+    /// every file loaded. May be read from any thread.
+    /// </summary>
+    public IReadOnlyList<int> SkippedFonts => _drawer.SkippedFonts;
+
     /// <summary>Replaces the real clock so tests can make time pass by exact amounts; null uses the stopwatch.</summary>
     internal Func<double>? TimeSource { get; set; }
 

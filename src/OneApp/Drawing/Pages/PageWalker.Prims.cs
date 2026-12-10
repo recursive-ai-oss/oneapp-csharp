@@ -1,6 +1,7 @@
 using System.Numerics;
 using RecursiveAI.OneGpu;
 using OneRender.Painting;
+using OneRender.Text;
 
 namespace OneApp.Rendering;
 
@@ -470,6 +471,12 @@ internal sealed partial class PageWalker
             return;
         }
 
+        if (ColorBitmapGlyphs.HasBitmaps(run.Face))
+        {
+            DrawColorBitmapGlyphs(run);
+            return;
+        }
+
         var blur = run.Blur > 0f;
         var saveAlpha = _alpha;
         var parent = _cur;
@@ -548,6 +555,42 @@ internal sealed partial class PageWalker
             _clip = parentClip;
             _openDraw = -1;
             BlurAndComposite(child, run.Blur * 0.5f * _scale);
+        }
+    }
+
+    // A run in a colour bitmap font (CBDT/CBLC, as Noto Color Emoji): each glyph is its own picture, scaled from the strike's pixels per em to the run's
+    // size and placed by the glyph's bearings, as the CPU rasterizer places it. The text colour does not apply; the bitmap carries its own colours, and
+    // a group's opacity reaches it through the layer around the group. A text shadow of a bitmap is not drawn.
+    private void DrawColorBitmapGlyphs(in GlyphRunView run)
+    {
+        if (run.Blur > 0f)
+        {
+            return;
+        }
+
+        var faceKey = run.FaceKey;
+        var ids = run.GlyphIds;
+        var xs = run.X;
+        var ys = run.Y;
+        for (var n = 0; n < ids.Length; n++)
+        {
+            if (!_renderer.TryRegisterColorGlyph(faceKey, run.Face, ids[n], out var art))
+            {
+                continue;
+            }
+
+            if (_renderer.Textures.Art.TryGetScaled(art.ArtId, 1f, out var region) != AtlasStatus.Ok)
+            {
+                _renderer.MissingImages++;
+                continue;
+            }
+
+            var g = art.Glyph;
+            var k = run.FontSize / g.Ppem;
+            // The PNG may be a different size than the metrics say; the metrics decide the box, the pixels fill it.
+            var dst = new RectF(run.OriginX + xs[n] + (g.BearingX * k), run.OriginY + ys[n] - (g.BearingY * k), g.Width * k, g.Height * k);
+            var group = _renderer.Textures.ArtGroup(region, false, out var pageW, out var pageH);
+            DrawRegion(region, pageW, pageH, group, new RectF(0, 0, art.Width, art.Height), art.Width, art.Height, dst, default, 0, 0, false);
         }
     }
 }
