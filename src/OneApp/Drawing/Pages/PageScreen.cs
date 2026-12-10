@@ -277,8 +277,8 @@ internal sealed partial class PageScreen
                 Scrollbars = _options.Scrollbars,
                 BaseUrl = _options.BaseUrl,
                 StylesheetBytes = _options.StylesheetBytes,
-                PrefersDarkColorScheme = _dark,
-                PrefersReducedMotion = _reducedMotion,
+                Media = _media,
+                SystemColors = _systemColors,
             };
             var interaction = new InteractionOptions { AnimationStartTime = nowMs, WrapTabNavigation = _options.WrapTabNavigation, DragAndDrop = true };
             var document = _components is not null ? _components.Document : MutableDocument.Parse(_html!);

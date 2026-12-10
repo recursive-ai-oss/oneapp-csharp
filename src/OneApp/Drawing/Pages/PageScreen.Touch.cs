@@ -173,6 +173,7 @@ internal sealed partial class PageScreen
 
         _ = p.Layout;
         var inner = p.Page;
+        var last = default(Node);
         for (var el = p.ElementFromPoint((_width / _scale) / 2, 1); !el.IsNull; el = el.Parent)
         {
             if (el.Kind != NodeKind.Element)
@@ -180,6 +181,7 @@ internal sealed partial class PageScreen
                 continue;
             }
 
+            last = el;
             var styled = inner.Styled.FindBySource(el.Index);
             if (!styled.IsValid || OneRender.Style.ComputedStyleSerializer.Get(styled, "background-color", default) is not { } css || !TryParseRgb(css, out var r, out var g, out var b, out var a) || a < 0.5)
             {
@@ -190,7 +192,12 @@ internal sealed partial class PageScreen
             return (0.2126 * Lin(r / 255.0)) + (0.7152 * Lin(g / 255.0)) + (0.0722 * Lin(b / 255.0)) > 0.179;
         }
 
-        return true;
+        // No box paints there, so the page's canvas shows: dark when the page opts into a dark scheme (`color-scheme`) and the system is dark
+        // (CSS Color Adjust 1 section 2), light otherwise.
+        var scheme = !last.IsNull && inner.Styled.FindBySource(last.Index) is { IsValid: true } root ? OneRender.Style.ComputedStyleSerializer.Get(root, "color-scheme", default) : null;
+        var darkCanvas = scheme is not null && scheme.Contains("dark", StringComparison.Ordinal)
+            && (!scheme.Contains("light", StringComparison.Ordinal) || _media.ColorScheme == RecursiveAI.OneHtml.Css.PrefersColorScheme.Dark);
+        return !darkCanvas;
     }
 
     // "rgb(r, g, b)" or "rgba(r, g, b, a)" as getComputedStyle writes a colour.

@@ -1,14 +1,17 @@
 # Following the system's appearance
 
-A page answers `@media (prefers-color-scheme: …)` and `(prefers-reduced-motion: …)` from the operating system's settings, restyles when they change, and is zoomed by the system's text size. The values come from `OnePlatform`'s `SystemAppearance` (Linux portal, Windows, macOS, Android, iOS and the browser; see its `docs/appearance.md`); the app reads them from `AppHost`.
+A page answers the user-preference and interaction media features from the operating system's settings, restyles in place when they change, and is zoomed by the system's text size. The values come from `OnePlatform`'s `SystemAppearance` (Linux portal, Windows, macOS, Android, iOS and the browser; see its `docs/appearance.md`); the app reads them from `AppHost`.
 
 | Setting | Page |
 |---|---|
 | Colour scheme (light, dark) | `prefers-color-scheme`; the page's `color-scheme` property, the default text and canvas colours, form controls and scrollbars follow it (CSS Color Adjust 1 section 2). |
 | Reduced motion | `prefers-reduced-motion: reduce`. The engine does not switch transitions off by itself; the page's CSS says what to do (`@media (prefers-reduced-motion: reduce) { * { transition: none } }`). |
+| Reduced transparency | `prefers-reduced-transparency: reduce`. |
+| Contrast | `prefers-contrast: more`, `less` or `custom`. |
+| Forced colours (high contrast) | `forced-colors: active`; the system's palette (or the standard light or dark forced palette when the platform gives none) becomes the system colours, and the engine applies forced-colours mode (CSS Color Adjust 1 section 3). The scheme follows the palette's canvas. |
+| Accent colour | The `AccentColor` system colour (and a readable `AccentColorText`): `accent-color: auto` controls (checked boxes, ranges, progress) take it. |
+| Pointer and hover | `pointer`, `any-pointer` (fine wins when the device has both), `hover`, `any-hover`. |
 | Text scale | The page is laid out as a zoom of `scale × text scale`: lengths in the page grow with it, and media queries on width see the narrower viewport (at 2.0 a 1000-pixel window answers as a 500-pixel one, as a browser does at 200 % zoom). |
-
-Not yet answered by the page, although the platform reports them: `prefers-reduced-transparency`, `prefers-contrast`, `forced-colors`, `pointer`, `any-pointer`, `hover`, `any-hover`. They need the page engine to take them from the host; `AppHost.SystemAppearance` and `appearance` (below) show them meanwhile.
 
 ## In code
 
@@ -26,7 +29,7 @@ host.MainWindow.ColorScheme = ColorSchemePreference.Light; // one window's own c
 - `AppWindow.Appearance`: what the window shows (the OS's values with the app's and window's scheme and the text scale it follows). `AppWindow.TextZoom` is the zoom factor.
 - `AppOptions.FollowTextScale` (default true) and `AppWindow.FollowTextScale` opt out of the text scale for an app that has its own size setting.
 
-A change of colour scheme or reduced motion makes the engine create the page again from its document, so focus, scroll positions and typed values of a running page start over, and `PageOptions.Setup` runs again. Components keep their state.
+A change restyles the page in place: the page object, focus, caret, scroll positions, typed values and running `matchMedia` watches stay, and watches fire when their answer flips. A page without `color-scheme: light dark` keeps its light colours under a dark system (CSS Color Adjust 1 section 2); say it on `:root` or `body` to take the dark defaults.
 
 ## The kit
 

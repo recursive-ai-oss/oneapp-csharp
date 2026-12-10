@@ -1,3 +1,4 @@
+using OneRender.Interaction;
 using RecursiveAI.OneHtml.Css;
 using OnePlatform;
 
@@ -69,12 +70,12 @@ public sealed class AppearanceTests
         host.Step(0);
         var before = host.PageCreations;
         Change(host, a => a with { ColorScheme = ColorScheme.Dark });
-        Assert.Equal(before + 1, host.PageCreations);
+        Assert.Equal(before, host.PageCreations);
         Assert.Equal("x", host.TextOf("box"));
 
         // A change that does not touch what the page answers restyles nothing.
         Change(host, a => a with { Contrast = ContrastPreference.More });
-        Assert.Equal(before + 1, host.PageCreations);
+        Assert.Equal(before, host.PageCreations);
     }
 
     [Fact]
@@ -142,8 +143,8 @@ public sealed class AppearanceTests
         Assert.Equal(1, host.MainWindow.Appearance.TextScale);
     }
 
-    // Media Queries 5 sections 11.2, 11.3 and 12: the engine takes only the colour scheme and reduced motion from the host today.
-    [Fact(Skip = "Waiting for the engine to take the full set of media features from the host.")]
+    // Media Queries 5 sections 11.2, 11.3 and 12.
+    [Fact]
     public void EveryMediaFeatureFollowsAnOverride()
     {
         using var host = Open();
@@ -166,5 +167,56 @@ public sealed class AppearanceTests
         Assert.Equal(PointerCapability.Coarse, media.AnyPointer);
         Assert.Equal(HoverCapability.None, media.Hover);
         Assert.Equal(HoverCapability.None, media.AnyHover);
+    }
+
+    [Fact]
+    public void AFlipToDarkRestylesInPlaceAndKeepsFocusCaretScrollAndTypedValue()
+    {
+        const string form = """
+            <style>
+              body { margin: 0; background: white; color-scheme: light dark; }
+              @media (prefers-color-scheme: dark) { body { background: rgb(20, 20, 20); } }
+              input { display: block; width: 200px; height: 30px; }
+              #tall { height: 2000px; }
+            </style>
+            <input id=name><div id=tall>tall</div>
+            """;
+        using var host = Open(new AppOptions(form) { Backend = PlatformBackendKind.Headless, UseGpu = false, Width = 600, Height = 400 });
+        host.Step(0);
+        var page = host.MainWindow.Page!;
+        var made = host.PageCreations;
+        var b = host.BoundsOf("name")!.Value;
+        var inj = host.Platform.Injector;
+        inj.PointerMove(host.Window.Id, b.X + 3, b.Y + 3);
+        inj.PointerButton(host.Window.Id, MouseButton.Left, true);
+        inj.PointerButton(host.Window.Id, MouseButton.Left, false);
+        inj.Text(host.Window.Id, "hello");
+        host.Step(0);
+        page.ScrollViewportTo(0, 300);
+        host.Step(0);
+        var scroll = page.Layout.ScrollTop(page.Page.Document.Root.QuerySelector("html"));
+        Assert.Equal(300, scroll);
+        Assert.Equal("hello", page.GetValue(page.FocusedElement));
+
+        Change(host, a => a with { ColorScheme = ColorScheme.Dark });
+
+        Assert.Same(page, host.MainWindow.Page);
+        Assert.Equal(made, host.PageCreations);
+        Assert.Equal("name", page.FocusedElement.Id);
+        Assert.Equal("hello", page.GetValue(page.FocusedElement));
+        Assert.Equal(300, page.Layout.ScrollTop(page.Page.Document.Root.QuerySelector("html")));
+        Assert.Equal("rgb(20, 20, 20)", page.GetResolvedValue(page.Page.Document.Root.QuerySelector("body"), "background-color"));
+    }
+
+    // A page whose only top-edge colour is the canvas: the status bar's icons must contrast with the dark canvas the dark scheme gives it.
+    [Fact]
+    public void TheTopEdgeIsDarkWhenTheCanvasTurnsDark()
+    {
+        const string canvasOnly = "<style>:root { color-scheme: light dark; } body { margin: 16px; }</style><p id=a>text</p>";
+        using var host = Open(new AppOptions(canvasOnly) { Backend = PlatformBackendKind.Headless, UseGpu = false, Width = 600, Height = 400 });
+        host.Step(0);
+        Assert.True(host.MainWindow.Screen.TopEdgeIsLight());
+        Change(host, a => a with { ColorScheme = ColorScheme.Dark });
+        Assert.False(host.MainWindow.Screen.TopEdgeIsLight());
     }
 }
