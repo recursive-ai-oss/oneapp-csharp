@@ -21,7 +21,7 @@ public static class Program
     public static int Main(string[] args)
     {
         string? Option(string name) => Array.IndexOf(args, name) is var i and >= 0 && i + 1 < args.Length ? args[i + 1] : null;
-        var phone = OperatingSystem.IsAndroid() || OperatingSystem.IsIOS();
+        var phone = OnePlatform.RunningOn.Phone;
         var transparent = args.Contains("--transparent");
         // The installed scheme is in the project; --scheme (or the scheme of a link given at launch) tries another, for a test that must not touch a real one.
         var scheme = Option("--scheme") ?? args.Where(a => !a.StartsWith('-') && a.IndexOf(':') > 0).Select(a => a[..a.IndexOf(':')]).FirstOrDefault() ?? "oneappdemo";
