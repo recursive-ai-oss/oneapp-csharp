@@ -7,8 +7,9 @@
 //   await boot();
 
 const FORMAT = 1;           // layout of a packed commit
-const MIN_PROTOCOL = 1, MAX_PROTOCOL = 4; // OneUI change-set protocol versions this bridge applies (2 adds CreateElementNS and Focus, 3 the scroll changes, 4 typed property values)
+const MIN_PROTOCOL = 1, MAX_PROTOCOL = 5; // OneUI change-set protocol versions this bridge applies (2 adds CreateElementNS and Focus, 3 the scroll changes, 4 typed property values, 5 window and document listeners)
 const ROOT = 1;             // id of the container node each element owns
+const WINDOW = -1, DOCUMENT = -2; // the reserved ids of the page's window and document (protocol 5); they travel as 4294967295 and 4294967294
 
 // Change kinds, in the order of OneUI.Components.ChangeKind.
 const CreateElement = 0, CreateText = 1, Insert = 2, Move = 3, Remove = 4, SetAttribute = 5, RemoveAttribute = 6, SetText = 7,
@@ -40,6 +41,8 @@ class Host {
   }
 
   node(id) {
+    if (id === WINDOW) return window;
+    if (id === DOCUMENT) return document;
     const n = this.nodes.get(id);
     if (n === undefined) throw new Error(`oneui: change names unknown node ${id}`);
     return n;
@@ -198,6 +201,8 @@ function detailOf(host, e, t, type) {
     d.touches = list(e.touches); d.targetTouches = list(e.targetTouches); d.changedTouches = list(e.changedTouches);
   }
   if (type === 'focus' || type === 'blur' || type === 'focusin' || type === 'focusout') d.relatedTarget = id(e.relatedTarget);
+  if (type === 'resize') { d.innerWidth = window.innerWidth; d.innerHeight = window.innerHeight; }
+  if (type === 'visibilitychange') d.hidden = document.hidden;
   return d;
 }
 
@@ -220,6 +225,11 @@ function applyAnswer(e, type, answer) {
 /** Where a listener is attached: the document's selection changes are announced on the document, and every listening component hears them. */
 function listenTarget(node, type) {
   return type === 'selectionchange' && node.nodeName !== 'INPUT' && node.nodeName !== 'TEXTAREA' ? document : node;
+}
+
+/** The id a commit names: the two reserved ids come over as unsigned numbers. */
+function nodeId(wire) {
+  return wire === 4294967295 ? WINDOW : wire === 4294967294 ? DOCUMENT : wire;
 }
 
 function listenerFor(host, id, type) {
@@ -422,7 +432,7 @@ function apply(hostId, view) {
         break;
       }
       case AddListener: {
-        const id = r.int(), type = strings[r.int()], node = host.node(id);
+        const id = nodeId(r.int()), type = strings[r.int()], node = host.node(id);
         let byType = host.listeners.get(id);
         if (byType === undefined) host.listeners.set(id, byType = new Map());
         if (!byType.has(type)) {
@@ -433,7 +443,7 @@ function apply(hostId, view) {
         break;
       }
       case RemoveListener: {
-        const id = r.int(), type = strings[r.int()], node = host.node(id);
+        const id = nodeId(r.int()), type = strings[r.int()], node = host.node(id);
         const fn = host.listeners.get(id)?.get(type);
         if (fn !== undefined) {
           listenTarget(node, type).removeEventListener(type, fn);
@@ -837,6 +847,11 @@ function define(tag, shadow, attributes) {
       this.#host = null;
       dotnet.Unmount(host.id);
       dotnet.Destroy(host.id);
+      // The window and the document outlive the element: its listeners on them go with it.
+      for (const id of [WINDOW, DOCUMENT]) {
+        for (const [type, fn] of host.listeners.get(id) ?? []) listenTarget(host.node(id), type).removeEventListener(type, fn);
+        host.listeners.delete(id);
+      }
       hosts.delete(host.id);
       if (host.shadow) host.root.adoptedStyleSheets = [];
       else this.replaceChildren();

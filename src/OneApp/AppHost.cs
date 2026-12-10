@@ -814,6 +814,7 @@ public sealed partial class AppHost : IDisposable
             w.RememberPlacement();
         }
 
+        StopWatchingSystem();
         DetachHarness();
         DetachHotReload();
         _menu = null;

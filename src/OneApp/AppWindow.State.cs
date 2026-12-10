@@ -21,6 +21,7 @@ public sealed partial class AppWindow
     private ScreenRect _lastBounds;
     private WindowState _lastState;
     private bool _lastMinimized;
+    private bool _lastVisible = true;
     private bool _lastFocused;
     private bool _tracking;
     private bool _resizable = true;
@@ -312,6 +313,7 @@ public sealed partial class AppWindow
         _lastBounds = Bounds;
         _lastState = Window.State;
         _lastMinimized = Window.IsMinimized;
+        _lastVisible = Window.IsVisible;
         _lastFocused = Window.IsFocused;
         _tracking = true;
     }
@@ -327,12 +329,18 @@ public sealed partial class AppWindow
         var state = Window.State;
         var minimized = Window.IsMinimized;
         var focused = Window.IsFocused;
+        var visible = Window.IsVisible;
         var bounds = Bounds;
         var moved = bounds != _lastBounds;
-        if (!moved && state == _lastState && minimized == _lastMinimized && focused == _lastFocused)
+        if (!moved && state == _lastState && minimized == _lastMinimized && focused == _lastFocused && visible == _lastVisible)
         {
             return;
         }
+
+        var wasFullscreen = _lastState == WindowState.Fullscreen;
+        var wasHidden = _lastMinimized || !_lastVisible;
+        var visibleChanged = visible != _lastVisible;
+        _lastVisible = visible;
 
         _lastBounds = bounds;
         var stateChanged = state != _lastState;
@@ -357,11 +365,31 @@ public sealed partial class AppWindow
         {
             _screen.ReportFullscreen(state == WindowState.Fullscreen);
             StateChanged?.Invoke(state);
+            if (wasFullscreen != (state == WindowState.Fullscreen))
+            {
+                // Fullscreen API: the document hears fullscreenchange when the window enters or leaves fullscreen.
+                _screen.DispatchDocumentEvent("fullscreenchange");
+            }
         }
 
         if (minimizedChanged)
         {
             MinimizedChanged?.Invoke(minimized);
+        }
+
+        var hidden = minimized || !visible;
+        if (hidden != wasHidden)
+        {
+            // Page Visibility: a minimized or hidden window is not visible to the person. Where the window system tells a program nothing
+            // about being covered by another window, that case is not reported.
+            _screen.PageHidden = hidden;
+            _screen.DispatchDocumentEvent("visibilitychange");
+        }
+
+        if (visibleChanged)
+        {
+            // Hide and Show take the window off the screen and back with its page kept, which is what pagehide and pageshow report for a page that stays alive.
+            _screen.DispatchWindowEvent(visible ? "pageshow" : "pagehide");
         }
 
         if (moved)

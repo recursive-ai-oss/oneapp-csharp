@@ -1,0 +1,14 @@
+<window on:resize="OnResize" on:beforeprint="OnPrint" on:afterprint="OnPrint" on:online="OnSystem" on:offline="OnSystem"
+        on:languagechange="OnSystem" on:pageshow="OnSystem" on:pagehide="OnSystem" on:keydown="OnWindowKey" />
+<document on:visibilitychange="OnVisibility" on:fullscreenchange="OnSystem" on:keydown="OnDocumentKey" />
+<main>
+  <input id="field" type="text" on:keydown="OnFieldKey" />
+  <input id="copyme" type="text" value="abc" on:copy="OnCopy" />
+  <p id="copysrc" tabindex="0" on:copy="OnCopy">copy this paragraph</p>
+  <template if="{Banner}"><p id="banner" style="height:300px">Link followed {Followed} times</p></template>
+  <a id="frag" href="#target">jump</a>
+  <p id="counts">resizes {Resizes} size {Width}x{Height} prints {Prints} visibility {Visibility}</p>
+  <div style="height:1500px">spacer</div>
+  <h2 id="target">Target</h2>
+  <div style="height:1500px">more</div>
+</main>

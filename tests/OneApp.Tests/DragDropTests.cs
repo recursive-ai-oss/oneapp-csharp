@@ -66,6 +66,7 @@ public sealed class DragDropTests : IDisposable
         Pump(host);
         Assert.Equal("notes.txt|text/plain|10;text=;html=;url=", probe.Dropped);
         Assert.Equal("hello file", probe.Content);
+        Assert.Equal([path], probe.Paths);
         Assert.Equal(DragActions.Copy, host.Window.TestHooks.DropResult);
         Assert.Contains($"drop:Copy:{x + 1:0}", probe.Log);
     }

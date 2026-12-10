@@ -21,6 +21,17 @@ internal sealed partial class ComponentHost
             return null;
         }
 
+        if (payload == typeof(U.ResizeEvent))
+        {
+            var (width, height) = _screen?.ViewportCss ?? (0, 0);
+            return new U.ResizeEvent(type) { Target = target, InnerWidth = width, InnerHeight = height };
+        }
+
+        if (payload == typeof(U.VisibilityChangeEvent))
+        {
+            return new U.VisibilityChangeEvent(type) { Target = target, Hidden = _screen?.PageHidden ?? false };
+        }
+
         switch (e)
         {
             case R.DragEvent d:
@@ -86,7 +97,7 @@ internal sealed partial class ComponentHost
 
                 foreach (var file in held.Files)
                 {
-                    data.AddFile(new U.DataTransferFile(file.Name, file.Type, file.Size, file.Open));
+                    data.AddFile(new U.DataTransferFile(file.Name, file.Type, file.Size, file.Open) { Path = file.Handle as string });
                 }
             }
             else if (type == "paste" && _page?.Clipboard?.GetText() is { Length: > 0 } text)
@@ -144,7 +155,7 @@ internal sealed partial class ComponentHost
 
                     foreach (var file in c.ClipboardData.Files)
                     {
-                        held.AddFile(new R.DataTransferFile(file.Name, file.MimeType, file.Size, file.Open));
+                        held.AddFile(new R.DataTransferFile(file.Name, file.MimeType, file.Size, file.Open, file.Path));
                     }
                 }
                 else if (c.ClipboardData.GetData("text/plain") is { Length: > 0 } text)
@@ -256,7 +267,7 @@ internal sealed partial class ComponentHost
 
                 foreach (var file in files)
                 {
-                    data.AddFile(new U.DataTransferFile(file.Name, file.Type, file.Size, file.Open));
+                    data.AddFile(new U.DataTransferFile(file.Name, file.Type, file.Size, file.Open) { Path = file.Handle as string });
                 }
             }
 

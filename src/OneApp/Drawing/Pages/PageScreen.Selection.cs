@@ -477,16 +477,33 @@ internal sealed partial class PageScreen
             target = target.Parent;
         }
 
-        var e = new DomEvent("copy", bubbles: true, cancelable: true);
+        // A real clipboard event, as the engine fires for a field: its data starts empty, and a listener that cancels the event decides what lands
+        // on the clipboard, in every format it set (Clipboard API and events).
+        var data = new DataTransfer();
+        var e = new OneRender.Interaction.ClipboardEvent("copy", data);
         var proceed = p.Events.Dispatch(e, target.IsNull ? p.DocumentTarget : EventTarget.Of(target));
         Apply(InputOutcome.None);
-        if (!proceed || e.DefaultPrevented)
+        if (proceed && !e.DefaultPrevented)
+        {
+            Clipboard?.SetText(text);
+            return Clipboard is not null;
+        }
+
+        if (Clipboard is null || data.Types.Count == 0 && data.Files.Count == 0)
         {
             return false;
         }
 
-        Clipboard?.SetText(text);
-        return Clipboard is not null;
+        if (Clipboard is IDataClipboard system)
+        {
+            system.Write(data);
+        }
+        else if (data.GetData("text/plain") is { Length: > 0 } plain)
+        {
+            Clipboard.SetText(plain);
+        }
+
+        return true;
     }
 
     /// <summary>Selects all the selectable text of the page.</summary>

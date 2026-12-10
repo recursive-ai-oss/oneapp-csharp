@@ -108,6 +108,10 @@ internal static class RichEvents
                     };
                 case Type t when t == typeof(FocusEvent):
                     return new FocusEvent(type) { Target = target, RelatedTarget = Int(d, "relatedTarget") };
+                case Type t when t == typeof(ResizeEvent):
+                    return new ResizeEvent(type) { Target = target, InnerWidth = Num(d, "innerWidth"), InnerHeight = Num(d, "innerHeight") };
+                case Type t when t == typeof(VisibilityChangeEvent):
+                    return new VisibilityChangeEvent(type) { Target = target, Hidden = Bool(d, "hidden") };
                 default:
                     return new DomEvent(type) { Target = target };
             }
