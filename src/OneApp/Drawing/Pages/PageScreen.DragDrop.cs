@@ -2,16 +2,15 @@ using System.Text;
 using OneApp.Components;
 using OneRender.Interaction;
 using OnePlatform;
-using RecursiveAI.OneHtml;
 using RecursiveAI.OneHtml.Mutation;
 using U = OneUI.Components;
 
 namespace OneApp.Rendering;
 
-// Drag and drop with other programs. Into the page: what the system reports about a drag over the window becomes the HTML drag events
-// (dragenter, dragover, dragleave, drop) at the element under the pointer, run through the processing model of HTML's "Drag and drop"
-// section, and the page's answer (a cancelled dragover and its dropEffect) is what the system is told. Out of the page: a drag the page began
-// (dragstart) that goes past the window's edge becomes the system's drag, carrying what the dragstart handlers put in the data transfer.
+// Drag and drop with other programs. Into the page: a drag from another program is handed to the engine as an external drag (HTML's "Drag and
+// drop" section: dragenter, dragover, dragleave and drop at the elements under the pointer, text dropped into a text control inserted by default),
+// carrying what the drag holds as a data transfer with real files; the page's answer is what the system is told. Out of the page: a drag the
+// page began (dragstart) that goes past the window's edge becomes the system's drag, carrying what the dragstart handlers put in the data transfer.
 internal sealed partial class PageScreen
 {
     // What a drag from another program is, from the moment it enters the window until it drops or leaves.
@@ -19,15 +18,21 @@ internal sealed partial class PageScreen
     {
         public required DragOffer Offer { get; init; }
 
-        public readonly ExternalDrag State = new();
+        public DataTransfer Data { get; set; } = new();
 
-        public MutableNode Target;
+        // Reading what the drag holds; the engine's drag begins when it has finished, so the page sees the data's formats from its first event.
+        public Task Loading = Task.CompletedTask;
+
+        public bool Began, Dropping, Failed;
+
+        // Where the pointer last was, in device pixels, and the keys held.
+        public float X, Y;
+
+        public OneRender.Interaction.KeyModifiers Modifiers;
 
         public DragActions Operation;
 
-        public double LastX = double.NaN, LastY = double.NaN;
-
-        public bool Dropping;
+        public readonly List<string> Paths = [];
     }
 
     private Incoming? _incoming;
@@ -58,17 +63,23 @@ internal sealed partial class PageScreen
 
         if (_incoming is null || !ReferenceEquals(_incoming.Offer, offer))
         {
-            _incoming = new Incoming { Offer = offer };
-            _incoming.State.Data.EffectAllowed = (U.DragEffects)(byte)offer.AllowedActions;
-            Preview(_incoming);
+            var fresh = new Incoming { Offer = offer };
+            fresh.Data.EffectAllowed = EffectName(offer.AllowedActions);
+            _incoming = fresh;
+            Track(fresh, x, y, modifiers);
+            // Often finished by the time this returns (the sources read at once); the engine's drag begins there.
+            fresh.Loading = LoadThenBegin(fresh);
+            return fresh.Operation;
         }
 
         var drag = _incoming;
-        drag.State.X = x / _scale;
-        drag.State.Y = y / _scale;
-        drag.State.Modifiers = ComponentHost.Mods(modifiers);
-        Evaluate(p, drag);
-        Apply(InputOutcome.None);
+        Track(drag, x, y, modifiers);
+        if (drag.Began && !drag.Dropping)
+        {
+            Outcome(p, Outside(() => p.MoveExternalDrag(PointerAt(drag))));
+            Answer(p, drag);
+        }
+
         return drag.Operation;
     }
 
@@ -81,13 +92,10 @@ internal sealed partial class PageScreen
         }
 
         _incoming = null;
-        if (Interactive is { } p && !drag.Target.IsNull)
+        if (Interactive is { } p && drag.Began && p.IsExternalDrag)
         {
-            Fire(p, drag, "dragleave", drag.Target, cancelable: false);
+            Outcome(p, Outside(() => p.CancelDrag()));
         }
-
-        ClearExternal();
-        Apply(InputOutcome.None);
     }
 
     /// <summary>The user released a drag over the window. Reads what it carries, runs <c>drop</c> through the page and tells the system what happened.</summary>
@@ -102,26 +110,24 @@ internal sealed partial class PageScreen
         var seen = _incoming is not null && ReferenceEquals(_incoming.Offer, offer);
         if (!seen)
         {
-            _incoming = new Incoming { Offer = offer };
-            _incoming.State.Data.EffectAllowed = (U.DragEffects)(byte)offer.AllowedActions;
+            var fresh = new Incoming { Offer = offer };
+            fresh.Data.EffectAllowed = EffectName(offer.AllowedActions);
+            _incoming = fresh;
+            Track(fresh, x, y, modifiers);
+            fresh.Loading = LoadThenBegin(fresh);
         }
 
         var drag = _incoming!;
-        if (!seen)
-        {
-            // A drop with no move before it (a source that sends none) is judged where it fell. Otherwise the page's last answer stands: the
-            // drop event of some systems (Wayland's) carries no position, and the drag was over this spot when the user let go.
-            drag.State.X = x / _scale;
-            drag.State.Y = y / _scale;
-            drag.State.Modifiers = ComponentHost.Mods(modifiers);
-            Evaluate(p, drag);
-        }
-
         drag.Dropping = true;
-        var paths = new List<string>();
+        // The drop event of some systems (Wayland's) carries no position: the drag was over the spot of its last move when the user let go.
         try
         {
-            await Load(drag, paths).ConfigureAwait(true);
+            await drag.Loading.ConfigureAwait(true);
+            if (drag.Failed)
+            {
+                // A source that gives its data only at the drop: read it now. The page saw a stand-in entry until here, so its drag starts again.
+                await Retry(p, drag).ConfigureAwait(true);
+            }
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException or OperationCanceledException or DragDropUnavailableException)
         {
@@ -129,243 +135,182 @@ internal sealed partial class PageScreen
         }
 
         var performed = DragActions.None;
-        if (Interactive is { } page && !offer.IsEnded)
+        if (Interactive is { } page && ReferenceEquals(page, p) && !offer.IsEnded)
         {
-            var handled = false;
-            if (drag.Operation != DragActions.None && !drag.Target.IsNull)
+            if (!drag.Began)
             {
-                drag.State.Data.DropEffect = (U.DragEffects)(byte)drag.Operation;
-                handled = !Fire(page, drag, "drop", drag.Target, cancelable: true);
-                if (handled)
-                {
-                    performed = Allowed(drag.State.Data.DropEffect, offer.AllowedActions);
-                }
-            }
-            else if (!drag.Target.IsNull)
-            {
-                Fire(page, drag, "dragleave", drag.Target, cancelable: false);
+                Begin(p, drag);
             }
 
-            if (!handled && WantsFiles && paths.Count > 0 && FilesDropped is { } raise)
+            var handled = false;
+            if (p.IsExternalDrag)
+            {
+                var effect = "none";
+                Outcome(p, Outside(() => p.DropExternalDrag(PointerAt(drag), out effect)));
+                handled = effect != "none";
+                if (handled)
+                {
+                    performed = Allowed(effect, offer.AllowedActions);
+                }
+            }
+
+            if (!handled && WantsFiles && drag.Paths.Count > 0 && FilesDropped is { } raise)
             {
                 performed = (offer.AllowedActions & DragActions.Copy) != 0 ? DragActions.Copy : offer.AllowedActions;
-                raise(paths);
+                raise(drag.Paths);
             }
         }
 
         _incoming = null;
-        ClearExternal();
         if (!offer.IsEnded)
         {
             offer.Finish(performed);
         }
 
-        Apply(InputOutcome.None);
+        if (Interactive is not null)
+        {
+            Apply(InputOutcome.None);
+        }
     }
 
-    // HTML's drag-and-drop processing model for one iteration: dragenter at the element under the pointer, then dragleave at the one left,
-    // then dragover at the target. The operation is what a cancelled dragover chose, one the source allows.
-    private void Evaluate(InteractivePage p, Incoming drag)
+    private static void Track(Incoming drag, float x, float y, OneRender.Interaction.KeyModifiers modifiers)
     {
-        MutableNode hit;
+        drag.X = x;
+        drag.Y = y;
+        drag.Modifiers = modifiers;
+    }
+
+    private PointerInput PointerAt(Incoming drag) =>
+        new() { Action = PointerAction.Move, X = drag.X / _scale, Y = drag.Y / _scale, Modifiers = drag.Modifiers, Time = _now, PointerType = "mouse" };
+
+    // Runs an engine call that raises drag events with the component host told they belong to a drag from another program.
+    private InputOutcome Outside(Func<InputOutcome> call)
+    {
+        if (_components is null)
+        {
+            return call();
+        }
+
+        _components.OutsideDrag = true;
         try
         {
-            hit = p.MutableElementFromPoint(drag.State.X, drag.State.Y);
-        }
-        catch (ArgumentException)
-        {
-            hit = default;
-        }
-
-        var body = _components?.Body ?? p.MutableDocument?.DocumentElement.LastChild ?? default;
-        var immediate = hit.IsNull ? body : hit;
-        if (immediate.IsNull)
-        {
-            drag.Operation = DragActions.None;
-            return;
-        }
-
-        if (drag.Target.IsNull || !drag.Target.Equals(immediate))
-        {
-            var previous = drag.Target;
-            var target = immediate;
-            if (Fire(p, drag, "dragenter", immediate, cancelable: true))
-            {
-                // Not taken by a handler: the body gets the chance (HTML: the body is the default drop target).
-                target = body.IsNull ? immediate : body;
-                if (!target.Equals(immediate))
-                {
-                    Fire(p, drag, "dragenter", target, cancelable: true);
-                }
-            }
-
-            if (!previous.IsNull && !previous.Equals(target))
-            {
-                Fire(p, drag, "dragleave", previous, cancelable: false);
-            }
-
-            drag.Target = target;
-        }
-
-        drag.State.Data.DropEffect = DefaultEffect(drag.Offer.AllowedActions, drag.State.Modifiers);
-        var notCanceled = Fire(p, drag, "dragover", drag.Target, cancelable: true);
-        if (notCanceled)
-        {
-            // Nothing in the page took it. An app that listens for dropped files takes them anywhere the page did not refuse.
-            drag.Operation = WantsFiles && drag.Offer.HasFiles && (drag.Offer.AllowedActions & DragActions.Copy) != 0 ? DragActions.Copy : DragActions.None;
-        }
-        else
-        {
-            drag.Operation = Allowed(drag.State.Data.DropEffect, drag.Offer.AllowedActions);
-        }
-
-        drag.Offer.Accept(drag.Operation);
-    }
-
-    // The effect a drag has without a handler's say: what the keys ask for when the source allows it, else copy, move, link in that order.
-    private static U.DragEffects DefaultEffect(DragActions allowed, U.EventModifiers keys)
-    {
-        var wanted = (keys & U.EventModifiers.Shift) != 0 ? DragActions.Move : (keys & U.EventModifiers.Control) != 0 ? DragActions.Copy : (keys & U.EventModifiers.Alt) != 0 ? DragActions.Link : DragActions.None;
-        if (wanted != DragActions.None && (allowed & wanted) != 0)
-        {
-            return (U.DragEffects)(byte)wanted;
-        }
-
-        return (allowed & DragActions.Copy) != 0 ? U.DragEffects.Copy : (allowed & DragActions.Move) != 0 ? U.DragEffects.Move : (allowed & DragActions.Link) != 0 ? U.DragEffects.Link : U.DragEffects.None;
-    }
-
-    // dropEffect is one operation, and only one the source allows counts.
-    private static DragActions Allowed(U.DragEffects effect, DragActions allowed)
-    {
-        var action = (effect & U.DragEffects.Copy) != 0 ? DragActions.Copy : (effect & U.DragEffects.Move) != 0 ? DragActions.Move : (effect & U.DragEffects.Link) != 0 ? DragActions.Link : DragActions.None;
-        return (allowed & action) != 0 ? action : DragActions.None;
-    }
-
-    private void ClearExternal()
-    {
-        if (_components is { } host)
-        {
-            host.External = null;
-        }
-    }
-
-    // Dispatches one drag event at a node. True when no handler cancelled it.
-    private bool Fire(InteractivePage p, Incoming drag, string type, MutableNode target, bool cancelable)
-    {
-        Node node;
-        try
-        {
-            node = p.NodeOf(target);
-        }
-        catch (ArgumentException)
-        {
-            return true;
-        }
-
-        if (node.IsNull)
-        {
-            return true;
-        }
-
-        var e = new OneRender.Interaction.DragEvent(type, bubbles: true, cancelable);
-        if (_components is { } host)
-        {
-            host.External = drag.State;
-        }
-
-        try
-        {
-            return p.Events.Dispatch(e, EventTarget.Of(node));
+            return call();
         }
         finally
         {
-            ClearExternal();
+            _components.OutsideDrag = false;
         }
     }
 
-    // The formats are known when the drag enters; what they hold is read at the drop. A page decides in dragover whether it wants the drag from
-    // the types alone ("Files" above all), so the link list is read at once to tell files from addresses. A source that can't be read before the
-    // drop (some systems hand the data over only then) is taken for files, as a stand-in entry that the drop replaces.
-    private void Preview(Incoming drag)
+    private void Outcome(InteractivePage p, InputOutcome outcome)
     {
-        var data = drag.State.Data;
-        foreach (var format in drag.Offer.Formats)
+        if (ReferenceEquals(Interactive, p))
         {
-            if (format is DragFormats.Text or DragFormats.Html)
-            {
-                data.SetData(format, "");
-            }
-        }
-
-        if (drag.Offer.HasFiles)
-        {
-            _ = Peek(drag);
+            Apply(outcome);
         }
     }
 
-    private async Task Peek(Incoming drag)
+    // Reads what the drag holds, then starts the engine's drag over the page at the pointer's last position.
+    private async Task LoadThenBegin(Incoming drag)
     {
-        IReadOnlyList<string> files = [];
-        IReadOnlyList<string> urls = [];
-        var failed = false;
         try
         {
-            files = await drag.Offer.ReadFilesAsync().ConfigureAwait(true);
-            urls = await drag.Offer.ReadUrlsAsync().ConfigureAwait(true);
+            await Fill(drag).ConfigureAwait(true);
         }
-        catch (Exception e) when (e is IOException or InvalidOperationException or ArgumentException or OperationCanceledException or DragDropUnavailableException)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException or OperationCanceledException or DragDropUnavailableException)
         {
-            failed = true;
+            // Some systems hand the data over only at the drop. The page is told of files by a stand-in entry; the drop reads again.
+            drag.Failed = true;
+            drag.Data.ClearData("text/plain");
+            drag.Data.AddFile(new DataTransferFile("", "", 0));
         }
 
-        if (!ReferenceEquals(_incoming, drag) || drag.Dropping)
+        if (!ReferenceEquals(_incoming, drag) || drag.Dropping || Interactive is not { } p || drag.Offer.IsEnded)
         {
             return;
         }
 
-        var data = drag.State.Data;
-        if (urls.Count > 0)
-        {
-            data.SetData("text/uri-list", string.Join("\r\n", urls));
-        }
-
-        if (files.Count > 0 || failed)
-        {
-            data.ClearData("text/plain");
-        }
-
-        foreach (var path in files)
-        {
-            AddFile(data, path);
-        }
-
-        if (failed)
-        {
-            data.AddFile(new U.DataTransferFile("", "", 0, () => Stream.Null));
-        }
+        Begin(p, drag);
+        Apply(InputOutcome.None);
     }
 
-    private static void AddFile(U.DataTransfer data, string path)
+    private async Task Retry(InteractivePage p, Incoming drag)
     {
-        if (File.Exists(path))
+        var again = new Incoming { Offer = drag.Offer };
+        again.Data.EffectAllowed = drag.Data.EffectAllowed;
+        await Fill(again).ConfigureAwait(true);
+        if (drag.Began && p.IsExternalDrag)
         {
-            var info = new FileInfo(path);
-            data.AddFile(new U.DataTransferFile(info.Name, MediaTypes.Of(info.Name), info.Length, () => new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete)));
+            Outcome(p, Outside(() => p.CancelDrag()));
+        }
+
+        drag.Began = false;
+        drag.Failed = false;
+        drag.Data = again.Data;
+        drag.Paths.Clear();
+        drag.Paths.AddRange(again.Paths);
+    }
+
+    private void Begin(InteractivePage p, Incoming drag)
+    {
+        drag.Began = true;
+        if (p.IsDragging)
+        {
+            return;
+        }
+
+        Outcome(p, Outside(() => p.BeginExternalDrag(drag.Data, PointerAt(drag))));
+        Answer(p, drag);
+    }
+
+    // What the page chose, as the system's action: the engine's drop effect, one the source allows.
+    private void Answer(InteractivePage p, Incoming drag)
+    {
+        drag.Operation = p.IsExternalDrag ? Allowed(p.DragOperation, drag.Offer.AllowedActions) : DragActions.None;
+        if (drag.Operation == DragActions.None && p.IsExternalDrag && WantsFiles && drag.Offer.HasFiles && (drag.Offer.AllowedActions & DragActions.Copy) != 0)
+        {
+            // Nothing in the page took it. An app that listens for dropped files takes them anywhere the page did not refuse.
+            drag.Operation = DragActions.Copy;
+        }
+
+        if (!drag.Offer.IsEnded)
+        {
+            drag.Offer.Accept(drag.Operation);
         }
     }
 
-    // Reads everything the drop carries into the data transfer the drop event hands out, and the paths it names.
-    private static async Task Load(Incoming drag, List<string> paths)
+    // dropEffect is one operation, and only one the source allows counts.
+    private static DragActions Allowed(string effect, DragActions allowed)
+    {
+        var action = effect switch { "copy" => DragActions.Copy, "move" => DragActions.Move, "link" => DragActions.Link, _ => DragActions.None };
+        return (allowed & action) != 0 ? action : DragActions.None;
+    }
+
+    private static string EffectName(DragActions allowed) => allowed switch
+    {
+        DragActions.None => "none",
+        DragActions.Copy => "copy",
+        DragActions.Move => "move",
+        DragActions.Link => "link",
+        _ when allowed == (DragActions.Copy | DragActions.Link) => "copyLink",
+        _ when allowed == (DragActions.Copy | DragActions.Move) => "copyMove",
+        _ when allowed == (DragActions.Link | DragActions.Move) => "linkMove",
+        _ => "all",
+    };
+
+    // Everything the drag carries, into the data the engine's drag begins with. A drag of files carries no text/plain: a page told about files
+    // should not take their paths for typed text.
+    private static async Task Fill(Incoming drag)
     {
         var offer = drag.Offer;
-        var data = new U.DataTransfer { EffectAllowed = drag.State.Data.EffectAllowed, DropEffect = drag.State.Data.DropEffect };
+        var data = drag.Data;
         var files = offer.HasFiles ? await offer.ReadFilesAsync().ConfigureAwait(true) : [];
         var urls = offer.HasUrls ? await offer.ReadUrlsAsync().ConfigureAwait(true) : [];
         var text = offer.HasText ? await offer.ReadTextAsync().ConfigureAwait(true) : null;
         var html = offer.HasHtml ? await offer.ReadHtmlAsync().ConfigureAwait(true) : null;
         foreach (var path in files)
         {
-            paths.Add(path);
+            drag.Paths.Add(path);
             AddFile(data, path);
         }
 
@@ -374,7 +319,6 @@ internal sealed partial class PageScreen
             data.SetData("text/uri-list", string.Join("\r\n", urls));
         }
 
-        // A file drag also offers its paths as text; a page told about files should not take them for typed text.
         if (!string.IsNullOrEmpty(text) && files.Count == 0)
         {
             data.SetData("text/plain", text);
@@ -384,8 +328,15 @@ internal sealed partial class PageScreen
         {
             data.SetData("text/html", html);
         }
+    }
 
-        drag.State.Data = data;
+    private static void AddFile(DataTransfer data, string path)
+    {
+        if (File.Exists(path))
+        {
+            var info = new FileInfo(path);
+            data.AddFile(new DataTransferFile(info.Name, MediaTypes.Of(info.Name), info.Length, () => new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete), path));
+        }
     }
 
     // ---- out of the page ------------------------------------------------------------------------------------------------------------------
@@ -541,34 +492,43 @@ internal sealed partial class PageScreen
     }
 }
 
-// Media types by extension for the files a drop names: the common ones a page branches on. Anything else is empty, as a browser's File reports.
+// Media types by extension for the files a drop or a chooser names: the common ones a page branches on. Anything else is empty, as a browser's File reports.
 internal static class MediaTypes
 {
-    public static string Of(string name) => Path.GetExtension(name).ToLowerInvariant() switch
+    private static readonly (string Extension, string Type)[] Known =
+    [
+        (".txt", "text/plain"), (".log", "text/plain"), (".md", "text/markdown"), (".html", "text/html"), (".htm", "text/html"),
+        (".css", "text/css"), (".csv", "text/csv"), (".json", "application/json"), (".xml", "application/xml"),
+        (".js", "text/javascript"), (".mjs", "text/javascript"), (".pdf", "application/pdf"), (".zip", "application/zip"),
+        (".png", "image/png"), (".jpg", "image/jpeg"), (".jpeg", "image/jpeg"), (".gif", "image/gif"), (".webp", "image/webp"),
+        (".svg", "image/svg+xml"), (".bmp", "image/bmp"), (".ico", "image/x-icon"),
+        (".mp3", "audio/mpeg"), (".wav", "audio/wav"), (".ogg", "audio/ogg"),
+        (".mp4", "video/mp4"), (".webm", "video/webm"), (".ics", "text/calendar"),
+    ];
+
+    public static string Of(string name)
     {
-        ".txt" or ".log" => "text/plain",
-        ".md" => "text/markdown",
-        ".html" or ".htm" => "text/html",
-        ".css" => "text/css",
-        ".csv" => "text/csv",
-        ".json" => "application/json",
-        ".xml" => "application/xml",
-        ".js" or ".mjs" => "text/javascript",
-        ".pdf" => "application/pdf",
-        ".zip" => "application/zip",
-        ".png" => "image/png",
-        ".jpg" or ".jpeg" => "image/jpeg",
-        ".gif" => "image/gif",
-        ".webp" => "image/webp",
-        ".svg" => "image/svg+xml",
-        ".bmp" => "image/bmp",
-        ".ico" => "image/x-icon",
-        ".mp3" => "audio/mpeg",
-        ".wav" => "audio/wav",
-        ".ogg" => "audio/ogg",
-        ".mp4" => "video/mp4",
-        ".webm" => "video/webm",
-        ".ics" => "text/calendar",
-        _ => "",
-    };
+        var extension = Path.GetExtension(name).ToLowerInvariant();
+        foreach (var (known, type) in Known)
+        {
+            if (known == extension)
+            {
+                return type;
+            }
+        }
+
+        return "";
+    }
+
+    /// <summary>The extensions of one media type, or of a family (<c>image/*</c>); empty when none is known.</summary>
+    public static IEnumerable<string> ExtensionsOf(string type)
+    {
+        foreach (var (extension, known) in Known)
+        {
+            if (known == type || (type.EndsWith("/*", StringComparison.Ordinal) && known.StartsWith(type[..^1], StringComparison.Ordinal)))
+            {
+                yield return extension;
+            }
+        }
+    }
 }

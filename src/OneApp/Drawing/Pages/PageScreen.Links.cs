@@ -96,8 +96,17 @@ internal sealed partial class PageScreen
             outcome |= InputOutcome.Scrolled;
         }
 
-        // A focusable target takes focus without scrolling again.
-        return outcome | page.Focus(target, FocusReason.Script, scrollIntoView: false);
+        // A focusable target takes focus without scrolling again; any other target becomes the sequential focus navigation starting point, so the
+        // next Tab continues from it (HTML 7.4.6.3, scroll to the fragment).
+        outcome |= page.Focus(target, FocusReason.Script, scrollIntoView: false);
+        if (!page.FocusedElement.Equals(target))
+        {
+            // The focusing steps fall back to the viewport: the link that was clicked no longer holds focus.
+            outcome |= page.Blur();
+            page.SetNavigationStart(target);
+        }
+
+        return outcome;
     }
 
     private static Node FindFragmentTarget(InteractivePage page, string fragment)

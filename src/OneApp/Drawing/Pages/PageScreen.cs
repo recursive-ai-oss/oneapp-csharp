@@ -296,6 +296,7 @@ internal sealed partial class PageScreen
             WatchSelection(made);
             WatchLinks(made);
             WatchDrags(made);
+            made.FormHost = _formHost;
             _now = nowMs;
             _paint = new PaintOptions(w, h) { Scroll = made.Page.Scroll, Images = PageImageSource, Fonts = _options.Fonts.Provider, DevicePixelRatio = scale };
             _painter.Paint(made.Page.Fragments, _list, _paint);
