@@ -28,6 +28,13 @@ public sealed partial class AppWindow
     /// </summary>
     public event Action<WindowKey>? KeyUnhandled;
 
+    /// <summary>
+    /// Raised when a form of this page is submitted (a submit button, Enter in a field, or <c>requestSubmit</c>) and no <c>submit</c> listener cancelled
+    /// it. The page's <c>formdata</c> event has already run, so listeners that added or removed entries are reflected. The page sends nothing itself:
+    /// the app does what it wants with <see cref="FormSubmission"/>. Raised on the UI thread. Not used on the browser path.
+    /// </summary>
+    public event Action<FormSubmission>? FormSubmitted;
+
     /// <summary>Opens an address in the system's handler, as <see cref="AppHost.OpenUrl"/> does.</summary>
     /// <param name="url">An absolute <c>http</c>, <c>https</c>, <c>mailto</c> or <c>tel</c> address.</param>
     /// <exception cref="ArgumentException"><paramref name="url"/> is not such an address.</exception>
@@ -64,6 +71,16 @@ public sealed partial class AppWindow
     private void AttachLinks()
     {
         _screen.LinkSink = OnLink;
+        _screen.FormSink = (form, entries) =>
+        {
+            var list = new List<KeyValuePair<string, string>>(entries.Count);
+            for (var i = 0; i < entries.Count; i++)
+            {
+                list.Add(entries[i]);
+            }
+
+            FormSubmitted?.Invoke(new FormSubmission(form.GetAttribute("id"), form.GetAttribute("action"), form.GetAttribute("method"), list));
+        };
         if (_host.VisitedLinks.IsEnabled)
         {
             _screen.Visited = _host.VisitedLinks;

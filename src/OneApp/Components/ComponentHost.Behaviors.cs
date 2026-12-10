@@ -27,6 +27,7 @@ internal sealed partial class ComponentHost
     private readonly Queue<MutableNode> _dialogFocus = new();
     private readonly Dictionary<ulong, MutableNode> _previousFocus = [];
     private readonly Dictionary<ulong, string> _returnValues = [];
+    private readonly HashSet<ulong> _dialogTabindex = [];
 
     // The element a requestFullscreen asked for, and whether the window has gone fullscreen for it yet.
     private MutableNode _fullscreenNode;
@@ -308,6 +309,11 @@ internal sealed partial class ComponentHost
         }
 
         dialog.RemoveAttribute("open");
+        if (_dialogTabindex.Remove(dialog.Key))
+        {
+            dialog.RemoveAttribute("tabindex");
+        }
+
         if (_layers.RemoveAll(l => l.Element.Key == dialog.Key) > 0)
         {
             _page.SetModal(_page.NodeOf(dialog), false);
@@ -414,6 +420,16 @@ internal sealed partial class ComponentHost
                 return;
             }
         }
+
+        // Nothing inside takes focus: the dialog itself does, with a focus ring (HTML, dialog focusing steps). It is not focusable by default, so it gets
+        // tabindex -1 for as long as it is open.
+        if (!dialog.HasAttribute("tabindex"))
+        {
+            dialog.SetAttribute("tabindex", "-1");
+            _dialogTabindex.Add(dialog.Key);
+        }
+
+        _screen?.FocusNode(dialog, focusVisible: true);
     }
 
     private void RequestElementFullscreen(MutableNode element)
