@@ -94,7 +94,7 @@ internal static class AndroidPackager
         var manifest = Path.Combine(work, "AndroidManifest.xml");
         var internet = debuggable || string.Equals(p.GetValueOrDefault("OneAppAndroidInternet"), "true", StringComparison.OrdinalIgnoreCase);
         var permissions = (p.GetValueOrDefault("OneAppAndroidPermissions") ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        await File.WriteAllTextAsync(manifest, Manifest(package, label, library, debuggable, internet, permissions, p.GetValueOrDefault("OneAppAndroidOrientation") is { Length: > 0 } o ? o : "unspecified", icon is not null)).ConfigureAwait(false);
+        await File.WriteAllTextAsync(manifest, Manifest(package, label, library, debuggable, internet, [.. permissions, .. Declarations.AndroidPermissions(Declarations.Usage(p))], p.GetValueOrDefault("OneAppAndroidOrientation") is { Length: > 0 } o ? o : "unspecified", icon is not null, Declarations.Schemes(p))).ConfigureAwait(false);
 
         var res = Path.Combine(work, "res");
         string? resources = null;
@@ -261,7 +261,7 @@ internal static class AndroidPackager
     }
 
     /// <summary>The manifest text: one launcher activity, the platform's activity class (a NativeActivity), loading the app's library.</summary>
-    internal static string Manifest(string package, string label, string library, bool debuggable, bool internet, string[] permissions, string orientation, bool icon)
+    internal static string Manifest(string package, string label, string library, bool debuggable, bool internet, string[] permissions, string orientation, bool icon, IReadOnlyList<string>? schemes = null)
     {
         static string X(string s) => SecurityElement.Escape(s) ?? "";
         var sb = new StringBuilder();
@@ -269,7 +269,7 @@ internal static class AndroidPackager
         sb.Append($"<manifest xmlns:android='http://schemas.android.com/apk/res/android' package='{X(package)}'>\n");
         // A phone needs no touch screen declared as required: a tablet, a TV or a desktop-class device with a mouse can run the app too.
         sb.Append("  <uses-feature android:name='android.hardware.touchscreen' android:required='false'/>\n");
-        var all = new List<string>(permissions);
+        var all = new List<string>(permissions.Distinct(StringComparer.Ordinal));
         if (internet && !all.Contains("android.permission.INTERNET", StringComparer.Ordinal))
         {
             // Development builds listen on a loopback socket for the tools; a socket needs the permission even without a network.
@@ -295,6 +295,7 @@ internal static class AndroidPackager
         sb.Append($"        android:configChanges='{ConfigChanges}'>\n");
         sb.Append($"      <meta-data android:name='android.app.lib_name' android:value='{X(library)}'/>\n");
         sb.Append("      <intent-filter><action android:name='android.intent.action.MAIN'/><category android:name='android.intent.category.LAUNCHER'/></intent-filter>\n");
+        sb.Append(Declarations.AndroidIntentFilters(schemes ?? []));
         sb.Append("    </activity>\n  </application>\n</manifest>\n");
         return sb.ToString();
     }
