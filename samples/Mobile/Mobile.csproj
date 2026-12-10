@@ -12,8 +12,8 @@
     <OneAppName>OneApp Mobile</OneAppName>
     <OneAppVersion>1.2.3</OneAppVersion>
     <OneAppIcon>icon.png</OneAppIcon>
-    <!-- The Android entry calls this method; the default is Program.Main in the global namespace. -->
-    <OneAppAndroidMain>MobileSample.Program.Main</OneAppAndroidMain>
+    <!-- Android and iOS call this method; the default is Program.Main in the global namespace. -->
+    <OneAppMain>MobileSample.Program.Main</OneAppMain>
   </PropertyGroup>
 
   <ItemGroup>

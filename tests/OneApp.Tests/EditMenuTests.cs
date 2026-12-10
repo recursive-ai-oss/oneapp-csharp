@@ -364,4 +364,67 @@ public sealed class EditMenuTests
         Assert.Equal("typed", host.Platform.Clipboard.GetText());
         Assert.Equal(" value", Value(host, "field"));
     }
+
+    [Fact]
+    public void TheSystemMenuIsToldOnlyWhatChanged()
+    {
+        // A phone's menu that the user just picked from is closing; telling it again, unchanged, before the pick reaches the app opened a second one.
+        var shown = default(AppWindow.TouchMenuShown);
+        var rect = new ScreenRect(10, 20, 30, 40);
+        Assert.True(shown.Changed(TextEditActions.Copy, rect));
+        Assert.False(shown.Changed(TextEditActions.Copy, rect));
+        Assert.True(shown.Changed(TextEditActions.Copy | TextEditActions.Paste, rect));
+        Assert.True(shown.Changed(TextEditActions.Copy | TextEditActions.Paste, new ScreenRect(10, 21, 30, 40)));
+        shown = default;
+        Assert.True(shown.Changed(TextEditActions.Copy | TextEditActions.Paste, new ScreenRect(10, 21, 30, 40)));
+    }
+
+    [Fact]
+    public void DraggingTheStartHandleLeftExtendsTheSelectionBackwards()
+    {
+        using var host = Open();
+        var (x, y) = InField(host, "field", 80);
+        LongPress(host, x, y);
+        var screen = host.MainWindow.Screen;
+        Assert.Equal("value", host.Page!.GetSelectedText());
+        var start = screen.TouchHandles!.Value.Start;
+        var s = host.Window.Scale > 0 ? host.Window.Scale : 1;
+        var id = host.Window.Id;
+        var from = (X: start.X / s, Y: (start.Y / s) + 10);
+        Input(host).TouchDown(id, 2, from.X, from.Y);
+        host.Step(0);
+        var to = Box(host, "field").X + 14;
+        for (var i = 1; i <= 6; i++)
+        {
+            Input(host).TouchMove(id, 2, from.X + ((to - from.X) * i / 6), from.Y);
+            host.Step(0);
+        }
+
+        Input(host).TouchUp(id, 2, to, from.Y);
+        host.Step(0);
+        host.Step(0);
+        var selected = host.Page!.GetSelectedText();
+        Assert.EndsWith("value", selected);
+        Assert.True(selected.Length > "value".Length, $"extended: '{selected}'");
+    }
+
+    [Fact]
+    public void ARightClickOnSelectedPageTextOffersTheTextsMenuEvenWhileAFieldHasFocus()
+    {
+        using var host = Open();
+        var (fx, fy) = InField(host, "field");
+        var id = host.Window.Id;
+        Input(host).PointerMove(id, fx, fy);
+        Input(host).PointerButton(id, MouseButton.Left, true);
+        Input(host).PointerButton(id, MouseButton.Left, false);
+        host.Step(0);
+        host.Page!.SelectAllChildren(host.Page.FindElement("para"));
+        host.Step(0);
+
+        var p = Box(host, "para");
+        RightClick(host, p.X + 14, p.Y + 20);
+        Assert.Equal(["Copy", "Select All"], Labels(host));
+        Choose(host, "Copy");
+        Assert.Equal("Static words to select.", host.Platform.Clipboard.GetText());
+    }
 }

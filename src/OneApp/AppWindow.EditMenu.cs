@@ -10,7 +10,28 @@ public sealed partial class AppWindow
 {
     private bool _touchMenuUp;
     private bool _touchMenuWired;
+    private TouchMenuShown _touchMenuShown;
     private MenuHandle? _drawnMenu;
+
+    /// <summary>What the system's floating menu was last told, so an unchanged selection does not tell it again.</summary>
+    internal struct TouchMenuShown
+    {
+        private TextEditActions _actions;
+        private ScreenRect _anchor;
+        private bool _set;
+
+        /// <summary>True when the menu has to be told: it was not told before, or the actions or the anchor differ. Remembers what it is given.</summary>
+        internal bool Changed(TextEditActions actions, ScreenRect anchor)
+        {
+            if (_set && _actions == actions && _anchor.Equals(anchor))
+            {
+                return false;
+            }
+
+            (_actions, _anchor, _set) = (actions, anchor, true);
+            return true;
+        }
+    }
 
     /// <summary>A menu row as the harness reports it.</summary>
     internal sealed record EditMenuRow(int Id, string Label, bool Enabled, string? Shortcut);
@@ -189,6 +210,7 @@ public sealed partial class AppWindow
             if (_touchMenuUp)
             {
                 _touchMenuUp = false;
+                _touchMenuShown = default;
                 if (Window.IsTextEditMenuSupported)
                 {
                     Window.HideTextEditMenu();
@@ -213,6 +235,7 @@ public sealed partial class AppWindow
                 Window.TextEditMenuChosen += choice =>
                 {
                     _touchMenuUp = true;
+                    _touchMenuShown = default;
                     switch (choice.Action)
                     {
                         case TextEditAction.Cut:
@@ -232,7 +255,11 @@ public sealed partial class AppWindow
                             break;
                     }
                 };
-                Window.TextEditMenuDismissed += () => _touchMenuUp = false;
+                Window.TextEditMenuDismissed += () =>
+                {
+                    _touchMenuUp = false;
+                    _touchMenuShown = default;
+                };
             }
 
             var standard = TextEditActions.None;
@@ -240,9 +267,17 @@ public sealed partial class AppWindow
             standard |= (actions & EditActions.Copy) != 0 ? TextEditActions.Copy | (state.Value.CanShare ? TextEditActions.Share : 0) : 0;
             standard |= (actions & EditActions.Paste) != 0 ? TextEditActions.Paste : 0;
             standard |= (actions & EditActions.SelectAll) != 0 ? TextEditActions.SelectAll : 0;
+            var rect = new ScreenRect((int)anchor.X, (int)anchor.Y, (int)Math.Ceiling(anchor.Width), (int)Math.Ceiling(anchor.Height));
+            // The system's menu is told only what changed: a menu the user has just picked from is already closing on its own, and telling
+            // it again before the pick has reached us would open a second one.
+            if (_touchMenuUp && !_touchMenuShown.Changed(standard, rect))
+            {
+                return;
+            }
+
             try
             {
-                Window.ShowTextEditMenu(new TextEditMenu(standard), new ScreenRect((int)anchor.X, (int)anchor.Y, (int)Math.Ceiling(anchor.Width), (int)Math.Ceiling(anchor.Height)));
+                Window.ShowTextEditMenu(new TextEditMenu(standard), rect);
                 _touchMenuUp = true;
             }
             catch (TextEditMenuUnavailableException)

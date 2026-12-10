@@ -381,6 +381,8 @@ internal sealed partial class PageScreen
         // Edits made to the document (the components', or a host's through MutableDocument, from a listener, a timer or a posted action) show now,
         // with the focus and hover changes they cause.
         outcome |= page.Flush();
+        outcome |= _quietOutcome;
+        _quietOutcome = InputOutcome.None;
 
         // A listener that edits the page (SetTextContent and the like) lays it out again inside the dispatch; the generation shows it
         // even when the input's own outcome does not.
@@ -412,6 +414,20 @@ internal sealed partial class PageScreen
         _list.ClearDamage();
         Draw = new PageDraw(_list.Current, _options.Images);
         UpdateSelectionOverlay(page, outcome);
+        if (_quietOutcome != InputOutcome.None)
+        {
+            // The overlay measured a field's caret by moving it: draw the field as it ended up.
+            var late = _quietOutcome;
+            _quietOutcome = InputOutcome.None;
+            _changed = true;
+            if ((late & (InputOutcome.Relaid | InputOutcome.EditChanged)) != 0)
+            {
+                page.Repaint(_painter, _list, _paint);
+                _list.ClearDamage();
+                Draw = new PageDraw(_list.Current, _options.Images);
+            }
+        }
+
         if (_components is { HasWork: true })
         {
             // Events held while a commit was applied, focus requests and freed nodes: run them, then show what they changed.
@@ -654,6 +670,11 @@ internal sealed partial class PageScreen
         }
 
         var hadFocus = !p.FocusedElement.IsNull;
+        if (down && _touchSelecting && key is not ("Shift" or "Control" or "Alt" or "Meta" or "AltGraph" or "CapsLock"))
+        {
+            // Typing, deleting or moving the caret ends a touch selection's handles and menu, as it does on a phone.
+            EndTouchSelection(collapse: false);
+        }
 
         // With wrapping off, Shift+Tab on the first stop must leave the page as Tab on the last does. OneRender's page hands focus straight back at the
         // last stop in that case (it assumes a host with no controls of its own), so note the case here and clear focus after the key has run.
@@ -687,6 +708,11 @@ internal sealed partial class PageScreen
             return false;
         }
 
+        if (_touchSelecting)
+        {
+            EndTouchSelection(collapse: false);
+        }
+
         Apply(p.InsertText(text, _now));
         return true;
     }
@@ -697,6 +723,11 @@ internal sealed partial class PageScreen
         if (Interactive is not { } p || p.FocusedElement.IsNull)
         {
             return false;
+        }
+
+        if (_touchSelecting)
+        {
+            EndTouchSelection(collapse: false);
         }
 
         Apply(string.IsNullOrEmpty(preedit) ? p.CompositionEnd("", _now) : p.CompositionUpdate(preedit, cursorStart, -1, -1, _now));
