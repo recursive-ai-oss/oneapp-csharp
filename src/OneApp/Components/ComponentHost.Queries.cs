@@ -98,6 +98,35 @@ internal sealed partial class ComponentHost
         return false;
     }
 
+    /// <inheritdoc/>
+    public ElementState? GetElementState(int node)
+    {
+        // Commands from the last commit run first, so the answer shows what they did.
+        Settle();
+        if (!TryNode(node, out var n))
+        {
+            return new ElementState(Connected: false);
+        }
+
+        var connected = !_body.IsNull && IsInside(_body, n);
+        if (n.Kind != NodeKind.Element)
+        {
+            return new ElementState(connected);
+        }
+
+        var isDialog = n.LocalName == "dialog";
+        var popover = n.GetAttribute("popover");
+        return new ElementState(
+            connected,
+            isDialog,
+            isDialog && n.HasAttribute("open"),
+            isDialog && _layers.Exists(l => l.Dialog && l.Element.Key == n.Key),
+            popover is null ? null : popover.ToLowerInvariant() is "manual" or "hint" ? popover.ToLowerInvariant() : "auto",
+            popover is not null && IsShowing(n),
+            isDialog ? _returnValues.GetValueOrDefault(n.Key, "") : "",
+            _fullscreenActive && _fullscreenNode.Key == n.Key);
+    }
+
     private bool TryNode(int id, out MutableNode node)
     {
         node = default;

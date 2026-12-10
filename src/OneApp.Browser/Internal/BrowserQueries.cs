@@ -42,4 +42,15 @@ internal sealed class BrowserQueries(int host) : IDocumentQueries
     public bool Contains(int ancestor, int node) => Interop.QueryContains(host, ancestor, node);
 
     public bool IsInert(int node) => Interop.QueryInert(host, node);
+
+    public ElementState? GetElementState(int node)
+    {
+        string[] s = Interop.QueryElementState(host, node);
+        if (s.Length != 8)
+        {
+            return new ElementState(Connected: false);
+        }
+
+        return new ElementState(s[0] == "1", s[1] == "1", s[2] == "1", s[3] == "1", s[4].Length == 0 ? null : s[4], s[5] == "1", s[6], s[7] == "1");
+    }
 }

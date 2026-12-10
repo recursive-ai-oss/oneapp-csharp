@@ -129,7 +129,7 @@ internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries, IEl
     }
 
     /// <summary>True when events or focus changes are waiting for <see cref="Settle"/>.</summary>
-    public bool HasWork => _held.Count > 0 || _focus.Count > 0 || _staleRoots.Count > 0 || HasBehaviorWork;
+    public bool HasWork => _commands.Count > 0 || _dialogFocus.Count > 0 || _held.Count > 0 || _focus.Count > 0 || _staleRoots.Count > 0 || HasBehaviorWork;
 
     /// <summary>Connects a (new) page: registers the event listeners the components asked for so far.</summary>
     public void Attach(PageScreen screen, InteractivePage page)
@@ -179,7 +179,7 @@ internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries, IEl
                         ApplyOne(c);
                     }
                 }
-                catch (DomException ex)
+                catch (RecursiveAI.OneHtml.Mutation.DomException ex)
                 {
                     throw new ChangeSetException($"{c.Kind} on node {c.Node}: {ex.Message}");
                 }
@@ -224,7 +224,11 @@ internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries, IEl
         {
             for (var guard = 0; guard < 10_000; guard++)
             {
-                if (_held.Count > 0)
+                if (_commands.Count > 0)
+                {
+                    RunCommand(_commands.Dequeue());
+                }
+                else if (_held.Count > 0)
                 {
                     var (path, e) = _held.Dequeue();
                     Deliver(path, e);
@@ -232,6 +236,10 @@ internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries, IEl
                 else if (HasBehaviorWork)
                 {
                     FlushToggles();
+                }
+                else if (_dialogFocus.Count > 0)
+                {
+                    FocusInsideDialog(_dialogFocus.Dequeue());
                 }
                 else if (_focus.Count > 0)
                 {
@@ -401,6 +409,19 @@ internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries, IEl
             case ChangeKind.ScrollBy:
                 ApplyScroll(c);
                 break;
+            case ChangeKind.ShowModal:
+            case ChangeKind.ShowDialog:
+            case ChangeKind.CloseDialog:
+            case ChangeKind.ShowPopover:
+            case ChangeKind.HidePopover:
+            case ChangeKind.TogglePopover:
+            case ChangeKind.RequestFullscreen:
+                Get(c.Node);
+                _commands.Enqueue(c);
+                break;
+            case ChangeKind.ExitFullscreen:
+                _commands.Enqueue(c);
+                break;
             default:
                 throw new ChangeSetException($"Change kind {c.Kind} is not known.");
         }
@@ -551,11 +572,17 @@ internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries, IEl
             return;
         }
 
+        if (c.Name == "returnValue" && node.Kind == NodeKind.Element && node.LocalName == "dialog")
+        {
+            _returnValues[node.Key] = c.Value ?? "";
+            return;
+        }
+
         if (c.Name is not ("value" or "checked"))
         {
             throw new ChangeSetException(c.Node < _nodes.Count && !_nodes[c.Node].IsNull && _nodes[c.Node].LocalName.Contains('-', StringComparison.Ordinal)
                 ? $"Property '{c.Name}' of a custom element needs a hook: set AppOptions.ElementInterop (or AppWindowOptions.ElementInterop)."
-                : $"Property '{c.Name}' is not supported (value and checked are).");
+                : $"Property '{c.Name}' is not supported (value and checked are, and returnValue on a dialog).");
         }
 
         var isChecked = c.Name == "checked" && value == "true";

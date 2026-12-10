@@ -89,7 +89,20 @@ internal sealed class ChangeEncoder
                 _ops.Varint(Str(c.Value));
                 break;
             case ChangeKind.Focus:
+            case ChangeKind.ShowModal:
+            case ChangeKind.ShowDialog:
+            case ChangeKind.ShowPopover:
+            case ChangeKind.HidePopover:
+            case ChangeKind.RequestFullscreen:
                 _ops.Varint(Id(c.Node));
+                break;
+            case ChangeKind.CloseDialog:
+            case ChangeKind.TogglePopover:
+                // The optional return value or force flag is pooled text; 0 means null and n + 1 is pool entry n.
+                _ops.Varint(Id(c.Node));
+                _ops.Varint(c.Value is null ? 0 : Str(c.Value) + 1);
+                break;
+            case ChangeKind.ExitFullscreen:
                 break;
             case ChangeKind.ScrollIntoView:
                 // Block and inline alignment as pooled text, then the behavior number.

@@ -3,6 +3,6 @@
 .elements video { width: 320px; height: 120px; background: #000; }
 .elements button { padding: 4px 10px; border: 1px solid #d4d4d8; border-radius: 6px; background: #fff; }
 .bar { display: flex; gap: 8px; }
-#tip { padding: 8px; border: 1px solid #a1a1aa; border-radius: 6px; background: #fff; }
+#tip, #menu { padding: 8px; border: 1px solid #a1a1aa; border-radius: 6px; background: #fff; }
 dialog { padding: 12px; border: 1px solid #52525b; border-radius: 8px; }
 #state, #log { margin: 0; color: #52525b; overflow-wrap: anywhere; }

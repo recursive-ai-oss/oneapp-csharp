@@ -1,4 +1,6 @@
 using OneRender.Interaction;
+using Change = OneUI.Components.Change;
+using ChangeKind = OneUI.Components.ChangeKind;
 using RecursiveAI.OneHtml;
 using RecursiveAI.OneHtml.Mutation;
 using UiEvent = OneUI.Components.DomEvent;
@@ -17,6 +19,18 @@ internal sealed partial class ComponentHost
 
     // Details elements a click on their summary is about to change: the page does it after the handlers, so the toggle event waits to see it.
     private readonly List<(MutableNode Details, bool WasOpen)> _detailsWatch = [];
+
+    // Dialog, popover and fullscreen commands from a commit run when it is settled, so a beforetoggle handler can still cancel what it is told of.
+    private readonly Queue<Change> _commands = new();
+
+    // Dialogs that were just opened and still have to take focus, and what had focus before each one opened (HTML, dialog focusing steps).
+    private readonly Queue<MutableNode> _dialogFocus = new();
+    private readonly Dictionary<ulong, MutableNode> _previousFocus = [];
+    private readonly Dictionary<ulong, string> _returnValues = [];
+
+    // The element a requestFullscreen asked for, and whether the window has gone fullscreen for it yet.
+    private MutableNode _fullscreenNode;
+    private bool _fullscreenActive;
 
     private bool HasBehaviorWork => _pendingToggles.Count > 0 || _detailsWatch.Count > 0;
 
@@ -68,7 +82,7 @@ internal sealed partial class ComponentHost
     }
 
     // Raises a non-bubbling element event at the component that owns the element; false when a handler cancelled it.
-    private bool RaiseOn(MutableNode node, string type, bool cancelable)
+    private bool RaiseOn(MutableNode node, string type, bool cancelable, bool bubbles = false)
     {
         if (!_ids.TryGetValue(node.Key, out var id))
         {
@@ -76,7 +90,7 @@ internal sealed partial class ComponentHost
         }
 
         var e = new UiEvent(type) { Target = id };
-        var delivered = Raise(e, bubbles: false);
+        var delivered = Raise(e, bubbles);
         return !cancelable || delivered;
     }
 
@@ -234,6 +248,18 @@ internal sealed partial class ComponentHost
 
         if (show)
         {
+            // HTML, showPopover: showing an auto popover hides the other auto popovers that do not contain it.
+            if (popover.GetAttribute("popover") is not "manual")
+            {
+                foreach (var (other, dialog) in _layers.ToArray())
+                {
+                    if (!dialog && other.GetAttribute("popover") is not "manual" && !IsInside(other, popover))
+                    {
+                        SetPopover(other, false);
+                    }
+                }
+            }
+
             _layers.Add((popover, false));
         }
         else
@@ -256,6 +282,13 @@ internal sealed partial class ComponentHost
         }
 
         dialog.SetAttribute("open", "");
+        var previous = _page.FocusedMutableNode;
+        if (!previous.IsNull && !previous.IsStale)
+        {
+            _previousFocus[dialog.Key] = previous;
+        }
+
+        _dialogFocus.Enqueue(dialog);
         if (modal)
         {
             _layers.Add((dialog, true));
@@ -280,7 +313,16 @@ internal sealed partial class ComponentHost
             _page.SetModal(_page.NodeOf(dialog), false);
         }
 
-        _ = returnValue;
+        if (returnValue is not null)
+        {
+            _returnValues[dialog.Key] = returnValue;
+        }
+
+        if (_previousFocus.Remove(dialog.Key, out var previous) && !previous.IsStale)
+        {
+            _focus.Enqueue(previous);
+        }
+
         // HTML queues the close event as a task.
         RaiseOn(dialog, "close", cancelable: false);
         Changed?.Invoke();
@@ -289,4 +331,126 @@ internal sealed partial class ComponentHost
 
     /// <summary>The element with this <c>id</c>, or a null node.</summary>
     internal MutableNode ElementById(string id) => FindById(id);
+
+    private void RunCommand(Change c)
+    {
+        var node = c.Node > 0 && c.Node < _nodes.Count ? _nodes[c.Node] : default;
+        if (c.Kind != ChangeKind.ExitFullscreen && (node.IsNull || node.IsStale))
+        {
+            return;
+        }
+
+        switch (c.Kind)
+        {
+            case ChangeKind.ShowModal:
+                OpenDialog(node, true);
+                break;
+            case ChangeKind.ShowDialog:
+                OpenDialog(node, false);
+                break;
+            case ChangeKind.CloseDialog:
+                CloseDialog(node, c.Value);
+                break;
+            case ChangeKind.ShowPopover:
+                SetPopover(node, true);
+                break;
+            case ChangeKind.HidePopover:
+                SetPopover(node, false);
+                break;
+            case ChangeKind.TogglePopover:
+                SetPopover(node, c.Value switch { "true" => true, "false" => false, _ => !IsShowing(node) });
+                break;
+            case ChangeKind.RequestFullscreen:
+                RequestElementFullscreen(node);
+                break;
+            case ChangeKind.ExitFullscreen:
+                if (!_fullscreenNode.IsNull && _screen?.FullscreenRequest is { } exit)
+                {
+                    exit(false);
+                }
+
+                break;
+        }
+    }
+
+    // HTML, dialog focusing steps: the first element marked autofocus, else the first one the Tab key would reach, inside the dialog.
+    private void FocusInsideDialog(MutableNode dialog)
+    {
+        if (_page is null || dialog.IsStale || !dialog.HasAttribute("open"))
+        {
+            return;
+        }
+
+        var stack = new Stack<MutableNode>();
+        stack.Push(dialog);
+        while (stack.Count > 0)
+        {
+            var n = stack.Pop();
+            if (n.Kind == NodeKind.Element && !n.Equals(dialog) && n.HasAttribute("autofocus"))
+            {
+                _screen?.FocusNode(n);
+                return;
+            }
+
+            // Pushed in reverse so the first child is looked at first.
+            var children = new List<MutableNode>();
+            for (var ch = n.FirstChild; !ch.IsNull; ch = ch.NextSibling)
+            {
+                children.Add(ch);
+            }
+
+            for (var i = children.Count - 1; i >= 0; i--)
+            {
+                stack.Push(children[i]);
+            }
+        }
+
+        foreach (var n in _page.GetTabOrder())
+        {
+            var m = _page.MutableNodeOf(n);
+            if (!m.Equals(dialog) && IsInside(dialog, m))
+            {
+                _screen?.FocusNode(m);
+                return;
+            }
+        }
+    }
+
+    private void RequestElementFullscreen(MutableNode element)
+    {
+        if (_screen?.FullscreenRequest is not { } request)
+        {
+            RaiseOn(element, "fullscreenerror", cancelable: false, bubbles: true);
+            return;
+        }
+
+        _fullscreenNode = element;
+        _fullscreenActive = false;
+        if (!request(true))
+        {
+            _fullscreenNode = default;
+            RaiseOn(element, "fullscreenerror", cancelable: false, bubbles: true);
+        }
+    }
+
+    /// <summary>The window entered or left fullscreen: the element that asked hears <c>fullscreenchange</c> (Fullscreen API).</summary>
+    internal void WindowFullscreenChanged(bool on)
+    {
+        if (_fullscreenNode.IsNull || _fullscreenActive == on)
+        {
+            return;
+        }
+
+        var node = _fullscreenNode;
+        _fullscreenActive = on;
+        if (!on)
+        {
+            _fullscreenNode = default;
+        }
+
+        if (!node.IsStale)
+        {
+            RaiseOn(node, "fullscreenchange", cancelable: false, bubbles: true);
+        }
+    }
 }

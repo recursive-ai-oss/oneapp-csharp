@@ -45,6 +45,8 @@ internal sealed class BrowserSink(int host) : IChangeSink, IDocumentQueries, ICa
 
     public bool IsInert(int node) => _queries.IsInert(node);
 
+    public ElementState? GetElementState(int node) => _queries.GetElementState(node);
+
     /// <inheritdoc/>
     public OneUI.Media.MediaState? GetMediaState(int node)
     {

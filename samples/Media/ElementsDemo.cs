@@ -17,6 +17,10 @@ public partial class ElementsDemo
 
     public ElementRef Video { get; } = new();
 
+    public ElementRef Dlg { get; } = new();
+
+    public ElementRef Menu { get; } = new();
+
     /// <summary>Creates the demo for a video address.</summary>
     /// <param name="videoSrc">The video's address.</param>
     public ElementsDemo(string videoSrc)
