@@ -218,6 +218,19 @@ public sealed class AppOptions
     public bool WrapTabNavigation { get; init; } = true;
 
     /// <summary>
+    /// The colour scheme the app's windows start with: <see cref="ColorSchemePreference.System"/> (the default) follows the operating system's light or dark
+    /// setting, <c>Light</c> or <c>Dark</c> fixes it. Changed later with <see cref="AppHost.ColorScheme"/>.
+    /// </summary>
+    public ColorSchemePreference ColorScheme { get; init; } = ColorSchemePreference.System;
+
+    /// <summary>
+    /// Whether the operating system's text size scales pages (Android's font size, iOS's Dynamic Type, Windows' Text size, the desktop's text scaling on
+    /// GNOME and KDE). Default true: a page is laid out at the system's text scale times the display scale, so lengths in the page grow with it as a mobile
+    /// browser's text zoom does. Set false for an app that has its own size setting, or per window with <see cref="AppWindow.FollowTextScale"/>.
+    /// </summary>
+    public bool FollowTextScale { get; init; } = true;
+
+    /// <summary>
     /// The colour of the status bar's icons and text on a phone or tablet. <c>Auto</c> (the default) follows the page: light icons over a dark colour at
     /// the top edge, dark icons over a light one, chosen again whenever the page changes (a theme switch included). <c>LightContent</c> or
     /// <c>DarkContent</c> fixes it. Desktop windows ignore it.

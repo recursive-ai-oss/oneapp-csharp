@@ -50,6 +50,7 @@ public sealed partial class AppHost : IDisposable
     private AppHost(AppOptions options, DBusConnection? bus, SingleInstance? single)
     {
         _options = options;
+        _colorScheme = options.ColorScheme;
         Icon = AppIcon.Load(options);
         _bus = bus;
         if (bus is not null)
@@ -437,6 +438,7 @@ public sealed partial class AppHost : IDisposable
         var screen = components is not null ? _drawer.CreateScreen(components, options.Setup, scrollbars, sheets, imageSource, options.WrapTabNavigation) : _drawer.CreateScreen(options.Html, options.Setup, scrollbars, sheets, imageSource, options.WrapTabNavigation);
         var opened = Register(window, screen, options.IsMain ?? (options.Parent is null && options.Overlay is null), options.Parent);
         opened.SystemBarStyle = options.SystemBarStyle;
+        opened.StartAppearance(options.ColorScheme, options.FollowTextScale);
         if (options.KeepAbove)
         {
             opened.RequestKeepAbove(true);
@@ -923,6 +925,9 @@ public sealed partial class AppHost : IDisposable
         {
             case EventKind.QuitRequested:
                 _quit = true;
+                return;
+            case EventKind.AppearanceChanged:
+                FollowAppearance(raise: true);
                 return;
             case EventKind.PopupDismissed:
                 // The window system already closed the popup; Reap tells whoever owns it.
