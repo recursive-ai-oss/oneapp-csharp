@@ -55,6 +55,7 @@ All notable changes to this project are documented in this file. The format foll
 - Drops from other programs reach script listeners on the page itself as real drags with files and text, and text dropped on a text field or `contenteditable` element is inserted without a handler.
 
 ### Fixed
+- A modal dialog (`aria-modal`, or `dialog.showModal()`) stays among the page's AT-SPI objects and carries the modal state, instead of replacing the rest of the document in the tree. Taking the page out destroyed the object a screen reader had focused, and Orca then said nothing of the dialog or its button. A `dialog` opened with `showModal()` is reported modal.
 - Spell checking takes the language of a field from the document: the field's own `lang` or its nearest ancestor's (an empty `lang` leaves it to `AppOptions.Spellcheck`), also for suggestions and Add to dictionary. Before, a `style` or other box-less element before the field shifted the engine's lookup, so a field in a language with no dictionary, or in another installed one, was checked as the app's language.
 - Harness `spelling` lists the marked words of every field that has marks after an edit in a `contenteditable` or elsewhere rebuilt the page: it kept stale node handles and lost the single-line inputs' marks.
 - Harness `computed_style` answers as `getComputedStyle` does: a followed link reports its unvisited colour (Selectors 4 §8.3), and width, height, margins and paddings are used values.

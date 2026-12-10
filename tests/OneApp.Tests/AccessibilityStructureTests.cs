@@ -83,7 +83,7 @@ public sealed partial class AccessibilityBridgeTests
     }
 
     [Fact]
-    public void AModalDialogIsAllThatTheDocumentHolds()
+    public void AModalDialogStaysAmongThePageAndSaysItIsModal()
     {
         Start(html: Doc("""
             <button id="behind" style="width:80px;height:24px">Behind</button>
@@ -91,10 +91,12 @@ public sealed partial class AccessibilityBridgeTests
             """));
         var frame = Children(Connected())[0];
         var document = Children(frame).Single();
-        var shown = Children(document);
-        Assert.Equal("Sign in", NameOf(Assert.Single(shown)));
+        var dialog = Children(document).Single(c => NameOf(c) == "Sign in");
+        Assert.True(Has(StatesOf(dialog), 16), "STATE_MODAL");
         Assert.Equal("Continue", NameOf(FindNamed(frame, "Continue")));
-        Assert.Throws<InvalidOperationException>(() => FindNamed(frame, "Behind"));
+        // What is behind it is still there: removing it destroyed the object a screen reader had focused, and the reader then said nothing of the dialog.
+        Assert.Equal("Behind", NameOf(FindNamed(frame, "Behind")));
+        Assert.False(Has(StatesOf(FindNamed(frame, "Behind")), 16));
     }
 
     private const string TabsPage = """

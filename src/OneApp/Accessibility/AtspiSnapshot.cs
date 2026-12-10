@@ -207,7 +207,9 @@ internal sealed partial class AtspiSnapshot
         d.Box = frame.Box;
         d.States = frame.States & ~(Atspi.Bit(Atspi.Active) | Atspi.Bit(Atspi.Resizable)) | Atspi.Bit(Atspi.Focusable);
         var ctx = new Context(w, page, scale, key, w.Window.IsFocused || !_anyWindowFocused, styles);
-        foreach (var child in ModalScope.RootChildren(tree, page))
+        // A modal dialog stays among the rest of the page and says it is modal (AT-SPI STATE_MODAL), as other toolkits do: taking the rest of the page
+        // out of the tree destroyed the object a screen reader had focused, and it then said nothing of the dialog.
+        foreach (var child in tree.Root.Children)
         {
             AddAx(child, d, default, ctx);
         }
@@ -320,7 +322,7 @@ internal sealed partial class AtspiSnapshot
             states |= Atspi.Bit(Atspi.ReadOnly);
         }
 
-        if (st.Modal)
+        if (st.Modal || c.Window.Screen.Components?.IsModalDialog(dom) == true)
         {
             states |= Atspi.Bit(Atspi.Modal);
         }
