@@ -61,12 +61,13 @@ public sealed class DragDropTests : IDisposable
         Over(host, data, DragActions.Copy | DragActions.Move, "zone", out var x, out var y);
         Assert.Equal(DragActions.Copy, host.Window.TestHooks.DragAnswer);
         Assert.Contains("Files", probe.Types.Split(','));
-        host.Window.TestHooks.Drop(x, y);
+        // Some systems' drop carries no position, so the page's last answer (the move to x + 1) is where it falls.
+        host.Window.TestHooks.Drop(0, 0);
         Pump(host);
         Assert.Equal("notes.txt|text/plain|10;text=;html=;url=", probe.Dropped);
         Assert.Equal("hello file", probe.Content);
         Assert.Equal(DragActions.Copy, host.Window.TestHooks.DropResult);
-        Assert.Contains($"drop:Copy:{x:0}", probe.Log);
+        Assert.Contains($"drop:Copy:{x + 1:0}", probe.Log);
     }
 
     [Fact]

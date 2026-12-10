@@ -99,18 +99,24 @@ internal sealed partial class PageScreen
             return;
         }
 
-        if (_incoming is null || !ReferenceEquals(_incoming.Offer, offer))
+        var seen = _incoming is not null && ReferenceEquals(_incoming.Offer, offer);
+        if (!seen)
         {
             _incoming = new Incoming { Offer = offer };
             _incoming.State.Data.EffectAllowed = (U.DragEffects)(byte)offer.AllowedActions;
         }
 
-        var drag = _incoming;
-        drag.State.X = x / _scale;
-        drag.State.Y = y / _scale;
-        drag.State.Modifiers = ComponentHost.Mods(modifiers);
-        // The system may release without a last move at this spot; the page answers at the place of the drop.
-        Evaluate(p, drag);
+        var drag = _incoming!;
+        if (!seen)
+        {
+            // A drop with no move before it (a source that sends none) is judged where it fell. Otherwise the page's last answer stands: the
+            // drop event of some systems (Wayland's) carries no position, and the drag was over this spot when the user let go.
+            drag.State.X = x / _scale;
+            drag.State.Y = y / _scale;
+            drag.State.Modifiers = ComponentHost.Mods(modifiers);
+            Evaluate(p, drag);
+        }
+
         drag.Dropping = true;
         var paths = new List<string>();
         try
