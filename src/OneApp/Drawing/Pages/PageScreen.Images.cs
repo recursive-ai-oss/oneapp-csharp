@@ -1,3 +1,4 @@
+using OneRender.Tree;
 using OneRender.Interaction;
 using OneRender.Painting;
 using RecursiveAI.OneHtml;
@@ -10,6 +11,16 @@ namespace OneApp.Rendering;
 internal sealed partial class PageScreen
 {
     private BaseImageSource? _resolving;
+    private PageDocuments? _documents;
+
+    // The engine's resource lookups: image sizes and the documents of nested frames. A new page gets a new set, so documents are asked for again.
+    private IResourceResolver MakeResolver()
+    {
+        _documents?.Stop();
+        var sizes = PageImageSource is { } known ? new PageImageSizes(known) : null;
+        var files = StylesheetSource.For(_options.BaseUrl, null).Bytes;
+        return _documents = new PageDocuments(sizes, _options.BaseUrl, files, _options.Documents, _options.Images?.Loader.Post, ImagesArrived);
+    }
     private string? _documentBase;
     private readonly Dictionary<ulong, ImageEventState> _imageStates = [];
     private int _unannounced;
@@ -82,7 +93,48 @@ internal sealed partial class PageScreen
             return;
         }
 
+        if (_documents is { TakeArrived: true })
+        {
+            // Two revisions: the engine compares the address text, so a trailing mark (a fragment, which it strips before asking) makes it make the frame again, and the old text is restored.
+            var frames = new List<(MutableNode Node, string Name, string Address)>();
+            CollectFrames(page.EventDocument.DocumentElement, frames);
+            foreach (var (node, name, address) in frames)
+            {
+                node.SetAttribute(name, address + "#");
+            }
+
+            Apply(page.Flush());
+            foreach (var (node, name, address) in frames)
+            {
+                node.SetAttribute(name, address);
+            }
+        }
+
         Apply(page.ImageAvailable());
+    }
+
+    // The engine keeps a frame whose document was missing as missing while the element's address and size stay (it never asks again). A network
+    // document that arrives later has to change the element's address text.
+    private static void CollectFrames(MutableNode node, List<(MutableNode, string, string)> frames)
+    {
+        if (node.IsNull)
+        {
+            return;
+        }
+
+        if (node.Kind == NodeKind.Element && node.LocalName is "iframe" or "object" or "embed")
+        {
+            var name = node.LocalName == "object" ? "data" : "src";
+            if (node.GetAttribute(name) is { Length: > 0 } address && !address.Contains('#', StringComparison.Ordinal))
+            {
+                frames.Add((node, name, address));
+            }
+        }
+
+        foreach (var child in node.Children)
+        {
+            CollectFrames(child, frames);
+        }
     }
 
     /// <summary>

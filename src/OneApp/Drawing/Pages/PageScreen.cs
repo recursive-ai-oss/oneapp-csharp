@@ -33,6 +33,9 @@ internal sealed class PageOptions
     /// <summary>The address the page is deemed to have; relative <c>href</c>s of linked style sheets resolve against it. Null for none.</summary>
     public string? BaseUrl { get; init; }
 
+    /// <summary>The app's rule for the documents <c>iframe</c>, <c>object</c> and <c>embed</c> ask for; null is the built-in rule.</summary>
+    public Func<DocumentRequest, DocumentAnswer>? Documents { get; init; }
+
     /// <summary>Returns the bytes of a linked or imported style sheet for an absolute address, or null when there is none. Null means no sheet can be loaded.</summary>
     public Func<string, byte[]?>? StylesheetBytes { get; init; }
 
@@ -272,7 +275,7 @@ internal sealed partial class PageScreen
                 ViewportWidth = w,
                 ViewportHeight = h,
                 Images = PageImageSource,
-                Replaced = PageImageSource is { } known ? new PageImageSizes(known) : null,
+                Replaced = MakeResolver(),
                 DevicePixelRatio = scale,
                 Scrollbars = _options.Scrollbars,
                 BaseUrl = _options.BaseUrl,
@@ -298,7 +301,7 @@ internal sealed partial class PageScreen
             WatchDrags(made);
             _now = nowMs;
             _paint = new PaintOptions(w, h) { Scroll = made.Page.Scroll, Images = PageImageSource, Fonts = _options.Fonts.Provider, DevicePixelRatio = scale };
-            _painter.Paint(made.Page.Fragments, _list, _paint);
+            made.Repaint(_painter, _list, _paint); // not Painter.Paint: nested documents (iframe, object, embed) are painted only by the page
             _components?.Attach(this, made);
         }
         else
