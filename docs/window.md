@@ -29,20 +29,20 @@ Where a window system sends no event for a move (X11 and Win32 report it with th
 
 ## Displays
 
-`AppHost.Displays` lists the screens primary first, each with `Bounds`, `WorkArea` (without panels, taskbar, dock, menu bar), `Scale` and `IsPrimary`. `AppHost.DisplaysChanged` is raised when the list differs after a window's move, resize or focus change; nothing polls. Windows, X11 and macOS give the list; **Wayland compositors give clients no screen layout, so the list is empty there**. A headless run takes its screens from `ONEAPP_DISPLAYS="x,y,w,h[,scale];x,y,w,h[,scale]"`.
+`AppHost.Displays` lists the screens primary first, each with `Bounds`, `WorkArea` (without panels, taskbar, dock, menu bar), `Scale` and `IsPrimary`. `AppHost.DisplaysChanged` is raised when the list differs after a window's move, resize or focus change; nothing polls. Every desktop gives the list, from the window system's own screen list (Wayland outputs, X11 RandR monitors, Windows monitors, macOS screens), in the units window positions use. On Wayland `WorkArea` equals `Bounds`, since the protocols have no work area. A headless app has no list unless `ONEAPP_DISPLAYS` is set. A headless run takes its screens from `ONEAPP_DISPLAYS="x,y,w,h[,scale];x,y,w,h[,scale]"`.
 
 ## Frameless windows and title bars
 
 `Frameless = true` (or `Decorations = DecorationPreference.None`) draws no frame. The page draws its own title bar and says where it is with CSS:
 
 ```css
-#bar { --app-region: drag; }
-#bar button { --app-region: no-drag; }
+#bar { app-region: drag; }
+#bar button { app-region: no-drag; }
 ```
 
 - A press on a `drag` area asks the window system to move the window (`Window.StartMove`); a double click there maximizes, or restores a maximized window, unless `Resizable` is false. A right click opens the system's window menu where the window has no frame. A press on a `no-drag` area, or anywhere else, goes to the page.
-- The value is that of the nearest element at or above the press that sets it, so a button inside the bar opts out for itself and its children.
-- **This is an extension**, like the `-webkit-app-region` property frameless web apps use. It is spelled as a custom property because the engine does not compute a CSS property of that name yet; `app-region` and `-webkit-app-region` are read first, so a stylesheet written either way starts working when the engine and the markup compiler accept them.
+- The border box of every `drag` element is a drag area and the border box of every `no-drag` element is cut out of it; where boxes overlap, the element later in the document wins. The property is not inherited.
+- **This is an extension**, like the `-webkit-app-region` property frameless web apps use; the engine computes `app-region` and `-webkit-app-region`. The earlier spelling, the custom property `--app-region` (which inherits), is still read when the engine finds no region at the point, and will go in a later release.
 - On a frameless, resizable window a border of six logical units around the page (twelve at the corners) shows the resize cursor and a press starts a resize (`Window.StartResize`). The page does not see pointer events on that border.
 - Not on macOS yet: the platform layer has no window move or resize start there, so a frameless window cannot be dragged by its title bar until it does. Keep the system frame on macOS, or give the window `Decorations = Auto`.
 

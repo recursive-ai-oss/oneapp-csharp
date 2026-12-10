@@ -193,7 +193,7 @@ public sealed class WindowApiTests : IDisposable
     public void TheEnginesAppRegionPropertyMarksTheTitleBarWithoutTheCustomPropertySpelling()
     {
         const string page = """
-            <style>#bar { app-region: drag; height: 36px; background: #222; color: #fff } #close { -webkit-app-region: no-drag; float: right; height: 36px }</style>
+            <style>#bar { app-region: drag; padding: 12px 0 0 24px; height: 24px; background: #222; color: #fff } #close { -webkit-app-region: no-drag; float: right; height: 36px }</style>
             <body style="margin:0;font:14px sans-serif">
             <div id="bar"><span id="title">Title</span><button id="close">x</button></div>
             <p id="body" style="margin:20px">Content</p>
