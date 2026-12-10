@@ -50,6 +50,20 @@ internal static partial class Interop
     [JSImport("queryInert", Module)]
     internal static partial bool QueryInert(int host, int node);
 
+    /// <summary>Replays a canvas frame (JSON, see <c>CanvasJson</c>) on the element's 2D context.</summary>
+    [JSImport("canvasFrame", Module)]
+    internal static partial void CanvasFrame(int host, int node, int width, int height, bool reset, string commandsJson);
+
+    /// <summary>Measures text with the element's 2D context; twelve numbers in the order of <c>TextMetrics</c>, or none when the node is no canvas.</summary>
+    [JSImport("canvasMeasure", Module)]
+    [return: JSMarshalAs<JSType.Array<JSType.Number>>]
+    internal static partial double[] CanvasMeasure(int host, int node, string text, string font, string align, string baseline, string direction, string letterSpacing, string wordSpacing);
+
+    /// <summary>Reads RGBA pixels of a canvas element, 4 bytes per pixel.</summary>
+    [JSImport("canvasPixels", Module)]
+    [return: JSMarshalAs<JSType.Array<JSType.Number>>]
+    internal static partial byte[] CanvasPixels(int host, int node, int x, int y, int width, int height);
+
     /// <summary>Calls <c>setTimeout</c>; the bridge calls <see cref="Exports.Fire"/> with <paramref name="timer"/> when it expires.</summary>
     [JSImport("startTimer", Module)]
     internal static partial void StartTimer(int timer, int milliseconds);

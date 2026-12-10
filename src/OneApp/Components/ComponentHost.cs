@@ -1,5 +1,6 @@
 using OneApp.Rendering;
 using OneRender.Interaction;
+using OneUI.Canvas;
 using OneUI.Components;
 using RecursiveAI.OneHtml;
 using RecursiveAI.OneHtml.Mutation;
@@ -27,7 +28,7 @@ namespace OneApp.Components;
 /// Everything here runs on the UI thread.
 /// </para>
 /// </remarks>
-internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries, IElementEvents
+internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries, IElementEvents, ICanvasHost
 {
     private readonly IElementInterop? _interop;
     private readonly ProxyAdapter? _proxies;
@@ -53,7 +54,8 @@ internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries, IEl
     /// <param name="root">The top-level component.</param>
     /// <param name="scheduler">The clock the components' timers use; null when the host has none.</param>
     /// <param name="interop">Takes part in custom elements' properties and listeners; null for none.</param>
-    public ComponentHost(Component root, IUiScheduler? scheduler = null, IElementInterop? interop = null)
+    /// <param name="canvasFonts">The fonts canvas text is drawn with; null draws no text.</param>
+    public ComponentHost(Component root, IUiScheduler? scheduler = null, IElementInterop? interop = null, FontLibrary? canvasFonts = null)
     {
         ArgumentNullException.ThrowIfNull(root);
         Root = root;
@@ -66,6 +68,12 @@ internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries, IEl
         _ids[_body.Key] = ChangeSetProtocol.RootNode;
         Context = new UiContext(this) { Scheduler = scheduler, ElementProxies = _proxies = interop is null ? null : new ProxyAdapter(this) };
         interop?.Attach(this);
+        if (canvasFonts is not null)
+        {
+            // Components draw as they mount, before any window code could hand the fonts over.
+            Canvases.Fonts = canvasFonts;
+        }
+
         Context.Mount(root);
     }
 
@@ -128,6 +136,12 @@ internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries, IEl
     {
         _screen = screen;
         _page = page;
+        // Canvases drawn before the page existed could not be matched to their elements: the page asks for them again.
+        if (_canvases is { } known)
+        {
+            known.AnnounceAll();
+        }
+
         _registered.Clear();
         foreach (var set in _listening.Values)
         {
@@ -425,6 +439,7 @@ internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries, IEl
                 _nodes[nid] = default;
                 _listening.Remove(nid);
                 _proxies?.Forget(nid);
+                Canvases.Forget(nid);
             }
 
             _staleNodes.Add(n);

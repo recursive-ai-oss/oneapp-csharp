@@ -1,11 +1,12 @@
 using System.Runtime.Versioning;
+using OneUI.Canvas;
 using OneUI.Components;
 
 namespace OneApp.Browser.Internal;
 
 /// <summary>The change-set sink of one custom element: packs each commit and hands it to the bridge, which applies it to the real DOM.</summary>
 [SupportedOSPlatform("browser")]
-internal sealed class BrowserSink(int host) : IChangeSink, IDocumentQueries
+internal sealed class BrowserSink(int host) : IChangeSink, IDocumentQueries, ICanvasHost
 {
     private readonly ChangeEncoder _encoder = new();
 
@@ -43,4 +44,51 @@ internal sealed class BrowserSink(int host) : IChangeSink, IDocumentQueries
     public bool Contains(int ancestor, int node) => _queries.Contains(ancestor, node);
 
     public bool IsInert(int node) => _queries.IsInert(node);
+
+    /// <inheritdoc/>
+    public void SubmitCanvas(CanvasFrame frame) => Interop.CanvasFrame(host, frame.Node, frame.Width, frame.Height, frame.Reset, CanvasJson.Write(frame));
+
+    /// <inheritdoc/>
+    public TextMetrics? MeasureText(int node, string text, CanvasTextStyle style)
+    {
+        double[] m = Interop.CanvasMeasure(host, node, text, style.Font, Name(style.TextAlign), Name(style.TextBaseline), Name(style.Direction), style.LetterSpacing, style.WordSpacing);
+        if (m.Length < 12)
+        {
+            return null;
+        }
+
+        return new TextMetrics
+        {
+            Width = m[0],
+            ActualBoundingBoxLeft = m[1],
+            ActualBoundingBoxRight = m[2],
+            ActualBoundingBoxAscent = m[3],
+            ActualBoundingBoxDescent = m[4],
+            FontBoundingBoxAscent = m[5],
+            FontBoundingBoxDescent = m[6],
+            EmHeightAscent = m[7],
+            EmHeightDescent = m[8],
+            HangingBaseline = m[9],
+            AlphabeticBaseline = m[10],
+            IdeographicBaseline = m[11],
+        };
+    }
+
+    /// <inheritdoc/>
+    public ImageData? GetImageData(int node, int sx, int sy, int sw, int sh)
+    {
+        if (sw <= 0 || sh <= 0 || (long)sw * sh > 1 << 26)
+        {
+            return null;
+        }
+
+        byte[] pixels = Interop.CanvasPixels(host, node, sx, sy, sw, sh);
+        return pixels.Length == checked(sw * sh * 4) ? new ImageData(pixels, sw, sh) : null;
+    }
+
+    private static string Name(CanvasTextAlign a) => a switch { CanvasTextAlign.End => "end", CanvasTextAlign.Left => "left", CanvasTextAlign.Right => "right", CanvasTextAlign.Center => "center", _ => "start" };
+
+    private static string Name(CanvasTextBaseline b) => b switch { CanvasTextBaseline.Top => "top", CanvasTextBaseline.Hanging => "hanging", CanvasTextBaseline.Middle => "middle", CanvasTextBaseline.Ideographic => "ideographic", CanvasTextBaseline.Bottom => "bottom", _ => "alphabetic" };
+
+    private static string Name(CanvasDirection d) => d switch { CanvasDirection.Ltr => "ltr", CanvasDirection.Rtl => "rtl", _ => "inherit" };
 }

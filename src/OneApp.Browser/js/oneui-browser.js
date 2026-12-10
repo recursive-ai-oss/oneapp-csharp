@@ -601,6 +601,179 @@ function reloadPage() {
   for (const host of [...hosts.values()]) host.element.remount?.();
 }
 
+// ---- Canvas 2D: .NET records the drawing of a component as commands (OneUI.Canvas); each frame arrives as JSON and is replayed on the element's own context.
+
+const canvasState = new WeakMap(); // canvas element -> { images: Map(url -> HTMLImageElement) }
+
+function canvasEnv(host, el) {
+  let st = canvasState.get(el);
+  if (st === undefined) { st = { images: new Map() }; canvasState.set(el, st); }
+  return st;
+}
+
+function pixelsCanvas(d) {
+  const c = document.createElement('canvas');
+  c.width = d.w; c.height = d.h;
+  if (d.w > 0 && d.h > 0) {
+    const bin = atob(d.b), bytes = new Uint8ClampedArray(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    c.getContext('2d').putImageData(new ImageData(bytes, d.w, d.h), 0, 0);
+  }
+  return c;
+}
+
+function canvasSource(host, el, s) {
+  if (s === null) return null;
+  if (s.k === 'e') return host.nodes.get(s.n) ?? null;
+  if (s.k === 'u') {
+    const st = canvasEnv(host, el);
+    let img = st.images.get(s.u);
+    if (img === undefined) { img = new Image(); img.src = s.u; st.images.set(s.u, img); }
+    return img.complete && img.naturalWidth > 0 ? img : null;
+  }
+  return pixelsCanvas(s);
+}
+
+function canvasPaint(host, el, g, p) {
+  if (p.k === 'c') return p.v;
+  if (p.k === 'g') {
+    const q = p.p;
+    const grad = p.t === 'Linear' ? g.createLinearGradient(q[0], q[1], q[2], q[3])
+      : p.t === 'Radial' ? g.createRadialGradient(q[0], q[1], q[2], q[3], q[4], q[5])
+      : g.createConicGradient(q[0], q[1], q[2]);
+    for (const [o, c] of p.s) grad.addColorStop(o, c);
+    return grad;
+  }
+  const img = canvasSource(host, el, p.src);
+  if (img === null) return 'rgba(0,0,0,0)';
+  const pat = g.createPattern(img, p.rep);
+  if (pat !== null && p.m) pat.setTransform(new DOMMatrix(p.m));
+  return pat ?? 'rgba(0,0,0,0)';
+}
+
+function canvasPath(path, segs) {
+  for (const c of segs) {
+    const [op, a, b, c2, d, e, f, , nums] = c;
+    switch (op) {
+      case 'ClosePath': path.closePath(); break;
+      case 'MoveTo': path.moveTo(a, b); break;
+      case 'LineTo': path.lineTo(a, b); break;
+      case 'BezierCurveTo': path.bezierCurveTo(a, b, c2, d, e, f); break;
+      case 'QuadraticCurveTo': path.quadraticCurveTo(a, b, c2, d); break;
+      case 'Arc': path.arc(a, b, c2, d, e, f === 1); break;
+      case 'ArcTo': path.arcTo(a, b, c2, d, e); break;
+      case 'Ellipse': path.ellipse(nums[0], nums[1], nums[2], nums[3], nums[4], nums[5], nums[6], nums[7] === 1); break;
+      case 'Rect': path.rect(a, b, c2, d); break;
+      case 'RoundRect': path.roundRect(a, b, c2, d, [{ x: nums[0], y: nums[1] }, { x: nums[2], y: nums[3] }, { x: nums[4], y: nums[5] }, { x: nums[6], y: nums[7] }]); break;
+    }
+  }
+  return path;
+}
+
+const FILL_RULE = (t) => (t === 'evenodd' ? 'evenodd' : 'nonzero');
+
+function replayCanvas(host, el, g, cmds) {
+  for (const cmd of cmds) {
+    const [op, a, b, c, d, e, f, text, nums, arg] = cmd;
+    switch (op) {
+      case 'ClosePath': g.closePath(); break;
+      case 'MoveTo': g.moveTo(a, b); break;
+      case 'LineTo': g.lineTo(a, b); break;
+      case 'BezierCurveTo': g.bezierCurveTo(a, b, c, d, e, f); break;
+      case 'QuadraticCurveTo': g.quadraticCurveTo(a, b, c, d); break;
+      case 'Arc': g.arc(a, b, c, d, e, f === 1); break;
+      case 'ArcTo': g.arcTo(a, b, c, d, e); break;
+      case 'Ellipse': g.ellipse(nums[0], nums[1], nums[2], nums[3], nums[4], nums[5], nums[6], nums[7] === 1); break;
+      case 'Rect': g.rect(a, b, c, d); break;
+      case 'RoundRect': g.roundRect(a, b, c, d, [{ x: nums[0], y: nums[1] }, { x: nums[2], y: nums[3] }, { x: nums[4], y: nums[5] }, { x: nums[6], y: nums[7] }]); break;
+      case 'BeginPath': g.beginPath(); break;
+      case 'Save': g.save(); break;
+      case 'Restore': g.restore(); break;
+      case 'Reset': g.reset(); break;
+      case 'Scale': g.scale(a, b); break;
+      case 'Rotate': g.rotate(a); break;
+      case 'Translate': g.translate(a, b); break;
+      case 'Transform': g.transform(a, b, c, d, e, f); break;
+      case 'SetTransform': g.setTransform(a, b, c, d, e, f); break;
+      case 'SetGlobalAlpha': g.globalAlpha = a; break;
+      case 'SetGlobalCompositeOperation': g.globalCompositeOperation = text; break;
+      case 'SetFillStyle': g.fillStyle = canvasPaint(host, el, g, arg); break;
+      case 'SetStrokeStyle': g.strokeStyle = canvasPaint(host, el, g, arg); break;
+      case 'SetLineWidth': g.lineWidth = a; break;
+      case 'SetLineCap': g.lineCap = text; break;
+      case 'SetLineJoin': g.lineJoin = text; break;
+      case 'SetMiterLimit': g.miterLimit = a; break;
+      case 'SetLineDash': g.setLineDash(nums ?? []); break;
+      case 'SetLineDashOffset': g.lineDashOffset = a; break;
+      case 'SetShadowBlur': g.shadowBlur = a; break;
+      case 'SetShadowColor': g.shadowColor = text; break;
+      case 'SetShadowOffsetX': g.shadowOffsetX = a; break;
+      case 'SetShadowOffsetY': g.shadowOffsetY = a; break;
+      case 'SetFilter': g.filter = text; break;
+      case 'SetImageSmoothingEnabled': g.imageSmoothingEnabled = a === 1; break;
+      case 'SetImageSmoothingQuality': g.imageSmoothingQuality = text; break;
+      case 'SetFont': g.font = text; break;
+      case 'SetTextAlign': g.textAlign = text; break;
+      case 'SetTextBaseline': g.textBaseline = text; break;
+      case 'SetDirection': g.direction = text; break;
+      case 'SetLetterSpacing': g.letterSpacing = text; break;
+      case 'SetWordSpacing': g.wordSpacing = text; break;
+      case 'ClearRect': g.clearRect(a, b, c, d); break;
+      case 'FillRect': g.fillRect(a, b, c, d); break;
+      case 'StrokeRect': g.strokeRect(a, b, c, d); break;
+      case 'Fill': g.fill(FILL_RULE(text)); break;
+      case 'Stroke': g.stroke(); break;
+      case 'Clip': g.clip(FILL_RULE(text)); break;
+      case 'FillPath': g.fill(canvasPath(new Path2D(), arg.segs), FILL_RULE(text)); break;
+      case 'StrokePath': g.stroke(canvasPath(new Path2D(), arg.segs)); break;
+      case 'ClipPath': g.clip(canvasPath(new Path2D(), arg.segs), FILL_RULE(text)); break;
+      case 'FillText': if (c === null) g.fillText(text, a, b); else g.fillText(text, a, b, c); break;
+      case 'StrokeText': if (c === null) g.strokeText(text, a, b); else g.strokeText(text, a, b, c); break;
+      case 'DrawImage': {
+        const img = canvasSource(host, el, arg);
+        if (img !== null) g.drawImage(img, ...nums);
+        break;
+      }
+      case 'PutImageData': {
+        const bin = atob(arg.b), bytes = new Uint8ClampedArray(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        const img = new ImageData(bytes, arg.w, arg.h);
+        if (nums) g.putImageData(img, a, b, nums[0], nums[1], nums[2], nums[3]); else g.putImageData(img, a, b);
+        break;
+      }
+    }
+  }
+}
+
+function canvasFrame(hostId, nodeId, width, height, reset, json) {
+  const host = hosts.get(hostId);
+  const el = host?.nodes.get(nodeId);
+  if (el === undefined || typeof el.getContext !== 'function') return;
+  // Setting the size is what resets a canvas (HTML Standard §4.12.5), the state included.
+  if (reset) { el.width = width; el.height = height; }
+  replayCanvas(host, el, el.getContext('2d'), JSON.parse(json));
+}
+
+function canvasMeasure(hostId, nodeId, text, font, align, baseline, direction, letterSpacing, wordSpacing) {
+  const el = hosts.get(hostId)?.nodes.get(nodeId);
+  if (el === undefined || typeof el.getContext !== 'function') return [];
+  const g = el.getContext('2d');
+  g.save();
+  g.font = font; g.textAlign = align; g.textBaseline = baseline; g.direction = direction;
+  g.letterSpacing = letterSpacing; g.wordSpacing = wordSpacing;
+  const m = g.measureText(text);
+  g.restore();
+  return [m.width, m.actualBoundingBoxLeft, m.actualBoundingBoxRight, m.actualBoundingBoxAscent, m.actualBoundingBoxDescent,
+    m.fontBoundingBoxAscent, m.fontBoundingBoxDescent, m.emHeightAscent, m.emHeightDescent, m.hangingBaseline, m.alphabeticBaseline, m.ideographicBaseline];
+}
+
+function canvasPixels(hostId, nodeId, x, y, w, h) {
+  const el = hosts.get(hostId)?.nodes.get(nodeId);
+  if (el === undefined || typeof el.getContext !== 'function') return [];
+  return Array.from(el.getContext('2d').getImageData(x, y, w, h).data);
+}
+
+
 function define(tag, shadow, attributes) {
   const props = attributes.map((attribute) => [attribute, camel(attribute)]);
 
@@ -707,7 +880,7 @@ export async function boot(options = {}) {
   const { dotnet: loader } = await import(url);
   const runtime = await loader.create();
   runtime.setModuleImports('oneui-bridge', {
-    define, apply, emit, emitJson, hostFetch, nodeOf, hostElement, hostRoot, hasNode, isFullscreen, setFullscreen, takeFile, queryRect, queryViewport, queryScroll, queryTabbable, queryActive, queryContains, queryInert, startTimer, stopTimer, reloadPage,
+    define, apply, canvasFrame, canvasMeasure, canvasPixels, emit, emitJson, hostFetch, nodeOf, hostElement, hostRoot, hasNode, isFullscreen, setFullscreen, takeFile, queryRect, queryViewport, queryScroll, queryTabbable, queryActive, queryContains, queryInert, startTimer, stopTimer, reloadPage,
   });
   const exports = await runtime.getAssemblyExports('OneApp.Browser.dll');
   dotnet = exports.OneApp.Browser.Internal.Exports;
