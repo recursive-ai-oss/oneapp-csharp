@@ -25,8 +25,8 @@
 
   <ItemGroup>
     <!-- The component is the native sample's too. -->
-    <Compile Include="../Canvas/CanvasDemo.cs" LinkBase="Shared" />
-    <AdditionalFiles Include="../Canvas/CanvasDemo.html;../Canvas/CanvasDemo.css" LinkBase="Shared" />
+    <Compile Include="../Canvas/CanvasDemo.cs;../Canvas/CanvasSheet.cs" LinkBase="Shared" />
+    <AdditionalFiles Include="../Canvas/CanvasDemo.html;../Canvas/CanvasDemo.css;../Canvas/CanvasSheet.html;../Canvas/CanvasSheet.css" LinkBase="Shared" />
   </ItemGroup>
 
 </Project>

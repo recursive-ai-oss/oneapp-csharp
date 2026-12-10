@@ -676,11 +676,11 @@ function reloadPage() {
 
 // ---- Canvas 2D: .NET records the drawing of a component as commands (OneUI.Canvas); each frame arrives as JSON and is replayed on the element's own context.
 
-const canvasState = new WeakMap(); // canvas element -> { images: Map(url -> HTMLImageElement) }
+const canvasState = new WeakMap(); // canvas element -> { images: Map(url -> HTMLImageElement), live: Map(id -> { obj, stops }) }
 
 function canvasEnv(host, el) {
   let st = canvasState.get(el);
-  if (st === undefined) { st = { images: new Map() }; canvasState.set(el, st); }
+  if (st === undefined) { st = { images: new Map(), live: new Map() }; canvasState.set(el, st); }
   return st;
 }
 
@@ -709,19 +709,32 @@ function canvasSource(host, el, s) {
 
 function canvasPaint(host, el, g, p) {
   if (p.k === 'c') return p.v;
+  const live = canvasEnv(host, el).live;
   if (p.k === 'g') {
-    const q = p.p;
-    const grad = p.t === 'Linear' ? g.createLinearGradient(q[0], q[1], q[2], q[3])
-      : p.t === 'Radial' ? g.createRadialGradient(q[0], q[1], q[2], q[3], q[4], q[5])
-      : g.createConicGradient(q[0], q[1], q[2]);
-    for (const [o, c] of p.s) grad.addColorStop(o, c);
-    return grad;
+    // One real gradient per id, so a stop added after the style was set reaches every state that holds it, as in a page's own script.
+    let entry = live.get('g' + p.i);
+    if (entry === undefined) {
+      const q = p.p;
+      const grad = p.t === 'Linear' ? g.createLinearGradient(q[0], q[1], q[2], q[3])
+        : p.t === 'Radial' ? g.createRadialGradient(q[0], q[1], q[2], q[3], q[4], q[5])
+        : g.createConicGradient(q[0], q[1], q[2]);
+      entry = { obj: grad, stops: 0 };
+      live.set('g' + p.i, entry);
+    }
+    for (; entry.stops < p.s.length; entry.stops++) entry.obj.addColorStop(p.s[entry.stops][0], p.s[entry.stops][1]);
+    return entry.obj;
   }
-  const img = canvasSource(host, el, p.src);
-  if (img === null) return 'rgba(0,0,0,0)';
-  const pat = g.createPattern(img, p.rep);
-  if (pat !== null && p.m) pat.setTransform(new DOMMatrix(p.m));
-  return pat ?? 'rgba(0,0,0,0)';
+  let entry = live.get('p' + p.i);
+  if (entry === undefined) {
+    const img = canvasSource(host, el, p.src);
+    if (img === null) return 'rgba(0,0,0,0)';
+    const pat = g.createPattern(img, p.rep);
+    if (pat === null) return 'rgba(0,0,0,0)';
+    entry = { obj: pat };
+    live.set('p' + p.i, entry);
+  }
+  if (p.m) entry.obj.setTransform(new DOMMatrix(p.m));
+  return entry.obj;
 }
 
 function canvasPath(path, segs) {
@@ -791,6 +804,18 @@ function replayCanvas(host, el, g, cmds) {
       case 'SetDirection': g.direction = text; break;
       case 'SetLetterSpacing': g.letterSpacing = text; break;
       case 'SetWordSpacing': g.wordSpacing = text; break;
+      case 'SetFontKerning': g.fontKerning = text; break;
+      case 'SetTextRendering': g.textRendering = text; break;
+      case 'SetFontStretch': g.fontStretch = text; break;
+      case 'SetFontVariantCaps': g.fontVariantCaps = text; break;
+      case 'SetLang': g.lang = text; break;
+      case 'UpdateGradient': canvasPaint(host, el, g, arg); break;
+      case 'UpdatePattern': canvasPaint(host, el, g, arg); break;
+      case 'DrawFocusIfNeeded': {
+        const target = host.nodes.get(a);
+        if (target !== undefined) { if (arg) g.drawFocusIfNeeded(canvasPath(new Path2D(), arg.segs), target); else g.drawFocusIfNeeded(target); }
+        break;
+      }
       case 'ClearRect': g.clearRect(a, b, c, d); break;
       case 'FillRect': g.fillRect(a, b, c, d); break;
       case 'StrokeRect': g.strokeRect(a, b, c, d); break;
@@ -818,26 +843,49 @@ function replayCanvas(host, el, g, cmds) {
   }
 }
 
-function canvasFrame(hostId, nodeId, width, height, reset, json) {
+function canvasFrame(hostId, nodeId, width, height, reset, json, alpha, colorSpace, willReadFrequently, desynchronized) {
   const host = hosts.get(hostId);
   const el = host?.nodes.get(nodeId);
   if (el === undefined || typeof el.getContext !== 'function') return;
   // Setting the size is what resets a canvas (HTML Standard §4.12.5), the state included.
   if (reset) { el.width = width; el.height = height; }
-  replayCanvas(host, el, el.getContext('2d'), JSON.parse(json));
+  // The first getContext call fixes the context's attributes (HTML Standard §4.12.5.1).
+  replayCanvas(host, el, el.getContext('2d', { alpha, colorSpace, willReadFrequently, desynchronized }), JSON.parse(json));
 }
 
-function canvasMeasure(hostId, nodeId, text, font, align, baseline, direction, letterSpacing, wordSpacing) {
+function canvasMeasure(hostId, nodeId, text, font, align, baseline, direction, letterSpacing, wordSpacing, fontKerning, textRendering, fontStretch, fontVariantCaps, lang) {
   const el = hosts.get(hostId)?.nodes.get(nodeId);
   if (el === undefined || typeof el.getContext !== 'function') return [];
   const g = el.getContext('2d');
   g.save();
   g.font = font; g.textAlign = align; g.textBaseline = baseline; g.direction = direction;
   g.letterSpacing = letterSpacing; g.wordSpacing = wordSpacing;
+  g.fontKerning = fontKerning; g.textRendering = textRendering; g.fontStretch = fontStretch; g.fontVariantCaps = fontVariantCaps; g.lang = lang;
   const m = g.measureText(text);
   g.restore();
   return [m.width, m.actualBoundingBoxLeft, m.actualBoundingBoxRight, m.actualBoundingBoxAscent, m.actualBoundingBoxDescent,
     m.fontBoundingBoxAscent, m.fontBoundingBoxDescent, m.emHeightAscent, m.emHeightDescent, m.hangingBaseline, m.alphabeticBaseline, m.ideographicBaseline];
+}
+
+// toDataURL answers at once; toBlob answers "type|base64", or "" for no blob (a bitmap with no pixels).
+function canvasDataUrl(hostId, nodeId, type, quality) {
+  const el = hosts.get(hostId)?.nodes.get(nodeId);
+  if (el === undefined || typeof el.toDataURL !== 'function') return '';
+  return Number.isNaN(quality) ? el.toDataURL(type) : el.toDataURL(type, quality);
+}
+
+function canvasBlob(hostId, nodeId, type, quality) {
+  const el = hosts.get(hostId)?.nodes.get(nodeId);
+  if (el === undefined || typeof el.toBlob !== 'function') return Promise.resolve('');
+  return new Promise((resolve) => {
+    el.toBlob(async (blob) => {
+      if (blob === null) { resolve(''); return; }
+      const bytes = new Uint8Array(await blob.arrayBuffer());
+      let bin = '';
+      for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+      resolve(blob.type + '|' + btoa(bin));
+    }, type, Number.isNaN(quality) ? undefined : quality);
+  });
 }
 
 function canvasPixels(hostId, nodeId, x, y, w, h) {
@@ -1014,7 +1062,7 @@ export async function boot(options = {}) {
   const { dotnet: loader } = await import(url);
   const runtime = await loader.create();
   runtime.setModuleImports('oneui-bridge', {
-    define, apply, canvasFrame, canvasMeasure, canvasPixels, mediaState, mediaSource, mediaCanPlay, mediaControl, emit, emitJson, hostFetch, nodeOf, hostElement, hostRoot, hasNode, isFullscreen, setFullscreen, printPage, devicePixelRatio, takeFile, queryRect, queryViewport, queryScroll, queryTabbable, queryActive, queryContains, queryInert, queryElementState, startTimer, stopTimer, reloadPage,
+    define, apply, canvasFrame, canvasMeasure, canvasPixels, canvasDataUrl, canvasBlob, mediaState, mediaSource, mediaCanPlay, mediaControl, emit, emitJson, hostFetch, nodeOf, hostElement, hostRoot, hasNode, isFullscreen, setFullscreen, printPage, devicePixelRatio, takeFile, queryRect, queryViewport, queryScroll, queryTabbable, queryActive, queryContains, queryInert, queryElementState, startTimer, stopTimer, reloadPage,
   });
   const exports = await runtime.getAssemblyExports('OneApp.Browser.dll');
   dotnet = exports.OneApp.Browser.Internal.Exports;

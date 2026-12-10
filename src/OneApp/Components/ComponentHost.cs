@@ -191,6 +191,7 @@ internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries, IEl
                 {
                     if (c.Kind == ChangeKind.Focus)
                     {
+                        NoteCanvasFocus(c.Node);
                         _focus.Enqueue(Get(c.Node));
                     }
                     else

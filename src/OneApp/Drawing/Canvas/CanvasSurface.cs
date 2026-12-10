@@ -12,13 +12,19 @@ internal interface ICanvasEnvironment
 
     /// <summary>The fonts text is drawn with.</summary>
     FontLibrary? Fonts { get; }
+
+    /// <summary>Whether the element with this node id has keyboard focus now.</summary>
+    bool IsFocused(int node);
+
+    /// <summary>The language of the element with this node id (its own <c>lang</c> or an ancestor's), or null.</summary>
+    string? LanguageOf(int node);
 }
 
 /// <summary>
 /// One canvas's bitmap and drawing state. It replays <see cref="CanvasCommand"/>s onto premultiplied RGBA pixels: paths filled and stroked with anti-aliasing,
 /// gradients and patterns, images, text from the app's fonts, shadows, clipping, and the compositing operations of the HTML Standard §4.12.5.1.13.
-/// Not supported, and ignored: <c>filter</c>, the non-separable blend modes (they composite as source-over) and kerning or shaping of text (glyphs
-/// are placed by their advances).
+/// Text is shaped with the font's own kerning, ligatures and features. Not supported, and ignored: the non-separable blend modes (they composite as
+/// source-over), <c>url()</c> filters and bidirectional reordering of text.
 /// </summary>
 internal sealed partial class CanvasSurface
 {
@@ -42,6 +48,12 @@ internal sealed partial class CanvasSurface
         public double ShadowX;
         public double ShadowY;
         public string Font = "10px sans-serif";
+        public CanvasFontKerning Kerning;
+        public CanvasTextRendering Rendering;
+        public CanvasFontStretch Stretch;
+        public CanvasFontVariantCaps Caps;
+        public string Lang = "inherit";
+        public CanvasFilter? Filter;
         public CanvasTextAlign Align;
         public CanvasTextBaseline Baseline = CanvasTextBaseline.Alphabetic;
         public CanvasDirection Direction;
@@ -59,11 +71,19 @@ internal sealed partial class CanvasSurface
     private readonly FlatPath _path = new();
     private byte[] _px = [];
 
-    public CanvasSurface(ICanvasEnvironment env, int width, int height)
+    public CanvasSurface(ICanvasEnvironment env, int node, int width, int height, bool opaque = false)
     {
         _env = env;
+        Node = node;
+        Opaque = opaque;
         Resize(width, height);
     }
+
+    /// <summary>The canvas element's node id.</summary>
+    public int Node { get; }
+
+    /// <summary>Whether the bitmap has no alpha channel (<c>getContext("2d", { alpha: false })</c>): it starts opaque black and stays opaque.</summary>
+    public bool Opaque { get; }
 
     public int Width { get; private set; }
 
@@ -83,7 +103,21 @@ internal sealed partial class CanvasSurface
         }
 
         ResetState();
+        ClearToBackground();
         Version++;
+    }
+
+    // A transparent bitmap, or opaque black when the context has no alpha.
+    private void ClearToBackground()
+    {
+        Array.Clear(_px);
+        if (Opaque)
+        {
+            for (var i = 3; i < _px.Length; i += 4)
+            {
+                _px[i] = 255;
+            }
+        }
     }
 
     private void ResetState()
@@ -157,9 +191,18 @@ internal sealed partial class CanvasSurface
 
                 break;
             case CanvasOp.Reset:
-                Array.Clear(_px);
+                ClearToBackground();
                 ResetState();
                 break;
+            case CanvasOp.UpdateGradient when c.Arg is CanvasGradient g: Update(p => p.Gradient is { } old && old.Id == g.Id, CanvasPaint.FromGradient(g)); break;
+            case CanvasOp.UpdatePattern when c.Arg is CanvasPattern pat: Update(p => p.Pattern is { } old && old.Id == pat.Id, CanvasPaint.FromPattern(pat)); break;
+            case CanvasOp.DrawFocusIfNeeded: FocusRing(c); break;
+            case CanvasOp.SetFilter: s.Filter = CanvasFilter.Parse(c.Text, ParseFont(s.Font).Size); break;
+            case CanvasOp.SetFontKerning: s.Kerning = c.Text switch { "none" => CanvasFontKerning.None, "normal" => CanvasFontKerning.Normal, _ => CanvasFontKerning.Auto }; break;
+            case CanvasOp.SetTextRendering: s.Rendering = c.Text switch { "optimizeSpeed" => CanvasTextRendering.OptimizeSpeed, "optimizeLegibility" => CanvasTextRendering.OptimizeLegibility, "geometricPrecision" => CanvasTextRendering.GeometricPrecision, _ => CanvasTextRendering.Auto }; break;
+            case CanvasOp.SetFontStretch: s.Stretch = ParseStretch(c.Text); break;
+            case CanvasOp.SetFontVariantCaps: s.Caps = ParseCaps(c.Text); break;
+            case CanvasOp.SetLang: s.Lang = string.IsNullOrEmpty(c.Text) ? "inherit" : c.Text; break;
             case CanvasOp.Scale: s.Matrix = Matrix3x2.CreateScale((float)c.A, (float)c.B) * s.Matrix; break;
             case CanvasOp.Rotate: s.Matrix = Matrix3x2.CreateRotation((float)c.A) * s.Matrix; break;
             case CanvasOp.Translate: s.Matrix = Matrix3x2.CreateTranslation((float)c.A, (float)c.B) * s.Matrix; break;
@@ -206,6 +249,49 @@ internal sealed partial class CanvasSurface
                 }
 
                 break;
+        }
+    }
+
+    private static TextState TextOf(State s) => new(s.Font, s.LetterSpacing, s.WordSpacing, s.Kerning, s.Rendering, s.Stretch, s.Caps, s.Lang);
+
+    private static CanvasFontStretch ParseStretch(string? name) => name switch
+    {
+        "ultra-condensed" => CanvasFontStretch.UltraCondensed,
+        "extra-condensed" => CanvasFontStretch.ExtraCondensed,
+        "condensed" => CanvasFontStretch.Condensed,
+        "semi-condensed" => CanvasFontStretch.SemiCondensed,
+        "semi-expanded" => CanvasFontStretch.SemiExpanded,
+        "expanded" => CanvasFontStretch.Expanded,
+        "extra-expanded" => CanvasFontStretch.ExtraExpanded,
+        "ultra-expanded" => CanvasFontStretch.UltraExpanded,
+        _ => CanvasFontStretch.Normal,
+    };
+
+    private static CanvasFontVariantCaps ParseCaps(string? name) => name switch
+    {
+        "small-caps" => CanvasFontVariantCaps.SmallCaps,
+        "all-small-caps" => CanvasFontVariantCaps.AllSmallCaps,
+        "petite-caps" => CanvasFontVariantCaps.PetiteCaps,
+        "all-petite-caps" => CanvasFontVariantCaps.AllPetiteCaps,
+        "unicase" => CanvasFontVariantCaps.Unicase,
+        "titling-caps" => CanvasFontVariantCaps.TitlingCaps,
+        _ => CanvasFontVariantCaps.Normal,
+    };
+
+    // A gradient or pattern that was already used as a style changed: it is one object, so the current state and every saved one take the change.
+    private void Update(Func<CanvasPaint, bool> refersToIt, CanvasPaint updated)
+    {
+        foreach (var state in _stack.Append(_s))
+        {
+            if (refersToIt(state.Fill))
+            {
+                state.Fill = updated;
+            }
+
+            if (refersToIt(state.Stroke))
+            {
+                state.Stroke = updated;
+            }
         }
     }
 
@@ -371,6 +457,12 @@ internal sealed partial class CanvasSurface
         }
 
         var s = _s;
+        if (s.Filter is { } filter)
+        {
+            CompositeFiltered(cov, source, filter);
+            return;
+        }
+
         if (s.ShadowColor.W > 0 && (s.ShadowBlur > 0 || s.ShadowX != 0 || s.ShadowY != 0))
         {
             var shadow = Shift(cov, (int)Math.Round(s.ShadowX), (int)Math.Round(s.ShadowY));
@@ -383,6 +475,79 @@ internal sealed partial class CanvasSurface
         }
 
         CompositeOnly(cov, source);
+    }
+
+    // What the filter sees is the shape painted with its source: filtered first, then shadowed, then composited with alpha, clip and operator
+    // (HTML Standard §4.12.5.1.14: the filter is the first step of drawing).
+    private void CompositeFiltered(CanvasRaster.Coverage cov, CanvasPaintSource source, CanvasFilter filter)
+    {
+        var reach = filter.Reach;
+        var x0 = Math.Max(0, cov.X - reach);
+        var y0 = Math.Max(0, cov.Y - reach);
+        var x1 = Math.Min(Width, cov.X + cov.Width + reach);
+        var y1 = Math.Min(Height, cov.Y + cov.Height + reach);
+        var layer = new CanvasFilter.Layer(x0, y0, x1 - x0, y1 - y0);
+        var solid = source as SolidPaint;
+        for (var y = 0; y < cov.Height; y++)
+        {
+            for (var x = 0; x < cov.Width; x++)
+            {
+                var cv = cov.Values[(y * cov.Width) + x];
+                if (cv != 0)
+                {
+                    var px = cov.X + x;
+                    var py = cov.Y + y;
+                    layer.Pixels[((py - y0) * layer.Width) + px - x0] = (solid?.Color ?? source.At(px + 0.5f, py + 0.5f)) * (cv / 255f);
+                }
+            }
+        }
+
+        filter.Apply(layer);
+        var s = _s;
+        if (s.ShadowColor.W > 0 && (s.ShadowBlur > 0 || s.ShadowX != 0 || s.ShadowY != 0))
+        {
+            var alpha = new byte[layer.Pixels.Length];
+            for (var i = 0; i < alpha.Length; i++)
+            {
+                alpha[i] = (byte)Math.Clamp((int)MathF.Round(layer.Pixels[i].W * 255), 0, 255);
+            }
+
+            var shadow = Shift(new CanvasRaster.Coverage(x0, y0, layer.Width, layer.Height, alpha), (int)Math.Round(s.ShadowX), (int)Math.Round(s.ShadowY));
+            if (s.ShadowBlur > 0)
+            {
+                shadow = Blur(shadow, (float)s.ShadowBlur / 2);
+            }
+
+            CompositeOnly(shadow, new SolidPaint(s.ShadowColor));
+        }
+
+        for (var y = 0; y < layer.Height; y++)
+        {
+            for (var x = 0; x < layer.Width; x++)
+            {
+                var src = layer.Pixels[(y * layer.Width) + x];
+                if (src.W <= 0)
+                {
+                    continue;
+                }
+
+                var px = x0 + x;
+                var py = y0 + y;
+                var m = 1f;
+                if (s.Clip is { } clip)
+                {
+                    m = clip[(py * Width) + px] / 255f;
+                    if (m <= 0)
+                    {
+                        continue;
+                    }
+                }
+
+                Blend(((py * Width) + px) * 4, src * s.Alpha, m, s.Op);
+            }
+        }
+
+        Version++;
     }
 
     private CanvasRaster.Coverage Shift(CanvasRaster.Coverage c, int dx, int dy)
@@ -524,7 +689,9 @@ internal sealed partial class CanvasSurface
         _px[i] = (byte)Math.Clamp((int)MathF.Round(r.X * 255), 0, 255);
         _px[i + 1] = (byte)Math.Clamp((int)MathF.Round(r.Y * 255), 0, 255);
         _px[i + 2] = (byte)Math.Clamp((int)MathF.Round(r.Z * 255), 0, 255);
-        _px[i + 3] = (byte)Math.Clamp((int)MathF.Round(r.W * 255), 0, 255);
+
+        // Without an alpha channel what is drawn stays composited over the black the bitmap started with.
+        _px[i + 3] = Opaque ? (byte)255 : (byte)Math.Clamp((int)MathF.Round(r.W * 255), 0, 255);
     }
 
     private static Vector4 Mix(Vector4 s, Vector4 d, CanvasCompositeOperation op)
@@ -681,7 +848,7 @@ internal sealed partial class CanvasSurface
                 _px[d] = (byte)((data.Data[s] * a + 127) / 255);
                 _px[d + 1] = (byte)((data.Data[s + 1] * a + 127) / 255);
                 _px[d + 2] = (byte)((data.Data[s + 2] * a + 127) / 255);
-                _px[d + 3] = a;
+                _px[d + 3] = Opaque ? (byte)255 : a;
             }
         }
 

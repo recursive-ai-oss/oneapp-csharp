@@ -92,12 +92,12 @@ internal sealed class BrowserSink(int host) : IChangeSink, IDocumentQueries, ICa
     public bool Control(int node, OneUI.Media.MediaCommand command, double value = 0) => Interop.MediaControl(host, node, (int)command, value);
 
     /// <inheritdoc/>
-    public void SubmitCanvas(CanvasFrame frame) => Interop.CanvasFrame(host, frame.Node, frame.Width, frame.Height, frame.Reset, CanvasJson.Write(frame));
+    public void SubmitCanvas(CanvasFrame frame) => Interop.CanvasFrame(host, frame.Node, frame.Width, frame.Height, frame.Reset, CanvasJson.Write(frame), frame.Settings.Alpha, frame.Settings.ColorSpace == CanvasColorSpace.DisplayP3 ? "display-p3" : "srgb", frame.Settings.WillReadFrequently, frame.Settings.Desynchronized);
 
     /// <inheritdoc/>
     public TextMetrics? MeasureText(int node, string text, CanvasTextStyle style)
     {
-        double[] m = Interop.CanvasMeasure(host, node, text, style.Font, Name(style.TextAlign), Name(style.TextBaseline), Name(style.Direction), style.LetterSpacing, style.WordSpacing);
+        double[] m = Interop.CanvasMeasure(host, node, text, style.Font, Name(style.TextAlign), Name(style.TextBaseline), Name(style.Direction), style.LetterSpacing, style.WordSpacing, Name(style.FontKerning), Name(style.TextRendering), Name(style.FontStretch), Name(style.FontVariantCaps), style.Lang);
         if (m.Length < 12)
         {
             return null;
@@ -131,6 +131,49 @@ internal sealed class BrowserSink(int host) : IChangeSink, IDocumentQueries, ICa
         byte[] pixels = Interop.CanvasPixels(host, node, sx, sy, sw, sh);
         return pixels.Length == checked(sw * sh * 4) ? new ImageData(pixels, sw, sh) : null;
     }
+
+    /// <inheritdoc/>
+    public Task<string?> ToDataUrlAsync(int node, string type, double? quality)
+    {
+        string url = Interop.CanvasDataUrl(host, node, type, quality ?? double.NaN);
+        return Task.FromResult<string?>(url.Length == 0 ? null : url);
+    }
+
+    /// <inheritdoc/>
+    public async Task<CanvasBlob?> ToBlobAsync(int node, string type, double? quality)
+    {
+        string answer = await Interop.CanvasBlob(host, node, type, quality ?? double.NaN).ConfigureAwait(true);
+        int bar = answer.IndexOf('|', StringComparison.Ordinal);
+        return bar <= 0 ? null : new CanvasBlob(answer[..bar], Convert.FromBase64String(answer[(bar + 1)..]));
+    }
+
+    private static string Name(CanvasFontKerning k) => k switch { CanvasFontKerning.Normal => "normal", CanvasFontKerning.None => "none", _ => "auto" };
+
+    private static string Name(CanvasTextRendering r) => r switch { CanvasTextRendering.OptimizeSpeed => "optimizeSpeed", CanvasTextRendering.OptimizeLegibility => "optimizeLegibility", CanvasTextRendering.GeometricPrecision => "geometricPrecision", _ => "auto" };
+
+    private static string Name(CanvasFontStretch s) => s switch
+    {
+        CanvasFontStretch.UltraCondensed => "ultra-condensed",
+        CanvasFontStretch.ExtraCondensed => "extra-condensed",
+        CanvasFontStretch.Condensed => "condensed",
+        CanvasFontStretch.SemiCondensed => "semi-condensed",
+        CanvasFontStretch.SemiExpanded => "semi-expanded",
+        CanvasFontStretch.Expanded => "expanded",
+        CanvasFontStretch.ExtraExpanded => "extra-expanded",
+        CanvasFontStretch.UltraExpanded => "ultra-expanded",
+        _ => "normal",
+    };
+
+    private static string Name(CanvasFontVariantCaps c) => c switch
+    {
+        CanvasFontVariantCaps.SmallCaps => "small-caps",
+        CanvasFontVariantCaps.AllSmallCaps => "all-small-caps",
+        CanvasFontVariantCaps.PetiteCaps => "petite-caps",
+        CanvasFontVariantCaps.AllPetiteCaps => "all-petite-caps",
+        CanvasFontVariantCaps.Unicase => "unicase",
+        CanvasFontVariantCaps.TitlingCaps => "titling-caps",
+        _ => "normal",
+    };
 
     private static string Name(CanvasTextAlign a) => a switch { CanvasTextAlign.End => "end", CanvasTextAlign.Left => "left", CanvasTextAlign.Right => "right", CanvasTextAlign.Center => "center", _ => "start" };
 

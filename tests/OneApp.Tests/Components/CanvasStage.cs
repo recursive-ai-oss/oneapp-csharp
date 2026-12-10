@@ -12,6 +12,12 @@ public partial class CanvasStage
 
     public ElementRef Surface { get; } = new();
 
+    /// <summary>A focusable element in the canvas's fallback content.</summary>
+    public ElementRef Button { get; } = new();
+
+    /// <summary>The settings <c>getContext("2d", settings)</c> gets; the first call fixes them.</summary>
+    public CanvasContextSettings? Settings { get; set; }
+
     public Action<CanvasContext2D>? Draw { get; set; }
 
     protected override void OnMounted() => Redraw();
@@ -20,7 +26,7 @@ public partial class CanvasStage
     {
         if (Draw is { } draw)
         {
-            draw(Surface.GetContext2D());
+            draw(Settings is { } settings ? Surface.GetContext2D(settings) : Surface.GetContext2D());
         }
     }
 }
