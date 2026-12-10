@@ -1,0 +1,69 @@
+# Fonts
+
+A page's text is drawn with fonts from four places, searched in this order for each character:
+
+1. **The families the CSS lists**, in order (`font-family: "Inter", "Noto Sans CJK JP", sans-serif`). For each name: fonts the app added (`AppOptions.Fonts`) and `@font-face` rules first, then the fonts packaged with OneRender (Liberation Sans, Serif and Mono, Carlito, Caladea, and the common names that stand for them: Arial, Helvetica, Times New Roman, Courier New, Calibri, Cambria), then **the fonts installed on the system** by that family name.
+2. **The generic families.** `sans-serif`, `serif` and `monospace` are the packaged fonts on every machine, so text lays out the same everywhere. `system-ui`, `ui-sans-serif`, `ui-serif`, `ui-monospace`, `emoji`, `math` and `fangsong` are the installed fonts the platform uses for them, when there is one (table below); on a system that has none of them they are the packaged fonts, as before.
+3. **The packaged fallback faces** (arrows, stars, key symbols) and the opt-in `RecursiveAI.OneRender.Fonts.*` packages the app references.
+4. **System fallback**, for a character none of the above has: an installed font that has it, chosen by script and, for Han, by language (below). When no installed font has it either, the character draws as an empty box, as it always did.
+
+A font file is read only when text first uses it. Starting the app reads each installed font's names and coverage flags, not the fonts: about 10 ms and 4 MB on a machine with 800 installed faces. A CJK collection is tens of megabytes and is read, once, the first time text needs a face from it.
+
+## Where installed fonts are found
+
+| Platform | Searched |
+|---|---|
+| Linux | The `<dir>` entries of fontconfig's `fonts.conf` and the files it includes (read as data, nothing is run), the `fonts` folder of each XDG data directory, `~/.fonts` |
+| Windows | `%WINDIR%\Fonts` and `%LOCALAPPDATA%\Microsoft\Windows\Fonts` |
+| macOS | `/System/Library/Fonts` (and its `Supplemental`, `Core`, `CoreAddition`, `LanguageSupport` folders), downloaded font assets, `/Library/Fonts`, `~/Library/Fonts` |
+| Android | `/system/fonts` and the other font partitions; the fallback order and languages in `fonts.xml` |
+| iOS | The system font folders the app may read |
+
+TrueType and OpenType files, including collections (`.ttc`, `.otc`), are indexed. A family is found under its typographic name (`Noto Sans CJK JP`) and its legacy name; a face of a collection is picked by name like any other.
+
+## System fallback by script and language
+
+The script comes from the character's Unicode block. For Han the language comes from the nearest `lang` attribute (`ja`, `ko`, `zh-Hans`, `zh-CN`, `zh-Hant`, `zh-TW`, `zh-HK`); with none, from the user's UI language (`zh-Hans` if that is not Japanese, Korean or Chinese). Kana always takes the Japanese forms and Hangul the Korean ones. Then the installed families for that script are tried in order, the running platform's own first:
+
+| Script | Windows | macOS | Linux and others |
+|---|---|---|---|
+| Han, `ja` | Yu Gothic UI, Yu Gothic, Meiryo | Hiragino Sans | Noto Sans CJK JP, IPAexGothic, … |
+| Han, `ko` | Malgun Gothic | Apple SD Gothic Neo | Noto Sans CJK KR, NanumGothic, … |
+| Han, `zh-Hans` | Microsoft YaHei | PingFang SC | Noto Sans CJK SC, WenQuanYi, Droid Sans Fallback, … |
+| Han, `zh-Hant` / `zh-HK` | Microsoft JhengHei | PingFang TC / HK | Noto Sans CJK TC / HK, … |
+| Arabic, Hebrew | Segoe UI, Tahoma | Geeza Pro, Arial Hebrew | Noto Sans Arabic / Hebrew, DejaVu Sans |
+| Devanagari, Bengali, Tamil and the other Indic scripts | Nirmala UI | Kohinoor, Sangam MN | Noto Sans *Script*, Lohit |
+| Thai, Lao, Khmer, Myanmar | Leelawadee UI | Thonburi, Sangam MN | Noto Sans *Script* |
+| Georgian, Armenian, Ethiopic, Tibetan | Sylfaen, Nyala | Mshtakan, Kefa | Noto Sans *Script* |
+| Symbols, math | Segoe UI Symbol, Cambria Math | Apple Symbols, STIX | Noto Sans Symbols, DejaVu Sans, STIX |
+| Emoji | Segoe UI Emoji | Apple Color Emoji | Noto Color Emoji |
+
+If none of those is installed, the installed font with the best coverage claim for the character's Unicode block (its OS/2 range bits, confirmed in its character map) is used, preferring regular upright faces. On Android the order and languages of `fonts.xml` come first. The fallback face is the family's regular weight; bold text in a fallback script is not synthesized.
+
+`system-ui` is the interface font the desktop chose where it can be read (KDE's `kdeglobals`, GTK's `settings.ini`), else Segoe UI Variable / Segoe UI, SF or Helvetica Neue, Roboto, or Cantarell, Noto Sans, Ubuntu. `ui-monospace` is the desktop's fixed font, else Cascadia Mono / Consolas, SF Mono / Menlo, Noto Sans Mono / DejaVu Sans Mono.
+
+Drawing colour emoji needs a colour-font path that is separate from choosing the font; an emoji font that the drawing path can't render shows as empty boxes.
+
+## Turning it off, or choosing the folders
+
+```csharp
+new AppOptions(html) { SystemFonts = false };                 // packaged and app fonts only, the same on every machine
+new AppOptions(html) { SystemFontFolders = ["/opt/myapp/fonts"] }; // exactly these folders instead of the system's
+```
+
+`ONEAPP_SYSTEM_FONTS=off` in the environment does the first without a code change. Use it for pixel comparisons: output with system fonts depends on what is installed. Only pages use system fonts; screens built from the element tree keep the app's and packaged fonts.
+
+## Bundling a font
+
+Fonts shipped with the app are always found and never depend on the machine: pass the file's bytes in `AppOptions.Fonts` (TrueType or OpenType, including a face of a collection), or declare `@font-face` in the page's CSS. The family name comes from the font file. An app font wins over an installed font of the same name.
+
+## Seeing what is used
+
+The harness verb `fonts` shapes an element's text the way the page does and reports each run's family and whether it is an installed font:
+
+```
+oneapp call fonts '{"selector":"#title"}'
+oneapp call fonts '{"text":"日本","lang":"ja","family":"sans-serif"}'
+```
+
+`missing` counts characters no font has.

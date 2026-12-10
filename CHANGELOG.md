@@ -5,6 +5,7 @@ All notable changes to this project are documented in this file. The format foll
 ## [Unreleased]
 
 ### Added
+- Pages use the fonts installed on the system. A family named in `font-family` that the app and OneRender's packaged fonts don't have is found among them, including faces in `.ttc`/`.otc` collections (`font-family: 'Noto Sans CJK JP'`). A character no listed family has falls back to an installed font that has it, chosen by script and, for Han, by the text's `lang` (`ja`, `ko`, `zh-Hans`, `zh-Hant`, `zh-HK`): CJK, Arabic, Hebrew, the Indic scripts, Thai, Lao, Khmer, Myanmar, Georgian, Armenian, Ethiopic, symbols and the system emoji font. `system-ui`, `ui-sans-serif`, `ui-serif`, `ui-monospace`, `emoji`, `math` and `fangsong` map to the platform's own fonts where installed; `sans-serif`, `serif` and `monospace` stay the packaged fonts, and a system without the fonts draws as before. Fonts are indexed from the operating system's font folders at start (names and coverage only) and a font is read when text first uses it. `AppOptions.SystemFonts` (default true) and the `ONEAPP_SYSTEM_FONTS=off` environment variable turn it off, for output that is the same on every machine; `AppOptions.SystemFontFolders` replaces the searched folders. Harness verb `fonts` reports which font draws each run of an element's text. See `docs/fonts.md`.
 - Page text in a native window is selectable with the mouse and copyable: drag to select across elements and lines (forward or backward), double-click a word, triple-click a paragraph, Shift+click to extend, click elsewhere to clear. The selection is painted over the text, and Ctrl+C (Cmd+C on macOS) copies it through the platform clipboard after a cancelable `copy` event; Ctrl+A (Cmd+A) selects the page. CSS `user-select` (`none`, `text`, `all`, `auto`) controls which text takes part, and `cursor: auto` is the arrow over `user-select: none` text instead of the text beam. Text fields and `contenteditable` keep their own selection. `AppWindow.SelectedText` returns the selected text; the harness has `drag`, `selection` and `clipboard` verbs. Not yet: scrolling while dragging past the window edge, touch selection, `::selection` colors. See `docs/components.md`.
 - Ctrl+C, Ctrl+X and Ctrl+V in text fields now reach the platform clipboard (they did nothing before).
 - Pointer events carry the held modifier keys (`shiftKey` and the like).
@@ -12,7 +13,7 @@ All notable changes to this project are documented in this file. The format foll
 - Kit: label, avatar, button, the select trigger and items, menu items and toasts are `user-select: none`, as in the design the kit follows.
 
 ### Changed
-- Needs `RecursiveAI.OneRender` 1.7.1 (and its `.Fonts`, `.Image` and `.Pdf` packages), which computes `user-select`, and `RecursiveAI.OneUI` 1.5.0, whose markup compiler accepts it in component CSS.
+- Needs `RecursiveAI.OneRender` 1.8.0 (and its `.Fonts`, `.Image` and `.Pdf` packages; installed fonts in collections, language-aware system fallback and alias targets among installed fonts), which also computes `user-select`, and `RecursiveAI.OneUI` 1.5.0, whose markup compiler accepts it in component CSS.
 
 ## [1.6.1] - 2026-12-09
 

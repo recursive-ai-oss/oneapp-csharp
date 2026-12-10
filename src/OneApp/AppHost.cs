@@ -87,7 +87,7 @@ public sealed partial class AppHost : IDisposable
                 }
             }
 
-            _drawer = new PageDrawer(_device, options.Fonts);
+            _drawer = new PageDrawer(_device, options.Fonts, SystemFontsFor(options));
             _first = OpenWindow(FirstWindow(options));
             if (_device is null)
             {
@@ -126,6 +126,16 @@ public sealed partial class AppHost : IDisposable
             _app.Dispose();
             throw;
         }
+    }
+
+    private static SystemFontIndex? SystemFontsFor(AppOptions options)
+    {
+        if (!options.SystemFonts || string.Equals(Environment.GetEnvironmentVariable("ONEAPP_SYSTEM_FONTS"), "off", StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        return options.SystemFontFolders is { } folders ? new SystemFontIndex(folders) : SystemFontIndex.ForThisPlatform();
     }
 
     private static AppWindowOptions FirstWindow(AppOptions options)
