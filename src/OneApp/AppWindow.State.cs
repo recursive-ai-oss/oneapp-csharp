@@ -49,6 +49,9 @@ public sealed partial class AppWindow
     /// <summary>Whether this window can be placed by the program: true on Windows, X11 and headless; false on Wayland (the compositor places windows), macOS, phones and browsers.</summary>
     public bool CanPlace => Window.CanPlace;
 
+    /// <summary>Whether <see cref="Minimize"/> works for this window. False where the window system offers no minimizing (a Wayland compositor without the capability); a custom title bar should then leave its minimize button out.</summary>
+    public bool CanMinimize => Window.CanMinimize;
+
     /// <summary>Whether <see cref="Hide"/> works for this window: the platform layer can take it off the screen and bring it back (not a phone's or a browser's).</summary>
     public bool CanHide => Window.CanHide;
 
@@ -119,11 +122,19 @@ public sealed partial class AppWindow
     }
 
     /// <summary>Minimizes the window. Which window comes forward instead is the window system's call.</summary>
+    /// <exception cref="WindowOperationUnavailableException">The window system cannot minimize this window (<see cref="CanMinimize"/> is false): on Wayland a compositor that leaves minimize out of its capabilities.</exception>
     /// <exception cref="ObjectDisposedException">The window is closed.</exception>
     public void Minimize()
     {
         ObjectDisposedException.ThrowIf(IsClosed, this);
-        Window.Minimize();
+        try
+        {
+            Window.Minimize();
+        }
+        catch (MinimizeUnavailableException ex)
+        {
+            throw new WindowOperationUnavailableException("minimize", ex.Message + " Check CanMinimize first and hide the control when it is false.");
+        }
     }
 
     /// <summary>

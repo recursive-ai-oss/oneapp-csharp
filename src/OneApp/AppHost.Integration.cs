@@ -29,6 +29,13 @@ public sealed partial class AppHost
     public event Action<AppLifecycleState>? LifecycleChanged;
 
     /// <summary>
+    /// Raised on the UI thread when the person asks for the app while it is already running: a click on its Dock icon on macOS. The argument is
+    /// whether a window was on screen. When none was, and <see cref="AppOptions.ShowWindowOnReopen"/> is true (the default), the host has already
+    /// shown the window that was hidden last, as Mac apps do; a menu-bar app turns that option off and decides here. Never raised on other systems.
+    /// </summary>
+    public event Action<bool>? Reopened;
+
+    /// <summary>
     /// Whether the app is in the foreground: false between a <see cref="AppLifecycleState.Paused"/> and the next
     /// <see cref="AppLifecycleState.Resumed"/>. Always true on a desktop.
     /// </summary>
@@ -52,6 +59,9 @@ public sealed partial class AppHost
                 }
 
                 return true;
+            case EventKind.AppReopened:
+                ReopenApp(e.Focused);
+                return true;
             case EventKind.AppLifecycle:
                 if (e.Lifecycle == AppLifecycleState.Paused)
                 {
@@ -68,6 +78,43 @@ public sealed partial class AppHost
             default:
                 return false;
         }
+    }
+
+    /// <summary>
+    /// Raised on the UI thread when a system dialog a page asked for cannot open, because the page's own API (<c>&lt;input type=file&gt;</c>, <c>&lt;input type=color&gt;</c>)
+    /// has no way to carry an exception. The page sees the dialog cancelled; this carries the typed reason, usually an
+    /// <see cref="OnePlatform.Shell.PortalUnavailableException"/> whose message names the portal to install or restart. Show it to the person (a toast, a banner).
+    /// Calls the app makes itself (<see cref="AppHost.Shell"/>, <see cref="AppWindow.PrintAsync"/>) throw the same exceptions to the caller instead.
+    /// </summary>
+    public event Action<Exception>? ServiceUnavailable;
+
+    internal void ReportServiceFailure(Exception e)
+    {
+        if (e is OperationCanceledException)
+        {
+            return;
+        }
+
+        ServiceUnavailable?.Invoke(e);
+    }
+
+    internal void ReopenApp(bool hadVisibleWindow)
+    {
+        if (!hadVisibleWindow && _options.ShowWindowOnReopen)
+        {
+            // The last window opened is the one a person is most likely to want back; AppKit un-minimizes by itself, only hidden windows need us.
+            for (var i = _windows.Count - 1; i >= 0; i--)
+            {
+                var w = _windows[i];
+                if (!w.IsClosed && !w.IsVisible)
+                {
+                    w.Show();
+                    break;
+                }
+            }
+        }
+
+        Reopened?.Invoke(hadVisibleWindow);
     }
 
     /// <summary>

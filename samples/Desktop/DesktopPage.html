@@ -1,0 +1,24 @@
+<main id="page">
+  <h1>Desktop</h1>
+  <label for="note">Note</label>
+  <textarea id="note" rows="3" spellcheck="true">Thiss is a tset of the speling.</textarea>
+  <div class="row">
+    <label for="color">Colour</label>
+    <input id="color" type="color" value="#336699" on:input="ColorInput" on:change="ColorChanged">
+    <span id="color-log">{ColorLog}</span>
+  </div>
+  <div class="row">
+    <label for="color2">Change only</label>
+    <input id="color2" type="color" value="#996633" on:change="ChangeOnly">
+    <span id="color2-log">{ColorLog2}</span>
+  </div>
+  <div class="row">
+    <button id="full" type="button" on:click="{ToggleFullscreen()}">Fullscreen</button>
+    <button id="hide" type="button" on:click="{HideWindow()}">Hide</button>
+    <button id="hide3" type="button" on:click="{HideThenShow()}">Hide 3 s</button>
+  </div>
+  <p id="state">{StateText}</p>
+  <p id="focus">{FocusText}</p>
+  <p id="keys">{KeysText}</p>
+  <p id="dock">{DockText}</p>
+</main>
