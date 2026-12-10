@@ -139,6 +139,7 @@ Native apps are NativeAOT- and trim-compatible. `AppHost` with HTML pages is nat
 - **Harness.** Debug builds listen for MCP on a local socket, so tests and automation tools can click, type, query the DOM and accessibility tree and capture pixels; Release builds contain no listener. [docs/harness.md](docs/harness.md)
 - **Accessibility.** AT-SPI on Linux, NSAccessibility on macOS, UI Automation on Windows, UIAccessibility on iOS and an accessibility node provider on Android, all from OneHtml's accessibility tree. [docs/accessibility.md](docs/accessibility.md)
 - **Desktop shell.** Windows, dialogs, overlays, menus, tray, notifications, file dialogs, hotkeys, screenshots, single instance. [docs/shell.md](docs/shell.md)
+- **Selecting and copying text.** Drag, double-click, triple-click and Shift+click select page text, Ctrl/Cmd+C copies it, and CSS `user-select` and `cursor` control it. [docs/components.md](docs/components.md)
 - **PDF.** Export a window or one element, with the values people typed, to tagged PDF. [docs/pdf.md](docs/pdf.md)
 - **Components in a native window.** [docs/components.md](docs/components.md)
 - **Kit.** Tokens, components and parameters; the look follows shadcn/ui's published design and is not affiliated with it. [docs/kit.md](docs/kit.md)

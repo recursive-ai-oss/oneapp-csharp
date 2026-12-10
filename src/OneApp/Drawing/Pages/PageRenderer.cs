@@ -103,6 +103,11 @@ internal sealed class PageRenderer : IDisposable
             if (screens[i].Visible && screens[i].Draw is { } d)
             {
                 _draws.Add(d);
+                if (screens[i].Overlay is { } highlight)
+                {
+                    // The selection highlight is its own list, drawn after the page's.
+                    _draws.Add(new PageDraw(highlight, null));
+                }
             }
         }
 

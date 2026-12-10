@@ -82,6 +82,13 @@ public sealed partial class AppWindow
     /// <summary>True once the window was closed, by the program, the user or the window system.</summary>
     public bool IsClosed => Window.IsClosed;
 
+    /// <summary>
+    /// The page text the user has selected with the pointer, as Ctrl+C (Cmd+C on macOS) would copy it: white space collapsed as the page shows it,
+    /// a line break between blocks, and text that is not selectable (<c>user-select: none</c>) left out. Empty when nothing is selected. A text
+    /// field's own selection is not included; read that from the field. Call it on the UI thread.
+    /// </summary>
+    public string SelectedText => _screen.SelectedText();
+
     /// <summary>How many frames were presented to this window.</summary>
     public int PresentedFrames { get; private set; }
 
@@ -417,12 +424,12 @@ public sealed partial class AppWindow
     // fallback keyword. cursor: none hides the cursor only as long as the page asks, and never undoes a hide the app made itself.
     private void UpdateCursor()
     {
-        if (!_pointerKnown || Window.IsClosed || _screen.CursorAt(_pointerX, _pointerY) is not { } info)
+        if (!_pointerKnown || Window.IsClosed || _screen.CursorKindAt(_pointerX, _pointerY) is not { } kind)
         {
             return;
         }
 
-        var hide = info.Kind == OneRender.Style.CursorKind.None;
+        var hide = kind == OneRender.Style.CursorKind.None;
         if (hide != _cursorHiddenByPage)
         {
             if (hide)
@@ -442,7 +449,7 @@ public sealed partial class AppWindow
 
         if (!hide)
         {
-            Window.SetCursor(CursorMapping.From(info.Kind));
+            Window.SetCursor(CursorMapping.From(kind));
         }
     }
 
@@ -506,15 +513,15 @@ public sealed partial class AppWindow
                 break;
             case EventKind.PointerMoved:
                 NotePointer(e.X, e.Y);
-                _screen.Pointer(PointerAction.Move, e.X, e.Y, 0);
+                _screen.Pointer(PointerAction.Move, e.X, e.Y, 0, DomModifiersOf(e.Modifiers));
                 break;
             case EventKind.PointerButtonDown:
                 NotePointer(e.X, e.Y);
-                _screen.Pointer(PointerAction.Down, e.X, e.Y, DomButton(e.Button));
+                _screen.Pointer(PointerAction.Down, e.X, e.Y, DomButton(e.Button), DomModifiersOf(e.Modifiers));
                 break;
             case EventKind.PointerButtonUp:
                 NotePointer(e.X, e.Y);
-                _screen.Pointer(PointerAction.Up, e.X, e.Y, DomButton(e.Button));
+                _screen.Pointer(PointerAction.Up, e.X, e.Y, DomButton(e.Button), DomModifiersOf(e.Modifiers));
                 break;
             case EventKind.TouchDown:
                 _touchesDown++;
@@ -612,29 +619,37 @@ public sealed partial class AppWindow
         }
     }
 
-    internal void KeyEvent(in PlatformEvent e, bool textFollows)
+    // The platform's modifier flags as the page's DOM events carry them.
+    private static DomModifiers DomModifiersOf(OnePlatform.KeyModifiers held)
     {
-        var shift = (e.Modifiers & OnePlatform.KeyModifiers.Shift) != 0;
         var modifiers = DomModifiers.None;
-        if (shift)
+        if ((held & OnePlatform.KeyModifiers.Shift) != 0)
         {
             modifiers |= DomModifiers.Shift;
         }
 
-        if ((e.Modifiers & OnePlatform.KeyModifiers.Control) != 0)
+        if ((held & OnePlatform.KeyModifiers.Control) != 0)
         {
             modifiers |= DomModifiers.Control;
         }
 
-        if ((e.Modifiers & OnePlatform.KeyModifiers.Alt) != 0)
+        if ((held & OnePlatform.KeyModifiers.Alt) != 0)
         {
             modifiers |= DomModifiers.Alt;
         }
 
-        if ((e.Modifiers & OnePlatform.KeyModifiers.Meta) != 0)
+        if ((held & OnePlatform.KeyModifiers.Meta) != 0)
         {
             modifiers |= DomModifiers.Meta;
         }
+
+        return modifiers;
+    }
+
+    internal void KeyEvent(in PlatformEvent e, bool textFollows)
+    {
+        var shift = (e.Modifiers & OnePlatform.KeyModifiers.Shift) != 0;
+        var modifiers = DomModifiersOf(e.Modifiers);
 
         _screen.Key(KeyNames.ToDomKey(e.Key, shift), KeyNames.ToDomCode(e.Key), e.Kind == EventKind.KeyDown, modifiers, textFollows);
     }

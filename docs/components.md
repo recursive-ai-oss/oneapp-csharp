@@ -66,6 +66,60 @@ CSS `cursor` works on any element of a window's page: the window shows the curso
 - Text-like content inside an empty `contenteditable` box shows the arrow past its glyphs today (the engine's answer); a `<textarea>` shows the beam over its whole box.
 - Tests read the cursor through the harness: `effect.cursor` (the CSS keyword) and `effect.cursorHidden` after `hover`, `click` and the other pointer verbs, or the `cursor` verb. Over a `cursor: none` element `cursorHidden` is true and `cursor` keeps the last shape, never `none`.
 
+## Selecting and copying text
+
+Page text in a native window is selectable with the mouse and copyable, as in a browser. This is the page's own text; a text field, a text area and `contenteditable` keep the selection they always had.
+
+- **Drag** over text to select it, across elements and lines, forward or backward. **Double-click** selects a word, **triple-click** the paragraph (the block the text is in), **Shift+click** extends the selection, and a click elsewhere clears it. The selection is painted as a translucent blue over the text and repaints only when it changes; it is not part of a PDF export. Pressing a text field moves the selection into it; pressing a button leaves the page selection alone.
+- **Ctrl+C** (**Cmd+C** on macOS) copies the selected text through the platform clipboard when no text field has the keyboard, after a cancelable `copy` event (a listener that calls `preventDefault` stops the copy). **Ctrl+A** (Cmd+A) selects the page. In a text field the same keys act on the field.
+- The copied text is what a reader sees: white space is collapsed as the page shows it (`white-space: pre` is kept), a line break separates blocks, a blank line follows a `<p>`, a tab separates table cells, and text that is not rendered or not selectable is left out. `AppWindow.SelectedText` returns it.
+- **`user-select`** controls it per element: `auto` (the default, selectable like a browser's text; it takes its parent's value), `text`, `none` (not selectable: a press starting on it selects nothing and leaves the current selection, and a selection that crosses it skips it) and `all` (a click, or a drag or Shift+click that reaches into the element from either side, selects the whole element, and a drag that starts inside it keeps it whole). A `<select>` is `none` by default, and a text area's or select's inner content is never page text.
+- **Cursor:** `cursor: auto` is the text beam over selectable text and the arrow over text that is `user-select: none`; an explicit `cursor` is always honoured.
+- Dragging past the edge of the window does not scroll it yet, touch selection (long press and handles) is not part of this, and `::selection` colors are not read: the highlight is the browser default blue.
+- Tests drive it with the harness: `drag` selects, `selection` reads or sets the selection, `press Ctrl+C` copies and `clipboard` reads the clipboard back (see [harness.md](harness.md)).
+
+A component with selectable text and a toolbar that is not selectable. `user-select` goes in the component's own stylesheet like any other property, and the build checks its value:
+
+`Notes.html`
+
+```html
+<main>
+  <div class="toolbar">
+    <span>Toolbar (not selectable)</span>
+    <button>Copy link</button>
+  </div>
+  <p>Drag across this sentence, double-click a word or triple-click the paragraph, then press Ctrl+C.</p>
+  <p>A second paragraph. Dragging from the first into this one copies both, with a blank line between.</p>
+</main>
+```
+
+`Notes.css`
+
+```css
+main { margin: 0; font: 16px/24px sans-serif; }
+.toolbar { user-select: none; padding: 8px; background: #eee; }
+p { margin: 16px; }
+```
+
+`Notes.cs`
+
+```csharp
+public partial class Notes
+{
+}
+```
+
+`Program.cs`
+
+```csharp
+using OneApp;
+
+using var host = AppHost.Create(new AppOptions(new Notes()) { Title = "Selecting text", Width = 640, Height = 260 });
+host.Run();
+```
+
+Under test the same page is selected and copied without a window: `drag` from the first paragraph to the second, `press` `Ctrl+C`, then `clipboard` returns both paragraphs.
+
 ## Harness
 
 `component` (no arguments) returns the mounted component tree with each component's state as text; with `path` (`TodoApp/Items`,

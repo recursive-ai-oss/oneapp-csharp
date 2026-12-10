@@ -848,6 +848,7 @@ public sealed partial class AppHost : IDisposable
     private AppWindow Register(Window window, Rendering.PageScreen screen, bool isMain, AppWindow? parent)
     {
         var aw = new AppWindow(this, window, screen, isMain, parent);
+        screen.Clipboard = new PlatformTextClipboard(_app.Clipboard);
         _windows.Add(aw);
         _byId[window.Id] = aw;
         _ax?.Attach(aw);

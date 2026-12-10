@@ -8,3 +8,6 @@
   font-weight: 500;
   line-height: 14px;
 }
+
+/* Not selectable, as in the design the kit follows. */
+.label { user-select: none; }

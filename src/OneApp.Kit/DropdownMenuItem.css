@@ -21,3 +21,6 @@
 .item.destructive:focus { background-color: color-mix(in oklab, var(--destructive) 10%, transparent); color: var(--destructive); }
 .dark .item.destructive:focus { background-color: color-mix(in oklab, var(--destructive) 20%, transparent); }
 
+
+/* Not selectable, as in the design the kit follows. */
+.item { user-select: none; }
