@@ -28,9 +28,13 @@ public sealed class ScrollBridgeTests
           scrollIntoView(o) { calls.push(['scrollIntoView', tag, o]); },
           scrollTo(o) { calls.push(['scrollTo', tag, o]); },
           scrollBy(o) { calls.push(['scrollBy', tag, o]); },
+          showModal() { calls.push(['showModal', tag]); }, show() { calls.push(['show', tag]); },
+          close(...a) { calls.push(['close', tag, ...a]); }, showPopover() { calls.push(['showPopover', tag]); },
+          hidePopover() { calls.push(['hidePopover', tag]); }, togglePopover(...a) { calls.push(['togglePopover', tag, ...a]); },
+          requestFullscreen() { calls.push(['requestFullscreen', tag]); return Promise.resolve(); },
           insertBefore(c) { this.firstChild = c; }, setAttribute() {}, addEventListener() {},
         });
-        globalThis.document = { createElement: el, createTextNode: (t) => ({ nodeType: 3, data: t }) };
+        globalThis.document = { exitFullscreen() { calls.push(['exitFullscreen']); return Promise.resolve(); }, createElement: el, createTextNode: (t) => ({ nodeType: 3, data: t }) };
         await import(pathToFileURL(copy));
         const { apply, hosts, Host } = globalThis.__bridge;
         hosts.set(1, new Host(1, {}, el('root'), false));
@@ -113,7 +117,34 @@ public sealed class ScrollBridgeTests
     }
 
     [Fact]
-    public void VersionFourIsAcceptedAndSixIsRefusedWithTheTypedMessage()
+    public void DialogPopoverAndFullscreenCommandsCallTheDomMethodsOnceTheCommitIsApplied()
+    {
+        var set = MakeSet(1, [.. Create,
+            new Change(ChangeKind.ShowModal, 2),
+            new Change(ChangeKind.ShowDialog, 2),
+            new Change(ChangeKind.CloseDialog, 2, Value: "ok"),
+            new Change(ChangeKind.CloseDialog, 2),
+            new Change(ChangeKind.ShowPopover, 2),
+            new Change(ChangeKind.HidePopover, 2),
+            new Change(ChangeKind.TogglePopover, 2, Value: "true"),
+            new Change(ChangeKind.TogglePopover, 2),
+            new Change(ChangeKind.RequestFullscreen, 2),
+            new Change(ChangeKind.ExitFullscreen, 0)]);
+        Assert.Equal(6, set.Version);
+        var result = RunNode(new ChangeEncoder().Encode(set).ToArray());
+        if (result is null)
+        {
+            return;
+        }
+
+        Assert.Null(result.Value.Error);
+        Assert.Equal(
+            """[["showModal","div"],["show","div"],["close","div","ok"],["close","div"],["showPopover","div"],["hidePopover","div"],["togglePopover","div",true],["togglePopover","div"],["requestFullscreen","div"],["exitFullscreen"]]""",
+            result.Value.Calls.GetRawText());
+    }
+
+    [Fact]
+    public void VersionFourIsAcceptedAndSevenIsRefusedWithTheTypedMessage()
     {
         // A typed property needs protocol 4, so the set is written at 4 whichever version the producer would pick for the rest.
         byte[] ok = new ChangeEncoder().Encode(MakeSet(1, [.. Create, new Change(ChangeKind.SetProperty, 2, Name: "volume", Value: "0.5") { ValueKind = PropertyKind.Number, Number = 0.5 }])).ToArray();
@@ -128,9 +159,9 @@ public sealed class ScrollBridgeTests
         Assert.Null(accepted.Value.Error);
 
         byte[] four = (byte[])ok.Clone();
-        four[1] = 6;
+        four[1] = 7;
         var refused = RunNode(four);
-        Assert.Contains("change-set protocol version 6 is not supported (this bridge applies 1 to 5)", refused!.Value.Error);
+        Assert.Contains("change-set protocol version 7 is not supported (this bridge applies 1 to 6)", refused!.Value.Error);
     }
 
     [Fact]

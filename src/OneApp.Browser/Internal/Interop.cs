@@ -46,6 +46,10 @@ internal static partial class Interop
     [JSImport("queryContains", Module)]
     internal static partial bool QueryContains(int host, int ancestor, int node);
 
+    /// <summary>The dialog, popover and fullscreen state of an element as eight texts (see the bridge), or none when the node is unknown.</summary>
+    [JSImport("queryElementState", Module)]
+    internal static partial string[] QueryElementState(int host, int node);
+
     /// <summary>Whether an element or an ancestor has the <c>inert</c> attribute.</summary>
     [JSImport("queryInert", Module)]
     internal static partial bool QueryInert(int host, int node);

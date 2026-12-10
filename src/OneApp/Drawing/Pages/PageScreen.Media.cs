@@ -24,7 +24,12 @@ internal sealed partial class PageScreen
     internal Func<bool, bool>? FullscreenRequest { get; set; }
 
     /// <summary>The window's fullscreen state changed: tells the element that asked.</summary>
-    internal void ReportFullscreen(bool on) => _screenMedia?.Report(on);
+    internal void ReportFullscreen(bool on)
+    {
+        _screenMedia?.Report(on);
+        Components?.WindowFullscreenChanged(on);
+        Components?.Settle();
+    }
 
     /// <summary>Floats or restores a video through the page's media host; false when the app declines.</summary>
     internal bool RequestPictureInPicture(Node element, bool enter) => _screenMedia?.SetPictureInPicture(element, enter) ?? false;

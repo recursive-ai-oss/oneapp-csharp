@@ -7,14 +7,15 @@
 //   await boot();
 
 const FORMAT = 1;           // layout of a packed commit
-const MIN_PROTOCOL = 1, MAX_PROTOCOL = 5; // OneUI change-set protocol versions this bridge applies (2 adds CreateElementNS and Focus, 3 the scroll changes, 4 typed property values, 5 window and document listeners)
+const MIN_PROTOCOL = 1, MAX_PROTOCOL = 6; // OneUI change-set protocol versions this bridge applies (2 adds CreateElementNS and Focus, 3 the scroll changes, 4 typed property values, 5 window and document listeners, 6 dialog, popover and fullscreen commands)
 const ROOT = 1;             // id of the container node each element owns
 const WINDOW = -1, DOCUMENT = -2; // the reserved ids of the page's window and document (protocol 5); they travel as 4294967295 and 4294967294
 
 // Change kinds, in the order of OneUI.Components.ChangeKind.
 const CreateElement = 0, CreateText = 1, Insert = 2, Move = 3, Remove = 4, SetAttribute = 5, RemoveAttribute = 6, SetText = 7,
   AddClass = 8, RemoveClass = 9, SetStyle = 10, RemoveStyle = 11, SetProperty = 12, AddListener = 13, RemoveListener = 14,
-  AddStyleSheet = 15, CreateElementNS = 16, Focus = 17, ScrollIntoView = 18, ScrollTo = 19, ScrollBy = 20;
+  AddStyleSheet = 15, CreateElementNS = 16, Focus = 17, ScrollIntoView = 18, ScrollTo = 19, ScrollBy = 20,
+  ShowModal = 21, ShowDialog = 22, CloseDialog = 23, ShowPopover = 24, HidePopover = 25, TogglePopover = 26, RequestFullscreen = 27, ExitFullscreen = 28;
 const BEHAVIORS = ['auto', 'instant', 'smooth']; // ScrollBehavior, by number
 
 const decoder = new TextDecoder();
@@ -308,6 +309,28 @@ function hasNode(hostId, nodeId) {
   return hosts.get(hostId)?.nodes.has(nodeId) ?? false;
 }
 
+/**
+ * Carries out a dialog, popover or fullscreen command (protocol 6) with the DOM method of the same name. The producer has already checked the
+ * state the DOM would throw about, so a call the DOM still refuses (the page changed meanwhile) is reported and the commit goes on.
+ */
+function runCommand(kind, node, value) {
+  try {
+    switch (kind) {
+      case ShowModal: node.showModal(); break;
+      case ShowDialog: node.show(); break;
+      case CloseDialog: if (value === null) node.close(); else node.close(value); break;
+      case ShowPopover: node.showPopover(); break;
+      case HidePopover: node.hidePopover(); break;
+      case TogglePopover: if (value === null) node.togglePopover(); else node.togglePopover(value === 'true'); break;
+      // The request answers with fullscreenchange or fullscreenerror on the element; the promise only repeats the failure.
+      case RequestFullscreen: node.requestFullscreen()?.catch?.(() => {}); break;
+      case ExitFullscreen: document.exitFullscreen()?.catch?.(() => {}); break;
+    }
+  } catch (e) {
+    console.warn(`oneui: change kind ${kind} was refused: ${e?.message ?? e}`);
+  }
+}
+
 /** Applies one packed commit (see ChangeEncoder) to a host's DOM. */
 function apply(hostId, view) {
   const host = hosts.get(hostId);
@@ -332,7 +355,7 @@ function apply(hostId, view) {
   for (let i = 0, at = 0; i < stringCount; at += lengths[i++]) strings[i] = pool.substr(at, lengths[i]);
 
   const { nodes, ids } = host;
-  let focusIds = null;
+  let focusIds = null, commands = null;
   applying++;
   try {
   for (let n = 0; n < opCount; n++) {
@@ -473,10 +496,28 @@ function apply(hostId, view) {
         addStyleSheet(host, key, strings[r.int()]);
         break;
       }
+      case ShowModal:
+      case ShowDialog:
+      case ShowPopover:
+      case HidePopover:
+      case RequestFullscreen:
+        // The element may still be detached while the commit is applied, so the call waits for the end of it.
+        (commands ??= []).push([kind, host.node(r.int()), null]);
+        break;
+      case CloseDialog:
+      case TogglePopover: {
+        const node = host.node(r.int()), v = r.int();
+        (commands ??= []).push([kind, node, v === 0 ? null : strings[v - 1]]);
+        break;
+      }
+      case ExitFullscreen:
+        (commands ??= []).push([kind, null, null]);
+        break;
       default:
         throw new Error(`oneui: unknown change kind ${kind}`);
     }
   }
+  if (commands !== null) for (const [kind, node, value] of commands) runCommand(kind, node, value);
   // A node that was removed again, is detached or is not focusable is skipped: focus() does nothing for it.
   if (focusIds !== null) for (const id of focusIds) nodes.get(id)?.focus?.();
   } finally {
@@ -557,6 +598,18 @@ function queryContains(hostId, ancestor, id) {
   const host = hosts.get(hostId);
   const a = host?.nodes.get(ancestor), n = host?.nodes.get(id);
   return a !== undefined && n !== undefined && a.contains(n);
+}
+
+/** Dialog, popover and fullscreen state of an element, as text: connected, dialog, open, modal, popover kind, popover open, returnValue, fullscreen. */
+function queryElementState(hostId, id) {
+  const el = elementOf(hostId, id);
+  if (el === null) return [];
+  const flag = (b) => (b ? '1' : '0');
+  const matches = (sel) => { try { return el.matches(sel); } catch { return false; } };
+  const dialog = el.localName === 'dialog';
+  const kind = el.hasAttribute('popover') ? (el.popover === 'manual' || el.popover === 'hint' ? el.popover : 'auto') : '';
+  return [flag(el.isConnected), flag(dialog), flag(dialog && el.hasAttribute('open')), flag(dialog && matches(':modal')), kind,
+    flag(kind !== '' && matches(':popover-open')), dialog ? el.returnValue : '', flag(document.fullscreenElement === el)];
 }
 
 function queryInert(hostId, id) {
@@ -961,7 +1014,7 @@ export async function boot(options = {}) {
   const { dotnet: loader } = await import(url);
   const runtime = await loader.create();
   runtime.setModuleImports('oneui-bridge', {
-    define, apply, canvasFrame, canvasMeasure, canvasPixels, mediaState, mediaSource, mediaCanPlay, mediaControl, emit, emitJson, hostFetch, nodeOf, hostElement, hostRoot, hasNode, isFullscreen, setFullscreen, printPage, devicePixelRatio, takeFile, queryRect, queryViewport, queryScroll, queryTabbable, queryActive, queryContains, queryInert, startTimer, stopTimer, reloadPage,
+    define, apply, canvasFrame, canvasMeasure, canvasPixels, mediaState, mediaSource, mediaCanPlay, mediaControl, emit, emitJson, hostFetch, nodeOf, hostElement, hostRoot, hasNode, isFullscreen, setFullscreen, printPage, devicePixelRatio, takeFile, queryRect, queryViewport, queryScroll, queryTabbable, queryActive, queryContains, queryInert, queryElementState, startTimer, stopTimer, reloadPage,
   });
   const exports = await runtime.getAssemblyExports('OneApp.Browser.dll');
   dotnet = exports.OneApp.Browser.Internal.Exports;
