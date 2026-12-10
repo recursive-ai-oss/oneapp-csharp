@@ -39,6 +39,8 @@ public sealed partial class AppHost : IDisposable
     private DBusConnection? _bus;
     private AppShell? _shell;
     private MenuPopup? _menu;
+
+    internal MenuPopup? OpenMenuPopup => _menu is { IsOpen: true } ? _menu : null;
     private AppWindow? _first;
     private bool _quit;
     private bool _disposed;

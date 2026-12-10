@@ -177,7 +177,7 @@ internal sealed partial class Verbs
         _before = new PointSnapshot(json, focused.IsNull ? null : Describe(focused), OverlayCounts(), _host.Windows.Count);
     }
 
-    private VerbResult PointResult(double x, double y, Node el)
+    private VerbResult PointResult(double x, double y, Node el, Action<System.Text.Json.Utf8JsonWriter>? extra = null)
     {
         el = Unpin(el);
         var before = _before;
@@ -261,6 +261,7 @@ internal sealed partial class Verbs
         }
 
         w.WriteEndObject();
+        extra?.Invoke(w);
         w.WriteEndObject();
         return new VerbResult(o.Finish());
     }

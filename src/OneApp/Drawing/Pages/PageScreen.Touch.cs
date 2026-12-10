@@ -10,7 +10,7 @@ internal sealed partial class PageScreen
 {
     private TouchGestures? _touch;
 
-    private TouchGestures Touches => _touch ??= new TouchGestures(new TouchSurface(this));
+    private TouchGestures Touches => _touch ??= new TouchGestures(new TouchSurface(this)) { LongPressMilliseconds = PlatformInput.LongPressTimeout.TotalMilliseconds };
 
     private double TouchWake(double now) => _touch?.NextWake(now) ?? double.PositiveInfinity;
 
@@ -218,9 +218,17 @@ internal sealed partial class PageScreen
                 return;
             }
 
+            var tap = false;
             if (action is PointerAction.Down)
             {
                 screen._touchDown = true;
+                screen._focusedAtTouchDown = p.FocusedElement;
+                screen._touchMenuVisible = false;
+                screen.TouchMenu = null;
+            }
+            else if (action is PointerAction.Up && screen._touchDown)
+            {
+                tap = true;
             }
             else if (action is PointerAction.Up or PointerAction.Cancel or PointerAction.Leave)
             {
@@ -240,7 +248,54 @@ internal sealed partial class PageScreen
                 PointerType = "touch",
                 Pressure = down ? 0.5 : 0,
             });
+            if (tap)
+            {
+                var wasSelecting = screen._touchSelecting;
+                var statics = screen._touchControl.IsNull;
+                if (wasSelecting)
+                {
+                    screen.EndTouchSelection(collapse: false);
+                    if (statics)
+                    {
+                        p.RemoveSelection();
+                    }
+                }
+                else
+                {
+                    screen.TapOnCaret(p, x, y);
+                }
+            }
+
             screen.Apply(outcome);
+        }
+
+        public bool LongPress(double x, double y)
+        {
+            if (!screen.TouchLongPress(x, y))
+            {
+                return false;
+            }
+
+            Haptics.Play(HapticKind.SelectionChanged);
+            return true;
+        }
+
+        public void LongPressEnded(double x, double y) => screen.TouchLongPressEnded();
+
+        public bool HandleAt(double x, double y) => screen.HandleHit(x, y);
+
+        public void HandleGrabbed()
+        {
+            screen._touchMenuVisible = false;
+            screen.TouchMenu = null;
+        }
+
+        public void HandleDrag(double x, double y, bool done)
+        {
+            if (screen.Interactive is { } p)
+            {
+                screen.DragHandle(p, x, y, done);
+            }
         }
 
         public bool Scroll(double x, double y, double dx, double dy)
@@ -251,6 +306,13 @@ internal sealed partial class PageScreen
             }
 
             var outcome = p.HandleWheel(new WheelInput { X = x, Y = y, DeltaX = dx, DeltaY = dy, Mode = WheelDeltaMode.Pixel, Time = screen._now });
+            if ((outcome & InputOutcome.Scrolled) != 0 && screen._touchSelecting)
+            {
+                // The menu follows the selection, so it waits while the page moves under it.
+                screen._touchMenuVisible = false;
+                screen.TouchMenu = null;
+            }
+
             screen.Apply(outcome);
             return (outcome & InputOutcome.Scrolled) != 0;
         }

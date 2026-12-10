@@ -24,6 +24,8 @@ internal sealed partial class PageScreen
     private readonly RetainedDisplayList _overlay = new();
     private readonly List<RectF> _overlayRects = [];
     private readonly List<RectF> _scratchRects = [];
+    private readonly List<RectF> _scratchHandles = [];
+    private readonly List<RectF> _overlayHandles = [];
     private readonly Dictionary<int, bool> _blockCache = [];
     private readonly Dictionary<int, (bool Clips, Rect Box)> _clipCache = [];
     private Rect[]? _rectBuffer;
@@ -409,6 +411,19 @@ internal sealed partial class PageScreen
         {
             SelectAllText();
         }
+        else if (!mac && key == "Insert" && (modifiers & (KeyModifiers.Alt | KeyModifiers.Meta)) == 0)
+        {
+            // The older Windows and Linux clipboard keys: Ctrl+Insert copies, Shift+Insert pastes (Shift+Delete cuts, which the engine already does).
+            var c = EditContextNow();
+            if (modifiers == KeyModifiers.Control)
+            {
+                PerformEdit(EditActions.Copy);
+            }
+            else if (modifiers == KeyModifiers.Shift && c.Kind is EditKind.Field or EditKind.Editable && !c.ReadOnly)
+            {
+                PerformEdit(EditActions.Paste);
+            }
+        }
 
         return InputOutcome.None;
     }
@@ -575,7 +590,7 @@ internal sealed partial class PageScreen
 
     private bool Excluded(InteractivePage p, Node element)
     {
-        if (UsedUserSelect(element) == UserSelect.None || InEditingHost(p, element))
+        if (UsedUserSelect(element) == UserSelect.None || (!_collectEditable && InEditingHost(p, element)))
         {
             return true;
         }
@@ -797,13 +812,22 @@ internal sealed partial class PageScreen
             Collect(p, _scratchRects);
         }
 
-        if (_scratchRects.Count == _overlayRects.Count && _scratchRects.SequenceEqual(_overlayRects))
+        if (_touchSelecting)
+        {
+            RefreshTouchSelection(p);
+        }
+
+        _scratchHandles.Clear();
+        AddHandleRects(_scratchHandles);
+        if (_scratchRects.Count == _overlayRects.Count && _scratchRects.SequenceEqual(_overlayRects) && _scratchHandles.SequenceEqual(_overlayHandles))
         {
             return;
         }
 
         _overlayRects.Clear();
         _overlayRects.AddRange(_scratchRects);
+        _overlayHandles.Clear();
+        _overlayHandles.AddRange(_scratchHandles);
         var list = _overlay.Begin();
         ulong id = 1;
         foreach (var r in _overlayRects)
@@ -811,8 +835,9 @@ internal sealed partial class PageScreen
             list.FillRect(new ItemId(id++), r, SelectionColor);
         }
 
+        DrawHandles(list, ref id);
         _overlay.Commit();
-        Overlay = _overlayRects.Count > 0 ? _overlay.Current : null;
+        Overlay = _overlayRects.Count > 0 || _overlayHandles.Count > 0 ? _overlay.Current : null;
         _changed = true;
     }
 
@@ -821,6 +846,10 @@ internal sealed partial class PageScreen
         _selecting = false;
         _selectionDirty = false;
         _overlayRects.Clear();
+        _overlayHandles.Clear();
+        _touchSelecting = false;
+        _touchMenuVisible = false;
+        TouchMenu = null;
         Overlay = null;
     }
 
