@@ -113,13 +113,12 @@ public sealed class ScrollBridgeTests
     }
 
     [Fact]
-    public void VersionFourIsAcceptedAndFiveIsRefusedWithTheTypedMessage()
+    public void VersionFourIsAcceptedAndSixIsRefusedWithTheTypedMessage()
     {
         // A typed property needs protocol 4, so the set is written at 4 whichever version the producer would pick for the rest.
         byte[] ok = new ChangeEncoder().Encode(MakeSet(1, [.. Create, new Change(ChangeKind.SetProperty, 2, Name: "volume", Value: "0.5") { ValueKind = PropertyKind.Number, Number = 0.5 }])).ToArray();
         Assert.Equal(1, ok[0]);
-        Assert.Equal((int)ChangeSetProtocol.Version, ok[1]); // format, then protocol version
-        Assert.Equal(4, ok[1]);
+        Assert.Equal(4, ok[1]); // format, then protocol version
         var accepted = RunNode(ok);
         if (accepted is null)
         {
@@ -129,9 +128,9 @@ public sealed class ScrollBridgeTests
         Assert.Null(accepted.Value.Error);
 
         byte[] four = (byte[])ok.Clone();
-        four[1] = 5;
+        four[1] = 6;
         var refused = RunNode(four);
-        Assert.Contains("change-set protocol version 5 is not supported (this bridge applies 1 to 4)", refused!.Value.Error);
+        Assert.Contains("change-set protocol version 6 is not supported (this bridge applies 1 to 5)", refused!.Value.Error);
     }
 
     [Fact]

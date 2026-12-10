@@ -5,6 +5,8 @@ All notable changes to this project are documented in this file. The format foll
 ## [Unreleased]
 
 ### Added
+- Window and document listeners in components (`<window on:resize>`, `<document on:visibilitychange>` and the rest, change-set protocol 5), in the native host and the browser bridge: `resize`, `visibilitychange` (minimize, restore, hide), `pageshow`/`pagehide`, `beforeprint`/`afterprint`, `online`/`offline` (the system's network notices), `fullscreenchange`, and keys and clipboard events reaching the document and the window after the elements, with `PreventDefault` honoured. `AppHost.NotifyLanguageChanged` raises `languagechange`, which no system reports portably. See `docs/events.md` for what each platform raises, and the `WindowEvents` sample.
+- `DataTransferFile.Path` is the file's path for files dropped on, or pasted into, a native window (null in a browser). Files a `copy` listener adds with a path reach the system clipboard as files.
 - Picture in picture: a video floats in a small always-on-top window fed by the element's own player, from the controls' overflow menu or `AppWindow.RequestPictureInPicture`, with `enterpictureinpicture` and `leavepictureinpicture` events; offered only where keep-above works (`PictureInPictureUnavailableException` says why otherwise). Harness `media` takes `pip`. See `docs/media.md`. Needs OneRender 1.8.
 - Clipboard: a page's copy and paste carry HTML, files and custom formats on the system clipboard, so another program pastes what a `copy` listener supplied and a `paste` listener receives what other programs copied (HTML, files) and the custom formats the app itself wrote. Replaces the in-process store. Harness `clipboard` reads and sets `html` and `files`. Needs OnePlatform 1.6.
 - `<input type=color>` opens the system colour dialog on Windows and macOS. File chooser, screenshot and global shortcut portals, and the colour dialog, are parented to the window (xdg-foreign on Wayland, the window handle on X11 and Windows).
@@ -44,6 +46,8 @@ All notable changes to this project are documented in this file. The format foll
 - Drops from other programs reach script listeners on the page itself as real drags with files and text, and text dropped on a text field or `contenteditable` element is inserted without a handler.
 
 ### Fixed
+- A `copy` listener's `text/html` (and its other formats) now reaches the system clipboard when the copy is of the page's selection; before, only plain text did.
+- A fragment link whose `LinkActivated` hook changed the app's state failed with "The node belongs to another document" instead of scrolling.
 - Kit `Dialog` and `AlertDialog` opened from the page's own state (not by their trigger) return focus on close to the element that had it when they opened, else to the trigger. Before, focus was lost.
 - After a link to `#fragment` whose target cannot take focus, the next Tab starts from the target and the clicked link no longer holds focus (HTML, scroll to the fragment).
 - The system's colour emoji font is no longer read when the app starts, whatever its size: it is read the first time an emoji needs it, so an app whose text has no emoji pays nothing (the 48 MiB start-up read is gone).

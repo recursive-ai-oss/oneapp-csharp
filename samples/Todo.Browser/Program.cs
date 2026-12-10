@@ -29,6 +29,9 @@ BrowserApp.Define(OneUI.Components.ComponentRegistry.Default, "oneui-roving2", (
 
 BrowserApp.Define("oneui-events", _ => new EventsStage { Log = "" });
 
+// Window and document listeners: resize, visibilitychange and a key at the window.
+BrowserApp.Define("oneui-window", _ => new WindowStage());
+
 // What a script runtime reads while the host is made: the element and the node its component renders into, in shadow and light mode.
 BrowserApp.Define("oneui-probe", host => new HostProbe(host, ProbeSeen.Last), o => o.ElementProxies = host => { ProbeSeen.Last = HostProbe.Describe(host); return new NoProxies(); });
 BrowserApp.Define("oneui-probe-light", host => new HostProbe(host, ProbeSeen.Last), o =>

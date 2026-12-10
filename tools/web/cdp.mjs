@@ -30,7 +30,7 @@ export async function launch({ site, out, chrome = '/usr/bin/google-chrome', wid
     '--disable-gpu', `--window-size=${width},${height}`, 'about:blank'], { stdio: 'ignore' });
   console.log(`chrome pid ${proc.pid}${base ? ', server ' + base : ''}`);
   let ws;
-  for (let i = 0; i < 100 && !ws; i++) {
+  for (let i = 0; i < 300 && !ws; i++) {
     await new Promise((r) => setTimeout(r, 100));
     const f = join(profile, 'DevToolsActivePort');
     if (existsSync(f)) { const [port, path] = (await readFile(f, 'utf8')).trim().split('\n'); ws = `ws://127.0.0.1:${port}${path}`; }
@@ -81,10 +81,10 @@ export async function launch({ site, out, chrome = '/usr/bin/google-chrome', wid
     proc.kill('SIGTERM');
     await new Promise((r) => { proc.once('exit', r); setTimeout(r, 3000); });
     server?.close();
-    await rm(profile, { recursive: true, force: true });
+    await rm(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   };
   const onEvent = (fn) => listeners.push((m) => { if (m.sessionId === sessionId) fn(m); });
-  return { base, cdp, evaluate, until, sleep, shot, mouse, click, press, close, problems, onEvent };
+  return { base, cdp, evaluate, until, sleep, shot, mouse, click, press, close, problems, onEvent, browser: send, targetId };
 }
 
 let failures = 0;

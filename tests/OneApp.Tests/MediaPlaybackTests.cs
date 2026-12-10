@@ -42,6 +42,18 @@ public sealed class MediaPlaybackTests : IDisposable
             BaseUrl = new Uri(_dir + Path.DirectorySeparatorChar).AbsoluteUri,
         });
 
+    [Fact]
+    public void AHostDisposedRightAfterOpeningAVideoTearsItsDecodersDownCleanly()
+    {
+        // The player opens the file on a pool thread and starts its decode threads when that is done; a dispose that lands anywhere in between
+        // used to leave a thread reading a reader that was already gone, which crashed the process in native decoder code some of the time.
+        for (var i = 0; i < 25; i++)
+        {
+            using var host = Open("<video id='v' src='clip.mp4' autoplay muted></video>");
+            host.Step(i % 5 * 4);
+        }
+    }
+
     private static HtmlMediaElement Media(AppHost host, string id)
     {
         var page = host.Page!;

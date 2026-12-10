@@ -25,6 +25,7 @@ internal sealed partial class AudioPlayer : IMediaPlayer
     private readonly string _label;
 
     private MediaReader? _reader;
+    private readonly object _lifecycle = new();
     private readonly string? _temporary;
     private AudioOutputDevice? _device;
     private Thread? _decodeThread;
@@ -115,21 +116,23 @@ internal sealed partial class AudioPlayer : IMediaPlayer
             return;
         }
 
-        if (_disposed)
+        // Dispose and the start of the decode threads cannot interleave: a reader disposed between the check and the threads' first read would be read
+        // by native decoder code that has been torn down.
+        lock (_lifecycle)
         {
-            _reader.Dispose();
-            return;
+            if (_disposed)
+            {
+                lock (_reader)
+                {
+                    _reader.Dispose();
+                }
+
+                return;
+            }
+
+            StartThreads(info);
         }
 
-        // A file with pictures only is timed by a stream of silence the output (or the silent clock) consumes, so the clock works the same way.
-        _silenceOnly = info.Audio is null;
-        _rate = info.Audio?.SampleRate ?? 48000;
-        _channels = Math.Clamp(info.Audio?.Channels ?? 2, 1, 2);
-        _duration = info.Duration?.TotalSeconds ?? 0;
-        _ring = new float[_rate * _channels * RingSeconds];
-        _decodeThread = new Thread(DecodeLoop) { IsBackground = true, Name = "oneapp-audio-decode" };
-        _decodeThread.Start();
-        StartVideo(info);
         var width = info.Video?.Width ?? 0;
         var height = info.Video?.Height ?? 0;
         _post(() =>
@@ -155,6 +158,19 @@ internal sealed partial class AudioPlayer : IMediaPlayer
                 StartOutput();
             }
         });
+    }
+
+    private void StartThreads(MediaInfo info)
+    {
+        // A file with pictures only is timed by a stream of silence the output (or the silent clock) consumes, so the clock works the same way.
+        _silenceOnly = info.Audio is null;
+        _rate = info.Audio?.SampleRate ?? 48000;
+        _channels = Math.Clamp(info.Audio?.Channels ?? 2, 1, 2);
+        _duration = info.Duration?.TotalSeconds ?? 0;
+        _ring = new float[_rate * _channels * RingSeconds];
+        _decodeThread = new Thread(DecodeLoop) { IsBackground = true, Name = "oneapp-audio-decode" };
+        _decodeThread.Start();
+        StartVideo(info);
     }
 
     private void Fail(MediaErrorCode code, string message) =>
@@ -604,7 +620,11 @@ internal sealed partial class AudioPlayer : IMediaPlayer
             return;
         }
 
-        _disposed = true;
+        lock (_lifecycle)
+        {
+            _disposed = true;
+        }
+
         _playing = false;
         _cts.Cancel();
         _space.Set();
