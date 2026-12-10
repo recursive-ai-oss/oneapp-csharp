@@ -78,6 +78,11 @@ internal static partial class Interop
     [JSImport("hasNode", Module)]
     internal static partial bool HasNode(int host, int node);
 
+    /// <summary>The bytes of a file a user dropped, by the handle the drop event carried; empty once the bridge let it go.</summary>
+    [JSImport("takeFile", Module)]
+    [return: JSMarshalAs<JSType.Array<JSType.Number>>]
+    internal static partial byte[] TakeFile(int handle);
+
     /// <summary>Dispatches a <c>CustomEvent</c> on an element.</summary>
     [JSImport("emit", Module)]
     internal static partial void Emit(int host, string type, string? detail);
@@ -180,6 +185,7 @@ internal static partial class Exports
     internal static string DispatchRich(int host, int node, int target, string type, int modifiers, string detail)
     {
         Instance i = Registry.Get(host);
+        RichEvents.FileSource ??= Interop.TakeFile;
         DomEvent? e = RichEvents.Build(type, target, modifiers, detail);
         if (e is null)
         {

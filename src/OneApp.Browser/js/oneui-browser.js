@@ -124,7 +124,40 @@ function transferOf(dt) {
   }
   const files = [];
   for (const f of dt.files ?? []) files.push({ name: f.name, type: f.type, size: f.size });
-  return { data, files, effectAllowed: dt.effectAllowed, dropEffect: dt.dropEffect };
+  // Before the drop a browser lists the files as the "Files" type only; the page can still tell that files are coming.
+  const hasFiles = Array.prototype.includes.call(dt.types, 'Files');
+  return { data, files, hasFiles, effectAllowed: dt.effectAllowed, dropEffect: dt.dropEffect };
+}
+
+/** The content of dropped files, by handle, from the drop until the handlers of that event have run. A File can only be read asynchronously. */
+const droppedFiles = new Map();
+let nextFileHandle = 1;
+const MAX_DROPPED_BYTES = 64 * 1024 * 1024;
+const dropReads = new WeakMap();
+
+/** Reads the files of a drop once per event, however many components listen: resolves with a handle per file (0 when it was too big or unreadable). */
+function readDrop(e) {
+  let read = dropReads.get(e);
+  if (read === undefined) {
+    const files = Array.from(e.dataTransfer.files);
+    read = Promise.all(files.map(async (f) => {
+      if (f.size > MAX_DROPPED_BYTES) return 0;
+      try {
+        const handle = nextFileHandle++;
+        droppedFiles.set(handle, new Uint8Array(await f.arrayBuffer()));
+        return handle;
+      } catch { return 0; }
+    }));
+    dropReads.set(e, read);
+    // The handlers read what they want while they run, and the .NET side keeps its own copy; the bridge's copy goes with the event.
+    read.then((handles) => setTimeout(() => { for (const h of handles) droppedFiles.delete(h); }, 0));
+  }
+  return read;
+}
+
+/** The bytes of a dropped file for the .NET side; an empty array when the handle is gone. */
+function takeFile(handle) {
+  return droppedFiles.get(handle) ?? new Uint8Array(0);
 }
 
 /** The fields of a real event that its .NET payload class reads, as one object. */
@@ -193,6 +226,18 @@ function listenerFor(host, id, type) {
   return (e) => {
     const t = e.target;
     const mods = (e.shiftKey ? 1 : 0) | (e.ctrlKey ? 2 : 0) | (e.altKey ? 4 : 0) | (e.metaKey ? 8 : 0);
+    if (type === 'drop' && e.dataTransfer && e.dataTransfer.files.length > 0 && applying === 0) {
+      // A File's content arrives asynchronously, so the handlers run once it has. The page listens for drop, so it takes the files itself: the
+      // browser must not open them in place of the page (that decision cannot wait), and stopPropagation of such a drop arrives too late to count.
+      e.preventDefault();
+      const detailNow = detailOf(host, e, t, type);
+      const targetId = host.idOf(t);
+      readDrop(e).then((handles) => {
+        detailNow.dataTransfer.files.forEach((f, i) => { f.handle = handles[i] ?? 0; });
+        dotnet.DispatchRich(host.id, id, targetId, type, mods, JSON.stringify(detailNow));
+      });
+      return;
+    }
     const detail = JSON.stringify(detailOf(host, e, t, type));
     const args = [host.id, id, host.idOf(t), type, mods, detail];
     if (applying > 0) {
@@ -641,7 +686,7 @@ export async function boot(options = {}) {
   const { dotnet: loader } = await import(url);
   const runtime = await loader.create();
   runtime.setModuleImports('oneui-bridge', {
-    define, apply, emit, emitJson, hostFetch, nodeOf, hostElement, hostRoot, hasNode, queryRect, queryViewport, queryScroll, queryTabbable, queryActive, queryContains, queryInert, startTimer, stopTimer, reloadPage,
+    define, apply, emit, emitJson, hostFetch, nodeOf, hostElement, hostRoot, hasNode, takeFile, queryRect, queryViewport, queryScroll, queryTabbable, queryActive, queryContains, queryInert, startTimer, stopTimer, reloadPage,
   });
   const exports = await runtime.getAssemblyExports('OneApp.Browser.dll');
   dotnet = exports.OneApp.Browser.Internal.Exports;

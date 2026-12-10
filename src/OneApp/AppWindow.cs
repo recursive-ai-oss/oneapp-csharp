@@ -39,6 +39,7 @@ public sealed partial class AppWindow
         Parent = parent;
         DrawPending = true;
         AttachLinks();
+        AttachDragAndDrop();
         if (screen.Components is { } components)
         {
             // A commit made outside input handling (a posted action, a timer) wakes the loop to draw it.
@@ -519,6 +520,18 @@ public sealed partial class AppWindow
             case EventKind.PointerMoved:
                 NotePointer(e.X, e.Y);
                 _screen.Pointer(PointerAction.Move, e.X, e.Y, 0, DomModifiersOf(e.Modifiers));
+                break;
+            case EventKind.PointerInside when !e.Focused:
+                _screen.PointerLeft();
+                break;
+            case EventKind.DragEnter or EventKind.DragOver when e.Drag is { } offer:
+                _screen.DragOver(offer, e.X, e.Y, DomModifiersOf(e.Modifiers));
+                break;
+            case EventKind.DragLeave when e.Drag is { } gone:
+                _screen.DragLeft(gone);
+                break;
+            case EventKind.Drop when e.Drag is { } dropped:
+                _ = _screen.DropAsync(dropped, e.X, e.Y, DomModifiersOf(e.Modifiers));
                 break;
             case EventKind.PointerButtonDown:
                 NotePointer(e.X, e.Y);

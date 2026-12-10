@@ -295,6 +295,7 @@ internal sealed partial class PageScreen
             ResetSelectionState();
             WatchSelection(made);
             WatchLinks(made);
+            WatchDrags(made);
             _now = nowMs;
             _paint = new PaintOptions(w, h) { Scroll = made.Page.Scroll, Images = PageImageSource, Fonts = _options.Fonts.Provider, DevicePixelRatio = scale };
             _painter.Paint(made.Page.Fragments, _list, _paint);
@@ -610,8 +611,9 @@ internal sealed partial class PageScreen
     /// <summary>Sends a pointer event at a device position. True when the page took it.</summary>
     internal bool Pointer(PointerAction action, float x, float y, int button, KeyModifiers modifiers = KeyModifiers.None)
     {
-        if (Interactive is not { } p)
+        if (Interactive is not { } p || _osDragRunning)
         {
+            // The system's drag owns the pointer until it ends; a release or move that still reaches the window is not the page's.
             return false;
         }
 
@@ -631,6 +633,12 @@ internal sealed partial class PageScreen
         var buttons = _buttonsDown;
         var outcome = p.HandlePointer(new PointerInput { Action = action, X = x / _scale, Y = y / _scale, Button = button, Buttons = buttons, Modifiers = modifiers, Time = _now, PointerType = "mouse" });
         NoteContextMenuRequest(action, button, outcome);
+        if (action == PointerAction.Move && p.IsDragging && OutsideWindow(x, y))
+        {
+            // The page's drag went past the window's edge: the system's drag takes over.
+            HandOverDrag(p);
+        }
+
         if (action == PointerAction.Down && button == 0)
         {
             EndTouchSelection(collapse: false);

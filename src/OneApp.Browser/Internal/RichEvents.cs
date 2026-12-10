@@ -10,6 +10,9 @@ namespace OneApp.Browser.Internal;
 /// </summary>
 internal static class RichEvents
 {
+    /// <summary>Gives the content of a dropped file by the handle its event carried. The browser host sets it; without one a file cannot be opened.</summary>
+    internal static Func<int, byte[]>? FileSource { get; set; }
+
     /// <summary>The most the bridge may send for one event; a larger or malformed message is dropped.</summary>
     internal const int MaxDetailChars = 4 * 1024 * 1024;
 
@@ -188,10 +191,22 @@ internal static class RichEvents
                 if (f.ValueKind == JsonValueKind.Object)
                 {
                     var size = Num(f, "size");
-                    // A browser reads a File asynchronously, so its bytes cannot be handed to a handler that runs inside the event.
-                    t.AddFile(new DataTransferFile(Str(f, "name"), Str(f, "type"), size is >= 0 and < 9e15 ? (long)size : 0, static () => throw new NotSupportedException("A file's content is not readable inside the browser event; read it from the element's own File object.")));
+                    // A browser reads a File asynchronously, so the bridge reads a dropped file before it raises the drop and passes a handle to
+                    // the bytes; they are copied here, so the file stays readable after the event. Other events describe the file only.
+                    var handle = Int(f, "handle");
+                    byte[]? content = handle > 0 && FileSource is { } source ? source(handle) : null;
+                    t.AddFile(new DataTransferFile(Str(f, "name"), Str(f, "type"), size is >= 0 and < 9e15 ? (long)size : 0,
+                        content is not null && content.LongLength == (long)size
+                            ? () => new MemoryStream(content, writable: false)
+                            : static () => throw new NotSupportedException("This file's content is not available: only the drop event carries it, and not for a file over 64 MB.")));
                 }
             }
+        }
+
+        if (t.Files.Count == 0 && Bool(o, "hasFiles", false))
+        {
+            // Before the drop the browser only says that files are coming; a stand-in keeps "Files" among the types and the drop replaces it.
+            t.AddFile(new DataTransferFile("", "", 0, static () => throw new NotSupportedException("The files of a drag can be read when it drops.")));
         }
 
         t.EffectAllowed = ParseEffects(Str(o, "effectAllowed"));
