@@ -49,10 +49,42 @@ internal sealed class BrowserSink(int host) : IChangeSink, IDocumentQueries, ICa
     public OneUI.Media.MediaState? GetMediaState(int node)
     {
         double[] v = Interop.MediaState(host, node);
-        return v.Length < 14
-            ? null
-            : new OneUI.Media.MediaState(v[0], v[1], v[2] != 0, v[3] != 0, v[4] != 0, v[5], v[6] != 0, v[7], v[8] != 0, (int)v[9], (int)v[10], (int)v[11], (OneUI.Media.MediaErrorKind)(int)v[12], v[13] != 0);
+        if (v.Length < 19)
+        {
+            return null;
+        }
+
+        // After the fixed numbers come three lists, each a count and then start and end pairs (buffered, seekable, played). A short or
+        // malformed list ends the reading with what was understood.
+        var at = 19;
+        OneUI.Media.TimeRange[] Next()
+        {
+            if (at >= v.Length || !(v[at] >= 0) || v[at] > (v.Length - at - 1) / 2)
+            {
+                at = v.Length;
+                return [];
+            }
+
+            var count = (int)v[at++];
+            var list = new OneUI.Media.TimeRange[count];
+            for (var i = 0; i < count; i++, at += 2)
+            {
+                list[i] = new OneUI.Media.TimeRange(v[at], v[at + 1]);
+            }
+
+            return list;
+        }
+
+        var buffered = Next();
+        var seekable = Next();
+        var played = Next();
+        return new OneUI.Media.MediaState(
+            v[0], v[1], v[2] != 0, v[3] != 0, v[4] != 0, v[5], v[6] != 0, v[7], v[8] != 0, (int)v[9], (int)v[10], (int)v[11], (OneUI.Media.MediaErrorKind)(int)v[12], v[13] != 0,
+            v[14] != 0, v[15], v[16] != 0, v[17] != 0, (int)v[18], Interop.MediaSource(host, node), buffered, seekable, played);
     }
+
+    /// <inheritdoc/>
+    public string CanPlayType(int node, string type) => Interop.MediaCanPlay(host, node, type);
 
     /// <inheritdoc/>
     public bool Control(int node, OneUI.Media.MediaCommand command, double value = 0) => Interop.MediaControl(host, node, (int)command, value);

@@ -1,0 +1,12 @@
+<main style="margin:0;padding:8px;font:14px sans-serif">
+  <video id="clip" ref="{Clip}" src="{Src}" style="display:block;width:320px;height:120px" on:enterpictureinpicture="Entered" on:leavepictureinpicture="Left"></video>
+  <button id="pip" on:click="TogglePip">Picture in picture</button>
+  <details id="more" on:toggle="Toggled">
+    <summary id="sum">More</summary>
+    <p>Hidden until opened.</p>
+  </details>
+  <button id="invoker" popovertarget="tip">Tip</button>
+  <div id="tip" popover on:beforetoggle="BeforeTip" on:toggle="TipToggled" style="padding:8px;border:1px solid #888;background:#fff">A tip</div>
+  <dialog id="dlg" on:cancel="Cancelled" on:close="Closed" style="padding:12px;border:1px solid #444"><p>Sure?</p></dialog>
+  <p id="log">{Log}</p>
+</main>

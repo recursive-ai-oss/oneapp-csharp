@@ -37,6 +37,10 @@ internal sealed class PictureInPicture(AppHost host)
     internal (AppWindow Window, string Id)? Source =>
         Window is not null && _source is { IsClosed: false } w && w.Page is { } p && _element.Key != 0 ? (w, p.GetAttribute(p.NodeOf(_element), "id") ?? "") : null;
 
+    /// <summary>Whether the element (the document's own node) of <paramref name="window"/> is the video that floats.</summary>
+    internal bool IsFloating(AppWindow window, MutableNode element) =>
+        Window is not null && ReferenceEquals(_source, window) && !element.IsNull && _element.Key == element.Key;
+
     /// <summary>Replaces the question of whether a window can be kept above the others, for tests of a window system that cannot.</summary>
     internal Func<AppWindow, bool>? KeepAboveProbe { get; set; }
 

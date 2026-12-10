@@ -129,7 +129,7 @@ internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries, IEl
     }
 
     /// <summary>True when events or focus changes are waiting for <see cref="Settle"/>.</summary>
-    public bool HasWork => _held.Count > 0 || _focus.Count > 0 || _staleRoots.Count > 0;
+    public bool HasWork => _held.Count > 0 || _focus.Count > 0 || _staleRoots.Count > 0 || HasBehaviorWork;
 
     /// <summary>Connects a (new) page: registers the event listeners the components asked for so far.</summary>
     public void Attach(PageScreen screen, InteractivePage page)
@@ -143,6 +143,7 @@ internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries, IEl
         }
 
         _registered.Clear();
+        WatchBehaviors();
         foreach (var set in _listening.Values)
         {
             foreach (var type in set)
@@ -227,6 +228,10 @@ internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries, IEl
                 {
                     var (path, e) = _held.Dequeue();
                     Deliver(path, e);
+                }
+                else if (HasBehaviorWork)
+                {
+                    FlushToggles();
                 }
                 else if (_focus.Count > 0)
                 {
@@ -314,9 +319,11 @@ internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries, IEl
                 break;
             case ChangeKind.SetAttribute:
                 Get(c.Node).SetAttribute(c.Name!, c.Value ?? "");
+                NoteAttribute(Get(c.Node), c.Name!);
                 break;
             case ChangeKind.RemoveAttribute:
                 Get(c.Node).RemoveAttribute(c.Name!);
+                NoteAttribute(Get(c.Node), c.Name!);
                 break;
             case ChangeKind.SetText:
                 {
@@ -488,6 +495,7 @@ internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries, IEl
             {
                 _nodes[nid] = default;
                 _listening.Remove(nid);
+                _mediaExtras.Remove(nid);
                 _proxies?.Forget(nid);
                 Canvases.Forget(nid);
             }
