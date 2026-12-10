@@ -54,13 +54,13 @@ public partial class CanvasSheet
     {
         CanvasContext2D g = Surface.GetContext2D();
         g.FillStyle = "#f8fafc";
-        g.FillRect(0, 0, 640, 540);
+        g.FillRect(0, 0, 640, 630);
         g.StrokeStyle = "#e2e8f0";
-        for (int i = 1; i < 6; i++)
+        for (int i = 1; i < 7; i++)
         {
             g.BeginPath();
             g.MoveTo(i * Cell, 0);
-            g.LineTo(i * Cell, 540);
+            g.LineTo(i * Cell, 630);
             g.MoveTo(0, i * Row);
             g.LineTo(640, i * Row);
             g.Stroke();
@@ -208,6 +208,22 @@ public partial class CanvasSheet
         g.FillText("end \u05D0\u05D1\u05D2", Cell - 8, (5 * Row) + 78);
         g.TextAlign = CanvasTextAlign.Start;
         g.Direction = CanvasDirection.Inherit;
+
+        // Row 6: scripts the app bundles no font for, drawn with the fonts the system has, as the page's own text is: the same fallback per character.
+        g.FillStyle = "#0f172a";
+        g.Font = "22px sans-serif";
+        Label(g, "arabic", 0, 6);
+        g.Direction = CanvasDirection.Rtl;
+        g.FillText("\u0645\u0631\u062D\u0628\u0627 \u0628\u0627\u0644\u0639\u0627\u0644\u0645", Cell - 8, (6 * Row) + 44);
+        g.Direction = CanvasDirection.Ltr;
+        Label(g, "cjk", 1, 6);
+        g.FillText("\u65E5\u672C\u8A9E \u4E2D\u6587", Cell + 8, (6 * Row) + 44);
+        Label(g, "devanagari, thai", 2, 6);
+        g.FillText("\u0928\u092E\u0938\u094D\u0924\u0947 \u0E2A\u0E27\u0E31\u0E2A\u0E14\u0E35", (2 * Cell) + 8, (6 * Row) + 44);
+        Label(g, "emoji", 3, 6);
+        g.FillText("\uD83D\uDE00\uD83C\uDF89\uD83D\uDC4D", (3 * Cell) + 8, (6 * Row) + 44);
+        g.Font = "12px serif";
+        g.FillText("serif \u0645 \u65E5 \uD83D\uDE00", (3 * Cell) + 8, (6 * Row) + 76);
     }
 
     // A rectangle and a gradient under a green disc drawn with one blend mode.

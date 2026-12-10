@@ -1,0 +1,170 @@
+using OneApp.Rendering;
+using OnePlatform;
+using OneUI.Canvas;
+
+namespace OneApp.Tests;
+
+/// <summary>
+/// Canvas text resolves its font as the page's CSS does: installed fonts by name, generic families, and per-character fallback to a font that has the
+/// character. The fonts are built here and handed to the app as its font folders, so nothing depends on what the machine has installed.
+/// </summary>
+public sealed class CanvasTextFallbackTests : IDisposable
+{
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), "oneapp-canvas-fonts-" + Guid.NewGuid().ToString("N"));
+
+    public CanvasTextFallbackTests() => Directory.CreateDirectory(_dir);
+
+    public void Dispose() => Directory.Delete(_dir, true);
+
+    private static readonly (int, int)[] Latin = [(0x41, 0x5A), (0x61, 0x7A)];
+    private static readonly (int, int)[] Arabic = [(0x0627, 0x064A)];
+    private static readonly (int, int)[] Thai = [(0x0E01, 0x0E2E)];
+    private static readonly (int, int)[] Devanagari = [(0x0915, 0x0939)];
+
+    private void Install(string name, TestFonts.Spec spec) => File.WriteAllBytes(Path.Combine(_dir, name), TestFonts.Font(spec));
+
+    private AppHost Open(CanvasStage stage, bool systemFonts = true)
+    {
+        var host = AppHost.Create(new AppOptions(stage) { Backend = PlatformBackendKind.Headless, UseGpu = false, Width = 240, Height = 120, SystemFonts = systemFonts, SystemFontFolders = [_dir] });
+        host.Step(0);
+        host.Step(0);
+        return host;
+    }
+
+    [Fact]
+    public void AnInstalledFamilyNamedInTheFontShorthandIsUsed()
+    {
+        Install("wide.ttf", new("Canvas Wide", Latin));
+        double named = 0, generic = 0;
+        using var host = Open(new CanvasStage
+        {
+            Draw = g =>
+            {
+                g.Font = "20px 'Canvas Wide', serif";
+                named = g.MeasureText("abc").Width;
+                g.Font = "20px serif";
+                generic = g.MeasureText("abc").Width;
+            },
+        });
+        Assert.Equal(60, named, 0.5);
+        Assert.NotEqual(60, generic, 1);
+    }
+
+    [Fact]
+    public void ScriptsTheListedFamiliesLackFallBackToAFontThatHasThem()
+    {
+        Install("arabic.ttf", new("Canvas Arabic", Arabic));
+        Install("thai.ttf", new("Canvas Thai", Thai, Advance: 500));
+        Install("deva.ttf", new("Canvas Deva", Devanagari, Advance: 2000));
+        double arabic = 0, thai = 0, deva = 0, mixed = 0;
+        using var host = Open(new CanvasStage
+        {
+            Draw = g =>
+            {
+                g.Font = "20px sans-serif";
+                arabic = g.MeasureText("\u0627\u0628\u062A").Width;
+                thai = g.MeasureText("\u0E01\u0E02").Width;
+                deva = g.MeasureText("\u0915\u0916").Width;
+                mixed = g.MeasureText("\u0E01\u0E02\u0915\u0916").Width;
+            },
+        });
+        // Three one-em Arabic letters, two half-em Thai letters, two two-em Devanagari letters (the test fonts have no shaping tables).
+        Assert.Equal(60, arabic, 0.5);
+        Assert.Equal(20, thai, 0.5);
+        Assert.Equal(80, deva, 0.5);
+        Assert.Equal(100, mixed, 0.5);
+    }
+
+    [Fact]
+    public void FallbackIsOffWhenTheAppTurnsSystemFontsOff()
+    {
+        Install("arabic.ttf", new("Canvas Arabic", Arabic));
+        double on = 0, off = 0;
+        using (Open(new CanvasStage { Draw = g => { g.Font = "20px sans-serif"; on = g.MeasureText("\u0627\u0628\u062A").Width; } }))
+        {
+        }
+
+        using (Open(new CanvasStage { Draw = g => { g.Font = "20px sans-serif"; off = g.MeasureText("\u0627\u0628\u062A").Width; } }, systemFonts: false))
+        {
+        }
+
+        Assert.Equal(60, on, 0.5);
+        Assert.NotEqual(60, off, 1);
+    }
+
+    [Fact]
+    public void MeasuredMetricsAgreeWithWhatIsDrawn()
+    {
+        TextMetrics? m = null;
+        using var host = Open(new CanvasStage
+        {
+            Draw = g =>
+            {
+                g.Font = "40px sans-serif";
+                g.FillStyle = "#000";
+                g.TextBaseline = CanvasTextBaseline.Alphabetic;
+                m = g.MeasureText("Hxg");
+                g.FillText("Hxg", 20, 70);
+            },
+        }, systemFonts: false);
+        Assert.NotNull(m);
+        Assert.True(m!.Width > 40);
+        Assert.Equal(40, m.EmHeightAscent + m.EmHeightDescent, 0.01);
+        Assert.True(m.FontBoundingBoxAscent >= m.ActualBoundingBoxAscent);
+        Assert.True(m.FontBoundingBoxDescent >= m.ActualBoundingBoxDescent);
+        Assert.True(m.ActualBoundingBoxDescent > 0, "the g descends");
+
+        // The ink lies where the metrics say: the first dark row is the ink's top and the last dark row is its bottom.
+        host.Step(0);
+        var f = host.CaptureRasterized();
+        int top = int.MaxValue, bottom = -1;
+        for (var y = 0; y < f.Height; y++)
+        {
+            for (var x = 20; x < 20 + (int)m.Width + 2; x++)
+            {
+                if (f.Rgba[(((y * f.Width) + x) * 4)] < 128)
+                {
+                    top = Math.Min(top, y);
+                    bottom = Math.Max(bottom, y);
+                }
+            }
+        }
+
+        Assert.InRange(70 - top, m.ActualBoundingBoxAscent - 2, m.ActualBoundingBoxAscent + 2);
+        Assert.InRange(bottom - 70 + 1, m.ActualBoundingBoxDescent - 2, m.ActualBoundingBoxDescent + 2);
+    }
+
+    [Fact]
+    public void ColourEmojiDrawInTheirOwnColoursAndMeasure()
+    {
+        double width = 0;
+        using var host = Open(new CanvasStage
+        {
+            Draw = g =>
+            {
+                g.Font = "40px sans-serif";
+                g.FillStyle = "#000";
+                g.FillText("\U0001F600", 10, 60);
+                width = g.MeasureText("\U0001F600").Width;
+            },
+        });
+        Assert.True(width > 20, $"width {width}");
+        host.Step(0);
+        var f = host.CaptureRasterized();
+        var coloured = 0;
+        for (var y = 20; y < 70; y++)
+        {
+            for (var x = 10; x < 10 + (int)width + 2; x++)
+            {
+                var i = ((y * f.Width) + x) * 4;
+                int r = f.Rgba[i], g = f.Rgba[i + 1], b = f.Rgba[i + 2];
+                if (Math.Max(r, Math.Max(g, b)) - Math.Min(r, Math.Min(g, b)) > 60)
+                {
+                    coloured++;
+                }
+            }
+        }
+
+        Assert.True(coloured > 300, $"only {coloured} coloured pixels");
+    }
+}

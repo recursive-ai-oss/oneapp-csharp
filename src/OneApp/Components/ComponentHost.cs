@@ -55,7 +55,7 @@ internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries, IEl
     /// <param name="scheduler">The clock the components' timers use; null when the host has none.</param>
     /// <param name="interop">Takes part in custom elements' properties and listeners; null for none.</param>
     /// <param name="canvasFonts">The fonts canvas text is drawn with; null draws no text.</param>
-    public ComponentHost(Component root, IUiScheduler? scheduler = null, IElementInterop? interop = null, FontLibrary? canvasFonts = null)
+    public ComponentHost(Component root, IUiScheduler? scheduler = null, IElementInterop? interop = null, Rendering.PageFonts? canvasFonts = null)
     {
         ArgumentNullException.ThrowIfNull(root);
         Root = root;
@@ -71,7 +71,7 @@ internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries, IEl
         if (canvasFonts is not null)
         {
             // Components draw as they mount, before any window code could hand the fonts over.
-            Canvases.Fonts = canvasFonts;
+            Canvases.TextFonts = canvasFonts.TextProvider;
         }
 
         Context.Mount(root);

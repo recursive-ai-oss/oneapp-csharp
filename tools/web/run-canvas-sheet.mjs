@@ -17,7 +17,7 @@ try {
   await b.until(`!!document.querySelector('#cells') && !!document.querySelector('#opaque')`, 'the canvases to render');
   await b.sleep(500);
   const size = await b.evaluate(`[document.querySelector('#cells').width, document.querySelector('#cells').height]`);
-  check('the sheet is 640 x 540', size[0] === 640 && size[1] === 540, size);
+  check('the sheet is 640 x 630', size[0] === 640 && size[1] === 630, size);
   const opaque = await b.evaluate(`Array.from(document.querySelector('#opaque').getContext('2d').getImageData(35, 25, 1, 1).data)`);
   check('the opaque canvas cleared to black, not transparent', opaque[3] === 255 && opaque[0] === 0, opaque);
   const attrs = await b.evaluate(`JSON.stringify(document.querySelector('#opaque').getContext('2d').getContextAttributes())`);

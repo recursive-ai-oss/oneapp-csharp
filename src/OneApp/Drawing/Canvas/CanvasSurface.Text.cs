@@ -2,11 +2,14 @@ using System.Globalization;
 using System.Numerics;
 using System.Text;
 using OneFont;
+using OneRender.Image;
+using OneRender.Style;
+using OneRender.Text;
 using OneUI.Canvas;
 
 namespace OneApp.Rendering;
 
-// Text on a canvas: the font shorthand is read, each code point takes its glyph from the first face of the family list that has one, glyphs are
+// Text on a canvas: the font shorthand is read and resolved through the page's font catalog (installed, @font-face and generic families, with per-character fallback), glyphs are
 // placed by their advances, and their outlines are filled or stroked like any other path.
 internal sealed partial class CanvasSurface
 {
@@ -64,7 +67,7 @@ internal sealed partial class CanvasSurface
                 case "small-caps": smallCaps = true; break;
                 case "bold": weight = 700; break;
                 case "bolder": weight = 700; break;
-                case "lighter": weight = 300; break;
+                case "lighter": weight = 100; break;
                 case "ultra-condensed": stretch = CanvasFontStretch.UltraCondensed; break;
                 case "extra-condensed": stretch = CanvasFontStretch.ExtraCondensed; break;
                 case "condensed": stretch = CanvasFontStretch.Condensed; break;
@@ -134,11 +137,15 @@ internal sealed partial class CanvasSurface
         public double XOffset;
         public double YOffset;
         public double Size;
+
+        /// <summary>Horizontal shear of a synthesized oblique (the tangent of the slant), 0 for a real italic or upright face.</summary>
+        public double Slant;
     }
 
-    private readonly Dictionary<(FontFace Face, int Percent), FontFace> _stretched = [];
     private readonly Dictionary<(FontFace Face, string Tag), bool> _hasFeature = [];
-    private readonly ShapedRun _shaped = new();
+    private readonly ShapedText _run = new();
+    private readonly Dictionary<FontFace, bool> _pictureFaces = [];
+    private readonly Dictionary<(FontFace Face, int Glyph, int Ppem), ColorGlyphPicture?> _pictures = [];
 
     // Width in percent of normal for each font-stretch keyword (CSS Fonts 4).
     private static double StretchPercent(CanvasFontStretch s) => s switch
@@ -154,33 +161,6 @@ internal sealed partial class CanvasSurface
         _ => 100,
     };
 
-    // A variable face with a width axis is set to the stretch; any other face has only the width it has.
-    private FontFace Stretched(FontFace face, CanvasFontStretch stretch)
-    {
-        if (stretch == CanvasFontStretch.Normal || !face.IsVariable)
-        {
-            return face;
-        }
-
-        var percent = StretchPercent(stretch);
-        var key = (face, (int)(percent * 10));
-        if (_stretched.TryGetValue(key, out var done))
-        {
-            return done;
-        }
-
-        var result = face;
-        foreach (var axis in face.Axes)
-        {
-            if (axis.Tag == "wdth")
-            {
-                result = face.WithVariations(new FontVariation("wdth", (float)Math.Clamp(percent, axis.Minimum, axis.Maximum)));
-                break;
-            }
-        }
-
-        return _stretched[key] = result;
-    }
 
     // Whether turning a feature on changes how the lower-case letters shape: the way to tell if the font has small capitals without reading its tables.
     private bool HasCapsFeature(FontFace face, string tag)
@@ -236,23 +216,22 @@ internal sealed partial class CanvasSurface
         _ => null,
     };
 
-    private readonly record struct Piece(string Text, FontFace Face, double Scale, bool UseCaps, int Level);
+    private readonly record struct Piece(string Text, double Scale, bool UseCaps, int Level);
 
-    // The pieces of a string for one font stack: a run of text per face that has its code points, and, for small capitals the font lacks, the
-    // letters drawn as capitals at 70% of the size (the usual substitute).
-    private List<Piece> Pieces(string text, FontFace[] faces, CanvasFontVariantCaps caps, byte[]? levels)
+    // The pieces of a string for one font: a run of text per embedding level and size, and, for small capitals the font lacks, the letters drawn as
+    // capitals at 70% of the size (the usual substitute). Which face draws a character is the shaper's choice, per cluster.
+    private List<Piece> Pieces(string text, FontFace? primary, CanvasFontVariantCaps caps, byte[]? levels)
     {
         var pieces = new List<Piece>();
         var current = new StringBuilder();
-        FontFace? face = null;
         var scale = 1.0;
         var level = 0;
 
         void Flush()
         {
-            if (current.Length > 0 && face is not null)
+            if (current.Length > 0)
             {
-                pieces.Add(new Piece(current.ToString(), face, scale, true, level));
+                pieces.Add(new Piece(current.ToString(), scale, true, level));
                 current.Clear();
             }
         }
@@ -262,34 +241,21 @@ internal sealed partial class CanvasSurface
         {
             var runeLevel = levels is null ? 0 : levels[at];
             at += rune.Utf16SequenceLength;
-            var cp = rune.Value;
-            var chosen = faces[0];
-            foreach (var f in faces)
-            {
-                if (f.GetGlyphIndex(cp) != 0)
-                {
-                    chosen = f;
-                    break;
-                }
-            }
-
             var piece = rune.ToString();
             var pieceScale = 1.0;
-            if (caps is CanvasFontVariantCaps.SmallCaps or CanvasFontVariantCaps.AllSmallCaps)
+            if (caps is CanvasFontVariantCaps.SmallCaps or CanvasFontVariantCaps.AllSmallCaps && primary is not null)
             {
-                var feature = "smcp";
                 var needsFeature = Rune.IsLower(rune) || (caps == CanvasFontVariantCaps.AllSmallCaps && Rune.IsUpper(rune));
-                if (needsFeature && !HasCapsFeature(chosen, feature))
+                if (needsFeature && !HasCapsFeature(primary, "smcp"))
                 {
                     piece = Rune.ToUpperInvariant(rune).ToString();
                     pieceScale = 0.7;
                 }
             }
 
-            if (chosen != face || pieceScale != scale || runeLevel != level)
+            if (pieceScale != scale || runeLevel != level)
             {
                 Flush();
-                face = chosen;
                 scale = pieceScale;
                 level = runeLevel;
             }
@@ -301,36 +267,149 @@ internal sealed partial class CanvasSurface
         return pieces;
     }
 
+    // font-family of the shorthand as the engine's family names: quoted names as written, bare words as names or generic keywords, comma separated.
+    // A list with no generic family ends in the default serif (CSS Fonts 4 §5.1), as the page's own text does.
+    internal static FontFamilyName[] ParseFamilies(string family)
+    {
+        var names = new List<FontFamilyName>();
+        var hasGeneric = false;
+        var i = 0;
+        while (i < family.Length && names.Count < FontRequest.MaxFamilies)
+        {
+            while (i < family.Length && (family[i] == ',' || char.IsWhiteSpace(family[i])))
+            {
+                i++;
+            }
+
+            if (i >= family.Length)
+            {
+                break;
+            }
+
+            if (family[i] is '"' or '\'')
+            {
+                var quote = family[i++];
+                var start = i;
+                while (i < family.Length && family[i] != quote)
+                {
+                    i++;
+                }
+
+                var quoted = family[start..i].Trim();
+                i = Math.Min(family.Length, i + 1);
+                if (quoted.Length > 0)
+                {
+                    names.Add(new FontFamilyName(quoted));
+                }
+            }
+            else
+            {
+                var start = i;
+                while (i < family.Length && family[i] != ',')
+                {
+                    i++;
+                }
+
+                var bare = string.Join(' ', family[start..i].Split(' ', StringSplitOptions.RemoveEmptyEntries));
+                if (bare.Length == 0)
+                {
+                    continue;
+                }
+
+                var generic = FontFamilyName.GenericFromKeyword(bare);
+                if (generic != GenericFamily.None)
+                {
+                    hasGeneric = true;
+                    names.Add(FontFamilyName.OfGeneric(generic));
+                }
+                else
+                {
+                    names.Add(new FontFamilyName(bare));
+                }
+            }
+        }
+
+        if (!hasGeneric)
+        {
+            names.Add(FontFamilyName.OfGeneric(names.Count == 0 ? GenericFamily.SansSerif : GenericFamily.Serif));
+        }
+
+        return [.. names];
+    }
+
+    private static FontRequest RequestFor(ParsedFont font, TextState st, FontFamilyName[] families, double size, CanvasFontStretch stretch, CanvasFontVariantCaps caps, bool useCaps, string? language)
+    {
+        var features = new List<FontFeature>();
+        // optimizeSpeed turns kerning and ligatures off, and so does any letter spacing (CSS Text 3 §8.1).
+        if (st.Rendering == CanvasTextRendering.OptimizeSpeed || st.LetterSpacing != 0)
+        {
+            features.Add(FontFeature.Off("liga"));
+            features.Add(FontFeature.Off("clig"));
+        }
+
+        if (useCaps && CapsFeature(caps) is { } feature)
+        {
+            features.Add(FontFeature.On(feature));
+            if (CapsCapitalFeature(caps) is { } capital)
+            {
+                features.Add(FontFeature.On(capital));
+            }
+        }
+
+        var kerning = st.Kerning == CanvasFontKerning.None || st.Rendering == CanvasTextRendering.OptimizeSpeed ? KerningMode.None : KerningMode.Normal;
+        return new FontRequest(
+            families,
+            (float)Math.Clamp(size, 0.001, 1_000_000),
+            font.Weight,
+            font.Italic ? FontStyleKind.Italic : FontStyleKind.Normal,
+            14,
+            (float)StretchPercent(stretch),
+            FontSynthesis.All,
+            new FontFeatureSettings(System.Runtime.InteropServices.CollectionsMarshal.AsSpan(features), kerning),
+            language);
+    }
+
     private (List<Glyphs> Runs, double Width, double Ascent, double Descent, double Size)? Layout(string text, TextState st)
     {
-        if (_env.Fonts is not { } library)
+        if (_env.TextFonts is not { } provider)
         {
             return null;
         }
 
+        // The font resolves as it does for the page's CSS (HTML Standard §4.12.5.1.4): the same catalog, so installed fonts, @font-face fonts and
+        // the generic families are found, and a character the listed families lack comes from the first font that has it.
         var font = ParseFont(st.Font);
-        FontStack stack;
-        try
-        {
-            stack = library.Resolve(font.Family, font.Weight, font.Italic);
-        }
-        catch (FontNotFoundException)
-        {
-            return null;
-        }
+        var families = ParseFamilies(font.Family);
 
         // fontStretch, when set, wins over a keyword in the shorthand; so does fontVariantCaps over small-caps.
         var stretch = st.Stretch != CanvasFontStretch.Normal ? st.Stretch : font.Stretch;
         var caps = st.Caps != CanvasFontVariantCaps.Normal ? st.Caps : font.SmallCaps ? CanvasFontVariantCaps.SmallCaps : CanvasFontVariantCaps.Normal;
-        var faces = new FontFace[stack.Faces.Length];
-        for (var i = 0; i < faces.Length; i++)
-        {
-            faces[i] = Stretched(stack.Faces[i], stretch);
-        }
 
         // Canvas text has its white space collapsed to spaces (HTML Standard §4.12.5.1.12).
         text = text.Replace('\n', ' ').Replace('\r', ' ').Replace('\t', ' ').Replace('\f', ' ');
         var language = st.Lang == "inherit" ? _env.LanguageOf(Node) : st.Lang;
+        if (string.IsNullOrEmpty(language))
+        {
+            language = null;
+        }
+
+        var baseRequest = RequestFor(font, st, families, font.Size, stretch, caps, false, language);
+        ResolvedFontList list;
+        try
+        {
+            list = provider.Catalog.Resolve(baseRequest);
+        }
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException or FontFormatException)
+        {
+            return null;
+        }
+
+        if (list.PrimaryFace is not { } primaryFace)
+        {
+            return null;
+        }
+
+        var metrics = list.GetMetrics(baseRequest.Size);
 
         // The paragraph's direction is the context's (direction), or the canvas element's when it says inherit (UAX #9: levels from the paragraph
         // level; text with no right-to-left letters in a left-to-right paragraph needs no reordering).
@@ -341,7 +420,7 @@ internal sealed partial class CanvasSurface
             levels = TextShaping.GetBidiLevels(text, rtlBase ? TextDirection.RightToLeft : TextDirection.LeftToRight, out _);
         }
 
-        var pieces = Pieces(text, faces, caps, levels);
+        var pieces = Pieces(text, primaryFace.At(baseRequest.Size).Face, caps, levels);
         var shaped = new List<List<Glyphs>>(pieces.Count);
         var runs = new List<Glyphs>();
         var width = 0.0;
@@ -350,52 +429,36 @@ internal sealed partial class CanvasSurface
             var glyphsOfPiece = new List<Glyphs>();
             shaped.Add(glyphsOfPiece);
             var rtl = (piece.Level & 1) == 1;
-            var options = new ShapingOptions { Language = string.IsNullOrEmpty(language) ? null : language };
-            // optimizeSpeed turns kerning and ligatures off, and so does any letter spacing (CSS Text 3 §8.1).
-            if (st.Kerning == CanvasFontKerning.None || st.Rendering == CanvasTextRendering.OptimizeSpeed)
-            {
-                options.Kerning = KerningMode.None;
-            }
-
-            if (st.Rendering == CanvasTextRendering.OptimizeSpeed || st.LetterSpacing != 0)
-            {
-                options.Features.Add(FontFeature.Off("liga"));
-                options.Features.Add(FontFeature.Off("clig"));
-            }
-
-            if (piece.UseCaps && CapsFeature(caps) is { } feature && piece.Scale == 1.0)
-            {
-                options.Features.Add(FontFeature.On(feature));
-                if (CapsCapitalFeature(caps) is { } capital)
-                {
-                    options.Features.Add(FontFeature.On(capital));
-                }
-            }
-
+            var request = piece.Scale == 1.0 && !(CapsFeature(caps) is null)
+                ? RequestFor(font, st, families, font.Size, stretch, caps, true, language)
+                : RequestFor(font, st, families, font.Size * piece.Scale, stretch, caps, false, language);
             try
             {
-                TextShaping.ShapeRun(piece.Text, piece.Face, _shaped, rtl, options);
+                provider.Shaper.ShapeInto(_run, piece.Text, request, rtl);
             }
-            catch (Exception e) when (e is FontFormatException or ArgumentException)
+            catch (Exception e) when (e is ArgumentException or InvalidOperationException or FontFormatException)
             {
                 continue;
             }
 
-            var size = font.Size * piece.Scale;
-            var k = size / piece.Face.UnitsPerEm;
-            var clusters = _shaped.Clusters;
-            for (var c = 0; c < clusters.Length; c++)
+            var clusters = _run.Clusters;
+            foreach (var segment in _run.Segments)
             {
-                // Clusters come in logical order; the pen of a right-to-left run moves the other way.
-                var cluster = clusters[rtl ? clusters.Length - 1 - c : c];
-                var glyphs = _shaped.GlyphsOf(cluster);
-                var spacing = st.LetterSpacing + (piece.Text[cluster.Start] == ' ' ? st.WordSpacing : 0);
-                for (var i = 0; i < glyphs.Length; i++)
+                var size = request.Size * segment.SizeScale;
+                var resolved = segment.Face.At((float)size);
+                var face = resolved.Face;
+                var slant = resolved.SyntheticItalic ? Math.Tan(resolved.SyntheticSlant * Math.PI / 180) : 0;
+                for (var c = segment.ClusterStart; c < segment.ClusterStart + segment.ClusterCount; c++)
                 {
-                    var g = glyphs[i];
-                    var advance = g.XAdvance * k + (i == glyphs.Length - 1 ? spacing : 0);
-                    glyphsOfPiece.Add(new Glyphs { Face = piece.Face, Glyph = cluster.HasMissingGlyph ? 0 : g.GlyphId, Advance = advance, XOffset = g.XOffset * k, YOffset = g.YOffset * k, Size = size });
-                    width += advance;
+                    var cluster = clusters[c];
+                    var spacing = st.LetterSpacing + (piece.Text[cluster.TextStart] == ' ' ? st.WordSpacing : 0);
+                    var last = cluster.GlyphStart + cluster.GlyphCount - 1;
+                    for (var i = cluster.GlyphStart; i <= last; i++)
+                    {
+                        var advance = _run.Advances[i] + (i == last ? spacing : 0);
+                        glyphsOfPiece.Add(new Glyphs { Face = face, Glyph = _run.GlyphIds[i], Advance = advance, XOffset = _run.Offsets[i], YOffset = -_run.Y[i], Size = size, Slant = slant });
+                        width += advance;
+                    }
                 }
             }
         }
@@ -417,7 +480,46 @@ internal sealed partial class CanvasSurface
             }
         }
 
-        return (runs, width, stack.Ascent * font.Size, stack.Descent * font.Size, font.Size);
+        return (runs, width, metrics.Ascent, metrics.Descent, font.Size);
+    }
+
+    // The picture of a glyph in a face that stores colour glyphs as pictures (bitmap strikes or SVG documents), at a pixel size; null when the face keeps
+    // outlines or the glyph has no picture. Colour glyphs built of COLR layers are drawn as their base outline.
+    private ColorGlyphPicture? PictureOf(FontFace face, int glyph, double ppem)
+    {
+        if (!_pictureFaces.TryGetValue(face, out var isPicture))
+        {
+            _pictureFaces[face] = isPicture = ColorBitmapGlyphs.HasBitmaps(face) || SvgGlyphs.HasDocuments(face);
+        }
+
+        if (!isPicture || glyph == 0)
+        {
+            return null;
+        }
+
+        var size = (int)Math.Clamp(Math.Ceiling(double.IsFinite(ppem) ? ppem : 1), 1, 512);
+        var key = (face, glyph, size);
+        if (_pictures.TryGetValue(key, out var known))
+        {
+            return known;
+        }
+
+        if (_pictures.Count >= 512)
+        {
+            _pictures.Clear();
+        }
+
+        ColorGlyphPicture? picture = null;
+        try
+        {
+            picture = ColorGlyphBitmaps.TryRasterize(face, glyph, size);
+        }
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException or FormatException or OverflowException)
+        {
+            // A damaged table leaves the glyph to its outline.
+        }
+
+        return _pictures[key] = picture;
     }
 
     // Whether any letter of the text is not left to right, so the order may differ from the order written.
@@ -457,6 +559,13 @@ internal sealed partial class CanvasSurface
         double top = 0, bottom = 0;
         foreach (var g in runs)
         {
+            if (PictureOf(g.Face, g.Glyph, g.Size) is { } picture)
+            {
+                top = Math.Max(top, (picture.TopEm * g.Size) + g.YOffset);
+                bottom = Math.Max(bottom, ((picture.HeightEm - picture.TopEm) * g.Size) - g.YOffset);
+                continue;
+            }
+
             var box = g.Face.GetGlyphBounds(g.Glyph);
             var k = g.Size / g.Face.UnitsPerEm;
             top = Math.Max(top, (box.MaxY * k) + g.YOffset);
@@ -586,15 +695,27 @@ internal sealed partial class CanvasSurface
         var y = c.B + BaselineShift(s.Baseline, size, ascent, descent);
         var figures = new List<Figure>();
         var pen = 0.0;
+        var scale = Math.Sqrt(Math.Abs((s.Matrix.M11 * s.Matrix.M22) - (s.Matrix.M12 * s.Matrix.M21)));
         foreach (var g in runs)
         {
             var k = (float)(g.Size / g.Face.UnitsPerEm);
+            var left = x + ((pen + g.XOffset) * scaleX);
             if (g.Glyph != 0)
             {
+                // A colour picture glyph (emoji) is drawn as its picture, with its own colours; only fillText shows it.
+                if (fill && PictureOf(g.Face, g.Glyph, g.Size * scale) is { } picture)
+                {
+                    DrawPicture(picture, left + (picture.LeftEm * g.Size * scaleX), y - g.YOffset - (picture.TopEm * g.Size), picture.WidthEm * g.Size * scaleX, picture.HeightEm * g.Size);
+                    pen += g.Advance;
+                    continue;
+                }
+
                 var outline = g.Face.GetOutline(g.Glyph);
                 if (!outline.IsEmpty)
                 {
-                    var local = Matrix3x2.CreateScale(k * (float)scaleX, -k) * Matrix3x2.CreateTranslation((float)(x + ((pen + g.XOffset) * scaleX)), (float)(y - g.YOffset)) * s.Matrix;
+                    // A synthesized oblique leans the glyph about its baseline.
+                    var shear = new Matrix3x2(1, 0, (float)-g.Slant, 1, 0, 0);
+                    var local = Matrix3x2.CreateScale(k * (float)scaleX, -k) * shear * Matrix3x2.CreateTranslation((float)left, (float)(y - g.YOffset)) * s.Matrix;
                     outline.Write(new Outline(figures, local));
                 }
             }
@@ -610,5 +731,12 @@ internal sealed partial class CanvasSurface
         {
             StrokeFigures(figures, s.Stroke);
         }
+    }
+
+    private void DrawPicture(ColorGlyphPicture picture, double dx, double dy, double dw, double dh)
+    {
+        var image = new PixelImage(picture.Image.Width, picture.Image.Height, picture.Image.Pixels);
+        var paint = new ImagePaint(image, _s.Matrix, 0, 0, image.Width, image.Height, (float)dx, (float)dy, (float)dw, (float)dh, true);
+        Composite(CanvasRaster.Fill([RectFigure((float)dx, (float)dy, (float)dw, (float)dh).Points], false, Width, Height), paint);
     }
 }

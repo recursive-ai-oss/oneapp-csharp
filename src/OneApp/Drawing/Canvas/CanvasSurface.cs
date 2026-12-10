@@ -10,8 +10,8 @@ internal interface ICanvasEnvironment
     /// <summary>The pixels of an image a canvas names (another canvas, an <c>img</c> element, an address, or image data); null when it cannot be had.</summary>
     PixelImage? Resolve(CanvasImageSource source);
 
-    /// <summary>The fonts text is drawn with.</summary>
-    FontLibrary? Fonts { get; }
+    /// <summary>The page's font provider: canvas text resolves fonts, fallback and shaping through it, as the document's own text does.</summary>
+    OneRender.Text.TextFontProvider? TextFonts { get; }
 
     /// <summary>Whether the element with this node id has keyboard focus now.</summary>
     bool IsFocused(int node);
@@ -25,7 +25,7 @@ internal interface ICanvasEnvironment
 
 /// <summary>
 /// One canvas's bitmap and drawing state. It replays <see cref="CanvasCommand"/>s onto premultiplied RGBA pixels: paths filled and stroked with anti-aliasing,
-/// gradients and patterns, images, text from the app's fonts, shadows, clipping, and the compositing operations of the HTML Standard §4.12.5.1.13.
+/// gradients and patterns, images, text from the page's fonts, shadows, clipping, and the compositing operations of the HTML Standard §4.12.5.1.13.
 /// Text is shaped with the font's own kerning, ligatures and features and reordered per UAX #9. Not supported, and ignored: <c>url()</c> filters.
 /// </summary>
 internal sealed partial class CanvasSurface

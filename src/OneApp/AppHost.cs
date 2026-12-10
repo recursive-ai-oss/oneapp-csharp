@@ -549,7 +549,7 @@ public sealed partial class AppHost : IDisposable
             window.SetIcon(icon, AppIcon.IsInstalled(_options.AppId) ? _options.AppId : null);
         }
 
-        Components.ComponentHost? components = options.Root is { } root ? new Components.ComponentHost(root, new Components.HostScheduler(this), options.ElementInterop, _drawer.Library) : null;
+        Components.ComponentHost? components = options.Root is { } root ? new Components.ComponentHost(root, new Components.HostScheduler(this), options.ElementInterop, _drawer.Fonts) : null;
         var scrollbars = RunningOn.Phone ? options.TouchScrollbars : options.Scrollbars;
         var imageSource = options.ImageSource ?? _options.ImageSource;
         var sheets = StylesheetSource.For(options.BaseUrl ?? _options.BaseUrl, options.StylesheetBytes ?? _options.StylesheetBytes);

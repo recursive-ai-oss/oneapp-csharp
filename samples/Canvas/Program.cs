@@ -11,13 +11,13 @@ using OnePlatform;
 //   Canvas --stream <png>               the same for the canvas stream's feature sheet; also saves the two bitmaps next to it
 //                                       (<png>.cells.png, <png>.opaque.png) and what the encoders answer
 //   Canvas --serve                      the feature sheet in a headless window that keeps running, for the harness (click Encode, capture)
-//   Canvas --diff <a.png> <b.png>       compares two 640x540 bitmaps cell by cell (160x90 cells, 4 columns) and prints the differences
+//   Canvas --diff <a.png> <b.png>       compares two 640x630 bitmaps cell by cell (160x90 cells, 4 columns) and prints the differences
 if (args.Length == 3 && args[0] == "--diff")
 {
     var a = Load(args[1]);
     var b = Load(args[2]);
     Console.WriteLine($"whole sheet: max {CapturedFrame.Compare(a, b, 16).Max}, mean {CapturedFrame.Compare(a, b, 16).Mean:0.000}, pixels over 16: {CapturedFrame.Compare(a, b, 16).ShareAbove:P2}");
-    for (var row = 0; row < 6; row++)
+    for (var row = 0; row < 7; row++)
     {
         for (var col = 0; col < 4; col++)
         {
