@@ -42,6 +42,9 @@ public sealed partial class AppHost
     {
         switch (e.Kind)
         {
+            case EventKind.DisplaysChanged:
+                RecheckDisplays();
+                return true;
             case EventKind.UrlOpened:
                 if (e.Text is { Length: > 0 } link)
                 {

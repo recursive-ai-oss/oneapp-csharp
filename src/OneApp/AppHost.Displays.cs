@@ -117,6 +117,27 @@ public sealed partial class AppHost
         }
 
         var list = new List<AppDisplay>();
+        if (info.Count == 0)
+        {
+            // The window system's own list (Wayland's output objects), where there is one.
+            try
+            {
+                var own = Platform.GetDisplays();
+                for (var i = 0; i < own.Count; i++)
+                {
+                    var d = own[i];
+                    if (d.Bounds.Width > 0 && d.Bounds.Height > 0)
+                    {
+                        list.Add(new AppDisplay(i, d.Name, d.Bounds, d.WorkArea ?? d.Bounds, d.Scale > 0 ? d.Scale : 1f, d.IsPrimary));
+                    }
+                }
+            }
+            catch (PlatformException)
+            {
+                list.Clear();
+            }
+        }
+
         foreach (var d in info.Where(d => d.Bounds.Width > 0 && d.Bounds.Height > 0))
         {
             list.Add(new AppDisplay(d.Id, d.Name, d.Bounds, WorkAreaFor(d.Bounds, work), d.Scale > 0 ? d.Scale : 1f, d.IsPrimary));
