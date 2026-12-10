@@ -68,10 +68,13 @@ internal sealed class PageDrawer : IDisposable
 
     public PageImages Images { get; }
 
+    /// <summary>What plays the pages' <c>video</c> and <c>audio</c> elements; null leaves them empty.</summary>
+    public OneRender.Interaction.IMediaHost? Media { get; set; }
+
     /// <summary>Frames drawn on the GPU so far.</summary>
     public int GpuFrames => _frame - 1;
 
-    public PageScreen CreateScreen(string html, Action<InteractivePage>? setup, ScrollbarMode scrollbars = ScrollbarMode.Classic, StylesheetSource? sheets = null, IImageSource? imageSource = null, bool wrapTab = true) =>
+    public PageScreen CreateScreen(string html, Action<InteractivePage>? setup, ScrollbarMode scrollbars = ScrollbarMode.Classic, StylesheetSource? sheets = null, IImageSource? imageSource = null, bool wrapTab = true, Func<DocumentRequest, DocumentAnswer>? documents = null) =>
         PageScreen.FromHtml(html, new PageOptions(Fonts)
         {
             Images = Images,
@@ -79,11 +82,13 @@ internal sealed class PageDrawer : IDisposable
             WrapTabNavigation = wrapTab,
             BaseUrl = sheets?.BaseUrl,
             StylesheetBytes = sheets?.Bytes,
+            Documents = documents,
+            Media = Media,
             ImageSource = imageSource,
             Setup = setup is null ? null : s => setup(s.Interactive!),
         });
 
-    public PageScreen CreateScreen(OneApp.Components.ComponentHost components, Action<InteractivePage>? setup, ScrollbarMode scrollbars = ScrollbarMode.Classic, StylesheetSource? sheets = null, IImageSource? imageSource = null, bool wrapTab = true) =>
+    public PageScreen CreateScreen(OneApp.Components.ComponentHost components, Action<InteractivePage>? setup, ScrollbarMode scrollbars = ScrollbarMode.Classic, StylesheetSource? sheets = null, IImageSource? imageSource = null, bool wrapTab = true, Func<DocumentRequest, DocumentAnswer>? documents = null) =>
         PageScreen.FromComponents(components, new PageOptions(Fonts)
         {
             Images = Images,
@@ -91,6 +96,8 @@ internal sealed class PageDrawer : IDisposable
             WrapTabNavigation = wrapTab,
             BaseUrl = sheets?.BaseUrl,
             StylesheetBytes = sheets?.Bytes,
+            Documents = documents,
+            Media = Media,
             ImageSource = imageSource,
             Setup = setup is null ? null : s => setup(s.Interactive!),
         });

@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using OneApp.Rendering;
+using OneRender.Painting;
 using OnePlatform;
 using OnePlatform.DBus;
 using OnePlatform.Shell;
@@ -91,6 +92,7 @@ public sealed partial class AppHost : IDisposable
             }
 
             _drawer = new PageDrawer(_device, options.Fonts, SystemFontsFor(options));
+            _drawer.Media = Media = new Media.AppMediaHost(Post);
             _drawer.Images.Loader.Configure(Post, () =>
             {
                 // A picture fetched in the background arrived (or failed): every window that shows pages asks for its pictures again.
@@ -512,12 +514,23 @@ public sealed partial class AppHost : IDisposable
             window.SetIcon(icon, AppIcon.IsInstalled(_options.AppId) ? _options.AppId : null);
         }
 
-        Components.ComponentHost? components = options.Root is { } root ? new Components.ComponentHost(root, new Components.HostScheduler(this), options.ElementInterop) : null;
+        Components.ComponentHost? components = options.Root is { } root ? new Components.ComponentHost(root, new Components.HostScheduler(this), options.ElementInterop, _drawer.Library) : null;
         var scrollbars = RunningOn.Phone ? options.TouchScrollbars : options.Scrollbars;
         var imageSource = options.ImageSource ?? _options.ImageSource;
         var sheets = StylesheetSource.For(options.BaseUrl ?? _options.BaseUrl, options.StylesheetBytes ?? _options.StylesheetBytes);
-        var screen = components is not null ? _drawer.CreateScreen(components, options.Setup, scrollbars, sheets, imageSource, options.WrapTabNavigation) : _drawer.CreateScreen(options.Html, options.Setup, scrollbars, sheets, imageSource, options.WrapTabNavigation);
+        if (components is not null)
+        {
+            // Canvases the components draw are bitmaps this host makes; the page asks for them before the app's own image source.
+            imageSource = new Rendering.CanvasImages(components.Canvases, imageSource);
+        }
+
+        var screen = components is not null ? _drawer.CreateScreen(components, options.Setup, scrollbars, sheets, imageSource, options.WrapTabNavigation, options.Documents ?? _options.Documents) : _drawer.CreateScreen(options.Html, options.Setup, scrollbars, sheets, imageSource, options.WrapTabNavigation, options.Documents ?? _options.Documents);
         var opened = Register(window, screen, options.IsMain ?? (options.Parent is null && options.Overlay is null), options.Parent);
+        if (components is not null)
+        {
+            ConnectCanvases(components, opened, sheets.BaseUrl);
+        }
+
         opened.SystemBarStyle = options.SystemBarStyle;
         opened.StartAppearance(options.ColorScheme, options.FollowTextScale);
         opened.StartPlacement(options, remembered is not null, memory);
@@ -527,6 +540,66 @@ public sealed partial class AppHost : IDisposable
         }
 
         return opened;
+    }
+
+    // A canvas drew: the page shows the new pixels in its next frame. A bitmap of a new size needs a new layout, which waits for the next step so it
+    // never runs inside the commit that drew.
+    private void ConnectCanvases(Components.ComponentHost components, AppWindow window, string baseUrl)
+    {
+        var canvases = components.Canvases;
+        var pending = new HashSet<int>();
+        var resized = false;
+        canvases.NodeOf = components.NodeIdOf;
+        canvases.Pictures = (node, address) =>
+        {
+            address ??= components.AttributeOf(node, "src");
+            if (string.IsNullOrEmpty(address))
+            {
+                return null;
+            }
+
+            var absolute = OneRender.ResourceAddress.Resolve(baseUrl, address);
+            var images = _drawer.Images;
+            if (!((IImageSource)images).TryGetImage(address, out var info) && !((IImageSource)images).TryGetImage(absolute, out info))
+            {
+                if (images.Loader.Request(absolute) != Rendering.ImageStatus.Loaded || !((IImageSource)images).TryGetImage(absolute, out info))
+                {
+                    return null;
+                }
+            }
+
+            return images.Resolve(info.Handle) is { } rgba ? new Rendering.PixelImage(rgba.Width, rgba.Height, rgba.Pixels) : null;
+        };
+        canvases.Changed = (node, sizeChanged) =>
+        {
+            resized |= sizeChanged;
+            if (!pending.Add(node) || pending.Count > 1)
+            {
+                return;
+            }
+
+            Post(() =>
+            {
+                var nodes = pending.ToArray();
+                var layout = resized;
+                pending.Clear();
+                resized = false;
+                if (window.IsClosed)
+                {
+                    return;
+                }
+
+                if (layout)
+                {
+                    window.ImagesArrived();
+                }
+
+                foreach (var n in nodes)
+                {
+                    window.InvalidateImage(new ImageHandle(Rendering.CanvasSurfaces.HandleBase | n));
+                }
+            });
+        };
     }
 
     /// <summary>
@@ -811,6 +884,9 @@ public sealed partial class AppHost : IDisposable
     internal string? PresenterDetail => _presenterDetail;
 
     internal PageDrawer Drawer => _drawer;
+
+    /// <summary>Plays the windows' media elements.</summary>
+    internal Media.AppMediaHost Media { get; private set; } = null!;
 
     /// <summary>
     /// The indexes in <see cref="AppOptions.Fonts"/> of the font files that could not be loaded and were skipped: a file the font reader rejects (damaged,

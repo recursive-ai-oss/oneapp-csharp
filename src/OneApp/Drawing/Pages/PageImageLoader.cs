@@ -52,6 +52,9 @@ internal sealed class PageImageLoader : IDisposable
         _settled = settled;
     }
 
+    /// <summary>Runs an action on the UI thread from any thread; null until <see cref="Configure"/>.</summary>
+    internal Action<Action>? Post => _post;
+
     /// <summary>The status of an absolute address, starting to load it the first time it is asked. UI thread only.</summary>
     public ImageStatus Request(string absolute)
     {

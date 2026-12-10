@@ -46,6 +46,25 @@ public sealed partial class AppWindow
             // A GPU swapchain does not carry alpha to the compositor on every system, so a see-through window is drawn on the CPU where the window can take pixels (macOS draws it with Metal, on a non-opaque layer).
             _fallback = new PresenterStatus(window.CanPresentPixels ? PresenterKind.Cpu : PresenterKind.None, PresenterReason.Transparent);
         }
+        // An element's fullscreen button or requestFullscreen takes the whole window, as there is no browser around it to hold the element.
+        screen.FullscreenRequest = on =>
+        {
+            if (IsClosed)
+            {
+                return false;
+            }
+
+            Fullscreen = on;
+            // Where the window system sends no notice (no window manager running), the state the window now has is what the element hears.
+            _host.Post(() =>
+            {
+                if (!IsClosed && Window.IsFullscreen == on)
+                {
+                    _screen.ReportFullscreen(on);
+                }
+            });
+            return true;
+        };
         if (screen.Components is { } components)
         {
             // A commit made outside input handling (a posted action, a timer) wakes the loop to draw it.

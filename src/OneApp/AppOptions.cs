@@ -57,6 +57,7 @@ public sealed class AppOptions
         BaseUrl = other.BaseUrl;
         ImageSource = other.ImageSource;
         StylesheetBytes = other.StylesheetBytes;
+        Documents = other.Documents;
         Scrollbars = other.Scrollbars;
         TouchScrollbars = other.TouchScrollbars;
         WrapTabNavigation = other.WrapTabNavigation;
@@ -171,6 +172,15 @@ public sealed class AppOptions
     /// See <see cref="IElementInterop"/>. It has to be set here, before the first component is mounted.
     /// </summary>
     public IElementInterop? ElementInterop { get; init; }
+
+    /// <summary>
+    /// Decides which HTML documents the page's <c>iframe</c>, <c>object</c> and <c>embed</c> elements show. It is called on the UI thread, once per address, with the
+    /// absolute address, and answers <see cref="DocumentAnswer.Allow"/>, <see cref="DocumentAnswer.Deny"/>, <see cref="DocumentAnswer.Supply"/> (the app hands over
+    /// the document) or <see cref="DocumentAnswer.Default"/>. <c>srcdoc</c> and <c>data:</c> documents are part of the page and never asked about. Default rule: files inside the
+    /// page's own folder are read, everything else, network addresses included, is refused, since remote content inside an app is a security choice that is the
+    /// app's to make; answer <see cref="DocumentAnswer.Allow"/> for an address to fetch it in the background (the frame shows once it arrives; layout does not wait). A hook that throws refuses the document.
+    /// </summary>
+    public Func<DocumentRequest, DocumentAnswer>? Documents { get; init; }
 
     /// <summary>
     /// Supplies images and <c>canvas</c> bitmaps the page's own images (<c>data:</c> URLs and the ones the app registers) do not have, for

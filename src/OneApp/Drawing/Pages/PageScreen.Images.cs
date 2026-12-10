@@ -1,3 +1,4 @@
+using OneRender.Tree;
 using OneRender.Interaction;
 using OneRender.Painting;
 using RecursiveAI.OneHtml;
@@ -10,6 +11,16 @@ namespace OneApp.Rendering;
 internal sealed partial class PageScreen
 {
     private BaseImageSource? _resolving;
+    private PageDocuments? _documents;
+
+    // The engine's resource lookups: image sizes and the documents of nested frames. A new page gets a new set, so documents are asked for again.
+    private IResourceResolver MakeResolver()
+    {
+        _documents?.Stop();
+        var sizes = PageImageSource is { } known ? new PageImageSizes(known) : null;
+        var files = StylesheetSource.For(_options.BaseUrl, null).Bytes;
+        return _documents = new PageDocuments(sizes, _options.BaseUrl, files, _options.Documents, _options.Images?.Loader.Post, ImagesArrived);
+    }
     private string? _documentBase;
     private readonly Dictionary<ulong, ImageEventState> _imageStates = [];
     private int _unannounced;
@@ -80,6 +91,15 @@ internal sealed partial class PageScreen
         if (Interactive is not { } page || Draw is null)
         {
             return;
+        }
+
+        if (_documents is { } documents)
+        {
+            // A frame whose document was missing stays empty while its address stays; the engine asks the resolver again for the ones that arrived.
+            foreach (var address in documents.TakeArrived())
+            {
+                Apply(page.ReloadFrames(address));
+            }
         }
 
         Apply(page.ImageAvailable());

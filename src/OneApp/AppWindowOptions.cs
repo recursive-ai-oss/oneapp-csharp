@@ -142,6 +142,9 @@ public sealed class AppWindowOptions
     /// <summary>Supplies linked style sheets for this window's pages; null uses <see cref="AppOptions.StylesheetBytes"/>. When set it wins over the app's, and replaces the default disk lookup. See there.</summary>
     public Func<string, byte[]?>? StylesheetBytes { get; init; }
 
+    /// <summary>Decides which documents this window's frames show; null uses <see cref="AppOptions.Documents"/>. When set it wins over the app's.</summary>
+    public Func<DocumentRequest, DocumentAnswer>? Documents { get; init; }
+
     /// <summary>Scrollbar layout for this window's page; see <see cref="AppOptions.Scrollbars"/>.</summary>
     public OneRender.Layout.ScrollbarMode Scrollbars { get; init; } = OneRender.Layout.ScrollbarMode.Classic;
 
@@ -225,6 +228,7 @@ public sealed class AppWindowOptions
         BaseUrl = from.BaseUrl;
         ImageSource = from.ImageSource;
         StylesheetBytes = from.StylesheetBytes;
+        Documents = from.Documents;
         Scrollbars = from.Scrollbars;
         TouchScrollbars = from.TouchScrollbars;
         WrapTabNavigation = from.WrapTabNavigation;

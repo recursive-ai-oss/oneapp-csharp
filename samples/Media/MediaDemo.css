@@ -1,0 +1,8 @@
+.media { font: 14px/1.4 system-ui, sans-serif; padding: 16px; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+.media h1 { font-size: 18px; margin: 0; }
+.media video { width: 320px; height: 180px; background: #000; }
+.media audio { width: 320px; }
+.bar { display: flex; gap: 8px; }
+.bar button { padding: 6px 12px; border: 1px solid #d4d4d8; border-radius: 6px; background: #fff; }
+.bar button:hover { background: #f4f4f5; }
+#status { margin: 0; color: #52525b; }
