@@ -58,7 +58,6 @@ try {
   await b.cdp('Emulation.setDeviceMetricsOverride', { width: 520, height: 200, deviceScaleFactor: 2, mobile: false });
   await click('#print');
   await b.until(`document.getElementById('shadow').shadowRoot.querySelector('#ratio').textContent === 'ratio:2'`, 'the ratio at scale 2');
-  check('zoom: the ratio is the browser\'s own', true);
   await b.cdp('Emulation.setDeviceMetricsOverride', { width: 520, height: 200, deviceScaleFactor: 1, mobile: false });
 
   // A move disconnects and reconnects in one task: same host. A lasting disconnect unmounts; reconnecting mounts anew.
