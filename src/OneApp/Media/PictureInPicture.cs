@@ -3,6 +3,7 @@ using OnePlatform;
 using OneRender.Interaction;
 using OneRender.Painting;
 using RecursiveAI.OneHtml;
+using RecursiveAI.OneHtml.Mutation;
 
 namespace OneApp.Media;
 
@@ -23,7 +24,8 @@ internal sealed class PictureInPicture(AppHost host)
     private readonly Dictionary<AppWindow, bool> _offered = [];
     private readonly Dictionary<(PageScreen, int), (int W, int H, byte[] Rgba)> _last = [];
     private AppWindow? _source;
-    private Node _element;
+    // The element as the document's own handle: a Node read from a component page does not stay valid when the page is made again.
+    private MutableNode _element;
     private int _key;
     private AppWindow? _window;
     private Action<int, int, byte[], double>? _show;
@@ -33,7 +35,7 @@ internal sealed class PictureInPicture(AppHost host)
 
     /// <summary>The window and the element's <c>id</c> of the video that floats, or null.</summary>
     internal (AppWindow Window, string Id)? Source =>
-        Window is not null && _source is { IsClosed: false } w && w.Page is { } p && !_element.IsNull ? (w, p.GetAttribute(_element, "id") ?? "") : null;
+        Window is not null && _source is { IsClosed: false } w && w.Page is { } p && _element.Key != 0 ? (w, p.GetAttribute(p.NodeOf(_element), "id") ?? "") : null;
 
     /// <summary>Replaces the question of whether a window can be kept above the others, for tests of a window system that cannot.</summary>
     internal Func<AppWindow, bool>? KeepAboveProbe { get; set; }
@@ -72,7 +74,7 @@ internal sealed class PictureInPicture(AppHost host)
             return Exit();
         }
 
-        if (Window is not null && ReferenceEquals(_source, source) && _element == element)
+        if (Window is not null && ReferenceEquals(_source, source) && source.Page is { } pg && _element.Key == pg.MutableNodeOf(element).Key)
         {
             return true;
         }
@@ -85,7 +87,7 @@ internal sealed class PictureInPicture(AppHost host)
         Exit();
         _sized = false;
         _source = source;
-        _element = element;
+        _element = page.MutableNodeOf(element);
         _key = key;
         AppWindow window;
         try
@@ -152,16 +154,16 @@ internal sealed class PictureInPicture(AppHost host)
 
     private void Fire(string type)
     {
-        if (_source is { IsClosed: false } s && s.Page is { } page && !_element.IsNull)
+        if (_source is { IsClosed: false } s && s.Page is { } page && _element.Key != 0)
         {
-            page.Events.Dispatch(new DomEvent(type, bubbles: true), EventTarget.Of(_element));
+            page.Events.Dispatch(new DomEvent(type, bubbles: true), EventTarget.Of(page.NodeOf(_element)));
             s.Invalidate();
         }
     }
 
     private void TogglePlayback()
     {
-        if (_source is { IsClosed: false } s && s.Page is { } page && page.GetMedia(_element) is { } media)
+        if (_source is { IsClosed: false } s && s.Page is { } page && page.GetMedia(page.NodeOf(_element)) is { } media)
         {
             if (media.Paused)
             {
@@ -204,7 +206,7 @@ internal sealed class PictureInPicture(AppHost host)
 
     private bool _sized;
 
-    private double Duration() => _source?.Page is { } p && p.GetMedia(_element) is { } m && double.IsFinite(m.Duration) ? m.Duration : 0;
+    private double Duration() => _source?.Page is { } p && p.GetMedia(p.NodeOf(_element)) is { } m && double.IsFinite(m.Duration) ? m.Duration : 0;
 
     /// <summary>Forgets what a closed window showed.</summary>
     internal void Forget(PageScreen screen)

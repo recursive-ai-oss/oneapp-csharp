@@ -56,14 +56,17 @@ internal sealed partial class PageScreen
         private int _next;
         private readonly Dictionary<Node, MediaSink> _sinks = [];
 
-        private readonly Dictionary<Node, int> _keys = [];
+        // By the element's stable key in the document: a Node handle is not the same value on every read of a component page.
+        private readonly Dictionary<ulong, int> _keys = [];
+
+        private ulong KeyOf(Node element) => owner.Interactive is { } page ? page.MutableNodeOf(element).Key : 0;
 
         public MediaHostFeatures Features =>
             MediaHostFeatures.PlaybackRate
             | (owner.PictureInPicture is { } pip && owner.PictureInPictureWindow is { } w && pip.Offered(w) ? MediaHostFeatures.PictureInPicture : MediaHostFeatures.None);
 
         public bool SetPictureInPicture(Node element, bool enter) =>
-            owner.PictureInPicture is { } pip && owner.PictureInPictureWindow is { } w && _keys.TryGetValue(element, out var key) && pip.Request(w, element, key, enter);
+            owner.PictureInPicture is { } pip && owner.PictureInPictureWindow is { } w && _keys.TryGetValue(KeyOf(element), out var key) && pip.Request(w, element, key, enter);
 
         public MediaCanPlay CanPlayType(string type) => owner._options.Media!.CanPlayType(type);
 
@@ -76,7 +79,7 @@ internal sealed partial class PageScreen
                 return pip.OpenMirror(request, (w, h, rgba) => Present(key, w, h, rgba));
             }
 
-            _keys[request.Element] = key;
+            _keys[KeyOf(request.Element)] = key;
             if (owner._options.Media is not AppMediaHost host)
             {
                 return owner._options.Media!.Open(request);
