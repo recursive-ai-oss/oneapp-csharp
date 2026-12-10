@@ -26,7 +26,7 @@
   <ItemGroup>
     <!-- The component is the native sample's too. -->
     <Compile Include="../Media/MediaDemo.cs" LinkBase="Shared" />
-    <AdditionalFiles Include="../Canvas/CanvasDemo.html;../Media/MediaDemo.css" LinkBase="Shared" />
+    <AdditionalFiles Include="../Media/MediaDemo.html;../Media/MediaDemo.css" LinkBase="Shared" />
   </ItemGroup>
 
 </Project>
