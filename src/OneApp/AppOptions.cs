@@ -224,6 +224,15 @@ public sealed class AppOptions
     public OneRender.Layout.ScrollbarMode TouchScrollbars { get; init; } = OneRender.Layout.ScrollbarMode.Hidden;
 
     /// <summary>
+    /// Whether text fields and editing hosts are spell checked, and in which language. The default, <see cref="SpellcheckSetting.On"/>, checks in the
+    /// language of the element's <c>lang</c>, else the user's, with the system's spell checker (Hunspell dictionaries on Linux), marks misspelled words
+    /// and offers suggestions, Add to dictionary and Ignore in the edit menu. A page opts a field out with <c>spellcheck="false"</c>. When the system
+    /// has no checker or dictionary nothing is marked and <see cref="AppHost.SpellcheckStatus"/> says why. In a browser the browser checks, and the
+    /// <c>spellcheck</c> attribute passes through to it.
+    /// </summary>
+    public SpellcheckSetting Spellcheck { get; init; } = SpellcheckSetting.On;
+
+    /// <summary>
     /// Whether a right click, the Menu key and Shift+F10 open the built-in edit menu (Undo, Redo, Cut, Copy, Paste, Delete, Select All in a text field or
     /// editing host; Copy and Select All over selected text). Default true. A page turns it off for one element by cancelling that element's
     /// <c>contextmenu</c> event (<c>preventDefault</c>), as in a browser, and an app can draw its own menu from the event. On Windows and macOS the menu
