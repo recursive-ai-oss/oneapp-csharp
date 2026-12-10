@@ -14,7 +14,7 @@ public sealed class AnimatedImageTests
     {
         var o = new List<byte>();
         o.AddRange(Encoding.ASCII.GetBytes("GIF89a"));
-        o.AddRange([(byte)size, 0, (byte)size, 0, 0x81, 0, 0]);
+        o.AddRange([(byte)size, (byte)(size >> 8), (byte)size, (byte)(size >> 8), 0x81, 0, 0]);
         foreach (var (r, g, b) in Palette)
         {
             o.AddRange([r, g, b]);
@@ -30,7 +30,7 @@ public sealed class AnimatedImageTests
         foreach (var (colour, delay) in frames)
         {
             o.AddRange([0x21, 0xF9, 4, 0, (byte)delay, (byte)(delay >> 8), 0, 0]);
-            o.AddRange([0x2C, 0, 0, 0, 0, (byte)size, 0, (byte)size, 0, 0, 2]);
+            o.AddRange([0x2C, 0, 0, 0, 0, (byte)size, (byte)(size >> 8), (byte)size, (byte)(size >> 8), 0, 2]);
             var lzw = Lzw(colour, size * size);
             for (var i = 0; i < lzw.Length; i += 255)
             {
@@ -171,5 +171,37 @@ public sealed class AnimatedImageTests
 
         // Two hundred and more loops later no more than the frame on show (and the one just before it) is held.
         Assert.InRange(host.Drawer.Images.ResidentFrames, 1, 2);
+    }
+
+    [Fact]
+    public void TwoHundredLoopsOnTheGpuKeepTheTextureCountAndBytesFlat()
+    {
+        var clock = new Clock();
+        // A picture wider than the atlas pages' limit takes a texture of its own for each frame it shows.
+        var html = "<body style='margin:0;background:#fff'><img id=g width=640 height=40 style='display:block' src=\"data:image/gif;base64," + Convert.ToBase64String(Gif(640, 0, (0, 10), (1, 10), (2, 10), (3, 10))) + "\"></body>";
+        using var host = AppHost.Create(new AppOptions(html) { Backend = PlatformBackendKind.Headless, UseGpu = true, Width = 640, Height = 80 });
+        Assert.SkipWhen(host.GpuUnavailable is not null, "no GPU device here: " + host.GpuUnavailable);
+        host.TimeSource = () => clock.Ms;
+        host.Step(0);
+        long firstBytes = 0;
+        for (var loop = 0; loop < 200; loop++)
+        {
+            for (var frame = 0; frame < 4; frame++)
+            {
+                clock.Ms += 100;
+                host.Step(0);
+                _ = host.MainWindow.CaptureGpu();
+            }
+
+            if (loop == 20)
+            {
+                firstBytes = host.Drawer.Art.StandaloneBytes;
+            }
+        }
+
+        var lastBytes = host.Drawer.Art.StandaloneBytes;
+        Assert.True(host.Drawer.GpuStandaloneTextures is >= 1 and <= 3, $"textures={host.Drawer.GpuStandaloneTextures} bytes={lastBytes} first={firstBytes} art={host.Drawer.Art.StandaloneCount} gpuFrames={host.Drawer.GpuFrames} resident={host.Drawer.Images.ResidentFrames}");
+        Assert.Equal(firstBytes, lastBytes);
+        Assert.InRange(lastBytes, 1, 3L * 640 * 640 * 4);
     }
 }
