@@ -8,6 +8,7 @@
     <button id="add" type="button" on:click="{Add()}">Add item</button>
     <button id="open" type="button" popovertarget="pop">Open popover</button>
     <button id="dlg" type="button" on:click="{OpenDialog()}">Open dialog</button>
+    <button id="dlg2" type="button" on:click="{OpenAriaDialog()}">Open aria-modal dialog</button>
   </div>
   <div id="status" role="status" aria-live="polite">{Status}</div>
   <p id="comp">{CompText}</p>
@@ -16,4 +17,5 @@
   <div id="pad" class="pad" on:pointerdown="Pad">Pointer pad</div>
   <div id="pop" popover>A popover</div>
   <dialog id="confirm" aria-label="Confirm delete"><p>Delete this item?</p><button id="yes" type="button" on:click="{CloseDialog()}">Delete</button></dialog>
+<dialog id="confirm2" aria-modal="true" aria-label="Confirm archive"><p>Archive this item?</p><button id="yes2" type="button" on:click="{CloseAriaDialog()}">Archive</button></dialog>
 </main>

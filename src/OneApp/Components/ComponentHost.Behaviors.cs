@@ -274,6 +274,18 @@ internal sealed partial class ComponentHost
         return true;
     }
 
+    /// <summary>Whether a node is a dialog opened with <c>showModal()</c> and still open: it is in the top layer, so the accessibility tree reports it as modal.</summary>
+    internal bool IsModalDialog(Node node)
+    {
+        if (_page is null || node.IsNull)
+        {
+            return false;
+        }
+
+        var key = _page.MutableNodeOf(node).Key;
+        return _layers.Exists(l => l.Dialog && l.Element.Key == key && !l.Element.IsStale);
+    }
+
     /// <summary>Opens a <c>dialog</c> as <c>show()</c> or <c>showModal()</c> does. A modal one answers Escape with <c>cancel</c> and then closes.</summary>
     internal bool OpenDialog(MutableNode dialog, bool modal)
     {

@@ -62,5 +62,9 @@ public partial class VerifyPage
 
     private void OpenDialog() => _host?.MainWindow.ShowModalDialog("confirm");
 
+    private void OpenAriaDialog() => _host?.MainWindow.ShowModalDialog("confirm2");
+
+    private void CloseAriaDialog() => _host?.MainWindow.CloseDialog("confirm2");
+
     private void CloseDialog() => _host?.MainWindow.CloseDialog("confirm");
 }
