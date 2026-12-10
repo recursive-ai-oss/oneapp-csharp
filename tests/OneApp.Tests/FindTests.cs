@@ -244,5 +244,37 @@ public sealed class FindTests : IDisposable
             return 0;
         });
     }
+
+    // The bar must not keep the loop awake: an app idles in the system's wait with the bar open, whichever control has the keyboard.
+    [Fact]
+    public void AnOpenBarLetsTheLoopSleep()
+    {
+        using var host = Start();
+        host.Step(0);
+        host.MainWindow.OpenFind("the");
+        var inj = host.Platform.Injector;
+        var id = host.MainWindow.Window.Id;
+        for (var control = 0; control < 3; control++)
+        {
+            if (control > 0)
+            {
+                inj.KeyPress(id, Key.Tab);
+            }
+
+            host.Step(50);
+            host.Step(50);
+            var frames = host.PresentedFrames;
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            var turns = 0;
+            while (clock.ElapsedMilliseconds < 800)
+            {
+                host.Step(800 - (int)clock.ElapsedMilliseconds);
+                turns++;
+            }
+
+            Assert.Equal(frames, host.PresentedFrames);
+            Assert.True(turns <= 3, $"the loop woke {turns} times in 0.8 s with the bar open (control {control})");
+        }
+    }
 }
 #endif
