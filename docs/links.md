@@ -44,6 +44,12 @@ oneapp click '#web'
 oneapp call opened_urls '{}'        # {"urls":["https://example.com/docs"]}
 ```
 
+## Visited links
+
+`a:visited` rules paint once the app opts in with `AppOptions.TrackVisitedLinks = true`. The window then adds every link it follows (whether or not a `LinkActivated` handler took it) to `AppHost.VisitedLinks`, shared by all windows, and the page restyles. The app can fill it (`Add`, for instance from a saved list in `Addresses`), query it (`Contains`) and `Clear` it. It lives in memory only.
+
+Privacy limits, as browsers apply them: only colour properties of `:visited` rules take effect, and `getComputedStyle`, selectors and layout answer as if no link were visited, so a page cannot read the history. Addresses are compared whole (fragment included) after resolving against the page's base address; a page with no base address has no absolute address for a relative link, so it is never recorded. The history is off unless the app asks for it, and the app decides whether to save it. Not used in a browser, which keeps its own.
+
 ## Fragments
 
 `#id` scrolls the element with that `id` (or, failing that, an `<a name>`) to the top of every scroll container above it, innermost first, and

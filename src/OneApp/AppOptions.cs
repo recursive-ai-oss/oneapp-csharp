@@ -84,6 +84,7 @@ public sealed class AppOptions
         SessionBusAddress = other.SessionBusAddress;
         DesktopServices = other.DesktopServices;
         OpenLinks = other.OpenLinks;
+        TrackVisitedLinks = other.TrackVisitedLinks;
         UrlOpener = other.UrlOpener;
     }
 
@@ -377,6 +378,12 @@ public sealed class AppOptions
     /// <see cref="AppWindow.LinkActivated"/> handler took the link. Default true. Set it to false for an app that handles every link itself.
     /// </summary>
     public bool OpenLinks { get; init; } = true;
+
+    /// <summary>
+    /// Whether the app keeps a history of the links its windows followed, so <c>a:visited</c> rules paint (<see cref="AppHost.VisitedLinks"/>).
+    /// Default false: a history is a privacy choice the app makes. See <see cref="VisitedLinks"/> for what it exposes to pages.
+    /// </summary>
+    public bool TrackVisitedLinks { get; init; }
 
     /// <summary>
     /// Opens addresses instead of the system's handler, for <see cref="AppHost.OpenUrl"/> and followed links: an app that shows addresses in its own

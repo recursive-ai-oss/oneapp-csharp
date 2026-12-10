@@ -39,6 +39,12 @@ public sealed partial class AppWindow
     private bool OnLink(LinkSeed seed)
     {
         var args = new LinkActivation(this, seed.Href, seed.Target, seed.Resolved, seed.Kind, seed.Fragment);
+        if (seed.Resolved is { } visited)
+        {
+            // The history records the link whatever an app handler then does with it; it is a no-op unless the app opted in.
+            _host.VisitedLinks.Add(visited);
+        }
+
         LinkActivated?.Invoke(args);
         _host.RaiseLinkActivated(args);
         if (args.Handled)
@@ -55,5 +61,25 @@ public sealed partial class AppWindow
         return false;
     }
 
-    private void AttachLinks() => _screen.LinkSink = OnLink;
+    private void AttachLinks()
+    {
+        _screen.LinkSink = OnLink;
+        if (_host.VisitedLinks.IsEnabled)
+        {
+            _screen.Visited = _host.VisitedLinks;
+        }
+    }
+
+    // The shared history changed. Posted, since a link being followed adds to it while the page is still handling the click.
+    internal void RefreshVisited() => _host.Post(() =>
+    {
+        if (!IsClosed)
+        {
+            _screen.VisitedChanged();
+            DrawPending = true;
+        }
+    });
+
+    /// <summary>The app's history of followed links, shared by every window; see <see cref="AppHost.VisitedLinks"/>.</summary>
+    public VisitedLinks VisitedLinks => _host.VisitedLinks;
 }
