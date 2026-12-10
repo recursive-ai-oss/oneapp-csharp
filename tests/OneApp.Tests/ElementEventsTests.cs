@@ -131,17 +131,24 @@ public sealed class ElementEventsTests : IDisposable
             host.Step(20);
         }
 
-        Assert.Equal(1, clip.State.DefaultPlaybackRate);
-        Assert.True(clip.State.PreservesPitch);
-        Assert.NotEmpty(clip.State.CurrentSrc);
         Assert.False(clip.State.PictureInPicture);
 
         clip.DisablePictureInPicture = true;
         Click(host, "pip");
         Assert.False(stage.PipAnswer);
         Assert.Equal("", stage.Log);
-
         clip.DisablePictureInPicture = false;
+
+        // A video whose metadata has not loaded is refused (Picture-in-Picture: readyState HAVE_NOTHING), so the rest needs a decoder.
+        if (clip.State.ReadyState == 0)
+        {
+            Click(host, "pip");
+            Assert.False(stage.PipAnswer);
+            Assert.False(clip.State.PictureInPicture);
+            Assert.Equal("", stage.Log);
+            Assert.SkipWhen(true, "no H.264 decoder on this machine");
+        }
+
         Click(host, "pip");
         Assert.True(stage.PipAnswer);
         Assert.Equal("enter-pip;", stage.Log);
@@ -152,15 +159,25 @@ public sealed class ElementEventsTests : IDisposable
         host.Step(0);
         Assert.Equal("enter-pip;leave-pip;", stage.Log);
         Assert.False(clip.State.PictureInPicture);
-
         clip.DisablePictureInPicture = false;
+        clip.RequestPictureInPicture();
+        Assert.True(clip.ExitPictureInPicture());
+        Assert.False(clip.ExitPictureInPicture());
+    }
+
+    [Fact]
+    public void ThePlaybackSettingsComponentsWriteAreReadBack()
+    {
+        var stage = new ElementEventsStage();
+        using var host = Open(stage, withVideo: true);
+        var clip = stage.Clip.Media;
+        Assert.Equal(1, clip.State.DefaultPlaybackRate);
+        Assert.True(clip.State.PreservesPitch);
+        Assert.NotEmpty(clip.State.CurrentSrc);
         clip.DefaultPlaybackRate = 1.5;
         Assert.Equal(1.5, clip.State.DefaultPlaybackRate);
         clip.PreservesPitch = false;
         Assert.False(clip.State.PreservesPitch);
         Assert.Equal("", clip.CanPlayType("audio/x-unknown-format"));
-        clip.RequestPictureInPicture();
-        Assert.True(clip.ExitPictureInPicture());
-        Assert.False(clip.ExitPictureInPicture());
     }
 }

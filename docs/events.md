@@ -15,6 +15,20 @@ A template binds any event of the set below with `on:<type>`; the handler takes 
 | Drag and drop | `drag`, `dragstart`, `dragend`, `dragenter`, `dragleave`, `dragover`, `drop` | within the page: a press-and-move on a `draggable="true"` element, on selected text, on a link or an image. `dragstart` sets the `DataTransfer` and `effectAllowed`; `dragenter` and `dragover` must be cancelled to accept and set `dropEffect`; `drop` reads the data. Drags from and to other programs: see [Drag and drop with other programs](#drag-and-drop-with-other-programs) | the real events; handlers' `dropEffect` and `effectAllowed` reach the browser |
 | Selection | `selectionchange`, `select`, `selectstart` | `selectionchange` when page text or a field's selection changes, delivered to every component that listens (the document has no handler of its own in a template) | `selectionchange` is listened for on the document |
 
+## Element events
+
+OneUI's element events (`cancel`, `close`, `beforetoggle`, `toggle`, `invalid`, `scrollend`, `slotchange`, `formdata`, `fullscreenchange`, `fullscreenerror`, `beforematch`, `cuechange`, `contextlost`, `contextrestored`, and the picture-in-picture pair) are the browser's own in the bridge. Natively:
+
+| Event | Raised |
+|---|---|
+| `toggle` on `details` | After a click or Enter or Space on the first `summary` opens or closes it (the page does that, as the click's default action), or after a component changes `open`. Raised once the change is applied, not inside it. Not raised when a click handler cancelled the click. |
+| `beforetoggle`, `toggle` on a popover | When a `button` with `popovertarget` is clicked (`popovertargetaction` `show`, `hide` or `toggle`), on Escape (the newest popover that is not `manual`), on a click outside every open non-`manual` popover, or from `AppWindow.SetPopover`. `beforetoggle` is cancelable only when showing; a cancelled one leaves the popover closed. |
+| `cancel`, `close` on `dialog` | `AppWindow.ShowModalDialog(id)` makes a dialog a close-request target. Escape raises `cancel` (cancelable: `PreventDefault` keeps it open), then removes `open` and raises `close`. `ShowDialog` opens it without that (as `show()`); `CloseDialog` closes it and raises `close` only. The rest of the page is not made inert. A component sets `open` itself for a non-modal dialog; opening a modal needs the window call (the harness verb `element` does it). |
+| `invalid`, `scrollend`, `cancel` on a file input, `fullscreenchange` on a media element | Raised by the engine. |
+| `enterpictureinpicture`, `leavepictureinpicture` | See `media.md`. |
+
+Not raised natively yet, because the engine does not run the behaviour behind them: `slotchange` (no shadow tree to slot into), `formdata` (no form submission step the host can hook), `beforematch` (no hidden-until-found), `cuechange` (no text tracks), `contextlost` and `contextrestored` (a canvas here is not lost), and `toggle` events carry no `oldState` and `newState`.
+
 ## Harness
 
 The harness drives the same input a person gives:
@@ -22,6 +36,7 @@ The harness drives the same input a person gives:
 - `wheel` takes `modifiers` (`Shift`, `Ctrl+Shift`…), held during the turn.
 - `pen` makes contact at an element or point with a `pressure`, optionally strokes by `dx`, `dy`, and lifts: the page sees pointer events of type `pen`.
 - `compose` shows an input method's `preedit` in the focused field and, with `commit`, commits the text.
+- `element` (`selector`, `action`: `show`, `showModal`, `close`, `showPopover`, `hidePopover`) opens and closes a dialog or popover as the DOM methods do; press Escape with `press`.
 - `drag` (with `selector` and `toSelector`) drags a `draggable` element onto another; `tap`, `click`, `press`, `type` and `clipboard` are as before. `clipboard` sets the text, HTML and files a following Ctrl+V pastes.
 
 ## Window and document

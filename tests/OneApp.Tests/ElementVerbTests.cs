@@ -11,8 +11,7 @@ public sealed class ElementVerbTests
     public void TheElementVerbOpensADialogAndEscapeRaisesCancelThenClose()
     {
         var stage = new ElementEventsStage();
-        var address = "unix:" + Path.Combine("/tmp", "oa-el-" + Guid.NewGuid().ToString("N")[..6] + ".sock");
-        using var host = AppHost.Create(new AppOptions(stage) { Backend = PlatformBackendKind.Headless, UseGpu = false, Width = 400, Height = 360, Harness = address });
+        using var host = AppHost.Create(new AppOptions(stage) { Backend = PlatformBackendKind.Headless, UseGpu = false, Width = 400, Height = 360, Harness = "unix:auto" });
         host.Step(0);
         HarnessTests.Drive(host, null, async s =>
         {

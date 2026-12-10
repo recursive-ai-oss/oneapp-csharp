@@ -134,8 +134,9 @@ internal sealed partial class ComponentHost
 
                 break;
             case MediaCommand.RequestPictureInPicture:
-                // The Picture-in-Picture specification rejects for a disabled element, an audio element and a system with no small window.
-                return !Extras(node).DisablePictureInPicture && m.IsVideo && _screen is { } screen && screen.RequestPictureInPicture(page.NodeOf(el), true);
+                // The Picture-in-Picture specification rejects for a disabled element, an audio element, a video whose metadata has not loaded
+                // (readyState HAVE_NOTHING) and a system with no small window.
+                return !Extras(node).DisablePictureInPicture && m.IsVideo && m.ReadyState != MediaReadyState.Nothing && _screen is { } screen && screen.RequestPictureInPicture(page.NodeOf(el), true);
             case MediaCommand.ExitPictureInPicture:
                 return IsInPictureInPicture(node) && _screen!.PictureInPicture!.Exit();
             case MediaCommand.EnterFullscreen:
