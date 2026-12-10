@@ -3,7 +3,7 @@ using OnePlatform.Spelling;
 
 namespace OneApp.Tests;
 
-/// <summary>The way an agent spell checks: type, see the marks, right-click one, pick a suggestion, undo. Skips without an English dictionary.</summary>
+/// <summary>The way a person spell checks: type, see the marks, right-click one, pick a suggestion, undo. Skips without an English dictionary.</summary>
 [Collection("Harness listeners")]
 public sealed class SpellingVerbTests : IDisposable
 {
