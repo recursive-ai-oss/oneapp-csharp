@@ -35,7 +35,11 @@ public partial class IntegrationPage
             LinksText = "Links: " + string.Join("  ", _links);
             Log("url " + link);
         };
-        host.LifecycleChanged += state => Log("lifecycle " + state);
+        host.LifecycleChanged += state =>
+        {
+            StatusText = "Lifecycle: " + state;
+            Log("lifecycle " + state);
+        };
         host.Activated += request => Log("activated " + string.Join(' ', request.Arguments));
         Log("started " + string.Join(' ', Environment.GetCommandLineArgs().Skip(1)));
     }
