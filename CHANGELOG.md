@@ -4,6 +4,7 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+- Canvas 2D, second stream version, in the native rasterizer and the browser bridge: gradients and patterns changed after they were set as a style apply to later draws; the text state (`fontKerning`, `textRendering`, `fontStretch`, `fontVariantCaps`, `lang`, letter and word spacing) shapes text with the font's own kerning, ligatures and features, with small capitals made when the font has none; elliptical `roundRect` corners; `drawFocusIfNeeded` draws a focus ring around the path of a focused fallback element and gives that element its bounds in the accessibility tree; `getContext("2d", { alpha: false })` bitmaps are opaque black; `filter` applies `blur`, `brightness`, `contrast`, `drop-shadow`, `grayscale`, `hue-rotate`, `invert`, `opacity`, `saturate` and `sepia`; `toDataURL` and `toBlob` encode PNG, JPEG and WebP with `quality`. `getImageData` and `toDataURL` also answer for a canvas nothing was drawn on yet. See `docs/canvas.md`. Needs OneUI 1.5.
 ### Added
 - `AppWindow.ScaleChanged`: raised with the new `Scale` when the display scale changes or the window moves to a display with another one, after the page is laid out at it.
 - Windows checking scripts in `tools/win-display`: `DpiCheck.ps1` (sets a display scale, then checks the viewport, real clicks and UI Automation bounds), and `ImeProfile.ps1`, `ImeTest.ps1`, `ImeKeys.ps1` (switch the session's Japanese input method on and drive a composition in the Verify sample).

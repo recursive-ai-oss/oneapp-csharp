@@ -238,8 +238,12 @@ public sealed class CanvasStreamTests
         stage.Redraw();
         host.Step(0);
         var ring = At(host, 20, 40);
-        Assert.True(ring.R < 60 && ring.G < 60, $"{ring} active={host.MainWindow.Components!.GetActiveElement()} button={stage.Button.Node}");
+        Assert.True(ring.R < 60 && ring.G < 60, $"{ring}");
         Near(At(host, 50, 40), 255, 255, 255); // inside the path stays clear
+
+        // The element's bounds for accessibility are the ring's: the path's box, placed on the canvas.
+        Assert.True(host.MainWindow.Screen.Components!.TryFocusRingBox(stage.Button.Node, out var box));
+        Assert.Equal((20, 20, 60, 40), ((int)box.X, (int)box.Y, (int)box.Width, (int)box.Height));
     }
 
     [Fact]

@@ -69,7 +69,7 @@ internal sealed partial class ComponentHost
         Settle();
         if (_page is not { } page)
         {
-            return 0;
+            return _canvasFocus; // a component asked for focus while it mounted, before the page exists
         }
 
         var current = page.FocusedMutableNode is { IsStale: false } focused && _ids.TryGetValue(focused.Key, out var known) ? known : 0;

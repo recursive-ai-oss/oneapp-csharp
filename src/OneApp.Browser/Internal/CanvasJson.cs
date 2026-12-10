@@ -92,6 +92,12 @@ internal static class CanvasJson
             case CanvasPaint paint:
                 Paint(w, paint);
                 break;
+            case CanvasGradient gradient:
+                Paint(w, CanvasPaint.FromGradient(gradient));
+                break;
+            case CanvasPattern pattern:
+                Paint(w, CanvasPaint.FromPattern(pattern));
+                break;
             case CanvasPath path:
                 w.WriteStartObject();
                 w.WritePropertyName("segs");
@@ -116,6 +122,7 @@ internal static class CanvasJson
         if (paint.Gradient is { } g)
         {
             w.WriteString("k", "g");
+            w.WriteNumber("i", g.Id);
             w.WriteString("t", g.Kind.ToString());
             w.WriteStartArray("p");
             foreach (double p in g.Parameters)
@@ -138,6 +145,7 @@ internal static class CanvasJson
         else if (paint.Pattern is { } p)
         {
             w.WriteString("k", "p");
+            w.WriteNumber("i", p.Id);
             w.WritePropertyName("src");
             Source(w, p.Source);
             w.WriteString("rep", p.Repetition switch { CanvasRepetition.RepeatX => "repeat-x", CanvasRepetition.RepeatY => "repeat-y", CanvasRepetition.NoRepeat => "no-repeat", _ => "repeat" });

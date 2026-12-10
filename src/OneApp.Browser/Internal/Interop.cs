@@ -56,12 +56,20 @@ internal static partial class Interop
 
     /// <summary>Replays a canvas frame (JSON, see <c>CanvasJson</c>) on the element's 2D context.</summary>
     [JSImport("canvasFrame", Module)]
-    internal static partial void CanvasFrame(int host, int node, int width, int height, bool reset, string commandsJson);
+    internal static partial void CanvasFrame(int host, int node, int width, int height, bool reset, string commandsJson, bool alpha, string colorSpace, bool willReadFrequently, bool desynchronized);
 
     /// <summary>Measures text with the element's 2D context; twelve numbers in the order of <c>TextMetrics</c>, or none when the node is no canvas.</summary>
     [JSImport("canvasMeasure", Module)]
     [return: JSMarshalAs<JSType.Array<JSType.Number>>]
-    internal static partial double[] CanvasMeasure(int host, int node, string text, string font, string align, string baseline, string direction, string letterSpacing, string wordSpacing);
+    internal static partial double[] CanvasMeasure(int host, int node, string text, string font, string align, string baseline, string direction, string letterSpacing, string wordSpacing, string fontKerning, string textRendering, string fontStretch, string fontVariantCaps, string lang);
+
+    /// <summary>The canvas's bitmap as a <c>data:</c> URL; empty when the node is no canvas. The quality is NaN when the page gave none.</summary>
+    [JSImport("canvasDataUrl", Module)]
+    internal static partial string CanvasDataUrl(int host, int node, string type, double quality);
+
+    /// <summary>The canvas's bitmap encoded, as <c>type|base64</c>, or empty for no image.</summary>
+    [JSImport("canvasBlob", Module)]
+    internal static partial Task<string> CanvasBlob(int host, int node, string type, double quality);
 
     /// <summary>Reads RGBA pixels of a canvas element, 4 bytes per pixel.</summary>
     [JSImport("canvasPixels", Module)]

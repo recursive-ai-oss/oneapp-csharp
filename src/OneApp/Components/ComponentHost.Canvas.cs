@@ -120,11 +120,14 @@ internal sealed partial class ComponentHost
     /// The box a canvas gave an element in its fallback content with <c>drawFocusIfNeeded</c>, in the page's CSS pixels: the ring's bounds in
     /// bitmap pixels, placed on the canvas's own box. False when the element is not inside a canvas or no ring was drawn for it.
     /// </summary>
-    internal bool TryFocusRingBox(RecursiveAI.OneHtml.Node element, out (double X, double Y, double Width, double Height) box)
+    internal bool TryFocusRingBox(RecursiveAI.OneHtml.Node element, out (double X, double Y, double Width, double Height) box) =>
+        TryFocusRingBox(NodeIdOf(element), out box);
+
+    /// <inheritdoc cref="TryFocusRingBox(RecursiveAI.OneHtml.Node, out ValueTuple{double, double, double, double})"/>
+    internal bool TryFocusRingBox(int id, out (double X, double Y, double Width, double Height) box)
     {
         box = default;
-        var id = NodeIdOf(element);
-        if (id == 0)
+        if (id <= 0 || id >= _nodes.Count || _nodes[id].IsNull)
         {
             return false;
         }

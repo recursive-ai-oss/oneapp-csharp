@@ -1,0 +1,4 @@
+main { margin: 0; font: 12px sans-serif; background: #fff }
+canvas { display: block }
+#encode { margin: 4px 0 0 4px }
+#status { margin: 4px; white-space: pre }
