@@ -19,10 +19,14 @@ public partial class IntegrationPage
     [State]
     public partial string StatusText { get; set; }
 
+    [State]
+    public partial string PermissionText { get; set; }
+
     public IntegrationPage()
     {
         LinksText = "No link yet.";
         StatusText = "";
+        PermissionText = "";
     }
 
     /// <summary>Follows the host: links, lifecycle changes and the first status.</summary>
@@ -98,8 +102,8 @@ public partial class IntegrationPage
     public async void AskCamera()
     {
         var status = await _host!.RequestPermissionAsync(PermissionKind.Camera);
-        StatusText = "Camera: " + status;
-        Log(StatusText);
+        PermissionText = "Camera: " + status;
+        Log(PermissionText);
     }
 
     private void Apply()
