@@ -47,5 +47,5 @@ public partial class FormsPage
     }
 
     private void Paste(ClipboardEvent e) =>
-        Add($"paste: {string.Join(",", e.ClipboardData.Types)} html={e.ClipboardData.GetData("text/html")}");
+        Add($"paste: {string.Join(",", e.ClipboardData.Types)} html={e.ClipboardData.GetData("text/html")} files={string.Join(",", e.ClipboardData.Files.Select(f => f.Name))}");
 }

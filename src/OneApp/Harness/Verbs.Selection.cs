@@ -195,9 +195,9 @@ internal sealed partial class Verbs
 
     private Verb ClipboardVerb => new("clipboard",
         "Reads the system clipboard's text, HTML and files (the run's own private clipboard when headless), after a copy for example. With 'set', 'setHtml' and 'setFiles' it first puts those on the clipboard together, to set up a paste.",
-        Schema(Prop("set", "string", "Text to put on the clipboard before reading it."),
+        Schema(Props(Prop("set", "string", "Text to put on the clipboard before reading it."),
             Prop("setHtml", "string", "An HTML fragment to offer beside the text."),
-            Prop("setFiles", "array", "Absolute paths of local files to offer, as a file manager's copy does.", ",\"items\":{\"type\":\"string\"}")), true,
+            Prop("setFiles", "array", "Absolute paths of local files to offer, as a file manager's copy does.", ",\"items\":{\"type\":\"string\"}"))), true,
         a =>
         {
             var clipboard = _host.Platform.Clipboard;
