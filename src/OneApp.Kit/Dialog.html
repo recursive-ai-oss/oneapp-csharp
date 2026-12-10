@@ -1,4 +1,4 @@
-<span class="trigger" data-state='{Open ? "open" : "closed"}' on:click="TriggerClicked" on:focusin="TriggerFocused"><slot name="trigger" /></span>
+<span class="trigger" ref="{Trigger}" data-state='{Open ? "open" : "closed"}' on:click="TriggerClicked" on:focusin="TriggerFocused"><slot name="trigger" /></span>
 <template if="{Open}">
   <div class="overlay" data-slot="dialog-overlay" on:click="OutsideClicked"></div>
   <div class="dialog-content" data-slot="dialog-content" role="{Role}" aria-modal="true" aria-label="{AriaLabel}" aria-labelledby="{LabelledBy}" aria-describedby="{DescribedBy}"
