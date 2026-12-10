@@ -41,6 +41,9 @@ public sealed partial class AppWindow
         AttachLinks();
         AttachDragAndDrop();
         AttachForms();
+        screen.PictureInPicture = host.PictureInPictureState;
+        screen.PictureInPictureWindow = this;
+        Closed += () => host.PictureInPictureState.Forget(screen);
         if (window.IsTransparent && window.CanPresentPixels)
         {
             // A GPU swapchain does not carry alpha to the compositor on every system, so a see-through window is drawn on the CPU where the window can take pixels (macOS draws it with Metal, on a non-opaque layer).

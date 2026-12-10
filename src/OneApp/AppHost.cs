@@ -890,6 +890,17 @@ public sealed partial class AppHost : IDisposable
     /// <summary>Plays the windows' media elements.</summary>
     internal Media.AppMediaHost Media { get; private set; } = null!;
 
+    private Media.PictureInPicture? _pip;
+
+    internal Media.PictureInPicture PictureInPictureState => _pip ??= new Media.PictureInPicture(this);
+
+    /// <summary>The small window that shows a floating video (see <see cref="AppWindow.RequestPictureInPicture"/>), or null when no video floats.</summary>
+    public AppWindow? PictureInPictureWindow => PictureInPictureState.Window;
+
+    /// <summary>Closes the picture-in-picture window, if there is one: the video's element receives <c>leavepictureinpicture</c> and playback stays with it.</summary>
+    /// <returns>Whether a window was closed.</returns>
+    public bool ExitPictureInPicture() => PictureInPictureState.Exit();
+
     /// <summary>
     /// The indexes in <see cref="AppOptions.Fonts"/> of the font files that could not be loaded and were skipped: a file the font reader rejects (damaged,
     /// or a colour bitmap font with no outline table) is logged to standard error and left out instead of stopping <see cref="Create"/>. Empty when

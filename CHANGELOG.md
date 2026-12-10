@@ -5,6 +5,7 @@ All notable changes to this project are documented in this file. The format foll
 ## [Unreleased]
 
 ### Added
+- Picture in picture: a video floats in a small always-on-top window fed by the element's own player, from the controls' overflow menu or `AppWindow.RequestPictureInPicture`, with `enterpictureinpicture` and `leavepictureinpicture` events; offered only where keep-above works (`PictureInPictureUnavailableException` says why otherwise). Harness `media` takes `pip`. See `docs/media.md`. Needs OneRender 1.8.
 - Clipboard: a page's copy and paste carry HTML, files and custom formats on the system clipboard, so another program pastes what a `copy` listener supplied and a `paste` listener receives what other programs copied (HTML, files) and the custom formats the app itself wrote. Replaces the in-process store. Harness `clipboard` reads and sets `html` and `files`. Needs OnePlatform 1.6.
 - `<input type=color>` opens the system colour dialog on Windows and macOS. File chooser, screenshot and global shortcut portals, and the colour dialog, are parented to the window (xdg-foreign on Wayland, the window handle on X11 and Windows).
 - `AppHost.Displays` and `DisplaysChanged` work on X11, Windows and macOS from the window system's own display list, as on Wayland.

@@ -11,7 +11,9 @@ internal sealed partial class Verbs
         "Reads, and with arguments drives, the page's audio and video elements. Without 'selector' it lists every media element; with one it works on the match (see 'index'). Result {media: [{selector, tag, src, paused, ended, seeking, currentTime, duration, "
         + "readyState (0 nothing to 4 enough data), networkState, error (null, or {code (aborted, network, decode, srcNotSupported), message}), volume, muted, playbackRate, loop, controls, videoWidth, videoHeight, fullscreen, "
         + "picturesShown, picturesDropped (video pictures the player gave the page, and the due ones a newer picture replaced), soundDevice (true: sound goes to the system output; false: a silent clock stands in)}]}. "
-        + "The actions run in this order: 'volume', 'muted', 'rate', 'loop', 'seek', then 'play' or 'pause'; they need a selector. Errors: no_match, invalid (an action on a page element that is no audio or video).",
+        + "The actions run in this order: 'volume', 'muted', 'rate', 'loop', 'seek', then 'play' or 'pause'; they need a selector. Errors: no_match, invalid (an action on a page element that is no audio or video). "
+        + "'pictureInPicture' per element says whether it floats, and 'pictureInPictureWindow' (top level) is the id of the small window or null; 'pip' (a video; runs after the other actions) floats it (true) or brings it back (false), "
+        + "and fails with 'unavailable' where the window system cannot keep a window above the others.",
         Schema(Props(
             SelectorProp,
             IndexProp,
@@ -20,7 +22,8 @@ internal sealed partial class Verbs
             Prop("volume", "number", "Set the volume, 0 to 1.", ",\"minimum\":0,\"maximum\":1"),
             Prop("muted", "boolean", "Mute or unmute."),
             Prop("rate", "number", "Set the playback rate, above 0 up to 16.", ",\"exclusiveMinimum\":0,\"maximum\":16"),
-            Prop("loop", "boolean", "Set the loop attribute's state."))), true,
+            Prop("loop", "boolean", "Set the loop attribute's state."),
+            Prop("pip", "boolean", "Float the video in the small always-on-top window (true), or close that window (false)."))), true,
         a =>
         {
             var page = Page;
@@ -32,7 +35,8 @@ internal sealed partial class Verbs
             var muted = a.Bool("muted");
             var rate = a.Number("rate");
             var loop = a.Bool("loop");
-            var acts = play is not null || seek is not null || volume is not null || muted is not null || rate is not null || loop is not null;
+            var pip = a.Bool("pip");
+            var acts = pip is not null || play is not null || seek is not null || volume is not null || muted is not null || rate is not null || loop is not null;
             if (acts && selector is null)
             {
                 throw HarnessException.Invalid("'media': an action needs a 'selector'.");
@@ -89,6 +93,25 @@ internal sealed partial class Verbs
                     m.Pause();
                 }
 
+                if (pip is { } want)
+                {
+                    if (!want)
+                    {
+                        _host.ExitPictureInPicture();
+                    }
+                    else
+                    {
+                        try
+                        {
+                            W.RequestPictureInPicture(page.GetAttribute(nodes[0].Node, "id") is { Length: > 0 } id ? id : throw HarnessException.Invalid("'media' with 'pip' needs a video with an id."));
+                        }
+                        catch (PictureInPictureUnavailableException ex)
+                        {
+                            throw new HarnessException("unavailable", ex.Message);
+                        }
+                    }
+                }
+
                 Settle();
             }
 
@@ -109,6 +132,15 @@ internal sealed partial class Verbs
             }
 
             w.WriteEndArray();
+            if (_host.PictureInPictureWindow is { } pipWindow)
+            {
+                w.WriteNumber("pictureInPictureWindow", pipWindow.Window.Id);
+            }
+            else
+            {
+                w.WriteNull("pictureInPictureWindow");
+            }
+
             w.WriteEndObject();
             return new VerbResult(o.Finish());
         });
@@ -146,6 +178,7 @@ internal sealed partial class Verbs
         w.WriteNumber("videoWidth", m.VideoWidth);
         w.WriteNumber("videoHeight", m.VideoHeight);
         w.WriteBoolean("fullscreen", m.Fullscreen);
+        w.WriteBoolean("pictureInPicture", W.PictureInPictureElementId is { } floating && floating == page.GetAttribute(node, "id"));
         var player = _host.Media.Players.FirstOrDefault(p => p.ElementKey != 0 ? p.ElementKey == page.MutableNodeOf(node).Key : p.Element == node);
         w.WriteNumber("picturesShown", player?.FramesShown ?? 0);
         w.WriteNumber("picturesDropped", player?.FramesDropped ?? 0);
