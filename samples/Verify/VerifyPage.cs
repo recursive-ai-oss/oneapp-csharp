@@ -37,6 +37,7 @@ public partial class VerifyPage
         var w = host.MainWindow;
         w.ZoomChanged += _ => Refresh();
         w.StateChanged += _ => Refresh();
+        w.ScaleChanged += _ => Refresh();
         Refresh();
     }
 

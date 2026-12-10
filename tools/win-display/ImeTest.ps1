@@ -8,7 +8,7 @@ $cli = (Resolve-Path "$art\OneApp.Cli\debug\oneapp.exe").Path
 $info = "$root\h.json"; Remove-Item $info -ea 0
 $env:ONEAPP_HARNESS = 'tcp:0'; $env:ONEAPP_HARNESS_INFO = $info
 $p = Start-Process $exe -PassThru
-Start-Sleep 10
+for ($i = 0; $i -lt 60 -and ([RealInput]::Window($p.Id) -eq [IntPtr]::Zero -or -not (Test-Path $info)); $i++) { Start-Sleep 1 }; Start-Sleep 3   # a cold start can take longer than a fixed wait
 function O { & $cli @args --app $info 2>&1 | Out-String }
 function Txt($sel) { $j = '{\"selector\":\"' + $sel + '\"}'; $o = (O call page_text $j).Trim(); if ($o.Length -gt 200) { $o.Substring(0,200) } else { $o } }
 New-Item -ItemType Directory -Force "$root\cap5" | Out-Null
