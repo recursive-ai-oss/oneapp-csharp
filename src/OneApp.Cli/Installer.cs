@@ -346,7 +346,7 @@ internal static class Installer
     internal static async Task<Dictionary<string, string>> ReadProperties(string project, params string[] more)
     {
         var start = new ProcessStartInfo(DotnetHost.Path()) { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true };
-        foreach (var a in new[] { "msbuild", project, "-nologo", "-getProperty:" + string.Join(',', Properties.Concat(more).Distinct(StringComparer.Ordinal)), "-getItem:OneAppUrlScheme,OneAppPermissionUsage" })
+        foreach (var a in new[] { "msbuild", project, "-nologo", "-getProperty:" + string.Join(',', Properties.Concat(more).Distinct(StringComparer.Ordinal)), "-getItem:OneAppUrlScheme,OneAppPermissionUsage,OnePlatformFirebaseLibrary" })
         {
             start.ArgumentList.Add(a);
         }
@@ -382,6 +382,11 @@ internal static class Installer
             }
 
             result[Declarations.SchemesProperty] = string.Join(';', schemes);
+            if (items.TryGetProperty("OnePlatformFirebaseLibrary", out var firebase) && firebase.GetArrayLength() > 0)
+            {
+                result[Declarations.FirebaseKey] = "true";
+            }
+
             if (items.TryGetProperty("OneAppPermissionUsage", out var usageItems))
             {
                 result[Declarations.UsageKey] = string.Join('\n', usageItems.EnumerateArray().Select(i =>

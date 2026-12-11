@@ -54,6 +54,7 @@
   </Folder>
   <Folder Name="/tools/">
     <Project Path="tools/BrowserCompare/BrowserCompare.csproj" />
+    <Project Path="tools/PushSend/PushSend.csproj" />
     <Project Path="tools/PushSmoke/PushSmoke.csproj" />
   </Folder>
   <Folder Name="/tests/">

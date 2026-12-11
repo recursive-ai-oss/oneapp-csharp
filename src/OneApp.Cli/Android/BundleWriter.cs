@@ -18,7 +18,7 @@ internal static class BundleWriter
     private const string OidSignedData = "1.2.840.113549.1.7.2";
 
     /// <summary>Builds the bundle from aapt2's proto-format module zip, the activity's dex and the app's libraries. Returns the certificate's SHA-256 as hex.</summary>
-    internal static string Write(string moduleZip, string dex, List<(string Abi, string File)> libraries, string library, string output, X509Certificate2 cert, List<(string Name, string File)>? assets = null)
+    internal static string Write(string moduleZip, string dex, List<(string Abi, string File)> libraries, string library, string output, X509Certificate2 cert, List<(string Name, string File)>? assets = null, IReadOnlyList<string>? moreDex = null)
     {
         var entries = new List<(string Name, byte[] Data, bool Store)>();
         using (var zip = ZipFile.OpenRead(moduleZip))
@@ -34,6 +34,11 @@ internal static class BundleWriter
         }
 
         entries.Add(("base/dex/classes.dex", File.ReadAllBytes(dex), false));
+        for (var i = 0; i < (moreDex?.Count ?? 0); i++)
+        {
+            entries.Add(($"base/dex/classes{i + 2}.dex", File.ReadAllBytes(moreDex![i]), false));
+        }
+
         foreach (var (abi, file) in libraries)
         {
             // Left uncompressed so the device can map the library straight from the installed split.

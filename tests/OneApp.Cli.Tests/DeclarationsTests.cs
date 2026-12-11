@@ -112,6 +112,21 @@ public sealed class DeclarationsTests : IDisposable
     }
 
     [Fact]
+    public void TheFirebaseAdapterTakesTheMessagesSoTheManifestHasNoReceiverOfOurs()
+    {
+        Assert.True(Declarations.Firebase(new Dictionary<string, string> { ["OnePlatformFirebase"] = "true" }));
+        Assert.False(Declarations.Firebase(new Dictionary<string, string>()));
+
+        var manifest = AndroidPackager.Manifest("org.example.demo", "Demo", "Demo", false, false, [], "unspecified", false, null, push: true, firebase: true);
+        var doc = XDocument.Parse(manifest);
+        XNamespace android = "http://schemas.android.com/apk/res/android";
+        Assert.Empty(doc.Descendants("receiver"));
+        Assert.Single(doc.Descendants("uses-permission"), e => (string?)e.Attribute(android + "name") == "com.google.android.c2dm.permission.RECEIVE");
+        Assert.Single(doc.Descendants("uses-permission"), e => (string?)e.Attribute(android + "name") == "android.permission.POST_NOTIFICATIONS");
+        Assert.Single(doc.Descendants("queries"));
+    }
+
+    [Fact]
     public void PushAddsTheReceiverPermissionsEntitlementAndBackgroundMode()
     {
         var on = new Dictionary<string, string> { ["OneAppPush"] = "true" };
