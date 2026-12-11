@@ -20,6 +20,15 @@ public static class Program
 
         void Show(string id, string text)
         {
+            // Also kept in a file, for runs where the picture of the screen is not at hand.
+            try
+            {
+                File.AppendAllText(Path.Combine(Environment.GetEnvironmentVariable("HOME") ?? Path.GetTempPath(), "network-sample.txt"), text + "\n");
+            }
+            catch (IOException)
+            {
+            }
+
             // The page is made again when the window changes size: look the element up each time.
             host!.Post(() =>
             {
