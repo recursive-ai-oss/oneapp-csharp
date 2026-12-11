@@ -120,4 +120,13 @@ public sealed class IosTests
         Assert.Equal(["devicectl", "device", "process", "launch", "--device", "DEV", "--terminate-existing", "dev.example.app"], IosCommands.DeviceLaunchArguments("DEV", "dev.example.app", []));
         Assert.Equal("dev.example.app", IosCommands.DeviceLaunchArguments("DEV", "dev.example.app", ["one", "--two"])[7]);
     }
+
+    [Fact]
+    public void ASimulatorAppCarriesItsBundleIdAsApplicationIdentifierAndKeychainGroup()
+    {
+        var plist = System.Xml.Linq.XDocument.Parse(IosBundler.SimulatorEntitlements("dev.example.a&b"), System.Xml.Linq.LoadOptions.None);
+        var dict = plist.Root!.Element("dict")!;
+        Assert.Equal("dev.example.a&b", dict.Elements("string").Single().Value);
+        Assert.Equal("dev.example.a&b", dict.Element("array")!.Element("string")!.Value);
+    }
 }

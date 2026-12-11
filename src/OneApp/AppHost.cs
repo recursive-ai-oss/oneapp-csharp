@@ -519,6 +519,14 @@ public sealed partial class AppHost : IDisposable
     /// <summary>The desktop services: notifications, file dialogs, tray, global hotkeys, screenshots. Created on first use.</summary>
     public AppShell Shell => _shell ??= new AppShell(this);
 
+    private SpeechSynthesis? _speech;
+
+    /// <summary>
+    /// Speaking text aloud through the system's speech service, shaped like the Web Speech API's <c>speechSynthesis</c>. The service is reached the
+    /// first time a member needs it. UI thread only. See <c>docs/speech.md</c>.
+    /// </summary>
+    public SpeechSynthesis SpeechSynthesis => _speech ??= new SpeechSynthesis(this);
+
     /// <summary>The text of an element of the first window by <c>id</c> (or a text control's value), or null when there is none.</summary>
     /// <param name="id">The element's id.</param>
     /// <returns>The text.</returns>
@@ -953,6 +961,7 @@ public sealed partial class AppHost : IDisposable
         _a11y?.Dispose();
         _ax?.Dispose();
         _shell?.Dispose();
+        _speech?.Dispose();
         _spelling.Dispose();
         _single?.Dispose();
         _releaseLocal?.Invoke();
