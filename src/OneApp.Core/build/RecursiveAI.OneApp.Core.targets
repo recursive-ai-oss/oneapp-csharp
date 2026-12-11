@@ -6,7 +6,7 @@
   <PropertyGroup>
     <OneAppNeutralCulture Condition="'$(OneAppNeutralCulture)' == ''">en</OneAppNeutralCulture>
     <!-- In a package the task sits beside buildTransitive/; inside this repository's own build it is next to the other build output. -->
-    <_OneAppCoreTasks Condition="Exists('$(MSBuildThisFileDirectory)../tasks/netstandard2.0/OneApp.Core.Tasks.dll')">$(MSBuildThisFileDirectory)../tasks/netstandard2.0/OneApp.Core.Tasks.dll</_OneAppCoreTasks>
+    <_OneAppCoreTasks Condition="Exists('$(MSBuildThisFileDirectory)../tools/netstandard2.0/OneApp.Core.Tasks.dll')">$(MSBuildThisFileDirectory)../tools/netstandard2.0/OneApp.Core.Tasks.dll</_OneAppCoreTasks>
     <_OneAppCoreTasks Condition="'$(_OneAppCoreTasks)' == '' and '$(ArtifactsPath)' != ''">$(ArtifactsPath)/bin/OneApp.Core.Tasks/$(Configuration.ToLowerInvariant())/OneApp.Core.Tasks.dll</_OneAppCoreTasks>
   </PropertyGroup>
 

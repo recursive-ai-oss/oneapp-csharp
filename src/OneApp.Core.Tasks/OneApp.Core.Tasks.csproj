@@ -1,10 +1,15 @@
-<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk" TreatAsLocalProperty="PublishAot;PublishTrimmed;SelfContained;RuntimeIdentifier">
 
   <PropertyGroup>
     <AssemblyName>OneApp.Core.Tasks</AssemblyName>
     <RootNamespace>OneApp.Core.Tasks</RootNamespace>
     <TargetFramework>netstandard2.0</TargetFramework>
     <IsPackable>false</IsPackable>
+    <!-- This runs inside the build tool, so the settings of the app being published (an AOT or runtime-specific publish passed on the command line) must not reach it. -->
+    <PublishAot>false</PublishAot>
+    <PublishTrimmed>false</PublishTrimmed>
+    <SelfContained>false</SelfContained>
+    <RuntimeIdentifier></RuntimeIdentifier>
     <!-- A build plug-in, not a runtime library: none of the library checks apply, and it must carry no dependencies of its own. -->
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
     <IsAotCompatible>false</IsAotCompatible>
