@@ -170,6 +170,14 @@ public sealed class AppUpdater : IDisposable
     /// <exception cref="UpdateException">Network, BadManifest, BadSignature, NoPublicKey, WrongApp, Downgrade (the manifest is older than the running version), BelowMinimum, NoFileForThisSystem or WrongState.</exception>
     public async Task<UpdateInfo?> CheckAsync(CancellationToken cancellationToken = default)
     {
+        if (OnePlatform.RunningOn.Android)
+        {
+            // The signature and hash checks use System.Security.Cryptography, which has no backing library in an Android app (see AppNetwork).
+            var me = new UpdateException(UpdateError.ManagedElsewhere, $"Updates for this installation are managed by {_applier.ManagedBy}.");
+            Fail(me);
+            throw me;
+        }
+
         Begin(UpdateState.Checking, UpdateState.Idle, UpdateState.UpToDate, UpdateState.Available, UpdateState.Failed, UpdateState.Ready);
         try
         {
