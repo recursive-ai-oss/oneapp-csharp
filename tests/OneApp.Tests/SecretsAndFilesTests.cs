@@ -1,3 +1,4 @@
+#if ONEAPP_HARNESS
 using OnePlatform;
 using OnePlatform.Shell;
 
@@ -69,7 +70,6 @@ public sealed class SecretsAndFilesTests : IDisposable
         Assert.Equal(3, host.Shell.Simulation.FileRequests.Count);
     }
 
-#if ONEAPP_HARNESS
     [Fact]
     public async Task HarnessReportsSecretPresenceAndFileRequestsWithoutTheValue()
     {
@@ -95,7 +95,6 @@ public sealed class SecretsAndFilesTests : IDisposable
             return 0;
         });
     }
-#endif
 
     // Runs where the job started a private session bus with a Secret Service on it and named it (ONEAPP_TEST_KEYRING_BUS); the default store
     // is read from DBUS_SESSION_BUS_ADDRESS, so the job sets both to that bus.
@@ -149,3 +148,4 @@ public sealed class SecretsAndFilesTests : IDisposable
 
     private static void Pump(AppHost host, Task task) => Pump(host, task.ContinueWith(_ => 0, TaskContinuationOptions.ExecuteSynchronously));
 }
+#endif

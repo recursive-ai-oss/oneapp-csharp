@@ -13,9 +13,10 @@ public sealed class ZoomPrintTests : IDisposable
         <title>Zoom page</title>
         <style>
           body { margin: 0; font: 16px sans-serif }
-          #box { width: 200px; height: 100px; background: #3b82f6; color: white }
-          #btn { display: block; margin-top: 20px; width: 120px; height: 40px }
-          #dpr { margin-top: 10px }
+          /* No line here starts with '#': the file sits in an #if region, where such a line reads as a directive when the harness is off. */
+          body { } #box { width: 200px; height: 100px; background: #3b82f6; color: white }
+          body { } #btn { display: block; margin-top: 20px; width: 120px; height: 40px }
+          body { } #dpr { margin-top: 10px }
           @media (min-resolution: 2dppx) { #box { background: #dc2626 } }
           @media print { #btn { display: none } #box { background: #000 } }
         </style>
