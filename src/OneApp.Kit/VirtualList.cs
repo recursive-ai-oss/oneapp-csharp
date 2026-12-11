@@ -351,6 +351,11 @@ public partial class VirtualList
             return;
         }
 
+        if (!Context.HasScheduler)
+        {
+            return;
+        }
+
         SetTimeout(TimeSpan.FromMilliseconds(30), () =>
         {
             if (ReadViewport())
@@ -596,6 +601,12 @@ public partial class VirtualList
             _ => top < _scrollTop ? top : (top + height > _scrollTop + view ? top + height - view : _scrollTop),
         };
         target = Math.Clamp(target, 0, Math.Max(0, _layout.Total - view));
+        if (index == _layout.Count - 1 && align is ScrollAlignment.End or ScrollAlignment.Nearest && target + view >= _layout.Total - 2)
+        {
+            // The last row goes flush with the end whatever rounding the platform does to the box's height; the box clamps the request.
+            target = _layout.Total;
+        }
+
         if (target != _scrollTop)
         {
             _scrollTop = target;
@@ -641,6 +652,11 @@ public partial class VirtualList
 
     private void RetryMeasure(int attempts)
     {
+        if (!Context.HasScheduler)
+        {
+            return;
+        }
+
         SetTimeout(TimeSpan.FromMilliseconds(16), () =>
         {
             // Measuring changes the layout, which builds and disposes rows, which changes this list: walk a copy.
