@@ -157,6 +157,9 @@ public sealed class AppWindowOptions
     /// <summary>Whether Tab and Shift+Tab wrap around at the ends of this window; see <see cref="AppOptions.WrapTabNavigation"/>.</summary>
     public bool WrapTabNavigation { get; init; } = true;
 
+    /// <summary>How long this window's page stays unchanged before it trims its memory; <see cref="TimeSpan.Zero"/> turns trimming off. See <see cref="AppOptions.IdleTrim"/>.</summary>
+    public TimeSpan IdleTrim { get; init; } = TimeSpan.FromSeconds(5);
+
     /// <summary>This window's colour scheme; <see cref="ColorSchemePreference.System"/>, the default, takes the app's (<see cref="AppHost.ColorScheme"/>).</summary>
     public ColorSchemePreference ColorScheme { get; init; } = ColorSchemePreference.System;
 
@@ -210,6 +213,7 @@ public sealed class AppWindowOptions
         Scrollbars = app.Scrollbars,
         TouchScrollbars = app.TouchScrollbars,
         WrapTabNavigation = app.WrapTabNavigation,
+        IdleTrim = app.IdleTrim,
         SystemBarStyle = app.SystemBarStyle,
         ViewportFit = app.ViewportFit,
         SizeInLogicalUnits = app.SizeInLogicalUnits,
@@ -256,6 +260,7 @@ public sealed class AppWindowOptions
         Scrollbars = from.Scrollbars;
         TouchScrollbars = from.TouchScrollbars;
         WrapTabNavigation = from.WrapTabNavigation;
+        IdleTrim = from.IdleTrim;
         SystemBarStyle = from.SystemBarStyle;
         ViewportFit = from.ViewportFit;
         ColorScheme = from.ColorScheme;

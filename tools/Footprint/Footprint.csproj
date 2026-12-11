@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Opens one large generated page (a long list, a long editable document or a long text area) so memory, start time, typing and idle CPU can be
+       measured through the harness. A development tool: not part of the solution and not shipped. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <OneUIMarkupGlob>false</OneUIMarkupGlob>
+    <!-- -p:Baseline=true builds without the idle-trim option, for an engine that has none. -->
+    <DefineConstants Condition="'$(Baseline)' == 'true'">$(DefineConstants);BASELINE</DefineConstants>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/OneApp/OneApp.csproj" />
+  </ItemGroup>
+
+</Project>
