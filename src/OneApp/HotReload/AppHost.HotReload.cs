@@ -40,7 +40,7 @@ public sealed partial class AppHost
 
     partial void AttachHotReload()
     {
-        if (!HotReloadSwitch.IsEnabled || Environment.GetEnvironmentVariable("ONEAPP_RELOAD") == "0")
+        if (!HotReloadSwitch.IsEnabled || OnePlatform.RunningOn.Phone || Environment.GetEnvironmentVariable("ONEAPP_RELOAD") == "0")
         {
             return;
         }

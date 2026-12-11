@@ -92,7 +92,7 @@ internal sealed class PageImageLoader : IDisposable
             return Register(absolute, ReadFile(uri.LocalPath)) ? ImageStatus.Loaded : ImageStatus.Failed;
         }
 
-        if ((uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps) && _post is not null)
+        if ((uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps) && _post is not null && !AppNetwork.IsRefused(uri))
         {
             _ = FetchAsync(absolute, uri);
             return ImageStatus.Pending;
@@ -172,7 +172,8 @@ internal sealed class PageImageLoader : IDisposable
 
     private async Task<byte[]?> DownloadAsync(Uri uri)
     {
-        _http ??= new HttpClient { Timeout = Timeout, MaxResponseContentBufferSize = MaxBytes };
+        _http ??= AppNetwork.CreateClient(Timeout);
+        _http.MaxResponseContentBufferSize = MaxBytes;
         using var response = await _http.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, _stop.Token).ConfigureAwait(false);
         if (!response.IsSuccessStatusCode || response.Content.Headers.ContentLength > MaxBytes)
         {

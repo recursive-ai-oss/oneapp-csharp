@@ -19,7 +19,12 @@ internal sealed class PageDocuments(IResourceResolver? sizes, string? baseUrl, F
     private readonly Dictionary<string, string?> _known = new(StringComparer.Ordinal);
     private readonly HashSet<string> _pending = new(StringComparer.Ordinal);
     // One client for the app: the fetches end by themselves at the timeout, and a stopped set ignores what arrives.
-    private static readonly Lazy<HttpClient> Http = new(() => new HttpClient { Timeout = Timeout, MaxResponseContentBufferSize = MaxConverterBytes });
+    private static readonly Lazy<HttpClient> Http = new(() =>
+    {
+        var client = AppNetwork.CreateClient(Timeout);
+        client.MaxResponseContentBufferSize = MaxConverterBytes;
+        return client;
+    });
 
     private volatile bool _stopped;
     private readonly List<string> _arrived = [];
@@ -91,7 +96,7 @@ internal sealed class PageDocuments(IResourceResolver? sizes, string? baseUrl, F
             return Settle(address, bytes, out html);
         }
 
-        if (answer.Access == DocumentAccess.Allow && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps) && post is not null)
+        if (answer.Access == DocumentAccess.Allow && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps) && post is not null && !AppNetwork.IsRefused(uri))
         {
             _pending.Add(address);
             _ = FetchAsync(address, uri);

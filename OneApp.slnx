@@ -28,6 +28,7 @@
     <Project Path="samples/Links/Links.csproj" />
     <Project Path="samples/Mobile/Mobile.csproj" />
     <Project Path="samples/Secrets/Secrets.csproj" />
+    <Project Path="samples/Network/Network.csproj" />
     <Project Path="samples/SignIn/SignIn.csproj" />
     <Project Path="samples/Native/Native.csproj" />
     <Project Path="samples/Relay/Relay.csproj" />
