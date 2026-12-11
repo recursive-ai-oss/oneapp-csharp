@@ -427,12 +427,15 @@ internal sealed partial class AtspiSnapshot
         if (!dom.IsNull)
         {
             var r = c.Page.Layout.GetBoundingClientRect(dom);
-            n.Box = ((int)Math.Round(r.X * c.Scale), (int)Math.Round(r.Y * c.Scale), (int)Math.Round(r.Width * c.Scale), (int)Math.Round(r.Height * c.Scale));
+            // The page sits inside the safe area on a phone, so its boxes are shifted by the page's origin to be in the window's pixels, which is
+            // where a client's tap or a screen reader's focus ring lands.
+            var (ox, oy) = (c.Window.Screen.OriginX, c.Window.Screen.OriginY);
+            n.Box = ((int)Math.Round(r.X * c.Scale) + ox, (int)Math.Round(r.Y * c.Scale) + oy, (int)Math.Round(r.Width * c.Scale), (int)Math.Round(r.Height * c.Scale));
 
             // An element in a canvas's fallback content has no box of its own: its bounds are the ring the canvas drew for it.
             if (c.Window.Screen.Components?.TryFocusRingBox(dom, out var ring) == true)
             {
-                n.Box = ((int)Math.Round(ring.X * c.Scale), (int)Math.Round(ring.Y * c.Scale), (int)Math.Round(ring.Width * c.Scale), (int)Math.Round(ring.Height * c.Scale));
+                n.Box = ((int)Math.Round(ring.X * c.Scale) + ox, (int)Math.Round(ring.Y * c.Scale) + oy, (int)Math.Round(ring.Width * c.Scale), (int)Math.Round(ring.Height * c.Scale));
             }
         }
 

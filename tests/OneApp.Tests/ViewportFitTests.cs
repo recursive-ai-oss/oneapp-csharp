@@ -1,4 +1,6 @@
+using OneApp.Accessibility;
 using OnePlatform;
+using OnePlatform.Accessibility;
 
 namespace OneApp.Tests;
 
@@ -38,6 +40,27 @@ public sealed class ViewportFitTests
         Assert.Equal(((byte)255, (byte)0, (byte)0), Pixel(frame, 200, 24 + 5));  // the first box starts below the inset
         Assert.Equal(((byte)255, (byte)0, (byte)0), Pixel(frame, 10 + 2, 24 + 5));
         Assert.Equal((384, 244), (host.MainWindow.Screen.Size.Width, host.MainWindow.Screen.Size.Height));
+    }
+
+    [Fact]
+    public void AccessibilityBoundsAreInWindowPixelsSoATapAtAnElementsCentreHitsIt()
+    {
+        // A screen reader or a UI-test driver taps the centre of the frame it reads, so the frame must include the inset the page sits behind.
+        using var host = Open();
+        using var hub = new PlatformAccessibility(host, AccessibilityMode.On, "Insets", requireSupport: false);
+        hub.Attach(host.MainWindow);
+        var provider = hub.ProviderOf(host.MainWindow)!;
+        host.Step(0);
+        AccessibleNode? Find(int id)
+        {
+            var n = provider.GetNode(id)!;
+            return n.Role == AccessibleRole.Button && n.Name == "go" ? n : n.Children.Select(Find).FirstOrDefault(x => x is not null);
+        }
+
+        var button = Find(provider.RootId);
+        Assert.NotNull(button);
+        // The button is CSS (0, 60), 100 by 40, in a page whose origin is window (10, 24).
+        Assert.Equal((10, 84, 100, 40), ((int)button.Bounds.X, (int)button.Bounds.Y, (int)button.Bounds.Width, (int)button.Bounds.Height));
     }
 
     [Fact]
