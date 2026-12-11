@@ -55,7 +55,7 @@ The harness drives the same input a person gives:
 | `languagechange` | not raised by the system, because no portable notice exists; `AppHost.NotifyLanguageChanged()` raises it when the app knows | the real event |
 | `fullscreenchange` (on the document) | the window enters or leaves fullscreen, by `AppWindow.Fullscreen`, the window system or an element's request | the real event |
 | `fullscreenerror` | never raised: a window system gives no refusal notice | the real event |
-| `keydown`, `keyup`, `paste`, `pointerup` and every other type of the table above | after the focused element's own handlers (and the root elements', with nothing focused), the document hears it, then the window; `StopPropagation` stops it there and `PreventDefault` is honoured | the real event bubbling to the window |
+| `keydown`, `keyup`, `paste`, `pointerup` and every other type of the table above | after the focused element's own handlers (and the root elements', with nothing focused), the document hears it, then the window; `StopPropagation` stops it there and `PreventDefault` is honored | the real event bubbling to the window |
 
 Each component that listens gets its own call; a handler that changes state is committed as for any event. A browser path element's listeners on the window and document go away with the element.
 

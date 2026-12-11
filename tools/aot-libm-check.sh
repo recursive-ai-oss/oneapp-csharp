@@ -5,6 +5,8 @@
 # from libm, the linker bound the import to the stub, which jumps to itself. So every libm name a stub defines must also be an import.
 #
 # usage: aot-libm-check.sh <published dir> <app name>      (needs <dir>/<app> and its <app>.dbg symbols; nm and readelf)
+# sort and comm must agree on one collation order whatever the caller's locale is.
+export LC_ALL=C
 dir=$1
 app=$2
 stubs=$(dirname "$0")/../src/OneApp/build/glibc-x64.s
