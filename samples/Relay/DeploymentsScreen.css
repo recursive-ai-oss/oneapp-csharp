@@ -10,6 +10,7 @@
 .muted { color: var(--muted-foreground); }
 .row-link { padding: 0; border: 0; background: transparent; color: inherit; font: inherit; font-weight: 500; text-decoration: underline; text-decoration-color: var(--border); text-underline-offset: 3px; cursor: pointer; }
 .row-link:hover { text-decoration-color: currentColor; }
+.cards .row-link { display: inline-flex; align-items: center; min-height: 44px; }
 .row-link:focus-visible { outline: 3px solid color-mix(in oklab, var(--ring) 50%, transparent); border-radius: var(--radius-sm); }
 .strong { font-weight: 600; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; white-space: nowrap; }

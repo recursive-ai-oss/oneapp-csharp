@@ -9,14 +9,17 @@ import { join, extname, normalize } from 'node:path';
 
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.wasm': 'application/wasm', '.css': 'text/css' };
 
-/** Starts Chrome (and a server for `site`, when given) and returns the helpers; call `close()` when done. */
-export async function launch({ site, out, chrome = '/usr/bin/google-chrome', width = 900, height = 700 }) {
+/** Starts Chrome (and a server for `site`, when given; `spa` names the page that answers every address that is not a file) and returns the helpers; call `close()` when done. */
+export async function launch({ site, out, chrome = '/usr/bin/google-chrome', width = 900, height = 700, spa = null }) {
   await mkdir(out, { recursive: true });
   let server = null, base = null;
   if (site) {
     server = createServer(async (req, res) => {
       const path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)).replace(/^(\.\.[/\\])+/, '');
-      const file = join(site, path.endsWith('/') ? path + 'index.html' : path);
+      let file = join(site, path.endsWith('/') ? path + 'index.html' : path);
+      // A single-page app is served for every address that is not a file (spa names its page), as such an app's host does.
+      if (spa && !extname(path) && !existsSync(file)) file = join(site, spa);
+      else if (spa && path === '/') file = join(site, spa);
       try {
         res.writeHead(200, { 'content-type': types[extname(file)] ?? 'application/octet-stream', 'cache-control': 'no-store' });
         res.end(await readFile(file));

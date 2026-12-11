@@ -121,13 +121,8 @@ public partial class RelayApp
 
         T = Strings.SetCulture(settings.Value.Language);
         Router = new Router(Routes());
-        Screens = Router.Entries;
-        TopId = Router.Current.Id;
-        Section = "overview";
-        CanGoBack = false;
-        PageTitle = TitleFor(Router.Current);
         Announcement = "";
-        Router.SetTitle(PageTitle);
+        Show(Router.Current);
     }
 
     /// <inheritdoc />
@@ -136,6 +131,8 @@ public partial class RelayApp
         Router.Navigated += OnNavigated;
         Strings.Changed += OnLanguage;
         T = Strings.Current;
+        // The router may have moved before the page existed (a link in the browser's address bar, a link that launched the app).
+        Show(Router.Current);
         if (Screen != "overview" && Router.Current.Name != Screen && Nav.Any(n => n.Id == Screen))
         {
             Router.Reset(SectionUrl(Screen));
@@ -169,14 +166,19 @@ public partial class RelayApp
     // page load would. The first page is not announced: the app has just opened.
     private void OnNavigated(NavigationEvent e)
     {
-        Screens = Router.Entries;
-        TopId = e.Entry.Id;
-        Section = SectionOf(e.Entry);
-        CanGoBack = Router.CanGoBack;
-        PageTitle = TitleFor(e.Entry);
-        Router.SetTitle(PageTitle);
+        Show(e.Entry);
         Announcement = T.PageAnnounce(PageTitle);
         Context.AfterCommit(() => Heading.Focus());
+    }
+
+    private void Show(RouteEntry entry)
+    {
+        Screens = Router.Entries;
+        TopId = entry.Id;
+        Section = SectionOf(entry);
+        CanGoBack = Router.CanGoBack;
+        PageTitle = TitleFor(entry);
+        Router.SetTitle(PageTitle);
     }
 
     private void OnLanguage(Strings strings)
