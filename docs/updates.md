@@ -57,6 +57,13 @@ await updater.ApplyAsync();                  // installs, arranges the restart, 
 
 `updater.Kind` and `updater.ManagedBy` say which row applies.
 
+### MSIX: what the update needs
+
+- **Sign every version with the same certificate**, and keep the package publisher equal to its subject (`--publisher` may be left out when `--cert` is given). Windows upgrades a package only when the new one has the same name and publisher and a higher version (`OneAppVersion`, four parts), so each release is `oneapp package P --format msix --cert app.pfx --update-manifest`, with the password in `ONEAPP_WINDOWS_CERT_PASSWORD`. Add `--timestamp-url` for a release, or the signature stops being valid when the certificate expires.
+- **The machine must trust the certificate.** A certificate from a certificate authority is trusted already. A self-signed test certificate has to be in the computer's `LocalMachine\TrustedPeople` store (an administrator imports its `.cer` once: `Import-Certificate -FilePath app.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople`); the current user's store is not enough for a package. When the store lacks it Windows refuses the package and the old version stays installed.
+- **Data survives.** Windows keeps the package's data folder across an upgrade (files the app wrote under `%LOCALAPPDATA%` are in `%LOCALAPPDATA%\Packages\<family>\LocalCache\Local`) and removes it with the package.
+- **After applying**, the old process ends and the new version starts from its package family, so a user sees the app close and reopen on the new version. `tools/update-proof-windows.ps1 -Step msix -Pfx app.pfx` runs the whole path (install with `oneapp install`, check, download, restart, data check, `oneapp uninstall`) on a machine that trusts the certificate.
+
 ## Harness
 
 The `update` verb reports `{available, state, currentVersion, kind, managedBy, manifestUrl, hasPublicKey, progress, offer, error}`; `action` of `check`, `download` or `apply` starts that step in the background (poll the verb). See [harness.md](harness.md).

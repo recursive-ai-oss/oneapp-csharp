@@ -163,9 +163,10 @@ try {
             Oa package $project --format msix --cert $pfx --output $v1
             $env:OneAppVersion = '2.0.0'
             Oa package $project --format msix --cert $pfx --update-manifest --output $serve
-            Log 'install version 1'
-            $m1 = (Get-ChildItem $v1 -Filter *.msix).FullName
-            Add-AppxPackage -Path $m1
+            Log 'install version 1 with oneapp install'
+            $env:OneAppVersion = '1.0.0'
+            Oa install $project --cert $pfx
+            if ($LASTEXITCODE) { throw "oneapp install failed" }
             $pkg = Get-AppxPackage -Name $appId
             "installed: $($pkg.PackageFullName) version $($pkg.Version)"
             $p = StartApp $null $pkg
@@ -187,6 +188,7 @@ try {
             }
             if (-not $v2) { throw 'the package was not updated' }
             "after the update: $($v2.PackageFullName) version $($v2.Version)"
+            $dataFile = Join-Path $env:LOCALAPPDATA "Packages\$($v2.PackageFamilyName)\LocalCache\Local\$appId\starts.log"
             $newPid = $null
             for ($i = 0; $i -lt 300; $i++) {
                 if (Test-Path $info) { $n = (Get-Content $info -Raw | ConvertFrom-Json).pid; if ($n -and $n -ne $oldPid) { $newPid = $n; break } }
@@ -199,9 +201,13 @@ try {
             Start-Sleep 2
             $run = Get-Process updatable -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "*$($v2.PackageFullName)*" }
             "new version running: $(@($run).Count -gt 0) ($(@($run | ForEach-Object { $_.Path }) -join '; '))"
+            "data file $dataFile : $(if (Test-Path $dataFile) { (Get-Content $dataFile) -join ' | ' } else { 'MISSING' })"
+            $familyDir = Join-Path $env:LOCALAPPDATA "Packages\$($v2.PackageFamilyName)"
         }
         finally {
             Get-Process updatable -ErrorAction SilentlyContinue | Where-Object { $_.Path -like '*WindowsApps*' } | Stop-Process -Force
+            Oa uninstall $appId
+            "after oneapp uninstall: packages=$(@(Get-AppxPackage -Name $appId).Count), package data folder exists=$(if ($familyDir) { Test-Path $familyDir } else { 'n/a' })"
             Get-AppxPackage -Name $appId | Remove-AppxPackage
             if ($thumb) {
                 Remove-Item "Cert:\LocalMachine\TrustedPeople\$thumb" -ErrorAction SilentlyContinue

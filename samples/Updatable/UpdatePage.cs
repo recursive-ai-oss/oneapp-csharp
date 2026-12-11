@@ -60,6 +60,10 @@ public partial class UpdatePage
         try
         {
             File.AppendAllText(Path.Combine(Path.GetTempPath(), "updatable-started.log"), $"{Environment.ProcessId} {Version}{Environment.NewLine}");
+            // The app's own data, in the user's data folder: an update must leave it as it was.
+            var data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "org.recursiveai.Updatable");
+            Directory.CreateDirectory(data);
+            File.AppendAllText(Path.Combine(data, "starts.log"), $"{Version}{Environment.NewLine}");
         }
         catch (IOException)
         {
