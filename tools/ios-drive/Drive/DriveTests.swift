@@ -13,7 +13,10 @@ import XCTest
 //   activate                bring the app back to the front
 //   springboard NAME        go Home and tap the app's icon labelled NAME on the home screen, as a person starts it (a first step of this kind
 //                           also skips the direct activation below)
-//   shot NAME               attach a screenshot of the whole screen to the test result as NAME
+//   shot NAME               attach a screenshot of the whole screen to the test result as NAME, and write it to ONEAPP_DRIVE_SHOTS/oneapp-drive-NAME.png
+//   item NAME               tap the entry called NAME (a file name, extension dot and all) in a document picker's list
+//   alert PREFIX            tap the button of a system alert (SpringBoard's permission prompts) whose label starts with PREFIX (_ is a space)
+//   banner                  tap the notification banner SpringBoard shows
 //   wait SECONDS
 // ONEAPP_DRIVE_APP is the app's bundle identifier. Every step is logged to the test output.
 final class DriveTests: XCTestCase {
@@ -77,6 +80,23 @@ final class DriveTests: XCTestCase {
                 shot("home-screen")
                 icon.tap()
                 XCTAssertTrue(app.wait(for: .runningForeground, timeout: 20), "the app did not come to the front after its icon was tapped")
+            case "item":
+                // A picker's cell reads like VoiceOver: the extension's dot spoken as ", ".
+                let spoken = arg.replacingOccurrences(of: ".", with: ", ")
+                let cell = app.cells.matching(NSPredicate(format: "label BEGINSWITH %@ OR identifier BEGINSWITH %@", spoken, spoken)).firstMatch
+                XCTAssertTrue(cell.waitForExistence(timeout: 20), "no item named \(arg)")
+                cell.tap()
+            case "alert":
+                let board = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+                let prefix = arg.replacingOccurrences(of: "_", with: " ")
+                let button = board.alerts.buttons.matching(NSPredicate(format: "label BEGINSWITH[c] %@", prefix)).firstMatch
+                XCTAssertTrue(button.waitForExistence(timeout: 20), "no alert button starting with \(arg)")
+                button.tap()
+            case "banner":
+                let board = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+                let banner = board.otherElements["Notification"].firstMatch
+                XCTAssertTrue(banner.waitForExistence(timeout: 10), "no notification banner")
+                banner.tap()
             case "wait": Thread.sleep(forTimeInterval: Double(arg) ?? 1)
             default: XCTFail("unknown step \(step)")
             }
@@ -99,6 +119,9 @@ final class DriveTests: XCTestCase {
         a.name = name
         a.lifetime = .keepAlways
         add(a)
+        // Also as a file, so a script that does not read result bundles can look at it (ONEAPP_DRIVE_SHOTS names the folder; default /tmp).
+        let folder = ProcessInfo.processInfo.environment["ONEAPP_DRIVE_SHOTS"] ?? "/tmp"
+        try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "\(folder)/oneapp-drive-\(name).png"))
     }
 
     private func point(_ app: XCUIApplication, _ text: String) -> XCUICoordinate {

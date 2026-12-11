@@ -8,7 +8,14 @@ public partial class DialogStage
     [State]
     public partial string Log { get; set; }
 
-    public DialogStage() => Log = "";
+    [State]
+    public partial string DlgLog { get; set; }
+
+    public DialogStage()
+    {
+        Log = "";
+        DlgLog = "";
+    }
 
     public ElementRef Dlg { get; } = new();
 
@@ -23,6 +30,12 @@ public partial class DialogStage
     public string? CloseWith { get; set; }
 
     private void OpenModal() => Dlg.ShowModal();
+
+    private void OpenPlain() => Dlg.Show();
+
+    private void DlgBefore() => DlgLog += "beforetoggle;";
+
+    private void DlgToggled() => DlgLog += "toggle;";
 
     private void ShowMenu() => Pop.ShowPopover();
 

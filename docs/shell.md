@@ -50,6 +50,7 @@ Each call returns a task that completes on the UI thread. A service the session 
 |---|---|---|
 | `NotifyAsync(AppNotification)` | `org.freedesktop.portal.Notification`, else `org.freedesktop.Notifications` | buttons and the default click are callbacks |
 | `OpenFilesAsync`, `OpenFolderAsync`, `SaveFileAsync` | `org.freedesktop.portal.FileChooser` | paths, or empty / null when cancelled. The dialog names the window in `FileDialogOptions.Parent` (the main window when null) as its parent: on Wayland the window's exported handle (xdg-foreign), on X11 its id, so the desktop keeps the dialog on top of it. File inputs and colour inputs in a page pass their own window |
+| `PickFilesAsync`, `PickFolderAsync`, `PickSaveFileAsync` | the same pickers as the three above | `AppFile` items read and written through streams, with no path needed; on a phone the only way to use a folder or a save target (see `mobile.md`) |
 | `ShowTrayAsync(title, icon, items)` | `org.kde.StatusNotifierItem` with a dbusmenu | needs a StatusNotifierWatcher (Plasma's tray has one) |
 | `BindHotkeysAsync(Hotkey[])` | `org.freedesktop.portal.GlobalShortcuts` | the desktop may ask the user to confirm the keys. `Hotkey.Released` runs when the keys are let go (the portal's `Deactivated`), for hold-to-talk; macOS has presses only |
 | `TakeScreenshotAsync()` | `org.freedesktop.portal.Screenshot` | local path of the image |

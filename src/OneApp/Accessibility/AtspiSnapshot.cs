@@ -535,7 +535,7 @@ internal sealed partial class AtspiSnapshot
             chk = ac == "true" ? AxTristate.True : ac == "mixed" ? AxTristate.Mixed : AxTristate.False;
         }
 
-        var expanded = page.GetAttribute(dom, "aria-expanded") is { } ae ? ae == "true" : st.Expanded;
+        var expanded = page.GetAttribute(dom, "aria-expanded") is { } ae ? ae == "true" : PopoverInvokers.ShowingTarget(page, dom) ?? st.Expanded;
         var selected = page.GetAttribute(dom, "aria-selected") is { } asel ? asel == "true" : st.Selected;
         var pressed = page.GetAttribute(dom, "aria-pressed") is { } ap ? (ap == "true" ? AxTristate.True : ap == "mixed" ? AxTristate.Mixed : AxTristate.False) : st.Pressed;
         return (disabled, chk, expanded, selected, pressed);

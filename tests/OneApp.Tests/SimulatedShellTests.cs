@@ -189,6 +189,45 @@ public sealed class SimulatedShellTests : IDisposable
     }
 
     [Fact]
+    public void PickedItemsAreReadAndWrittenThroughStreams()
+    {
+        using var host = Start();
+        var file = Path.Combine(_dir, "sample.txt");
+        File.WriteAllText(file, "hello");
+        var pick = host.Shell.PickFilesAsync(null, TestContext.Current.CancellationToken);
+        var save = host.Shell.PickSaveFileAsync(new FileDialogOptions { SuggestedName = "out.txt" }, TestContext.Current.CancellationToken);
+        var folder = host.Shell.PickFolderAsync(null, TestContext.Current.CancellationToken);
+        HarnessTests.Drive(host, null, async s =>
+        {
+            Assert.False((await s.Call("native_dialog", JsonString("accept", file))).IsError);
+            Assert.False((await s.Call("native_dialog", JsonString("accept", Path.Combine(_dir, "out.txt")))).IsError);
+            Assert.False((await s.Call("native_dialog", JsonString("accept", _dir))).IsError);
+            return 0;
+        });
+        var picked = Assert.Single(Finish(host, pick));
+        Assert.Equal("sample.txt", picked.Name);
+        Assert.Equal(5, picked.Length);
+        Assert.Equal("text/plain", picked.MimeType);
+        using (var read = new StreamReader(picked.OpenRead()))
+        {
+            Assert.Equal("hello", read.ReadToEnd());
+        }
+
+        var target = Finish(host, save)!;
+        using (var write = target.OpenWrite())
+        {
+            write.Write("saved"u8);
+        }
+
+        Assert.Equal("saved", File.ReadAllText(Path.Combine(_dir, "out.txt")));
+        var dir = Finish(host, folder)!;
+        Assert.True(dir.IsFolder);
+        Assert.Contains(dir.List(), e => e.Name == "sample.txt");
+        Assert.Throws<InvalidOperationException>(() => dir.OpenRead());
+        Assert.Throws<InvalidOperationException>(() => picked.List());
+    }
+
+    [Fact]
     public void CancellingTheTokenWithdrawsTheDialog()
     {
         using var host = Start();

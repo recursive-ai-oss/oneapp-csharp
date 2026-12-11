@@ -219,7 +219,7 @@ internal sealed partial class Verbs
                 w.WriteBoolean("focusable", true);
             }
 
-            WriteAxStates(w, node.States, IsTextControl(node.DomNode) ? AccessibleValueOf(node.DomNode) : null);
+            WriteAxStates(w, node.States, IsTextControl(node.DomNode) ? AccessibleValueOf(node.DomNode) : null, OneApp.Accessibility.PopoverInvokers.ShowingTarget(Page, node.DomNode));
         }
 
         IReadOnlyList<AxNode> kids = modal is not null && node.Parent is null ? [modal] : node.Children; // the open modal dialog hides what is outside it (aria-modal)
@@ -262,7 +262,7 @@ internal sealed partial class Verbs
             : value;
     }
 
-    private static void WriteAxStates(Utf8JsonWriter w, AxStates s, string? liveValue)
+    private static void WriteAxStates(Utf8JsonWriter w, AxStates s, string? liveValue, bool? invokerExpanded = null)
     {
         if (s.Disabled)
         {
@@ -289,7 +289,7 @@ internal sealed partial class Verbs
             w.WriteBoolean("modal", true);
         }
 
-        if (s.Expanded is { } e)
+        if ((invokerExpanded ?? s.Expanded) is { } e)
         {
             w.WriteBoolean("expanded", e);
         }

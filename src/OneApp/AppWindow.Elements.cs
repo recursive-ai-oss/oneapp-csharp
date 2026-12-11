@@ -68,6 +68,21 @@ public sealed partial class AppWindow
         return _screen.Components is { } components && components.ElementById(elementId) is { IsNull: false } el && components.IsPopoverShowing(el);
     }
 
+    /// <summary>The files the user chose for an <c>&lt;input type=file&gt;</c>, to read through streams.</summary>
+    /// <param name="elementId">The <c>id</c> of the file input.</param>
+    /// <returns>The chosen files in order; empty when nothing was chosen or the element is not a file input. On a phone they are copies in the app's cache folder (a page's file input asks for the copy, not the document).</returns>
+    /// <remarks>Call it on the UI thread, for instance from the input's <c>change</c> handler.</remarks>
+    public IReadOnlyList<AppFile> GetInputFiles(string elementId)
+    {
+        ArgumentNullException.ThrowIfNull(elementId);
+        if (Page is not { } page || page.FindElement(elementId) is not { IsNull: false } node)
+        {
+            return [];
+        }
+
+        return [.. page.GetFiles(node).Select(f => f.Handle as string).OfType<string>().Select(p => new AppFile(p, folder: false))];
+    }
+
     private bool OpenDialog(string elementId, bool modal)
     {
         ArgumentNullException.ThrowIfNull(elementId);

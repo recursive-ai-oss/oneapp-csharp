@@ -135,6 +135,7 @@ public sealed partial class AppShell : IDisposable
     private WindowsDesktop? _win;
     private IReadOnlyList<MenuBarMenu> _menuBar = [];
     private NotificationService? _notifications;
+    private MobileShell? _mobile;
     private GlobalShortcutsSession? _shortcuts;
     private int _nextNotification;
     private bool _disposed;
@@ -281,11 +282,12 @@ public sealed partial class AppShell : IDisposable
     /// <exception cref="ShellUnavailableException">There is no session bus.</exception>
     /// <exception cref="DBusException">The session bus is missing or the service refused.</exception>
     /// <exception cref="OnePlatform.Shell.NotificationsDisabledException">On Windows, notifications are turned off for this packaged app; <c>Setting</c> says which switch.</exception>
+    /// <exception cref="OnePlatform.Shell.NotificationPermissionException">On Android and iOS, the user refused (or had refused) the permission to show notifications; <c>Status</c> says which.</exception>
     /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was canceled.</exception>
     public Task NotifyAsync(AppNotification notification, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(notification);
-        return OnUi<int>(async _ =>
+        return OnUi<int>(async ct =>
         {
             var id = notification.Id ?? "n" + (++_nextNotification).ToString(System.Globalization.CultureInfo.InvariantCulture);
             var buttons = new List<NotificationButton>();
@@ -320,6 +322,10 @@ public sealed partial class AppShell : IDisposable
                 Simulation.Show(new SimulatedNotification(id, notification.Title, notification.Body, notification.Icon, notification.Clicked is not null,
                     [.. notification.Buttons.Select(b => b.Label)]));
             }
+            else if (OnPhone)
+            {
+                await Mobile.ShowAsync(shown, ct).ConfigureAwait(false);
+            }
             else if (OnMac)
             {
                 await Mac.ShowAsync(shown).ConfigureAwait(false);
@@ -334,7 +340,7 @@ public sealed partial class AppShell : IDisposable
             }
 
             return 0;
-        }, cancellationToken);
+        }, cancellationToken, needsUi: OnPhone);
     }
 
     /// <summary>Closes a notification shown with <see cref="AppNotification.Id"/> set.</summary>
@@ -354,6 +360,12 @@ public sealed partial class AppShell : IDisposable
                 return 0;
             }
 
+            if (OnPhone)
+            {
+                await Mobile.CloseAsync(id).ConfigureAwait(false);
+                return 0;
+            }
+
             if (OnMac)
             {
                 await Mac.CloseAsync(id).ConfigureAwait(false);
@@ -369,7 +381,7 @@ public sealed partial class AppShell : IDisposable
             var service = await EnsureNotificationsAsync().ConfigureAwait(false);
             await service.CloseAsync(id).ConfigureAwait(false);
             return 0;
-        }, cancellationToken);
+        }, cancellationToken, needsUi: OnPhone);
     }
 
     /// <summary>Asks the user to pick one or more files.</summary>
@@ -377,9 +389,10 @@ public sealed partial class AppShell : IDisposable
     /// <param name="cancellationToken">Closes the dialog where the portal can (Linux); AppKit's and Windows' own dialogs stay until the user closes them, and their answer is dropped.</param>
     /// <returns>The chosen paths, or an empty list when the user cancelled.</returns>
     /// <exception cref="PortalUnavailableException">The FileChooser portal is not on the session bus.</exception>
+    /// <exception cref="ShellUnavailableException">On a phone, the system picker could not be shown. Phones answer with copies in the app's cache folder; <see cref="PickFilesAsync"/> reads the picked files in place.</exception>
     /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was canceled. A user who closes the dialog is not an error: see the return value.</exception>
     public Task<IReadOnlyList<string>> OpenFilesAsync(FileDialogOptions? options = null, CancellationToken cancellationToken = default) =>
-        OnUi<IReadOnlyList<string>>(async ct => IsSimulated ? await Simulation.AskAsync(SimulatedDialogKind.OpenFiles, options ?? new(), ct).ConfigureAwait(false) ?? []
+        OnPhone ? PhoneOpenPathsAsync(options, cancellationToken) : OnUi<IReadOnlyList<string>>(async ct => IsSimulated ? await Simulation.AskAsync(SimulatedDialogKind.OpenFiles, options ?? new(), ct).ConfigureAwait(false) ?? []
             : OnMac ? Paths(await Mac.OpenFileAsync(Chooser(options)).ConfigureAwait(false))
             : OnWindows ? Paths(await Windows.OpenFileAsync(Chooser(options)).ConfigureAwait(false))
             : Paths(await new FileChooserPortal(SessionBus).OpenFileAsync(Chooser(options), ct).ConfigureAwait(false)), cancellationToken, needsUi: true);
@@ -391,7 +404,7 @@ public sealed partial class AppShell : IDisposable
     /// <exception cref="PortalUnavailableException">The FileChooser portal is not on the session bus.</exception>
     /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was canceled. A user who closes the dialog is not an error: see the return value.</exception>
     public Task<string?> OpenFolderAsync(FileDialogOptions? options = null, CancellationToken cancellationToken = default) =>
-        OnUi<string?>(async ct => IsSimulated ? SimulatedShell.First(await Simulation.AskAsync(SimulatedDialogKind.OpenFolder, options ?? new(), ct).ConfigureAwait(false)) : (OnMac ? Paths(await Mac.OpenFolderAsync(Chooser(options)).ConfigureAwait(false))
+        OnPhone ? PhoneNoPath<string?>(nameof(OpenFolderAsync), nameof(PickFolderAsync)) : OnUi<string?>(async ct => IsSimulated ? SimulatedShell.First(await Simulation.AskAsync(SimulatedDialogKind.OpenFolder, options ?? new(), ct).ConfigureAwait(false)) : (OnMac ? Paths(await Mac.OpenFolderAsync(Chooser(options)).ConfigureAwait(false))
             : OnWindows ? Paths(await Windows.OpenFolderAsync(Chooser(options)).ConfigureAwait(false))
             : Paths(await new FileChooserPortal(SessionBus).OpenFolderAsync(Chooser(options), ct).ConfigureAwait(false))).FirstOrDefault(), cancellationToken, needsUi: true);
 
@@ -402,7 +415,7 @@ public sealed partial class AppShell : IDisposable
     /// <exception cref="PortalUnavailableException">The FileChooser portal is not on the session bus.</exception>
     /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was canceled. A user who closes the dialog is not an error: see the return value.</exception>
     public Task<string?> SaveFileAsync(FileDialogOptions? options = null, CancellationToken cancellationToken = default) =>
-        OnUi<string?>(async ct => IsSimulated ? SimulatedShell.First(await Simulation.AskAsync(SimulatedDialogKind.Save, options ?? new(), ct).ConfigureAwait(false)) : (OnMac ? Paths(await Mac.SaveFileAsync(Chooser(options)).ConfigureAwait(false))
+        OnPhone ? PhoneNoPath<string?>(nameof(SaveFileAsync), nameof(PickSaveFileAsync)) : OnUi<string?>(async ct => IsSimulated ? SimulatedShell.First(await Simulation.AskAsync(SimulatedDialogKind.Save, options ?? new(), ct).ConfigureAwait(false)) : (OnMac ? Paths(await Mac.SaveFileAsync(Chooser(options)).ConfigureAwait(false))
             : OnWindows ? Paths(await Windows.SaveFileAsync(Chooser(options)).ConfigureAwait(false))
             : Paths(await new FileChooserPortal(SessionBus).SaveFileAsync(Chooser(options), ct).ConfigureAwait(false))).FirstOrDefault(), cancellationToken, needsUi: true);
 
@@ -631,6 +644,7 @@ public sealed partial class AppShell : IDisposable
         _win?.Dispose();
         _shortcuts?.Dispose();
         _notifications?.Dispose();
+        _mobile?.Dispose();
         _print?.Dispose();
     }
 
@@ -655,7 +669,7 @@ public sealed partial class AppShell : IDisposable
     // The handle a portal or system dialog takes to stay on top of a window (Window.GetPortalParent). The Wayland export talks to the compositor, so
     // it is asked on the UI thread only; a call from another thread gets a dialog with no parent, which every system accepts.
     private string PortalParentOf(AppWindow? parent) =>
-        (parent ?? _host.MainWindow) is { IsClosed: false } window && !IsSimulated && _host.IsOnUiThread ? window.Window.GetPortalParent() : "";
+        !OnPhone && (parent ?? _host.MainWindow) is { IsClosed: false } window && !IsSimulated && _host.IsOnUiThread ? window.Window.GetPortalParent() : "";
 
     private static List<string> Paths(FileChooserResult r) => r.Cancelled ? [] : [.. r.Paths];
 
@@ -666,6 +680,12 @@ public sealed partial class AppShell : IDisposable
         foreach (var (name, globs) in o.Filters)
         {
             filters.Add(new FileFilter { Name = name, Globs = globs });
+        }
+
+        if (OnPhone && filters.Count > 1)
+        {
+            // A phone's picker takes one set of types and has no filter menu, so an "All files" choice beside the real filter would lift the restriction.
+            filters.RemoveAll(f => f.Globs.Contains("*"));
         }
 
         return new FileChooserOptions
@@ -683,7 +703,7 @@ public sealed partial class AppShell : IDisposable
     // and go on touching windows. Cancelling completes the task at once; `discard` undoes a result that arrives after that.
     private Task<T> OnUi<T>(Func<CancellationToken, Task<T>> call, CancellationToken cancellationToken, Action<T>? discard = null, bool needsUi = false, [System.Runtime.CompilerServices.CallerMemberName] string? caller = null)
     {
-        if (OnPhone && caller is not null)
+        if (OnPhone && caller is not null and not ("NotifyAsync" or "CloseNotificationAsync"))
         {
             // A phone has none of these desktop services; the portals and tray protocols they would use are not there.
             return Task.FromException<T>(new ShellUnavailableException(caller.Replace("Async", "", StringComparison.Ordinal),
