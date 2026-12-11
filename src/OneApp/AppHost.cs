@@ -412,8 +412,9 @@ public sealed partial class AppHost : IDisposable
     /// system's open-URL call). It returns once the request was handed over. With <see cref="AppOptions.UrlOpener"/> that opener gets the address
     /// instead; a headless app on stand-ins (<see cref="AppOptions.DesktopServices"/>) records it for the harness's <c>opened_urls</c> verb.
     /// </summary>
-    /// <param name="url">An absolute <c>http</c>, <c>https</c>, <c>mailto</c> or <c>tel</c> address.</param>
-    /// <exception cref="ArgumentException"><paramref name="url"/> is not such an address.</exception>
+    /// <param name="url">An absolute <c>http</c>, <c>https</c>, <c>mailto</c>, <c>tel</c> or <c>file</c> address. A <c>file</c> address names a local file or folder (no host, or <c>localhost</c>) and is opened like <see cref="AppShell.OpenPathAsync"/>; since that finishes later, a failure of the system to open it goes to <see cref="LinkOpenFailed"/>. Page links never reach this path with a <c>file</c> address: a page cannot make the app open local files.</param>
+    /// <exception cref="ArgumentException"><paramref name="url"/> is not such an address, or a <c>file</c> address names another host.</exception>
+    /// <exception cref="FileNotFoundException">A <c>file</c> address names a file or folder that does not exist.</exception>
     /// <exception cref="MobileCapabilityException">This backend has no handler to give the address to (a headless or browser backend without stand-ins).</exception>
     /// <exception cref="ShellUnavailableException">On a desktop, the portal or application that opens addresses is missing or does not answer.</exception>
     /// <remarks>Call it on the UI thread.</remarks>
@@ -426,6 +427,10 @@ public sealed partial class AppHost : IDisposable
             _openedUrls.Add(address);
             opener(address);
         }
+        else if (Uri.TryCreate(url, UriKind.Absolute, out var local) && local.Scheme == "file")
+        {
+            OpenFileUrl(url, local);
+        }
         else if (Shell.IsSimulated)
         {
             _openedUrls.Add(CheckedAddress(url));
@@ -434,6 +439,25 @@ public sealed partial class AppHost : IDisposable
         {
             _app.OpenUrl(url);
         }
+    }
+
+    // A file address goes to the system's file opener, the same path as AppShell.OpenPathAsync. Only an explicit call gets here; OpenLink refuses it first.
+    private void OpenFileUrl(string url, Uri uri)
+    {
+        if (!uri.IsFile || uri.Host.Length > 0 && !uri.IsLoopback)
+        {
+            throw new ArgumentException("A file address must name a local path (no host, or localhost).", nameof(url));
+        }
+
+        var path = uri.LocalPath;
+        if (!File.Exists(path) && !Directory.Exists(path))
+        {
+            throw new FileNotFoundException("There is no file or folder at this address.", path);
+        }
+
+        Shell.OpenPathAsync(path).ContinueWith(
+            t => Post(() => LinkOpenFailed?.Invoke(url, t.Exception!.InnerException ?? t.Exception)),
+            CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
     }
 
     private readonly List<string> _openedUrls = [];
@@ -455,6 +479,11 @@ public sealed partial class AppHost : IDisposable
     {
         try
         {
+            if (url.StartsWith("file:", StringComparison.OrdinalIgnoreCase))
+            {
+                throw new ArgumentException("A page's link cannot open a local file.", nameof(url));
+            }
+
             OpenUrl(url);
         }
         catch (Exception ex) when (ex is ArgumentException or MobileCapabilityException or ShellUnavailableException or PlatformException)

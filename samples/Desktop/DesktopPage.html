@@ -17,6 +17,18 @@
     <button id="hide" type="button" on:click="{HideWindow()}">Hide</button>
     <button id="hide3" type="button" on:click="{HideThenShow()}">Hide 3 s</button>
   </div>
+  <div class="row">
+    <input id="secret" type="text" value="demo-token">
+    <button id="secret-save" type="button" on:click="{SaveSecret()}">Save secret</button>
+    <button id="secret-read" type="button" on:click="{ReadSecret()}">Read</button>
+    <button id="secret-delete" type="button" on:click="{DeleteSecret()}">Delete</button>
+  </div>
+  <p id="secret-log">{SecretLog}</p>
+  <div class="row">
+    <button id="open-file" type="button" on:click="{OpenSample()}">Open file</button>
+    <button id="reveal-file" type="button" on:click="{RevealSample()}">Show in folder</button>
+  </div>
+  <p id="file-log">{FileLog}</p>
   <p id="state">{StateText}</p>
   <p id="focus">{FocusText}</p>
   <p id="keys">{KeysText}</p>

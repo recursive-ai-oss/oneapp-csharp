@@ -12,3 +12,5 @@ dotnet oneapp install .             # NativeAOT build and a launcher entry
 dotnet oneapp package . --format apk --debug-key   # an Android package (needs the Android SDK and NDK, see docs/mobile.md)
 dotnet oneapp run . --android       # build, install and start it on the connected phone or emulator, with the harness forwarded
 ```
+
+Desktop services are on `host.Shell`: notifications, file dialogs, a tray icon, secrets (`SetSecretAsync`/`GetSecretAsync`/`DeleteSecretAsync`, kept by the system's keyring or credential store) and opening or revealing files (`OpenPathAsync`, `RevealPathAsync`). Headless runs answer them with stand-ins the harness can read (`secret_get`, `opened_files`).

@@ -53,6 +53,8 @@ Each call returns a task that completes on the UI thread. A service the session 
 | `ShowTrayAsync(title, icon, items)` | `org.kde.StatusNotifierItem` with a dbusmenu | needs a StatusNotifierWatcher (Plasma's tray has one) |
 | `BindHotkeysAsync(Hotkey[])` | `org.freedesktop.portal.GlobalShortcuts` | the desktop may ask the user to confirm the keys. `Hotkey.Released` runs when the keys are let go (the portal's `Deactivated`), for hold-to-talk; macOS has presses only |
 | `TakeScreenshotAsync()` | `org.freedesktop.portal.Screenshot` | local path of the image |
+| `SetSecretAsync`, `GetSecretAsync`, `GetSecretBytesAsync`, `DeleteSecretAsync`, `SecretsAvailableAsync` | the freedesktop Secret Service (GNOME Keyring, KWallet, KeePassXC), Keychain, Credential Manager, the Android Keystore | see *Secrets* below |
+| `OpenPathAsync`, `RevealPathAsync` | the file manager (`org.freedesktop.FileManager1`), else the OpenURI/OpenFile portal; `ShellExecute` and Explorer; Finder | see *Opening and revealing files* below |
 
 `ShowTrayAsync` returns a `TrayHandle` (also `Shell.Tray`): keep it to change the menu (`SetMenu`) or icon (`SetIcon`), and dispose it to remove the item; on Linux its `Icon` is the StatusNotifier `TrayIcon`. Every `…Async` method takes a `CancellationToken` as its last parameter: cancelling completes the task as canceled and, on Linux, closes the portal request (file dialogs, screenshot, shortcut binding); AppKit's and Windows' own dialogs and the region picker cannot be stopped, so they stay until the user closes them and their answer is dropped, and a notification already accepted stays shown. A service the system will not give the app as it is (a permission, an unsigned bundle) throws `ShellUnavailableException` through the task, with `Service` and `Requirement` saying what to do. On macOS see the section below.
 
@@ -68,10 +70,22 @@ An app that runs headless (`oneapp run --headless`, `ONEAPP_BACKEND=headless`, o
 | `BindHotkeysAsync` | accepted, bound to the preferred trigger | `press_hotkey` |
 | `TakeScreenshotAsync` | throws `ShellUnavailableException` naming the `capture` verb | |
 | `SetMenuBar` | as on Linux: `ShellUnavailableException` | |
+| `SetSecretAsync`, `GetSecretAsync`, `DeleteSecretAsync` | a store in memory, per app run | `secret_get` reports presence and length, never the value |
+| `OpenPathAsync`, `RevealPathAsync` | the request is recorded (a missing path still throws `FileNotFoundException`); nothing is launched | `opened_files` lists `{action, path}`; `clear` empties it |
 
 An app that waits for a dialog in headless mode stays up until a verb answers it.
 
 The session bus connection is made on first use. Its signals and replies reach the UI thread through `DBusConnection.Dispatcher`, which the host points at `Post`. The host also tells the portal the app's id (`org.freedesktop.host.portal.Registry`), because a program that no sandbox names is anonymous to the portals, and the portals refuse requests that need an id.
+
+### Secrets
+
+`SetSecretAsync(service, account, text-or-bytes)`, `GetSecretAsync` (text, or null when none), `GetSecretBytesAsync`, `DeleteSecretAsync` (false when none was there) and `SecretsAvailableAsync` keep small secrets such as a sign-in token, for the current user and encrypted at rest by the system: the Secret Service on Linux (the default collection; the service may ask the user to unlock it, which the token cancels), Keychain on macOS and iOS, Credential Manager on Windows (2560 bytes at most per secret), the Android Keystore on Android. A secret is named by a service (the app or the account provider) and an account. Nothing is ever written to a plain file: with no store the call faults with `ShellUnavailableException`, a refusal or an oversized secret with OnePlatform's `SecretStoreException` (`Failure` is `Denied`, `TooLarge` or `Failed`), and an empty or NUL-bearing name throws `ArgumentException`. Delete the secrets an app made when the user signs out.
+
+The browser build has no `AppShell`: a page keeps its own state with the browser's storage, and components that need a secret take it from the host page.
+
+### Opening and revealing files
+
+`OpenPathAsync(path)` opens a file with its default application (a folder in the file manager); `RevealPathAsync(path)` shows it selected in the file manager. A missing path faults with `FileNotFoundException`, no handler or file manager (and a phone) with `ShellUnavailableException`. Opening starts whatever program the system maps to the file, so give it files the user chose or the app made. `AppHost.OpenUrl("file:///…")` does the same as `OpenPathAsync` for a local `file:` address; a link in a page never does (`AppHost.LinkOpenFailed` gets an `ArgumentException`).
 
 ## macOS
 

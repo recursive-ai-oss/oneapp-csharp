@@ -223,6 +223,61 @@ internal sealed partial class Verbs
             return new VerbResult(o.Finish());
         });
 
+    private Verb SecretGet => new("secret_get",
+        "Whether a secret is stored under a service and account, and its length in bytes: {\"present\": bool, \"length\": n}. The value is never returned. A headless app on stand-ins keeps secrets in memory; otherwise this asks the system's secret store, which may prompt to unlock.",
+        Schema(Props(Prop("service", "string", "The service the secret was stored under."), Prop("account", "string", "The account the secret was stored under.")), "\"service\",\"account\""), true,
+        a =>
+        {
+            (bool present, int length) peek;
+            try
+            {
+                peek = _host.Shell.PeekSecret(a.RequiredString("service"), a.RequiredString("account"));
+            }
+            catch (ArgumentException ex)
+            {
+                throw HarnessException.Invalid(ex.Message);
+            }
+            catch (Exception ex) when (ex is ShellUnavailableException or SecretStoreException or TimeoutException)
+            {
+                throw new HarnessException("unavailable", ex.Message);
+            }
+
+            using var o = new JsonOut();
+            o.Writer.WriteStartObject();
+            o.Writer.WriteBoolean("present", peek.present);
+            o.Writer.WriteNumber("length", peek.length);
+            o.Writer.WriteEndObject();
+            return new VerbResult(o.Finish());
+        });
+
+    private Verb OpenedFiles => new("opened_files",
+        "The open and reveal requests the app made (AppShell.OpenPathAsync, RevealPathAsync, file: addresses given to AppHost.OpenUrl) that a headless app's stand-ins received instead of the desktop: {\"requests\": [{\"action\": \"open\"|\"reveal\", \"path\": full path}]}, oldest first. Nothing is launched. 'clear' empties the list.",
+        Schema(Props(Prop("clear", "boolean", "Empty the list after reading it."))), true,
+        a =>
+        {
+            using var o = new JsonOut();
+            var w = o.Writer;
+            w.WriteStartObject();
+            w.WriteStartArray("requests");
+            var requests = _host.Shell.Simulation.FileRequests;
+            foreach (var r in requests)
+            {
+                w.WriteStartObject();
+                w.WriteString("action", r.Action);
+                w.WriteString("path", r.Path);
+                w.WriteEndObject();
+            }
+
+            w.WriteEndArray();
+            w.WriteEndObject();
+            if (a.Bool("clear") == true)
+            {
+                _host.Shell.Simulation.ClearFileRequests();
+            }
+
+            return new VerbResult(o.Finish());
+        });
+
     private VerbResult SimulatedDialogVerb(HarnessArgs a)
     {
         var action = a.Choice("action", "status", "cancel", "accept") ?? "status";

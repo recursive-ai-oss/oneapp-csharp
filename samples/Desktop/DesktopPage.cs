@@ -30,8 +30,16 @@ public partial class DesktopPage
     [State]
     public partial string DockText { get; set; }
 
+    [State]
+    public partial string SecretLog { get; set; }
+
+    [State]
+    public partial string FileLog { get; set; }
+
     public DesktopPage()
     {
+        SecretLog = "no secret yet";
+        FileLog = "no file opened";
         ColorLog = "no colour chosen";
         ColorLog2 = "no colour chosen";
         StateText = "";
@@ -104,5 +112,66 @@ public partial class DesktopPage
         await Task.Delay(3000);
         w.Show();
         Refresh();
+    }
+
+    private const string SecretService = "oneapp-desktop-sample";
+
+    // The text field's value is only ever shown as a length, as a password field would be.
+    private async void SaveSecret()
+    {
+        var value = _host?.TextOf("secret") ?? "";
+        await Run(async shell =>
+        {
+            await shell.SetSecretAsync(SecretService, "demo", value);
+            return $"stored {value.Length} characters";
+        }, s => SecretLog = s);
+    }
+
+    private async void ReadSecret() =>
+        await Run(async shell => await shell.GetSecretAsync(SecretService, "demo") is { } v ? $"read back {v.Length} characters" : "nothing stored", s => SecretLog = s);
+
+    private async void DeleteSecret() =>
+        await Run(async shell => await shell.DeleteSecretAsync(SecretService, "demo") ? "deleted" : "nothing to delete", s => SecretLog = s);
+
+    private async void OpenSample() => await Run(async shell =>
+    {
+        await shell.OpenPathAsync(SamplePath());
+        return "asked the system to open " + Path.GetFileName(SamplePath());
+    }, s => FileLog = s);
+
+    private async void RevealSample() => await Run(async shell =>
+    {
+        await shell.RevealPathAsync(SamplePath());
+        return "asked the file manager to show " + Path.GetFileName(SamplePath());
+    }, s => FileLog = s);
+
+    // A small text file in the temp folder, made on first use.
+    private static string SamplePath()
+    {
+        var path = Path.Combine(Path.GetTempPath(), "oneapp-desktop-sample.txt");
+        if (!File.Exists(path))
+        {
+            File.WriteAllText(path, "Made by the Desktop sample.\n");
+        }
+
+        return path;
+    }
+
+    // Typed failures are the interesting answer here: a missing secret store, a refused prompt.
+    private async Task Run(Func<AppShell, Task<string>> action, Action<string> show)
+    {
+        if (_host is null)
+        {
+            return;
+        }
+
+        try
+        {
+            show(await action(_host.Shell));
+        }
+        catch (Exception ex) when (ex is OnePlatform.PlatformException or FileNotFoundException)
+        {
+            show(ex.GetType().Name + ": " + ex.Message);
+        }
     }
 }

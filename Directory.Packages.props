@@ -4,8 +4,8 @@
   </PropertyGroup>
   <PropertyGroup>
     <!-- The sibling libraries as packages (OneAppSiblingSources=false). Override on the command line to build against a local feed. -->
-    <OnePlatformVersion Condition="'$(OnePlatformVersion)' == ''">1.6.0-preview.18</OnePlatformVersion>
-    <OneUIVersion Condition="'$(OneUIVersion)' == ''">1.5.0-preview.8</OneUIVersion>
+    <OnePlatformVersion Condition="'$(OnePlatformVersion)' == ''">1.6.0-preview.19</OnePlatformVersion>
+    <OneUIVersion Condition="'$(OneUIVersion)' == ''">1.5.0-preview.9</OneUIVersion>
   </PropertyGroup>
   <ItemGroup>
     <PackageVersion Include="RecursiveAI.OnePlatform" Version="$(OnePlatformVersion)" />
