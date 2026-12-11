@@ -176,6 +176,9 @@ public sealed partial class AppShell : IDisposable
     /// <summary>The tray item made by the last <see cref="ShowTrayAsync"/> and not yet disposed, or null. Dispose it to remove the item.</summary>
     public TrayHandle? Tray { get; private set; }
 
+    // True once the app has shown a tray item, so the harness can report a removed one as hidden rather than as never made.
+    internal bool TrayWasShown { get; private set; }
+
     /// <summary>True where the desktop has a menu bar the app fills (macOS, and Windows, where it sits at the top of the window); false elsewhere, where <see cref="SetMenuBar"/> throws.</summary>
     public static bool HasMenuBar => OperatingSystem.IsMacOS() || OperatingSystem.IsWindows();
 
@@ -446,6 +449,7 @@ public sealed partial class AppShell : IDisposable
                     handle = new TrayHandle(this, null, icon, title, iconName, menu);
                 }
 
+                TrayWasShown = true;
                 return Tray = handle;
             },
             cancellationToken,

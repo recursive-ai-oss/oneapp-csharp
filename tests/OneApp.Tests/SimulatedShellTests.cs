@@ -89,6 +89,27 @@ public sealed class SimulatedShellTests : IDisposable
     }
 
     [Fact]
+    public void ARemovedTrayItemIsListedAsHiddenAndAnAppThatNeverMadeOneHasNoTrayKey()
+    {
+        using var host = Start();
+        HarnessTests.Drive(host, null, async s =>
+        {
+            Assert.False((await s.Call("menu_bar")).Json.TryGetProperty("tray", out _));
+            return 0;
+        });
+        var handle = host.Shell.ShowTrayAsync("Tray test", "none", [new TrayMenuItem { Label = "Open", Click = () => { } }], TestContext.Current.CancellationToken);
+        Finish(host, handle);
+        host.Shell.Tray!.Dispose();
+        HarnessTests.Drive(host, null, async s =>
+        {
+            var tray = (await s.Call("menu_bar")).Json.GetProperty("tray");
+            Assert.False(tray.GetProperty("visible").GetBoolean());
+            Assert.Equal(0, tray.GetProperty("items").GetArrayLength());
+            return 0;
+        });
+    }
+
+    [Fact]
     public void NotificationsAreRecordedAndTheirButtonsPressed()
     {
         using var host = Start();
