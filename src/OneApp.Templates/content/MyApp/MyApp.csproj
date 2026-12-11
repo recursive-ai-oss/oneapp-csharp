@@ -13,6 +13,9 @@
     <OneAppName>MyApp</OneAppName>
     <OneAppVersion>1.0.0</OneAppVersion>
     <OneAppIcon>icon.png</OneAppIcon>
+    <!-- In-app updates (optional): run `oneapp update-key` once, then uncomment these and use `oneapp package --update-manifest`. -->
+    <!-- <OneAppUpdateUrl>https://example.org/myapp/update.json</OneAppUpdateUrl> -->
+    <!-- <OneAppUpdateKey>public key printed by oneapp update-key</OneAppUpdateKey> -->
     <!-- The Android and iOS entries call this method. -->
     <OneAppMain>MyApp.Program.Main</OneAppMain>
   </PropertyGroup>

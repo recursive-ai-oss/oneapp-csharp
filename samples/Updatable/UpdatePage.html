@@ -1,0 +1,11 @@
+<Theme>
+  <main id="page">
+    <h1>Updatable</h1>
+    <p id="version">Version {Version}</p>
+    <p id="status">{Status}</p>
+    <div class="row">
+      <Button Variant="{ButtonVariant.Outline}" OnClick="{Check}">Check for updates</Button>
+    </div>
+    <UpdateBanner State="{Banner}" Version="{OfferedVersion}" Progress="{Progress}" Message="{Message}" OnAction="{Act}" OnDismiss="{Dismiss}" />
+  </main>
+</Theme>

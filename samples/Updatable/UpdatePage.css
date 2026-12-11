@@ -1,0 +1,4 @@
+#page { display: flex; flex-direction: column; gap: 16px; padding: 24px; box-sizing: border-box; min-height: 100vh; font-family: var(--font-sans); }
+h1 { margin: 0; font-size: 24px; }
+p { margin: 0; }
+.row { display: flex; gap: 8px; }

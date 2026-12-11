@@ -1,0 +1,17 @@
+<template if="{State != UpdateBannerState.Hidden}">
+  <div class="banner" data-slot="update-banner" role="status" aria-live="polite" class:failed="{State == UpdateBannerState.Failed}">
+    <div class="text">
+      <div class="title" data-slot="update-banner-title">{Title}</div>
+      <div class="detail" data-slot="update-banner-detail">{Detail}</div>
+      <template if="{State == UpdateBannerState.Downloading}">
+        <div class="track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="Download progress"><div class="bar" style:width="{Percent}"></div></div>
+      </template>
+    </div>
+    <template if="{State != UpdateBannerState.Downloading}">
+      <Button Variant="{ButtonVariant.Default}" Size="{ButtonSize.Sm}" OnClick="{() => OnAction?.Invoke()}">{ActionLabel}</Button>
+    </template>
+    <template if="{OnDismiss is not null}">
+      <Button Variant="{ButtonVariant.Ghost}" Size="{ButtonSize.IconSm}" AriaLabel="Dismiss" OnClick="{() => OnDismiss?.Invoke()}"><svg class="close-icon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg></Button>
+    </template>
+  </div>
+</template>

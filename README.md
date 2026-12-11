@@ -155,6 +155,7 @@ Native apps are NativeAOT- and trim-compatible. `AppHost` with HTML pages is nat
 - **Template.** `dotnet new oneapp`. [docs/templates.md](docs/templates.md)
 - **Mobile.** Touch, the soft keyboard, back, safe areas and system bars on iOS and Android; `oneapp run --ios` and `--android` build, install and start the app with the harness reachable. [docs/mobile.md](docs/mobile.md)
 - **Packaging.** `.deb`, AppImage, `.msix`, `.app` and `.dmg`, a static web folder, `.apk`, `.aab` and `.ipa`, each with install, update and uninstall steps. [docs/packaging.md](docs/packaging.md)
+- **In-app updates.** A signed manifest, a resumable verified download, replace and restart on AppImage, Windows, MSIX and macOS, and a kit banner. [docs/updates.md](docs/updates.md)
 
 ## Building from source
 

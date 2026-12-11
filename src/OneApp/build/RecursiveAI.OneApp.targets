@@ -28,6 +28,15 @@
     <RuntimeHostConfigurationOption Condition="'$(OneAppHotReload)' == 'true'" Include="OneApp.HotReload.Configuration" Value="$(Configuration)" />
   </ItemGroup>
 
+  <!-- In-app updates (docs/updates.md): the running version, the app id, the manifest's address and the public key its signature is checked with are
+       written into the app, so `new AppUpdater()` needs no arguments. All four are optional; with no OneAppUpdateUrl the app has no updater. -->
+  <ItemGroup>
+    <RuntimeHostConfigurationOption Condition="'$(OneAppVersion)' != ''" Include="OneApp.Version" Value="$(OneAppVersion)" />
+    <RuntimeHostConfigurationOption Condition="'$(OneAppId)' != ''" Include="OneApp.Update.AppId" Value="$(OneAppId)" />
+    <RuntimeHostConfigurationOption Condition="'$(OneAppUpdateUrl)' != ''" Include="OneApp.Update.Url" Value="$(OneAppUpdateUrl)" />
+    <RuntimeHostConfigurationOption Condition="'$(OneAppUpdateKey)' != ''" Include="OneApp.Update.PublicKey" Value="$(OneAppUpdateKey)" />
+  </ItemGroup>
+
   <!-- The app's icon (OneAppIcon, a PNG or SVG path relative to the project) is embedded so the windows and the tray can show it when the app is run
        from anywhere with nothing installed, an AppImage for one. -->
   <ItemGroup Condition="'$(OneAppIcon)' != ''">

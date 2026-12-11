@@ -19,6 +19,7 @@
   <ItemGroup>
     <!-- The app side and this tool must pick the same folder for sockets and discovery files, so they compile the same file. -->
     <Compile Include="../OneApp/Harness/HarnessDirectory.cs" Link="HarnessDirectory.cs" />
+    <Compile Include="../OneApp/Update/UpdateManifest.cs" Link="UpdateManifest.cs" />
     <InternalsVisibleTo Include="OneApp.Cli.Tests" />
     <PackageReference Include="RecursiveAI.OneModelContext" />
   </ItemGroup>

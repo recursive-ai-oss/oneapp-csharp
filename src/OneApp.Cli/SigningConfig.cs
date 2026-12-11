@@ -262,6 +262,26 @@ internal sealed class SigningConfig
         return new CloudSigningSettings(endpoint!, account!, profile!, signtool, dlib);
     }
 
+    /// <summary>
+    /// The update-signing private key (PKCS#8 in base64), from <c>--update-key FILE</c>, <c>ONEAPP_UPDATE_KEY</c> (a file), <c>ONEAPP_UPDATE_KEY_DATA</c> (the key itself, for CI)
+    /// or the signing file's <c>updateKey</c> (a file next to it); null when none is configured.
+    /// </summary>
+    internal string? UpdateKey()
+    {
+        if (Env("ONEAPP_UPDATE_KEY_DATA") is { } data && _args.Option("update-key") is null)
+        {
+            return data.Trim();
+        }
+
+        var file = _args.Option("update-key") is { } f ? Path.GetFullPath(f) : Env("ONEAPP_UPDATE_KEY") is { } e ? Path.GetFullPath(e) : FilePath("updateKey");
+        if (file is null)
+        {
+            return null;
+        }
+
+        return File.Exists(file) ? File.ReadAllText(file).Trim() : throw new CliException("update_key_missing", $"The update key file '{file}' does not exist. Make one with 'oneapp update-key'.", 2);
+    }
+
     /// <summary>The Android key store file chosen by flag, environment, project property or the signing file; null when none is.</summary>
     internal string? AndroidKeyStore() =>
         _args.Option("keystore") is { } k ? Path.GetFullPath(k) : Env("ONEAPP_ANDROID_KEYSTORE") is { } e ? Path.GetFullPath(e) : ProjectPath("OneAppAndroidKeystore") ?? FilePath("androidKeystore");
