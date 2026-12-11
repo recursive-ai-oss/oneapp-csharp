@@ -29,6 +29,8 @@ speech.Cancel();        // the running one and the queue each raise Error(cancel
 - `Capabilities` reports what the system honours: word boundaries, pause, pitch and volume. Settings a system cannot honour are accepted and ignored. `Pause` keeps the queue paused until `Resume`, also for utterances queued meanwhile.
 - `speaking` is true from the utterance's `start` until its end, paused or not; `pending` is true while one waits for its turn.
 
+- On macOS and iOS the system raises the events while the app's Cocoa run loop runs, so an app on the headless backend gets no events there (the utterance stays pending); a window on the desktop does.
+
 ## Harness
 
 The `speech` verb lists the voices and every utterance event since the host started (`trace`, each with seconds since its start, the word's `charIndex` and `charLength`, or the error), and can speak, `cancel`, `pause` and `resume`. `silent` speaks at volume 0, which macOS and Windows honour; for no sound at all on Linux point `SPEECHD_ADDRESS` at a private Speech Dispatcher whose output is ALSA's `null` device (OnePlatform's `tests/OnePlatform.SpeechProbe/speechd-probe.sh` starts one), and on a Windows machine with no sound device set `ONEPLATFORM_SPEECH_NULL_OUTPUT=1`.
