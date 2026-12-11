@@ -49,7 +49,7 @@ The activity calls `Program.Main(string[] args)` on the app's own thread. The cl
 ```
 dotnet new oneapp -n Notes
 cd Notes
-dotnet oneapp package . --format apk --debug-key        # Notes-1.0.0-android.apk, both ABIs
+dotnet oneapp package . --format apk --debug-key        # dist/Notes-1.0.0-android.apk, arm64-v8a (--abi arm64-v8a,x86_64 adds the emulator's)
 dotnet oneapp package . --format aab --keystore release.p12   # the bundle a store takes
 dotnet oneapp install . --android                       # build for the connected device and install it
 dotnet oneapp run . --android                           # the same, then start it with the harness reachable from this computer

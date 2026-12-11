@@ -1,3 +1,12 @@
 bin/
 obj/
 artifacts/
+# What `oneapp package` writes: one folder for every format (--output changes it), plus a stray package copied from elsewhere.
+dist/
+*.apk
+*.aab
+*.ipa
+*.msix
+*.AppImage
+*.deb
+*.dmg

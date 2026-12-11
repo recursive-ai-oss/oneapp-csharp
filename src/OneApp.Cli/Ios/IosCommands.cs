@@ -16,7 +16,7 @@ internal static class IosCommands
     {
         var project = Installer.FindProject(args.Word(1, "project file or folder"));
         var simulator = format == "simulator-app";
-        var outDir = Path.GetFullPath(args.Option("output") ?? Path.Combine(Path.GetDirectoryName(project)!, "dist"));
+        var outDir = Packaging.Packager.OutputFolder(args, project);
         Directory.CreateDirectory(outDir);
         string? udid = null;
         if (!simulator && args.Option("device") is { } device)
