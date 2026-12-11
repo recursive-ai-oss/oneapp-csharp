@@ -1,4 +1,4 @@
-<div class="table" data-slot="data-table" class:bordered="{Bordered}" style:width="{Width}" style:height="{Height}">
+<div class="table" forward-attrs data-slot="data-table" class:bordered="{Bordered}" style:width="{Width}" style:height="{Height}">
   <VirtualList Model="{Model}" Kind="{VirtualListKind.Grid}" ItemTemplate="{RowTemplate}" RowHeight="{RowHeight}" Height="100%" AriaLabel="{AriaLabel}" HeaderHeight="{HeaderHeight}" MinWidth="{MinWidth}" Highlight="true">
     <template slot="header">
       <div class="heading" role="row" aria-rowindex="1" style:grid-template-columns="{GridTemplate}">

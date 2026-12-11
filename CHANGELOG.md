@@ -4,6 +4,9 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+- Kit: every component takes `class`, `style`, `id`, `data-*`, `aria-*`, the native attributes of the element it wraps and `on:` events, delivered to the element a shadcn/ui user expects (`docs/kit.md`). `<Button class="grow" style="width: 220px" data-role="x">`, `<Input maxlength="8" autocomplete="name" on:keydown="...">` and `<Textarea rows="3">` build. `Theme` gives the whole page its background and `color-scheme` (dark and light), not only its own box, natively and in the browser with shadow DOM off. Sample `samples/Styled`.
+- Pins: OneUI 1.5.0-preview.12.
+
 - `docs/navigation.md` now says what `Router` does with a URL no route matches: it moves there with an empty `Name` (for a "not found" screen), as the browser's address bar and outside links need. The CPU presenter on X11 is documented as working (`PutImage`); `ONEAPP_PRESENTER=cpu` there draws instead of throwing `PresenterUnavailableException`.
 
 - Camera, position and "confirm it's you", the same calls natively and in the browser. `AppShell.CaptureAsync`, `GetPositionAsync`, `WatchPosition`, `CanConfirmPresenceAsync` and `ConfirmPresenceAsync` work on Android and iOS (and the position and confirmation on macOS, the position on Linux through GeoClue); `BrowserHost` has the same calls over `navigator.geolocation`, a file input with `capture` and WebAuthn user verification. The shared types are in `OneApp.Device` in `RecursiveAI.OneApp.Core`: `GeoPosition`, `GeolocationOptions`, `GeolocationException` (the Geolocation API's three codes), `DeviceUnavailableException`, `DevicePermissionDeniedException`, `CaptureOptions`, `UserPresenceResult`, `DeviceFile` (the new base of `AppFile`). A file input with `capture` opens the camera on a phone. `OneAppPermissionUsage` accepts `Biometrics` and `Location` also declares `ACCESS_COARSE_LOCATION`.

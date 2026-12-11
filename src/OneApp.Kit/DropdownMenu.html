@@ -3,7 +3,7 @@
   <template if="{Open}">
     <div class="catcher" on:click="Dismiss"></div>
     <Anchored Side="{Side}" Align="{Align}" Offset="{SideOffset}" Anchor="{Wrapper}">
-      <div class="content" ref="{Menu}" id="{Id}" data-slot="dropdown-menu-content" role="menu" aria-orientation="vertical" aria-label="{AriaLabel}" tabindex="-1" style:width="{Width}" on:keydown="Keys">
+      <div class="content" forward-attrs ref="{Menu}" id="{Id}" data-slot="dropdown-menu-content" role="menu" aria-orientation="vertical" aria-label="{AriaLabel}" tabindex="-1" style:width="{Width}" on:keydown="Keys">
         <slot />
         <FocusScope OnEnter="{FocusIn}" OnExit="{FocusOut}" />
       </div>
