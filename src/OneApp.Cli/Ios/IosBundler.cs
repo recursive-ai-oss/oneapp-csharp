@@ -75,7 +75,18 @@ internal static class IosBundler
             // The SDK lists iOS as a NativeAOT target only with the iOS workload, and a restore does not import the build files of packages, so the
             // compiler pack's identifiers are added from a file named on the command line, which restore does read.
             var packs = Path.Combine(work, "ios-aot.targets");
-            File.WriteAllText(packs, "<Project><ItemGroup><KnownILCompilerPack Update=\"Microsoft.DotNet.ILCompiler\" ILCompilerRuntimeIdentifiers=\"%(ILCompilerRuntimeIdentifiers);ios-arm64;iossimulator-arm64\" /></ItemGroup></Project>\n");
+            // A simulator app is signed ad hoc, which carries no application identifier, and the Keychain refuses an app without one (-34018). The
+            // simulator also refuses to launch an ad hoc signature that has entitlements, so they go into the executable itself, in the section
+            // the system reads them from; the signature stays plain.
+            var linkEntitlements = "";
+            if (simulator)
+            {
+                var entitlementsFile = Path.Combine(work, "simulator-entitlements.plist");
+                File.WriteAllText(entitlementsFile, SimulatorEntitlements(appId), new UTF8Encoding(false));
+                linkEntitlements = "<LinkerArg Include=\"-Wl,-sectcreate,__TEXT,__entitlements," + SecurityElement.Escape(entitlementsFile) + "\" />";
+            }
+
+            File.WriteAllText(packs, "<Project><ItemGroup><KnownILCompilerPack Update=\"Microsoft.DotNet.ILCompiler\" ILCompilerRuntimeIdentifiers=\"%(ILCompilerRuntimeIdentifiers);ios-arm64;iossimulator-arm64\" />" + linkEntitlements + "</ItemGroup></Project>\n");
             var publish = new List<string>
             {
                 "publish", project, "-p:CustomAfterMicrosoftCommonTargets=" + packs, "-c", "Release", "-r", rid, "-o", stage, "--nologo", "-v", "quiet", "-clp:NoSummary",
@@ -232,6 +243,18 @@ internal static class IosBundler
         {
             File.Delete(probe);
         }
+    }
+
+    /// <summary>The entitlements linked into a simulator app: its bundle id as application identifier and as its one keychain access group.</summary>
+    internal static string SimulatorEntitlements(string bundleId)
+    {
+        var id = SecurityElement.Escape(bundleId);
+        return "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+            + "<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n"
+            + "<plist version=\"1.0\">\n<dict>\n"
+            + $"  <key>application-identifier</key><string>{id}</string>\n"
+            + $"  <key>keychain-access-groups</key><array><string>{id}</string></array>\n"
+            + "</dict>\n</plist>\n";
     }
 
     /// <summary>Writes an <c>.ipa</c> (a zip with <c>Payload/Name.app</c>) from a signed bundle.</summary>

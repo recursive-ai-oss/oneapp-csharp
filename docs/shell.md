@@ -81,6 +81,8 @@ The session bus connection is made on first use. Its signals and replies reach t
 
 `SetSecretAsync(service, account, text-or-bytes)`, `GetSecretAsync` (text, or null when none), `GetSecretBytesAsync`, `DeleteSecretAsync` (false when none was there) and `SecretsAvailableAsync` keep small secrets such as a sign-in token, for the current user and encrypted at rest by the system: the Secret Service on Linux (the default collection; the service may ask the user to unlock it, which the token cancels), Keychain on macOS and iOS, Credential Manager on Windows (2560 bytes at most per secret), the Android Keystore on Android. A secret is named by a service (the app or the account provider) and an account. Nothing is ever written to a plain file: with no store the call faults with `ShellUnavailableException`, a refusal or an oversized secret with OnePlatform's `SecretStoreException` (`Failure` is `Denied`, `TooLarge` or `Failed`), and an empty or NUL-bearing name throws `ArgumentException`. Delete the secrets an app made when the user signs out.
 
+On the iOS Simulator an app needs an application identifier for the Keychain; `oneapp package --format simulator-app`, `oneapp run` and `oneapp install` link one (the bundle id, also the keychain access group) into the executable, which `samples/Secrets` proves. A device build gets it from its provisioning profile.
+
 The browser build has no `AppShell`: a page keeps its own state with the browser's storage, and components that need a secret take it from the host page.
 
 ### Opening and revealing files
