@@ -462,7 +462,15 @@ internal sealed partial class Verbs
                 PressChord("Ctrl+A");
             }
 
-            _host.Platform.Injector.Text(W.Window.Id, text);
+            if (IsTemporalInput(focused))
+            {
+                TypeIntoTemporal(text);
+            }
+            else
+            {
+                _host.Platform.Injector.Text(W.Window.Id, text);
+            }
+
             Settle();
             using var o = new JsonOut();
             o.Writer.WriteStartObject();
@@ -480,6 +488,32 @@ internal sealed partial class Verbs
             o.Writer.WriteEndObject();
             return new VerbResult(o.Finish());
         });
+
+    // Date and time inputs take their digits and the letters of AM/PM from key events (as in Chrome, which ignores text inserted without keys), so a
+    // person's typing arrives as keys with their characters. Everything else about the text goes through as it was.
+    private static bool IsTemporalInput(Node element) =>
+        !element.IsNull && element.LocalName == "input"
+        && element.GetAttribute("type")?.Trim().ToLowerInvariant() is "date" or "time" or "datetime-local" or "month" or "week";
+
+    private void TypeIntoTemporal(string text)
+    {
+        var inj = _host.Platform.Injector;
+        var id = W.Window.Id;
+        foreach (var c in text)
+        {
+            var key = char.IsAsciiDigit(c) ? KeyByName(c.ToString()) : char.IsAsciiLetter(c) ? KeyByName(c.ToString()) : null;
+            if (key is { } k)
+            {
+                inj.Key(id, k, true);
+                inj.Text(id, c.ToString());
+                inj.Key(id, k, false);
+            }
+            else
+            {
+                inj.Text(id, c.ToString());
+            }
+        }
+    }
 
     private Verb Press => new("press",
         "Presses a key or a chord, such as Tab, Enter, Escape, ArrowDown, F5, a, Shift+Tab, Ctrl+A, Ctrl+Shift+P. Modifiers: Ctrl, Shift, Alt, Meta. Keys are the physical key names of OnePlatform's Key (case does not matter); a single letter or digit is that key. This sends key events only; use 'type' for text.",

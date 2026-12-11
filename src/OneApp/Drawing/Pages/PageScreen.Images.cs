@@ -19,7 +19,7 @@ internal sealed partial class PageScreen
         _documents?.Stop();
         var sizes = PageImageSource is { } known ? new PageImageSizes(known) : null;
         var files = StylesheetSource.For(_options.BaseUrl, null).Bytes;
-        return _documents = new PageDocuments(sizes, _options.BaseUrl, files, _options.Documents, _options.Images?.Loader.Post, ImagesArrived);
+        return _documents = new PageDocuments(sizes, _options.BaseUrl, files, _options.Documents, _options.DocumentConverters, _options.Images?.Loader.Post, ImagesArrived);
     }
     private string? _documentBase;
     private readonly Dictionary<ulong, ImageEventState> _imageStates = [];

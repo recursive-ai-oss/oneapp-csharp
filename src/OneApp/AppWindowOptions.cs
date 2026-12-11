@@ -145,6 +145,9 @@ public sealed class AppWindowOptions
     /// <summary>Decides which documents this window's frames show; null uses <see cref="AppOptions.Documents"/>. When set it wins over the app's.</summary>
     public Func<DocumentRequest, DocumentAnswer>? Documents { get; init; }
 
+    /// <summary>The converters for documents that are not HTML in this window's frames; null uses <see cref="AppOptions.DocumentConverters"/>. When set it wins over the app's.</summary>
+    public IReadOnlyList<IDocumentConverter>? DocumentConverters { get; init; }
+
     /// <summary>Scrollbar layout for this window's page; see <see cref="AppOptions.Scrollbars"/>.</summary>
     public OneRender.Layout.ScrollbarMode Scrollbars { get; init; } = OneRender.Layout.ScrollbarMode.Classic;
 
@@ -245,6 +248,7 @@ public sealed class AppWindowOptions
         ImageSource = from.ImageSource;
         StylesheetBytes = from.StylesheetBytes;
         Documents = from.Documents;
+        DocumentConverters = from.DocumentConverters;
         Scrollbars = from.Scrollbars;
         TouchScrollbars = from.TouchScrollbars;
         WrapTabNavigation = from.WrapTabNavigation;

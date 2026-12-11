@@ -147,6 +147,8 @@ Native apps are NativeAOT- and trim-compatible. `AppHost` with HTML pages is nat
 - **Links and keys.** `<a href>` opens web and mail addresses in the system's handler and scrolls `#fragment` links into view, with a cancelable `LinkActivated` hook and `OpenUrl`; keys with nothing focused reach root handlers and window-level hooks; `accesskey` works. [docs/links.md](docs/links.md)
 - **Images.** `<img>`, `srcset`, `<picture>` and CSS `url()` load from relative paths, `file:`, `http(s):` and `data:` addresses, with `load` and `error` events; project files marked `OneAppAsset` ship in every package. [docs/images.md](docs/images.md)
 - **PDF.** Export a window or one element, with the values people typed, to tagged PDF. [docs/pdf.md](docs/pdf.md)
+- **PDF in frames.** `RecursiveAI.OneApp.Pdf` shows PDF documents, scrollable, in `iframe`, `object` and `embed`. [docs/pdf-embed.md](docs/pdf-embed.md)
+- **Crashes.** `AppHost.UnhandledException` sees every unhandled exception with its source and lets the app keep running; a crash report is written locally before the process ends. [docs/crash-reports.md](docs/crash-reports.md)
 - **Components in a native window.** [docs/components.md](docs/components.md)
 - **Kit.** Tokens, components and parameters; the look follows shadcn/ui's published design and is not affiliated with it. [docs/kit.md](docs/kit.md)
 - **Browser.** [docs/browser.md](docs/browser.md)

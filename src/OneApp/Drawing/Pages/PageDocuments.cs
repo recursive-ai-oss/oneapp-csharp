@@ -10,18 +10,22 @@ namespace OneApp.Rendering;
 /// and <c>embed</c> show. A local document is read when the engine asks; a network one is fetched in the background and the page lays out again when it
 /// arrives, so layout never waits for the network. Each address is tried once per window.
 /// </summary>
-internal sealed class PageDocuments(IResourceResolver? sizes, string? baseUrl, Func<string, byte[]?>? files, Func<DocumentRequest, DocumentAnswer>? policy, Action<Action>? post, Action? arrived) : IResourceResolver
+internal sealed class PageDocuments(IResourceResolver? sizes, string? baseUrl, Func<string, byte[]?>? files, Func<DocumentRequest, DocumentAnswer>? policy, IReadOnlyList<IDocumentConverter>? converters, Action<Action>? post, Action? arrived) : IResourceResolver
 {
     private const int MaxBytes = 8 * 1024 * 1024;
+    private const long MaxConverterBytes = 256L * 1024 * 1024;
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(30);
 
     private readonly Dictionary<string, string?> _known = new(StringComparer.Ordinal);
     private readonly HashSet<string> _pending = new(StringComparer.Ordinal);
     // One client for the app: the fetches end by themselves at the timeout, and a stopped set ignores what arrives.
-    private static readonly Lazy<HttpClient> Http = new(() => new HttpClient { Timeout = Timeout, MaxResponseContentBufferSize = MaxBytes });
+    private static readonly Lazy<HttpClient> Http = new(() => new HttpClient { Timeout = Timeout, MaxResponseContentBufferSize = MaxConverterBytes });
 
     private volatile bool _stopped;
     private readonly List<string> _arrived = [];
+
+    // The most bytes any document may have: HTML is held to MaxBytes, the other kinds to what the converter that reads them asks for.
+    private long ReadLimit => converters is { Count: > 0 } ? Math.Clamp(converters.Max(c => c.MaxBytes), MaxBytes, MaxConverterBytes) : MaxBytes;
 
     /// <summary>The addresses of the network documents that arrived since the last call.</summary>
     public string[] TakeArrived()
@@ -83,7 +87,7 @@ internal sealed class PageDocuments(IResourceResolver? sizes, string? baseUrl, F
 
         if (uri.IsFile)
         {
-            var bytes = answer.Access == DocumentAccess.Allow ? ReadAnyFile(uri) : files?.Invoke(address);
+            var bytes = answer.Access == DocumentAccess.Allow ? ReadAnyFile(uri, ReadLimit) : files?.Invoke(address);
             return Settle(address, bytes, out html);
         }
 
@@ -105,9 +109,39 @@ internal sealed class PageDocuments(IResourceResolver? sizes, string? baseUrl, F
 
     private bool Settle(string address, byte[]? bytes, out string? html)
     {
-        html = bytes is null ? null : Decode(bytes);
+        html = bytes is null ? null : ToHtml(bytes, address) ?? Decode(bytes);
         _known[address] = html;
         return html is not null;
+    }
+
+    private string? ToHtml(byte[] bytes, string address)
+    {
+        if (converters is null)
+        {
+            return null;
+        }
+
+        foreach (var converter in converters)
+        {
+            if (bytes.Length == 0 || bytes.Length > converter.MaxBytes)
+            {
+                continue;
+            }
+
+            try
+            {
+                if (converter.ToHtml(bytes, address) is { } made)
+                {
+                    return made;
+                }
+            }
+            catch (Exception e) when (e is not OutOfMemoryException)
+            {
+                // A converter that fails refuses the document, as a failed fetch does.
+            }
+        }
+
+        return null;
     }
 
     private static string? Decode(byte[] bytes)
@@ -121,12 +155,12 @@ internal sealed class PageDocuments(IResourceResolver? sizes, string? baseUrl, F
         return Encoding.UTF8.GetString(bytes, start, bytes.Length - start);
     }
 
-    private static byte[]? ReadAnyFile(Uri uri)
+    private static byte[]? ReadAnyFile(Uri uri, long limit)
     {
         try
         {
             var info = new FileInfo(uri.LocalPath);
-            return info.Exists && info.Length <= MaxBytes ? File.ReadAllBytes(info.FullName) : null;
+            return info.Exists && info.Length <= limit ? File.ReadAllBytes(info.FullName) : null;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
@@ -140,7 +174,7 @@ internal sealed class PageDocuments(IResourceResolver? sizes, string? baseUrl, F
         try
         {
             using var response = await Http.Value.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead).ConfigureAwait(false);
-            if (response.IsSuccessStatusCode && response.Content.Headers.ContentLength is null or <= MaxBytes)
+            if (response.IsSuccessStatusCode && response.Content.Headers.ContentLength is null or <= MaxConverterBytes)
             {
                 bytes = await response.Content.ReadAsByteArrayAsync().ConfigureAwait(false);
             }
@@ -155,6 +189,8 @@ internal sealed class PageDocuments(IResourceResolver? sizes, string? baseUrl, F
             return;
         }
 
+        // A converter may take a while (a PDF's pages are drawn): it runs here, off the UI thread, and the loop only receives the result.
+        var made = bytes is null ? null : ToHtml(bytes, address) ?? Decode(bytes);
         post!(() =>
         {
             if (_stopped)
@@ -163,7 +199,7 @@ internal sealed class PageDocuments(IResourceResolver? sizes, string? baseUrl, F
             }
 
             _pending.Remove(address);
-            _known[address] = bytes is null ? null : Decode(bytes);
+            _known[address] = made;
             if (_known[address] is not null)
             {
                 _arrived.Add(address);
