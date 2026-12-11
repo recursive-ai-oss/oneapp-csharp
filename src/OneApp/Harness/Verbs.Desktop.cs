@@ -397,6 +397,16 @@ internal sealed partial class Verbs
                 WriteTrayItems(w, tray.Menu);
                 w.WriteEndObject();
             }
+            else if (_host.Shell.TrayWasShown)
+            {
+                // The item was removed: say so, as the macOS answer does, instead of leaving the key out.
+                w.WriteStartObject("tray");
+                w.WriteBoolean("visible", false);
+                w.WriteNull("frame");
+                w.WriteStartArray("items");
+                w.WriteEndArray();
+                w.WriteEndObject();
+            }
         }
 
         w.WriteEndObject();

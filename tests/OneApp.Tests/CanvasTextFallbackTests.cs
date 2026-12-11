@@ -191,4 +191,68 @@ public sealed class CanvasTextFallbackTests : IDisposable
         Assert.True(At(90, 40) is { R: > 200, B: < 60 }, "right half is red: " + At(90, 40));
         Assert.True(At(60, 90) is { G: > 100, R: < 60, B: < 60 }, "the strip takes the text colour: " + At(60, 90));
     }
+
+    // A heart with an emoji selector sits between two other emoji, and text drawn afterwards still lands: the selector adds no width of its own
+    // and every cluster draws in colour.
+    [Fact]
+    public void EmojiAroundAHeartWithASelectorAllDrawAndLaterTextStillShows()
+    {
+        string[] clusters = ["\U0001F600", "\U0001F44D", "\u2764\uFE0F", "\U0001F680"];
+        var edges = new double[clusters.Length + 1];
+        double plain = 0, withSelector = 0;
+        using var host = Open(new CanvasStage
+        {
+            Width = 240,
+            Draw = g =>
+            {
+                g.Font = "40px sans-serif";
+                g.FillStyle = "#000";
+                for (var i = 0; i < clusters.Length; i++)
+                {
+                    edges[i + 1] = g.MeasureText(string.Concat(clusters.Take(i + 1))).Width;
+                }
+
+                plain = g.MeasureText("\u2764").Width;
+                withSelector = g.MeasureText("\u2764\uFE0F").Width;
+                g.FillText(string.Concat(clusters), 10, 80);
+                g.FillText("x", 190, 80);
+            },
+        });
+        host.Step(0);
+        var f = host.CaptureRasterized();
+        Assert.Equal(plain, withSelector, 0.01);
+        for (var i = 0; i < clusters.Length; i++)
+        {
+            var coloured = 0;
+            for (var y = 20; y < 95; y++)
+            {
+                for (var x = 10 + (int)edges[i]; x < 10 + (int)edges[i + 1]; x++)
+                {
+                    var o = ((y * f.Width) + x) * 4;
+                    int r = f.Rgba[o], gr = f.Rgba[o + 1], b = f.Rgba[o + 2];
+                    if (Math.Max(r, Math.Max(gr, b)) - Math.Min(r, Math.Min(gr, b)) > 60)
+                    {
+                        coloured++;
+                    }
+                }
+            }
+
+            Assert.True(coloured > 300, $"cluster {i} drew only {coloured} coloured pixels");
+        }
+
+        var dark = 0;
+        for (var y = 20; y < 95; y++)
+        {
+            for (var x = 185; x < 225; x++)
+            {
+                var o = ((y * f.Width) + x) * 4;
+                if (f.Rgba[o] + f.Rgba[o + 1] + f.Rgba[o + 2] < 200)
+                {
+                    dark++;
+                }
+            }
+        }
+
+        Assert.True(dark > 100, $"the later text drew {dark} dark pixels");
+    }
 }

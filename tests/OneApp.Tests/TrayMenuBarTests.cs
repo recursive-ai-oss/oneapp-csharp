@@ -68,6 +68,16 @@ public sealed class TrayMenuBarTests : IDisposable
             return 0;
         });
         Assert.Equal(["open", "deep"], chosen);
+
+        // Removing the item leaves the key, reporting it hidden.
+        host.Shell.Tray!.Dispose();
+        HarnessTests.Drive(host, null, async s =>
+        {
+            var tray = (await s.Call("menu_bar")).Json.GetProperty("tray");
+            Assert.False(tray.GetProperty("visible").GetBoolean());
+            Assert.Equal(0, tray.GetProperty("items").GetArrayLength());
+            return 0;
+        });
     }
 }
 #endif
