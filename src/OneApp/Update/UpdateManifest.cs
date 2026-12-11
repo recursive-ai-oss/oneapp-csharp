@@ -2,7 +2,6 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
-using OnePlatform.Security;
 
 namespace OneApp.Update;
 
@@ -87,7 +86,7 @@ public sealed record UpdateRelease(string App, string Version, string? MinimumVe
 /// signature is ECDSA with P-256 and SHA-256 (IEEE P1363 form, 64 bytes) over exactly those bytes, so nothing depends on how the JSON is written out.
 /// The public key is the SubjectPublicKeyInfo in base64 that the app is built with. Every parse is bounds-checked: a malformed manifest throws <see cref="UpdateException"/>.
 /// </summary>
-public static class UpdateManifest
+public static partial class UpdateManifest
 {
     private const int MaxManifestBytes = 1 << 20;
     private const int MaxFiles = 64;
@@ -179,8 +178,7 @@ public static class UpdateManifest
         bool valid;
         try
         {
-            // Through the platform layer: it uses the runtime's ECDSA where there is one and the system's java.security on Android, where the runtime's classes end the process.
-            valid = signature.Length == 64 && PlatformCrypto.EcdsaP256Verify(Convert.FromBase64String(publicKey.Trim()), payload, signature, PlatformHashAlgorithm.Sha256, PlatformEcdsaSignatureFormat.Ieee);
+            valid = signature.Length == 64 && VerifyEcdsa(Convert.FromBase64String(publicKey.Trim()), payload, signature);
         }
         catch (Exception e) when (e is CryptographicException or FormatException)
         {
@@ -194,6 +192,9 @@ public static class UpdateManifest
 
         return ReadPayload(payload);
     }
+
+    /// <summary>Checks an ECDSA P-256 / SHA-256 signature in IEEE P1363 form. The app supplies it through the platform layer; the command-line tool, which shares this file, uses the runtime's.</summary>
+    private static partial bool VerifyEcdsa(byte[] publicKeySpki, byte[] data, byte[] signature);
 
     /// <summary>Reads the release out of a payload without checking a signature; for tools that merge manifests they wrote.</summary>
     /// <param name="manifest">The manifest file's text.</param>

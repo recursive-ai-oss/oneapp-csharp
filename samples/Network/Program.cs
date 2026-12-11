@@ -103,6 +103,36 @@ public static class Program
             }
         }
 
+        void UpdateCheck()
+        {
+            // A manifest signed on a desktop and a copy with one changed character: the signature is checked by the platform's ECDSA, so the first is accepted
+            // and the second refused with a typed error, on a phone as anywhere.
+            try
+            {
+                var manifest = Resource("update.json");
+                var key = Resource("update.pub").Trim();
+                var release = OneApp.Update.UpdateManifest.Verify(System.Text.Encoding.UTF8.GetBytes(manifest), key);
+                var at = manifest.IndexOf("\"payload\": \"", StringComparison.Ordinal) + 40;
+                var tampered = manifest.Remove(at, 1).Insert(at, manifest[at] == 'A' ? "B" : "A");
+                string refused;
+                try
+                {
+                    OneApp.Update.UpdateManifest.Verify(System.Text.Encoding.UTF8.GetBytes(tampered), key);
+                    refused = "ACCEPTED";
+                }
+                catch (OneApp.Update.UpdateException e)
+                {
+                    refused = e.Error.ToString();
+                }
+
+                Show("update", $"update manifest: {release.Version} verified, changed copy: {refused}");
+            }
+            catch (Exception e) when (e is OneApp.Update.UpdateException or InvalidOperationException)
+            {
+                Show("update", $"update manifest: failed, {e.GetType().Name}: {e.Message}");
+            }
+        }
+
 #if CRYPTO_PROBE
         void Crypto()
         {
@@ -134,6 +164,7 @@ public static class Program
 #else
                     host!.Post(() => ExportPdf());
                     host!.Post(EncryptedPdf);
+                    host!.Post(UpdateCheck);
 #endif
                 }
             },
@@ -146,9 +177,11 @@ public static class Program
         return 0;
     }
 
-    private static string Load()
+    private static string Load() => Resource("Page.html");
+
+    private static string Resource(string name)
     {
-        using var stream = typeof(Program).Assembly.GetManifestResourceStream("Page.html")!;
+        using var stream = typeof(Program).Assembly.GetManifestResourceStream(name)!;
         using var reader = new StreamReader(stream);
         return reader.ReadToEnd();
     }
