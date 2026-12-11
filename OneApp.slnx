@@ -16,6 +16,7 @@
     <Project Path="samples/Inspection/Inspection.csproj" />
     <Project Path="samples/Integration/Integration.csproj" />
     <Project Path="samples/Installable/Installable.csproj" />
+    <Project Path="samples/Updatable/Updatable.csproj" />
     <Project Path="samples/KitGallery/KitGallery.csproj" />
     <Project Path="samples/Canvas/Canvas.csproj" />
     <Project Path="samples/Drops/Drops.csproj" />

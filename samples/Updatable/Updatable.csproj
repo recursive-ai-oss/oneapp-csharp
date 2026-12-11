@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- An app that updates itself: it asks the manifest at OneAppUpdateUrl for a newer version and shows the kit's UpdateBanner. Build a version 1 and a
+       version 2 (property OneAppVersion=2.0.0), package both as AppImages with `oneapp package` with the update-manifest flag, serve the folder and watch version 1 become 2.
+       The address and key are the properties OneAppUpdateUrl and OneAppUpdateKey (the public key that `oneapp update-key` prints). -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <OutputType Condition="'$(RuntimeIdentifier)' != '' and $(RuntimeIdentifier.StartsWith('win'))">WinExe</OutputType>
+    <RootNamespace>Updatable</RootNamespace>
+    <AssemblyName>updatable</AssemblyName>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <PublishAot>true</PublishAot>
+    <IsAotCompatible>true</IsAotCompatible>
+    <TrimmerSingleWarn>false</TrimmerSingleWarn>
+    <IsPackable>false</IsPackable>
+    <OneAppVersion Condition="'$(OneAppVersion)' == ''">1.0.0</OneAppVersion>
+    <Version>$(OneAppVersion)</Version>
+    <OneAppId>org.recursiveai.Updatable</OneAppId>
+    <OneAppName>Updatable</OneAppName>
+    <OneAppComment>Updates itself from a signed manifest</OneAppComment>
+    <OneAppCategories>Utility;</OneAppCategories>
+    <OneAppMaintainer>Recursive AI, LLC &lt;oss@recursiveai.org&gt;</OneAppMaintainer>
+    <OneAppLicense>MIT OR Apache-2.0</OneAppLicense>
+    <OneAppHomepage>https://github.com/recursive-ai-oss/oneapp-csharp</OneAppHomepage>
+    <OneAppIcon>../../assets/icon.png</OneAppIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/OneApp/OneApp.csproj" />
+    <ProjectReference Include="../../src/OneApp.Kit/OneApp.Kit.csproj" />
+  </ItemGroup>
+
+</Project>
