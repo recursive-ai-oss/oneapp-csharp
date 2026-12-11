@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- The settings test serialises a record through a generated context, as an app does. -->
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/OneApp.Core/OneApp.Core.csproj" />
+    <!-- The strings compiler is also called directly, to check what it reports for bad strings files. -->
+    <ProjectReference Include="../../src/OneApp.Core.Tasks/OneApp.Core.Tasks.csproj" />
+    <PackageReference Include="Microsoft.Build.Utilities.Core" ExcludeAssets="runtime" />
+  </ItemGroup>
+
+</Project>

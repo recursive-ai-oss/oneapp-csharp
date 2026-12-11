@@ -1,41 +1,58 @@
 <div class="screen" id="screen-settings">
   <div class="panel" id="panel-profile">
     <Card>
-      <CardHeader><CardTitle>Profile</CardTitle><CardDescription>How you appear to the rest of the team.</CardDescription></CardHeader>
+      <CardHeader><CardTitle>{T.SettingsProfile}</CardTitle><CardDescription>{T.SettingsProfileHint}</CardDescription></CardHeader>
       <CardContent>
         <div class="fields">
           <div class="field">
-            <Label For="profile-name">Name</Label>
-            <Input Id="profile-name" Value="{Name}" OnValueChange="{v => Name = v}" Invalid="{Tried && NameError is not null}" />
-            <template if="{Tried && NameError is not null}"><p class="error" id="name-error" role="alert">{NameError}</p></template>
+            <Label For="profile-name">{T.SettingsName}</Label>
+            <Input Id="profile-name" Value="{Name}" OnValueChange="{v => Name = v}" Invalid="{Tried && NameError(T) is not null}" />
+            <template if="{Tried && NameError(T) is not null}"><p class="error" id="name-error" role="alert">{NameError(T)}</p></template>
           </div>
           <div class="field">
-            <Label For="profile-email">Email</Label>
-            <Input Id="profile-email" Type="email" Value="{Email}" OnValueChange="{v => Email = v}" Invalid="{Tried && EmailError is not null}" />
-            <template if="{Tried && EmailError is not null}"><p class="error" id="email-error" role="alert">{EmailError}</p></template>
+            <Label For="profile-email">{T.SettingsEmail}</Label>
+            <Input Id="profile-email" Type="email" Value="{Email}" OnValueChange="{v => Email = v}" Invalid="{Tried && EmailError(T) is not null}" />
+            <template if="{Tried && EmailError(T) is not null}"><p class="error" id="email-error" role="alert">{EmailError(T)}</p></template>
           </div>
         </div>
       </CardContent>
-      <CardFooter><Button Id="save-profile" OnClick="{Save}">Save changes</Button></CardFooter>
+      <CardFooter><Button Id="save-profile" OnClick="{Save}">{T.SettingsSave}</Button></CardFooter>
     </Card>
   </div>
 
   <div class="panel" id="panel-appearance">
     <Card>
-      <CardHeader><CardTitle>Appearance</CardTitle><CardDescription>The whole app reads its colours from design tokens.</CardDescription></CardHeader>
+      <CardHeader><CardTitle>{T.SettingsAppearance}</CardTitle><CardDescription>{T.SettingsAppearanceHint}</CardDescription></CardHeader>
       <CardContent>
         <div class="setting">
-          <div class="text"><div class="label">Dark mode</div><div class="hint">Use the dark token set.</div></div>
-          <Switch Id="dark-mode" Checked="{Dark}" OnCheckedChange="{v => OnDarkChange?.Invoke(v)}" AriaLabel="Dark mode" />
+          <div class="text"><div class="label">{T.SettingsDark}</div><div class="hint">{T.SettingsDarkHint}</div></div>
+          <Switch Id="dark-mode" Checked="{Dark}" OnCheckedChange="{v => OnDarkChange?.Invoke(v)}" AriaLabel="{T.SettingsDark}" />
         </div>
         <div class="setting">
-          <div class="text"><div class="label">Accent colour</div><div class="hint">Overrides --primary and --brand.</div></div>
+          <div class="text"><div class="label">{T.SettingsAccent}</div><div class="hint">{T.SettingsAccentHint}</div></div>
           <div class="accent">
-            <SelectBox Model="{AccentModel}" Id="accent-list" TriggerId="accent" AriaLabel="Accent colour" Width="9rem">
-              <SelectItem Model="{AccentModel}" Value="blue" Text="Blue" />
-              <SelectItem Model="{AccentModel}" Value="green" Text="Green" />
-              <SelectItem Model="{AccentModel}" Value="violet" Text="Violet" />
-              <SelectItem Model="{AccentModel}" Value="neutral" Text="Neutral" />
+            <SelectBox Model="{AccentModel}" Id="accent-list" TriggerId="accent" AriaLabel="{T.SettingsAccent}" Width="9rem">
+              <SelectItem Model="{AccentModel}" Value="blue" Text="{T.SettingsBlue}" />
+              <SelectItem Model="{AccentModel}" Value="green" Text="{T.SettingsGreen}" />
+              <SelectItem Model="{AccentModel}" Value="violet" Text="{T.SettingsViolet}" />
+              <SelectItem Model="{AccentModel}" Value="neutral" Text="{T.SettingsNeutral}" />
+            </SelectBox>
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  </div>
+
+  <div class="panel" id="panel-language">
+    <Card>
+      <CardHeader><CardTitle>{T.SettingsLanguage}</CardTitle><CardDescription>{T.SettingsLanguageHint}</CardDescription></CardHeader>
+      <CardContent>
+        <div class="setting">
+          <div class="text"><div class="label">{T.SettingsLanguage}</div></div>
+          <div class="accent">
+            <SelectBox Model="{LanguageModel}" Id="language-list" TriggerId="language" AriaLabel="{T.SettingsLanguage}" Width="9rem">
+              <SelectItem Model="{LanguageModel}" Value="en" Text="English" />
+              <SelectItem Model="{LanguageModel}" Value="ar" Text="العربية" />
             </SelectBox>
           </div>
         </div>
@@ -45,19 +62,19 @@
 
   <div class="panel" id="panel-notifications">
     <Card>
-      <CardHeader><CardTitle>Notifications</CardTitle><CardDescription>Choose what is worth interrupting you for.</CardDescription></CardHeader>
+      <CardHeader><CardTitle>{T.SettingsNotifications}</CardTitle><CardDescription>{T.SettingsNotificationsHint}</CardDescription></CardHeader>
       <CardContent>
         <div class="setting">
-          <div class="text"><div class="label">Failed deployments</div><div class="hint">As soon as a run fails.</div></div>
-          <Switch Id="notify-failures" Checked="{NotifyFailures}" OnCheckedChange="{v => NotifyFailures = v}" AriaLabel="Notify about failed deployments" />
+          <div class="text"><div class="label">{T.SettingsFailures}</div><div class="hint">{T.SettingsFailuresHint}</div></div>
+          <Switch Id="notify-failures" Checked="{NotifyFailures}" OnCheckedChange="{v => NotifyFailures = v}" AriaLabel="{T.SettingsNotifyFailures}" />
         </div>
         <div class="setting">
-          <div class="text"><div class="label">Weekly digest</div><div class="hint">A summary every Monday.</div></div>
-          <Switch Id="notify-digest" Checked="{NotifyDigest}" OnCheckedChange="{v => NotifyDigest = v}" AriaLabel="Send a weekly digest" />
+          <div class="text"><div class="label">{T.SettingsDigest}</div><div class="hint">{T.SettingsDigestHint}</div></div>
+          <Switch Id="notify-digest" Checked="{NotifyDigest}" OnCheckedChange="{v => NotifyDigest = v}" AriaLabel="{T.SettingsNotifyDigest}" />
         </div>
         <div class="setting">
-          <div class="text"><div class="label">Mentions</div><div class="hint">When someone names you in a note.</div></div>
-          <Switch Id="notify-mentions" Checked="{NotifyMentions}" OnCheckedChange="{v => NotifyMentions = v}" AriaLabel="Notify about mentions" />
+          <div class="text"><div class="label">{T.SettingsMentions}</div><div class="hint">{T.SettingsMentionsHint}</div></div>
+          <Switch Id="notify-mentions" Checked="{NotifyMentions}" OnCheckedChange="{v => NotifyMentions = v}" AriaLabel="{T.SettingsNotifyMentions}" />
         </div>
       </CardContent>
     </Card>

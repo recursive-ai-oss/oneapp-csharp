@@ -12,6 +12,8 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- Not private: the typed-strings generator and its build file must reach apps that reference only this package. -->
+    <ProjectReference Include="../OneApp.Core/OneApp.Core.csproj" PrivateAssets="none" />
     <ProjectReference Condition="'$(OneAppSiblingSources)' == 'true'" Include="../../../oneplatform-csharp/src/OnePlatform/OnePlatform.csproj" />
     <!-- Not private: OnePlatform's build file (the iOS and Android program entry) must reach apps that reference only this package. -->
     <PackageReference Include="RecursiveAI.OnePlatform" PrivateAssets="none" Condition="'$(OneAppSiblingSources)' != 'true'" />

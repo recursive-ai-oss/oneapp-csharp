@@ -25,12 +25,12 @@
 .shell.accent-neutral { --brand: oklch(0.205 0 0); --primary: oklch(0.205 0 0); --ring: oklch(0.708 0 0); }
 :global(.theme.dark) .shell.accent-neutral { --brand: oklch(0.922 0 0); --primary: oklch(0.922 0 0); --primary-foreground: oklch(0.205 0 0); --ring: oklch(0.556 0 0); }
 
-.sidebar { box-sizing: border-box; display: flex; flex-direction: column; flex-shrink: 0; gap: 16px; width: 232px; padding: 16px 12px; border-right: 1px solid var(--sidebar-border); background-color: var(--sidebar); color: var(--sidebar-foreground); }
+.sidebar { box-sizing: border-box; display: flex; flex-direction: column; flex-shrink: 0; gap: 16px; width: 232px; padding: 16px 12px; border-inline-end: 1px solid var(--sidebar-border); background-color: var(--sidebar); color: var(--sidebar-foreground); }
 .brand { display: flex; align-items: center; gap: 10px; padding: 0 8px; height: 32px; }
 .logo { display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: var(--radius-md); background-color: var(--primary); color: var(--primary-foreground); }
 .brand-name { font-size: 16px; font-weight: 600; letter-spacing: -0.01em; }
 .nav-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; }
-.nav { box-sizing: border-box; display: flex; align-items: center; gap: 10px; width: 100%; height: 36px; padding: 0 8px; border: 0; border-radius: var(--radius-md); background-color: transparent; color: var(--sidebar-foreground); font: inherit; font-size: 14px; font-weight: 500; text-align: left; cursor: pointer; }
+.nav { box-sizing: border-box; display: flex; align-items: center; gap: 10px; width: 100%; height: 36px; padding: 0 8px; border: 0; border-radius: var(--radius-md); background-color: transparent; color: var(--sidebar-foreground); font: inherit; font-size: 14px; font-weight: 500; text-align: start; cursor: pointer; }
 .nav:hover { background-color: var(--sidebar-accent); color: var(--sidebar-accent-foreground); }
 .nav.active { background-color: var(--sidebar-accent); color: var(--sidebar-accent-foreground); }
 .nav:focus-visible, .tab:focus-visible, .search-button:focus-visible { outline: 3px solid color-mix(in oklab, var(--ring) 50%, transparent); }
@@ -45,10 +45,14 @@
 .grow { flex: 1; }
 .search-button { box-sizing: border-box; display: inline-flex; align-items: center; gap: 8px; height: 32px; width: 240px; padding: 0 10px; border: 1px solid var(--input); border-radius: var(--radius-lg); background-color: transparent; color: var(--muted-foreground); font: inherit; font-size: 14px; cursor: pointer; }
 .search-button:hover { background-color: var(--accent); color: var(--accent-foreground); }
-.search-text { flex: 1; text-align: left; }
+.search-text { flex: 1; text-align: start; }
 .kbd { padding: 0 6px; border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: 11px; line-height: 18px; }
 .content { flex: 1; min-height: 0; overflow-y: auto; padding: 24px; scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
 .new-compact { display: none; }
+.screen-hidden { display: none; }
+/* The back arrow points the way back, which is right in a right-to-left language. */
+.shell[dir="rtl"] .flip { display: inline-flex; transform: scaleX(-1); }
+.sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .tabbar { display: none; }
 
 @media (max-width: 1000px) {

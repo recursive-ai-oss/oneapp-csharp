@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk" TreatAsLocalProperty="PublishAot;PublishTrimmed;SelfContained;RuntimeIdentifier">
+
+  <PropertyGroup>
+    <AssemblyName>OneApp.Core.Tasks</AssemblyName>
+    <RootNamespace>OneApp.Core.Tasks</RootNamespace>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <!-- This runs inside the build tool, so the settings of the app being published (an AOT or runtime-specific publish passed on the command line) must not reach it. -->
+    <PublishAot>false</PublishAot>
+    <PublishTrimmed>false</PublishTrimmed>
+    <SelfContained>false</SelfContained>
+    <RuntimeIdentifier></RuntimeIdentifier>
+    <!-- A build plug-in, not a runtime library: none of the library checks apply, and it must carry no dependencies of its own. -->
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <IsAotCompatible>false</IsAotCompatible>
+    <IsTrimmable>false</IsTrimmable>
+    <EnableTrimAnalyzer>false</EnableTrimAnalyzer>
+    <EnableAotAnalyzer>false</EnableAotAnalyzer>
+    <EnableSingleFileAnalyzer>false</EnableSingleFileAnalyzer>
+    <EnablePackageValidation>false</EnablePackageValidation>
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- MSBuild's own task API, supplied by MSBuild when the task runs; never shipped. -->
+    <PackageReference Include="Microsoft.Build.Utilities.Core" PrivateAssets="all" ExcludeAssets="runtime" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="OneApp.Core.Tests" />
+  </ItemGroup>
+
+</Project>

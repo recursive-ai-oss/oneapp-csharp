@@ -8,6 +8,9 @@ Start with [prerequisites](prerequisites.md) (what to install; `oneapp doctor` c
 - [components.md](components.md), [kit.md](kit.md), [events.md](events.md), [canvas.md](canvas.md), [images.md](images.md), [fonts.md](fonts.md), [media.md](media.md)
 - [window.md](window.md), [shell.md](shell.md), [integration.md](integration.md), [links.md](links.md), [appearance.md](appearance.md)
 - [autofill.md](autofill.md), [speech.md](speech.md), [power.md](power.md), [printing.md](printing.md), [pdf.md](pdf.md), [pdf-embed.md](pdf-embed.md), [embedding.md](embedding.md)
+- [navigation.md](navigation.md): screens, the back stack, the system's back, browser history
+- [settings.md](settings.md): typed per-user settings that survive a restart
+- [localization.md](localization.md): typed strings, dates and numbers, right to left
 - [accessibility.md](accessibility.md)
 
 **Run it, test it**

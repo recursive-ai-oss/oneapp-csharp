@@ -1,0 +1,26 @@
+<Project>
+
+  <!-- Strings files: list them as <OneAppStrings Include="Strings/*.json" />. Strings.json is the neutral language (named by OneAppNeutralCulture,
+       default en); Strings.ar.json, Strings.pt-BR.json and so on are translations. A build step reads them, checks every translation against the neutral
+       file, and writes one typed class per base name into the intermediate folder, where the compiler picks it up with the rest of the sources. -->
+  <PropertyGroup>
+    <OneAppNeutralCulture Condition="'$(OneAppNeutralCulture)' == ''">en</OneAppNeutralCulture>
+    <!-- In a package the task sits beside buildTransitive/; inside this repository's own build it is next to the other build output. -->
+    <_OneAppCoreTasks Condition="Exists('$(MSBuildThisFileDirectory)../tools/netstandard2.0/OneApp.Core.Tasks.dll')">$(MSBuildThisFileDirectory)../tools/netstandard2.0/OneApp.Core.Tasks.dll</_OneAppCoreTasks>
+    <_OneAppCoreTasks Condition="'$(_OneAppCoreTasks)' == '' and '$(ArtifactsPath)' != ''">$(ArtifactsPath)/bin/OneApp.Core.Tasks/$(Configuration.ToLowerInvariant())/OneApp.Core.Tasks.dll</_OneAppCoreTasks>
+  </PropertyGroup>
+
+  <UsingTask TaskName="OneApp.Core.Tasks.GenerateStrings" AssemblyFile="$(_OneAppCoreTasks)" />
+
+  <!-- Cheap enough to run on every build: a file is only rewritten when its text changed, so an unchanged strings set does not recompile anything. -->
+  <Target Name="OneAppGenerateStrings" BeforeTargets="BeforeCompile;CoreCompile" Condition="'@(OneAppStrings)' != ''">
+    <GenerateStrings Files="@(OneAppStrings)" RootNamespace="$(RootNamespace)" NeutralCulture="$(OneAppNeutralCulture)" OutputDirectory="$(IntermediateOutputPath)oneapp-strings">
+      <Output TaskParameter="GeneratedFiles" ItemName="_OneAppGeneratedStrings" />
+    </GenerateStrings>
+    <ItemGroup>
+      <Compile Include="@(_OneAppGeneratedStrings)" />
+      <FileWrites Include="@(_OneAppGeneratedStrings)" />
+    </ItemGroup>
+  </Target>
+
+</Project>

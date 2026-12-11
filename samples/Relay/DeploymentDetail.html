@@ -1,0 +1,29 @@
+<div class="screen" id="screen-detail">
+  <template if="{Row is not null}">
+    <Card>
+      <CardHeader>
+        <CardTitle>{T.DetailSummary(Row.Service, Row.Env)}</CardTitle>
+        <CardDescription>{Row.Id}</CardDescription>
+        <CardAction><StatusBadge Status="{Row.Status}" /></CardAction>
+      </CardHeader>
+      <CardContent>
+        <dl class="facts" id="facts">
+          <div class="fact"><dt>{T.DetailService}</dt><dd class="mono">{Row.Service}</dd></div>
+          <div class="fact"><dt>{T.DetailEnvironment}</dt><dd>{Row.Env}</dd></div>
+          <div class="fact"><dt>{T.DetailBranch}</dt><dd class="mono">{Row.Branch}</dd></div>
+          <div class="fact"><dt>{T.DetailAuthor}</dt><dd>{Row.Author}</dd></div>
+          <div class="fact"><dt>{T.DetailDuration}</dt><dd id="fact-duration">{T.DetailSeconds(T.Number(Row.DurationSeconds))}</dd></div>
+          <div class="fact"><dt>{T.DetailStarted}</dt><dd id="fact-started">{T.Date(Row.Started, "f")}</dd></div>
+        </dl>
+      </CardContent>
+      <CardFooter><Button Id="detail-redeploy" OnClick="{Redeploy}"><Icon Name="redo" />{T.DetailRedeploy}</Button></CardFooter>
+    </Card>
+    <Card>
+      <CardHeader><CardTitle>{T.DetailNotes}</CardTitle><CardDescription>{T.DetailNotesHint}</CardDescription></CardHeader>
+      <CardContent><Textarea Id="detail-notes" Value="{Notes}" OnValueChange="{v => Notes = v}" AriaLabel="{T.DetailNotes}" /></CardContent>
+    </Card>
+  </template>
+  <template else>
+    <Card><CardContent><p id="detail-missing">{T.DetailMissing(Id)}</p><Button Id="detail-back" Variant="{ButtonVariant.Outline}" OnClick="{() => OnBack?.Invoke()}">{T.TopBack}</Button></CardContent></Card>
+  </template>
+</div>

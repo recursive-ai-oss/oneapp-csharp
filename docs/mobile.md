@@ -17,7 +17,7 @@ A fling draws frames only while it runs; an idle page stays at zero wakeups. The
 
 ## Back
 
-The system's back gesture or button reaches `AppWindow.BackHandler` first. If that is unset or returns false, an open dialog, menu or list box (`[aria-modal="true"]`, `[role=menu]`, `[role=listbox]`) gets Escape, which closes it for a keyboard user too. With none open, the window closes, and closing the last main window ends the app.
+The system's back gesture or button reaches `AppWindow.BackHandler` first. If that is unset or returns false, an open dialog, menu or list box (`[aria-modal="true"]`, `[role=menu]`, `[role=listbox]`) gets Escape, which closes it for a keyboard user too. With none open, an app that has a router (`AppOptions.Router`, [navigation.md](navigation.md)) goes back one screen; otherwise, or at the bottom of its stack, the window closes, and closing the last main window ends the app.
 
 ## Safe area
 

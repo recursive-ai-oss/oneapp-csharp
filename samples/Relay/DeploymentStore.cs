@@ -33,6 +33,11 @@ public sealed class DeploymentStore
     /// <summary>Every deployment, newest first.</summary>
     public IReadOnlyList<Deployment> All => _all;
 
+    /// <summary>One deployment by its id, or null when there is none.</summary>
+    /// <param name="id">The id, such as <c>d-4821</c>.</param>
+    /// <returns>The deployment, or null.</returns>
+    public Deployment? Find(string id) => _all.Find(d => d.Id == id);
+
     /// <summary>The deployments that match the filters, in the requested order.</summary>
     /// <param name="search">Text that must appear in the id, service, branch or author; empty for all.</param>
     /// <param name="status">A status name, or "all".</param>

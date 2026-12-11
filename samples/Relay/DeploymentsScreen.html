@@ -47,7 +47,7 @@
             <TableBody>
               <template each="{PageRows()}" item="d" key="{d.Id}">
                 <TableRow>
-                  <TableCell Medium="true">{d.Id}</TableCell>
+                  <TableCell Medium="true"><button class="row-link" type="button" id='{"open-" + d.Id}' on:click="{OnOpen?.Invoke(d.Id)}">{d.Id}</button></TableCell>
                   <TableCell><span class="mono">{d.Service}</span></TableCell>
                   <TableCell>{d.Env}</TableCell>
                   <TableCell><StatusBadge Status="{d.Status}" /></TableCell>
@@ -64,7 +64,7 @@
         <ul class="cards" id="deployments-cards" aria-label="Deployments">
           <template each="{PageRows()}" item="d" key="{d.Id}">
             <li class="row-card">
-              <div class="top"><span class="mono strong">{d.Service}</span><StatusBadge Status="{d.Status}" /></div>
+              <div class="top"><button class="row-link mono strong" type="button" id='{"m-open-" + d.Id}' on:click="{OnOpen?.Invoke(d.Id)}">{d.Service}</button><StatusBadge Status="{d.Status}" /></div>
               <div class="meta">{d.Id} · {d.Env} · {d.When}</div>
               <div class="meta"><span class="mono">{d.Branch}</span> · {d.Author} · {d.Duration}</div>
               <div class="actions"><Button Id='{"m-redeploy-" + d.Id}' Variant="{ButtonVariant.Outline}" OnClick="{() => OnRedeploy?.Invoke(d)}" AriaLabel='{"Redeploy " + d.Id}'><Icon Name="redo" />Redeploy</Button></div>

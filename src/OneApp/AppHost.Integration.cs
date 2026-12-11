@@ -60,6 +60,7 @@ public sealed partial class AppHost
             case EventKind.UrlOpened:
                 if (e.Text is { Length: > 0 } link)
                 {
+                    Router?.Open(link);
                     UrlOpened?.Invoke(link);
                 }
 

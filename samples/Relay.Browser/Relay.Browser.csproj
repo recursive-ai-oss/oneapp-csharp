@@ -23,7 +23,13 @@
     <ProjectReference Condition="'$(OneAppSiblingSources)' == 'true'" Include="../../../oneui-csharp/src/OneUI.Generators/OneUI.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
   </ItemGroup>
 
+  <ItemGroup>
+    <OneAppStrings Include="../Relay/Strings/*.json" />
+    <ProjectReference Include="../../src/OneApp.Core.Tasks/OneApp.Core.Tasks.csproj" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
   <Import Condition="'$(OneAppSiblingSources)' == 'true'" Project="../../../oneui-csharp/src/OneUI/build/RecursiveAI.OneUI.targets" />
+  <Import Project="../../src/OneApp.Core/build/RecursiveAI.OneApp.Core.targets" />
   <Import Project="../../src/OneApp.Browser/build/RecursiveAI.OneApp.Browser.targets" />
 
   <ItemGroup>

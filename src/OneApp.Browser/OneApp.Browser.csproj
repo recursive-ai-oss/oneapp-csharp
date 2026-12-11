@@ -11,6 +11,8 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- Not private: the typed-strings generator and its build file must reach apps that reference only this package. -->
+    <ProjectReference Include="../OneApp.Core/OneApp.Core.csproj" PrivateAssets="none" />
     <!-- Not private: OneUI's markup build and generator must reach apps that reference only this package. -->
     <ProjectReference Condition="'$(OneAppSiblingSources)' == 'true'" Include="../../../oneui-csharp/src/OneUI/OneUI.csproj" PrivateAssets="none" />
     <PackageReference Include="RecursiveAI.OneUI" PrivateAssets="none" Condition="'$(OneAppSiblingSources)' != 'true'" />

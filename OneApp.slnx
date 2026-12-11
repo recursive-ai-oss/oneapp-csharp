@@ -3,6 +3,8 @@
     <Project Path="src/OneApp/OneApp.csproj" />
     <Project Path="src/OneApp.Cli/OneApp.Cli.csproj" />
     <Project Path="src/OneApp.Browser/OneApp.Browser.csproj" />
+    <Project Path="src/OneApp.Core/OneApp.Core.csproj" />
+    <Project Path="src/OneApp.Core.Tasks/OneApp.Core.Tasks.csproj" />
     <Project Path="src/OneApp.Kit/OneApp.Kit.csproj" />
     <Project Path="src/OneApp.Pdf/OneApp.Pdf.csproj" />
     <Project Path="src/OneApp.Push/OneApp.Push.csproj" />
@@ -53,6 +55,7 @@
     <Project Path="tests/OneApp.Tests/OneApp.Tests.csproj" />
     <Project Path="tests/OneApp.Cli.Tests/OneApp.Cli.Tests.csproj" />
     <Project Path="tests/OneApp.Browser.Tests/OneApp.Browser.Tests.csproj" />
+    <Project Path="tests/OneApp.Core.Tests/OneApp.Core.Tests.csproj" />
     <Project Path="tests/OneApp.Kit.Tests/OneApp.Kit.Tests.csproj" />
     <Project Path="tests/OneApp.Push.Tests/OneApp.Push.Tests.csproj" />
     <Project Path="tests/OneApp.ToastProof/OneApp.ToastProof.csproj" />

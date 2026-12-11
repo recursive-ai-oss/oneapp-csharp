@@ -628,6 +628,14 @@ public sealed partial class AppWindow
             case EventKind.Drop when e.Drag is { } dropped:
                 _ = _screen.DropAsync(dropped, e.X, e.Y, DomModifiersOf(e.Modifiers));
                 break;
+            case EventKind.PointerButtonDown or EventKind.PointerButtonUp when e.Button is MouseButton.Back or MouseButton.Forward && _host.Router is { } history:
+                // The mouse's side buttons are the system's history buttons, as in a browser; the page does not see them.
+                if (e.Kind == EventKind.PointerButtonDown)
+                {
+                    _ = e.Button == MouseButton.Back ? history.Back() : history.Forward();
+                }
+
+                break;
             case EventKind.PointerButtonDown:
                 NotePointer(e.X, e.Y);
                 if (FramelessDown(e))
@@ -675,7 +683,7 @@ public sealed partial class AppWindow
                 OpenContextMenu(e);
                 break;
             case EventKind.BackRequested:
-                if (BackHandler?.Invoke() != true && !_screen.Back())
+                if (BackHandler?.Invoke() != true && !_screen.Back() && _host.Router?.Back() != true)
                 {
                     // Nothing of the app's was open: the back gesture leaves the app, as it does on a phone.
                     if (CloseRequested is { } leave)
@@ -837,7 +845,7 @@ public sealed partial class AppWindow
             return false;
         }
 
-        if (down && (TryZoomKey(e, domKey, domCode) || TryPrintKey(e, domKey) || TryFindKey(e, domKey) || TryFullscreenKey(e)))
+        if (down && (TryHistoryKey(e) || TryZoomKey(e, domKey, domCode) || TryPrintKey(e, domKey) || TryFindKey(e, domKey) || TryFullscreenKey(e)))
         {
             return false;
         }

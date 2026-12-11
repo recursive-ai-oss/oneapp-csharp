@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <Description>The building blocks an app needs beside its screens: a router with a back stack, history and deep links; typed per-user settings that persist safely; and localisation with typed strings checked at build time. Safe C# on the .NET base library only, for native apps and browser-wasm alike.</Description>
+    <PackageTags>navigation;router;settings;localization;i18n;rtl;source-generator;nativeaot;trimmable</PackageTags>
+    <RootNamespace>OneApp</RootNamespace>
+    <AssemblyName>OneApp.Core</AssemblyName>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <!-- Not published yet, so there is no earlier version to compare against; turn validation on with the first release. -->
+    <EnablePackageValidation>false</EnablePackageValidation>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The typed-strings build step ships inside this package as an MSBuild task. It is built first but never referenced as a library. -->
+    <ProjectReference Include="../OneApp.Core.Tasks/OneApp.Core.Tasks.csproj" ReferenceOutputAssembly="false" OutputItemType="None" PrivateAssets="all" />
+    <None Include="build/RecursiveAI.OneApp.Core.targets" Pack="true" PackagePath="buildTransitive/" />
+  </ItemGroup>
+
+  <Target Name="PackTasks" AfterTargets="Build" BeforeTargets="_GetPackageFiles">
+    <MSBuild Projects="../OneApp.Core.Tasks/OneApp.Core.Tasks.csproj" Targets="GetTargetPath">
+      <Output TaskParameter="TargetOutputs" ItemName="_TasksDll" />
+    </MSBuild>
+    <ItemGroup>
+      <None Include="@(_TasksDll)" Pack="true" PackagePath="tools/netstandard2.0" Visible="false" />
+    </ItemGroup>
+  </Target>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="OneApp.Core.Tests" />
+    <InternalsVisibleTo Include="OneApp.Browser" />
+  </ItemGroup>
+
+</Project>
