@@ -86,6 +86,22 @@ public partial class VerifyPage
         CompText = text;
     }
 
+    // A page may stop a key's propagation (the character still types) or cancel a character key (it types nothing).
+    private void StopKey(KeyboardEvent e)
+    {
+        Log("stopper", e);
+        e.StopPropagation();
+    }
+
+    private void CancelKey(KeyboardEvent e)
+    {
+        Log("canceller", e);
+        if (e.Key.Length == 1)
+        {
+            e.PreventDefault();
+        }
+    }
+
     private void SecretTyped(InputEvent e) => SecretText = "password length: " + e.Value.Length;
 
     private void Add() => Status = $"Added item {++_items}";
