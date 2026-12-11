@@ -103,6 +103,65 @@ public static class Program
             }
         }
 
+        void SignedPdfs()
+        {
+            // A phone has no X.509 classes, so the keys and certificates are plain bytes (PKCS #8 and DER) read by the PDF library itself. Each file is signed,
+            // checked, changed by one byte and checked again; the chain is reported as unknown because there is no system trust store to ask. The signed
+            // files are kept beside the log so another program can check them.
+            var folder = Environment.GetEnvironmentVariable("HOME") ?? Path.GetTempPath();
+            var lines = new List<string>();
+            foreach (var (name, key, padding, hash) in new[]
+            {
+                ("rsa-pkcs1", "rsa", OnePdf.PdfRsaPadding.Pkcs1, System.Security.Cryptography.HashAlgorithmName.SHA256),
+                ("rsa-pss", "rsa", OnePdf.PdfRsaPadding.Pss, System.Security.Cryptography.HashAlgorithmName.SHA256),
+                ("ec-p256", "ec256", OnePdf.PdfRsaPadding.Pkcs1, System.Security.Cryptography.HashAlgorithmName.SHA256),
+                ("ec-p384", "ec384", OnePdf.PdfRsaPadding.Pkcs1, System.Security.Cryptography.HashAlgorithmName.SHA384),
+            })
+            {
+                try
+                {
+                    using var blank = OnePdf.PdfDocument.CreateEmpty();
+                    blank.InsertBlankPage(0, 200, 200);
+                    using var plain = new MemoryStream();
+                    blank.Save(plain);
+                    using var doc = OnePdf.PdfDocument.Open(plain.ToArray(), new OnePdf.PdfOpenOptions { AllowEditing = true });
+                    using var signedStream = new MemoryStream();
+                    doc.Sign(signedStream, OnePdf.PdfSigningCredential.FromPkcs8(Bytes($"signing.{key}.cer"), Bytes($"signing.{key}.pk8")),
+                        new OnePdf.PdfSigningOptions { RsaPadding = padding, Hash = hash });
+                    var signed = signedStream.ToArray();
+                    File.WriteAllBytes(Path.Combine(folder, $"signed-{name}.pdf"), signed);
+
+                    using var good = OnePdf.PdfDocument.Open(signed);
+                    var check = good.VerifySignatures().Signatures[0];
+                    var changed = (byte[])signed.Clone();
+                    changed[Array.IndexOf(changed, (byte)'/', 40) + 1] ^= 1;
+                    File.WriteAllBytes(Path.Combine(folder, $"changed-{name}.pdf"), changed);
+                    string after;
+                    try
+                    {
+                        using var bad = OnePdf.PdfDocument.Open(changed);
+                        after = bad.VerifySignatures().Signatures[0].Integrity.ToString();
+                    }
+                    catch (OnePdf.PdfException e)
+                    {
+                        after = "unreadable (" + e.GetType().Name + ")";
+                    }
+
+                    lines.Add($"{name}: integrity {check.Integrity}, signature {check.SignatureCheck}, chain {check.Chain}, one byte changed: {after}");
+                }
+                catch (System.Security.Cryptography.CryptographicException e)
+                {
+                    lines.Add($"{name}: failed, {e.GetType().Name}: {e.Message}");
+                }
+                catch (NotSupportedException e)
+                {
+                    lines.Add($"{name}: {e.GetType().Name}: {e.Message}");
+                }
+            }
+
+            Show("pdfsign", "signed pdf: " + string.Join(" | ", lines));
+        }
+
         void UpdateCheck()
         {
             // A manifest signed on a desktop and a copy with one changed character: the signature is checked by the platform's ECDSA, so the first is accepted
@@ -165,6 +224,7 @@ public static class Program
                     host!.Post(() => ExportPdf());
                     host!.Post(EncryptedPdf);
                     host!.Post(UpdateCheck);
+                    host!.Post(SignedPdfs);
 #endif
                 }
             },
@@ -178,6 +238,14 @@ public static class Program
     }
 
     private static string Load() => Resource("Page.html");
+
+    private static byte[] Bytes(string name)
+    {
+        using var stream = typeof(Program).Assembly.GetManifestResourceStream(name)!;
+        using var copy = new MemoryStream();
+        stream.CopyTo(copy);
+        return copy.ToArray();
+    }
 
     private static string Resource(string name)
     {

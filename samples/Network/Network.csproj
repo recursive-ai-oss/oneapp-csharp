@@ -26,6 +26,8 @@
     <EmbeddedResource Include="Page.html" LogicalName="Page.html" />
     <EmbeddedResource Include="update.json" LogicalName="update.json" />
     <EmbeddedResource Include="update.pub" LogicalName="update.pub" />
+    <!-- Throwaway signing keys (PKCS #8) and self-signed certificates (DER) for the signed-PDF step; they sign nothing real. -->
+    <EmbeddedResource Include="signing/*.pk8;signing/*.cer" LogicalName="signing.%(Filename)%(Extension)" />
   </ItemGroup>
 
 </Project>

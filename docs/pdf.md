@@ -199,3 +199,7 @@ The file is written where the app runs, which is on the device for an app on a p
 - Layout is OneRender's, as in the window. A difference from a browser's print layout is a OneRender difference.
 - Content in a shadow root, `iframe` content and `<template>` content are not written.
 - Printing uses the same layout through the system's dialog: [printing.md](printing.md).
+
+## Signing the file
+
+A saved export can be signed with OnePdf (`PdfDocument.Open(bytes, new PdfOpenOptions { AllowEditing = true }).Sign(...)`) and its signatures checked with `VerifySignatures`. On Android the runtime's X.509 and RSA/ECDSA classes are not usable, so OneApp gives OnePdf the platform's own signatures: sign with `PdfSigningCredential.FromPkcs8(certificateDer, privateKeyPkcs8)` (RSA with PKCS#1 or PSS, or EC P-256), and a checked file reports its chain as `Unknown`. `samples/Network` does this on a phone; details in [mobile.md](mobile.md#network-and-cryptography-on-android).
