@@ -509,4 +509,14 @@ public sealed class EditMenuTests
         host.Page.GetSelection(t, out var s, out var e);
         Assert.True(e > s, "Shift+PageDown extends");
     }
+
+    [Fact]
+    public void AMenuWithNothingToOfferAsksTheSystemForNoRows()
+    {
+        // An empty field that cannot be pasted into has no Cut, Copy, Paste or Select All; the system's floating menu refuses an empty list,
+        // so the window must see that and show nothing.
+        Assert.Equal(TextEditActions.None, AppWindow.StandardMenuActions(EditActions.None, canShare: true));
+        Assert.Equal(TextEditActions.Copy | TextEditActions.Share, AppWindow.StandardMenuActions(EditActions.Copy, canShare: true));
+        Assert.Equal(TextEditActions.Paste | TextEditActions.SelectAll, AppWindow.StandardMenuActions(EditActions.Paste | EditActions.SelectAll, canShare: true));
+    }
 }

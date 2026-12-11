@@ -46,6 +46,8 @@ internal static class Program
                                            the page, or one element, as a PDF with the current field values; the file is written where the app runs
           oneapp wait <selector> [--until present|absent|visible|hidden|focused|enabled|disabled] [--text T] [--contains T] [--timeout MS]
           oneapp wait --text T | --contains T | --ms N
+          oneapp autofill                  what the window describes to the system's autofill (password values are never shown)
+          oneapp autofill-fill <text> --id N | --selector S [--index N]      deliver a fill into a described field, as the system's own fill arrives
           oneapp mcp                       a stdio MCP bridge to the running app, for tools that speak MCP
 
         Every command except run, apps and mcp --help takes --app <info file | unix:PATH | tcp:127.0.0.1:PORT>;

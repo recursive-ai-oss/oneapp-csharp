@@ -133,6 +133,16 @@ internal static class Verbs
                     Number(w, a, "ms", "ms");
                     Number(w, a, "timeout", "timeoutMs");
                     break;
+                case "autofill":
+                    verb = "autofill";
+                    break;
+                case "autofill-fill":
+                    verb = "autofill_fill";
+                    w.WriteString("text", a.Word(1, "text to fill in"));
+                    Text(w, a, "selector", "selector");
+                    Number(w, a, "id", "id");
+                    Number(w, a, "index", "index");
+                    break;
                 default:
                     throw new CliException("usage", $"Unknown command '{command}'. Run 'oneapp' for the list.", 2);
             }

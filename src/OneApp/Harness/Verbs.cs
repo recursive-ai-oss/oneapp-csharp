@@ -28,7 +28,7 @@ internal sealed partial class Verbs
         All =
         [
             OnWindow(Query), OnWindow(PageText), Windows, OnWindow(Status), OnWindow(Accessibility),
-            OnWindow(Click), OnWindow(DoubleClick), OnWindow(Hover), OnWindow(CursorVerb), OnWindow(TypeText), OnWindow(Press), OnWindow(Drag), OnWindow(DropIn), OnWindow(DragOut), OnWindow(SelectionVerb), ClipboardVerb, OnWindow(Wheel), OnWindow(Pen), OnWindow(Compose), OnWindow(Focus), OnWindow(Tap), OnWindow(Swipe), OnWindow(Pinch), OnWindow(Touchpad), OnWindow(LongPress), OnWindow(EditMenuVerb), OnWindow(SpellingVerb),
+            OnWindow(Click), OnWindow(DoubleClick), OnWindow(Hover), OnWindow(CursorVerb), OnWindow(TypeText), OnWindow(Press), OnWindow(Drag), OnWindow(DropIn), OnWindow(DragOut), OnWindow(SelectionVerb), ClipboardVerb, OnWindow(Wheel), OnWindow(Pen), OnWindow(Compose), OnWindow(Focus), OnWindow(Tap), OnWindow(Swipe), OnWindow(Pinch), OnWindow(Touchpad), OnWindow(LongPress), OnWindow(EditMenuVerb), OnWindow(SpellingVerb), OnWindow(AutofillVerb), OnWindow(AutofillFillVerb),
             OnWindow(Capture), OnWindow(ExportPdf), OnWindow(ZoomVerb), OnWindow(FindVerb), OnWindow(PrintVerb), OnWindow(ComponentState), OnWindow(MediaVerb), OnWindow(ElementVerb),
             OnWindow(LayoutVerb), OnWindow(ComputedStyleVerb), OnWindow(FontsVerb), OnWindow(AppearanceVerb), OnWindow(LayoutCheck), Reload,
             OnWindow(Wait), Resize, OnWindow(WindowStateVerb), Displays, CloseWindow, OnWindow(KeepAbove), OnWindow(GpuSimulateLoss), Quit, MenuBar, NativeDialog, PressHotkey, Notifications, OpenedUrls,

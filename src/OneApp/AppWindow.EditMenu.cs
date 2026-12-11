@@ -304,11 +304,20 @@ public sealed partial class AppWindow
                 };
             }
 
-            var standard = TextEditActions.None;
-            standard |= (actions & EditActions.Cut) != 0 ? TextEditActions.Cut : 0;
-            standard |= (actions & EditActions.Copy) != 0 ? TextEditActions.Copy | (state.Value.CanShare ? TextEditActions.Share : 0) : 0;
-            standard |= (actions & EditActions.Paste) != 0 ? TextEditActions.Paste : 0;
-            standard |= (actions & EditActions.SelectAll) != 0 ? TextEditActions.SelectAll : 0;
+            var standard = StandardMenuActions(actions, state.Value.CanShare);
+            if (standard == TextEditActions.None)
+            {
+                // A menu with nothing to offer is not shown (the system's menu refuses to build one); one already up for other items goes away.
+                if (_touchMenuUp)
+                {
+                    _touchMenuUp = false;
+                    _touchMenuShown = default;
+                    Window.HideTextEditMenu();
+                }
+
+                return;
+            }
+
             var rect = new ScreenRect((int)anchor.X, (int)anchor.Y, (int)Math.Ceiling(anchor.Width), (int)Math.Ceiling(anchor.Height));
             // The system's menu is told only what changed: a menu the user has just picked from is already closing on its own, and telling
             // it again before the pick has reached us would open a second one.
@@ -364,6 +373,17 @@ public sealed partial class AppWindow
         {
             _touchMenuUp = false;
         }
+    }
+
+    /// <summary>The rows the system's floating menu is asked for: the page's actions, with Share beside Copy. None when there is nothing to offer, and then no menu is shown.</summary>
+    internal static TextEditActions StandardMenuActions(EditActions actions, bool canShare)
+    {
+        var standard = TextEditActions.None;
+        standard |= (actions & EditActions.Cut) != 0 ? TextEditActions.Cut : 0;
+        standard |= (actions & EditActions.Copy) != 0 ? TextEditActions.Copy | (canShare ? TextEditActions.Share : 0) : 0;
+        standard |= (actions & EditActions.Paste) != 0 ? TextEditActions.Paste : 0;
+        standard |= (actions & EditActions.SelectAll) != 0 ? TextEditActions.SelectAll : 0;
+        return standard;
     }
 
     private void ShareSelection()
