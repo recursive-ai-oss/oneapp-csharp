@@ -41,6 +41,7 @@ public partial class UpdatePage
         _host = host;
         _updater = host.Updater;
         Version = _updater?.CurrentVersion ?? "unknown";
+        RecordStart();
         Status = _updater is null ? "This build has no update address." : "Not checked yet.";
         if (_updater is not null)
         {
@@ -50,6 +51,19 @@ public partial class UpdatePage
             {
                 _updater.ScheduleChecks(TimeSpan.FromHours(6));
             }
+        }
+    }
+
+    // One line per start in the temp folder, so a run can see which version a restarted app reports without a window or a listener.
+    private void RecordStart()
+    {
+        try
+        {
+            File.AppendAllText(Path.Combine(Path.GetTempPath(), "updatable-started.log"), $"{Environment.ProcessId} {Version}{Environment.NewLine}");
+        }
+        catch (IOException)
+        {
+            // Only a convenience for test runs.
         }
     }
 
