@@ -11,6 +11,23 @@
     <button id="notify" type="button" on:click="{Notify()}">Notify</button>
   </div>
   <div class="row">
+    <button id="persist" type="button" on:click="{OpenPersisted()}">Open + keep</button>
+    <button id="forget" type="button" on:click="{Forget()}">Forget</button>
+  </div>
+  <div class="row">
+    <button id="photo" type="button" on:click="{Photo()}">Photo</button>
+    <button id="video" type="button" on:click="{Video()}">Video</button>
+    <button id="position" type="button" on:click="{Position()}">Position</button>
+  </div>
+  <div class="row">
+    <button id="watch" type="button" on:click="{ToggleWatch()}">Watch</button>
+    <button id="confirm" type="button" on:click="{Confirm()}">Confirm</button>
+  </div>
+  <div class="row">
+    <label for="in-cam">Camera</label>
+    <input id="in-cam" type="file" accept="image/*" capture on:change="{ChangedCamera()}">
+  </div>
+  <div class="row">
     <label for="in-one">One</label>
     <input id="in-one" type="file" on:change="{ChangedOne()}">
   </div>

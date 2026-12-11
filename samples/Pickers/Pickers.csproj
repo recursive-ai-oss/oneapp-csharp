@@ -21,6 +21,9 @@
   <ItemGroup>
     <!-- Android 13 and later show the notification prompt only for an app that declares the permission. -->
     <OneAppPermissionUsage Include="Notifications" />
+    <OneAppPermissionUsage Include="Camera" Description="Takes a photo to show what the camera call gives back." />
+    <OneAppPermissionUsage Include="Location" Description="Shows where the device is." />
+    <OneAppPermissionUsage Include="Biometrics" Description="Confirms it is you." />
     <ProjectReference Include="../../src/OneApp/OneApp.csproj" />
     <ProjectReference Condition="'$(OneAppSiblingSources)' == 'true'" Include="../../../oneui-csharp/src/OneUI/OneUI.csproj" />
     <PackageReference Include="RecursiveAI.OneUI" Condition="'$(OneAppSiblingSources)' != 'true'" />

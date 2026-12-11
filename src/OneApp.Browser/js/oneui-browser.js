@@ -627,6 +627,117 @@ function stopTimer(timer) {
   timers.delete(timer);
 }
 
+// ---- Device services: position, camera, "confirm it's you" -------------------------------------------------------------------------------
+// Each answers with plain text so a refusal is data and not a rejected promise: the .NET side turns it into its typed exception.
+
+const geoWatches = new Map();
+let geoNext = 1;
+const US = '\u001f';
+
+/** A position as text: latitude, longitude, accuracy, altitude, altitudeAccuracy, heading, speed (empty when null), time in ms. */
+function geoText(p) {
+  const c = p.coords, n = (v) => (v === null || v === undefined || Number.isNaN(v) ? '' : String(v));
+  return [c.latitude, c.longitude, c.accuracy, n(c.altitude), n(c.altitudeAccuracy), n(c.heading), n(c.speed), p.timestamp].join(US);
+}
+
+/** An error as text: "E", the Geolocation API's code (0 when the page has no geolocation) and the message. */
+function geoError(e) {
+  return 'E' + US + (e && typeof e.code === 'number' ? e.code : 0) + US + (e && e.message ? e.message : '');
+}
+
+function geoOptions(high, timeoutMs, maxAgeMs) {
+  const o = { enableHighAccuracy: high, maximumAge: maxAgeMs };
+  if (timeoutMs >= 0) o.timeout = timeoutMs;
+  return o;
+}
+
+/** navigator.geolocation.getCurrentPosition as a promise of text (see above). */
+function geoCurrent(high, timeoutMs, maxAgeMs) {
+  return new Promise((resolve) => {
+    if (!navigator.geolocation) { resolve(geoError(null)); return; }
+    navigator.geolocation.getCurrentPosition((p) => resolve(geoText(p)), (e) => resolve(geoError(e)), geoOptions(high, timeoutMs, maxAgeMs));
+  });
+}
+
+/** navigator.geolocation.watchPosition; the callback gets each fix or error as text. Returns the id geoClear takes, or 0 without geolocation. */
+function geoWatch(high, maxAgeMs, callback) {
+  if (!navigator.geolocation) { callback(geoError(null)); return 0; }
+  const id = geoNext++;
+  geoWatches.set(id, navigator.geolocation.watchPosition((p) => callback(geoText(p)), (e) => callback(geoError(e)), geoOptions(high, -1, maxAgeMs)));
+  return id;
+}
+
+function geoClear(id) {
+  const w = geoWatches.get(id);
+  if (w !== undefined) { navigator.geolocation.clearWatch(w); geoWatches.delete(id); }
+}
+
+/**
+ * Opens the camera the way <input type=file capture> does (HTML Media Capture) and reads what it gave. Resolves with name, type and the bytes
+ * through takeCapture, or with an empty text when the person backed out. Must start from a click or key press, like any file chooser.
+ */
+const captured = new Map();
+let captureNext = 1;
+function captureFile(video, front) {
+  return new Promise((resolve) => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = video ? 'video/*' : 'image/*';
+    input.setAttribute('capture', front ? 'user' : 'environment');
+    input.style.display = 'none';
+    const done = (text) => { input.remove(); resolve(text); };
+    input.addEventListener('cancel', () => done(''));
+    input.addEventListener('change', async () => {
+      const f = input.files && input.files[0];
+      if (!f) { done(''); return; }
+      const id = captureNext++;
+      captured.set(id, new Uint8Array(await f.arrayBuffer()));
+      done([id, f.name, f.type, f.size].join(US));
+    });
+    document.body.appendChild(input);
+    input.click();
+  });
+}
+
+/** The bytes of a capture, once; empty when the handle is gone. */
+function takeCapture(id) {
+  const b = captured.get(id) ?? new Uint8Array(0);
+  captured.delete(id);
+  return b;
+}
+
+/** Whether the browser has a platform authenticator that verifies the user (fingerprint, face, PIN): "success" or "unavailable". */
+async function presenceAvailable() {
+  try {
+    return window.PublicKeyCredential && await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable() ? 'success' : 'unavailable';
+  } catch { return 'unavailable'; }
+}
+
+/**
+ * Asks the platform authenticator to verify the user (WebAuthn userVerification "required"), by making a credential nothing keeps or
+ * trusts: only the verification is wanted. Answers "success", "cancelled" (refused or dismissed) or "unavailable".
+ */
+async function presenceConfirm(reason, title) {
+  if (!window.PublicKeyCredential || !navigator.credentials) return 'unavailable';
+  const rnd = (n) => crypto.getRandomValues(new Uint8Array(n));
+  try {
+    const cred = await navigator.credentials.create({
+      publicKey: {
+        challenge: rnd(32),
+        rp: { name: title || document.title || location.hostname },
+        user: { id: rnd(16), name: reason, displayName: reason },
+        pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+        authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'discouraged' },
+        attestation: 'none',
+        timeout: 120000,
+      },
+    });
+    return cred ? 'success' : 'cancelled';
+  } catch (e) {
+    return e && e.name === 'NotAllowedError' ? 'cancelled' : 'unavailable';
+  }
+}
+
 /** The browser prints the page: its own dialog, its own @media print layout; beforeprint and afterprint reach the page's listeners as for any page. */
 function printPage() {
   window.print();
@@ -1085,7 +1196,7 @@ export async function boot(options = {}) {
   const { dotnet: loader } = await import(url);
   const runtime = await loader.create();
   runtime.setModuleImports('oneui-bridge', {
-    define, apply, canvasFrame, canvasMeasure, canvasPixels, canvasDataUrl, canvasBlob, mediaState, mediaSource, mediaCanPlay, mediaControl, emit, emitJson, hostFetch, nodeOf, hostElement, hostRoot, hasNode, isFullscreen, setFullscreen, printPage, devicePixelRatio, takeFile, queryRect, queryViewport, queryScroll, queryTabbable, queryActive, queryContains, queryInert, queryElementState, startTimer, stopTimer, reloadPage, historyLocation, historyPush, historyReplace, historyGo, historyListen, setTitle, storageGet, storageSet,
+    define, apply, canvasFrame, canvasMeasure, canvasPixels, canvasDataUrl, canvasBlob, mediaState, mediaSource, mediaCanPlay, mediaControl, emit, emitJson, hostFetch, nodeOf, hostElement, hostRoot, hasNode, isFullscreen, setFullscreen, printPage, devicePixelRatio, takeFile, geoCurrent, geoWatch, geoClear, captureFile, takeCapture, presenceAvailable, presenceConfirm, queryRect, queryViewport, queryScroll, queryTabbable, queryActive, queryContains, queryInert, queryElementState, startTimer, stopTimer, reloadPage, historyLocation, historyPush, historyReplace, historyGo, historyListen, setTitle, storageGet, storageSet,
   });
   const exports = await runtime.getAssemblyExports('OneApp.Browser.dll');
   dotnet = exports.OneApp.Browser.Internal.Exports;

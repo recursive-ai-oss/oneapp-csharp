@@ -1,5 +1,6 @@
 using System.Text;
 using OneApp;
+using OneApp.Device;
 using OneUI.Components;
 
 namespace PickersSample;
@@ -8,6 +9,8 @@ namespace PickersSample;
 public partial class PickersPage
 {
     private AppHost? _host;
+    private AppFile? _kept;
+    private IDisposable? _watch;
 
     [State]
     public partial string Log { get; set; }
@@ -169,4 +172,126 @@ public partial class PickersPage
             Say($"  {f.Name} length={f.Length} type={f.MimeType}");
         }
     }
+
+    private void OpenPersisted() => _ = OpenPersistedAsync();
+
+    private async Task OpenPersistedAsync()
+    {
+        try
+        {
+            var files = await _host!.Shell.PickFilesAsync(new FileDialogOptions { Persist = true });
+            if (files.Count == 0)
+            {
+                Say("keep cancelled");
+                return;
+            }
+
+            _kept = files[0];
+            Say($"kept {_kept.Name} uri={_kept.Uri}");
+        }
+        catch (Exception e)
+        {
+            Say("keep failed " + e.GetType().Name + ": " + e.Message);
+        }
+    }
+
+    private void Forget() => _ = ForgetAsync();
+
+    private async Task ForgetAsync()
+    {
+        if (_kept is null)
+        {
+            Say("nothing kept");
+            return;
+        }
+
+        await _host!.Shell.ForgetAsync(_kept);
+        Say($"forgot {_kept.Name}");
+        _kept = null;
+    }
+
+    private void Photo() => _ = CaptureAsync(CaptureKind.Photo);
+
+    private void Video() => _ = CaptureAsync(CaptureKind.Video);
+
+    private async Task CaptureAsync(CaptureKind kind)
+    {
+        try
+        {
+            using var file = await _host!.Shell.CaptureAsync(new CaptureOptions { Kind = kind, MaxDuration = TimeSpan.FromSeconds(5) });
+            if (file is null)
+            {
+                Say("capture cancelled");
+                return;
+            }
+
+            await using var s = file.OpenRead();
+            var buffer = new byte[4];
+            var n = await s.ReadAsync(buffer);
+            Say($"capture {file.Name} length={file.Length} type={file.MimeType} head={Convert.ToHexString(buffer, 0, n)}");
+        }
+        catch (DevicePermissionDeniedException e)
+        {
+            Say("capture denied " + e.Service);
+        }
+        catch (Exception e)
+        {
+            Say("capture failed " + e.GetType().Name + ": " + e.Message);
+        }
+    }
+
+    private void Position() => _ = PositionAsync();
+
+    private async Task PositionAsync()
+    {
+        try
+        {
+            var p = await _host!.Shell.GetPositionAsync(new GeolocationOptions { Timeout = TimeSpan.FromSeconds(20) });
+            Say(Describe(p));
+        }
+        catch (GeolocationException e)
+        {
+            Say($"position error {e.Code}");
+        }
+        catch (Exception e)
+        {
+            Say("position failed " + e.GetType().Name + ": " + e.Message);
+        }
+    }
+
+    private static string Describe(GeoPosition p) =>
+        string.Create(System.Globalization.CultureInfo.InvariantCulture, $"position lat={p.Latitude:0.####} lon={p.Longitude:0.####} acc={p.Accuracy:0.#}");
+
+    private void ToggleWatch()
+    {
+        if (_watch is not null)
+        {
+            _watch.Dispose();
+            _watch = null;
+            Say("watch stopped");
+            return;
+        }
+
+        _watch = _host!.Shell.WatchPosition(p => Say("watch " + Describe(p)), e => Say("watch error " + e.GetType().Name));
+        Say("watch started");
+    }
+
+    private void Confirm() => _ = ConfirmAsync();
+
+    private async Task ConfirmAsync()
+    {
+        try
+        {
+            var can = await _host!.Shell.CanConfirmPresenceAsync();
+            Say("can " + can);
+            var result = await _host.Shell.ConfirmPresenceAsync("Confirm it is you", new UserPresenceOptions { Title = "Pickers" });
+            Say("confirm " + result);
+        }
+        catch (Exception e)
+        {
+            Say("confirm failed " + e.GetType().Name + ": " + e.Message);
+        }
+    }
+
+    private void ChangedCamera() => Changed("in-cam");
 }

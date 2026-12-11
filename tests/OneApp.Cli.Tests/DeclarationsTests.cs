@@ -87,6 +87,17 @@ public sealed class DeclarationsTests : IDisposable
     }
 
     [Fact]
+    public void LocationAndBiometricsDeclareWhatAndroidAndApplePlatformsNeed()
+    {
+        var usage = new Dictionary<string, string> { ["Location"] = "", ["Biometrics"] = "Confirms it is you." };
+        var android = Declarations.AndroidPermissions(usage).ToArray();
+        Assert.Contains("android.permission.ACCESS_FINE_LOCATION", android);
+        Assert.Contains("android.permission.ACCESS_COARSE_LOCATION", android);
+        Assert.Contains("android.permission.USE_BIOMETRIC", android);
+        Assert.Contains(Declarations.PlistUsage(usage), e => e.Key == "NSFaceIDUsageDescription" && e.Text == "Confirms it is you.");
+    }
+
+    [Fact]
     public void TheAndroidManifestGetsIntentFiltersAndPermissionsOnce()
     {
         var usage = Declarations.Usage(Project());

@@ -124,8 +124,11 @@ public sealed partial class AppWindow
             try
             {
                 // A phone's picker shows photos and documents; webkitdirectory asks for a folder, whose files all fill the input.
+                // An input with capture (HTML Media Capture) opens the camera instead on a phone, where there is one to open.
                 paths = AppShell.OnPhone && page.GetAttribute(request.Input, "webkitdirectory") is not null
                     ? await window._host.Shell.PhonePickFolderFilesAsync(CancellationToken.None).ConfigureAwait(true)
+                    : AppShell.OnPhone && page.GetAttribute(request.Input, "capture") is { } capture
+                    ? await window._host.Shell.CaptureForInputAsync(request.Accept, capture).ConfigureAwait(true)
                     : await window._host.Shell.OpenFilesAsync(new FileDialogOptions
                     {
                         Multiple = request.Multiple,
@@ -133,7 +136,7 @@ public sealed partial class AppWindow
                         Parent = window,
                     }).ConfigureAwait(true);
             }
-            catch (Exception e) when (e is ShellUnavailableException or OperationCanceledException or PlatformException)
+            catch (Exception e) when (e is ShellUnavailableException or OperationCanceledException or PlatformException or OneApp.Device.DeviceUnavailableException)
             {
                 // No chooser on this system (a session with no portal): the page sees a cancelled chooser, not a hang, and the app hears why.
                 window._host.ReportServiceFailure(e);

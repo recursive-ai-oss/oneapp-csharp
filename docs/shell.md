@@ -59,6 +59,10 @@ Each call returns a task that completes on the UI thread. A service the session 
 
 `ShowTrayAsync` returns a `TrayHandle` (also `Shell.Tray`): keep it to change the menu (`SetMenu`) or icon (`SetIcon`), and dispose it to remove the item; on Linux its `Icon` is the StatusNotifier `TrayIcon`. Every `…Async` method takes a `CancellationToken` as its last parameter: cancelling completes the task as canceled and, on Linux, closes the portal request (file dialogs, screenshot, shortcut binding); AppKit's and Windows' own dialogs and the region picker cannot be stopped, so they stay until the user closes them and their answer is dropped, and a notification already accepted stays shown. A service the system will not give the app as it is (a permission, an unsigned bundle) throws `ShellUnavailableException` through the task, with `Service` and `Requirement` saying what to do. On macOS see the section below.
 
+### Position, camera and "confirm it's you"
+
+`Shell.GetPositionAsync`, `WatchPosition`, `CanConfirmPresenceAsync`, `ConfirmPresenceAsync` and `CaptureAsync` ask the system's own services and report the outcome in `OneApp.Device` types (the same as `BrowserHost` in the browser). On macOS the position comes from Core Location and the confirmation from Touch ID or the password; on Linux the position comes from GeoClue2 on the system bus (the first request shows the desktop's own consent), and there is no confirmation. A headless app's stand-ins have no sensors and say so with `DeviceUnavailableException`. Details and the phone behaviour are in [mobile.md](mobile.md#camera-position-and-confirm-its-you).
+
 ### Headless apps: stand-ins
 
 An app that runs headless (`oneapp run --headless`, `ONEAPP_BACKEND=headless`, or `AppOptions.Backend = Headless`) never reaches the desktop it was started from. `Shell.IsSimulated` is then true, and the shell is a stand-in the harness drives (`AppOptions.DesktopServices` overrides: `Real` keeps the portals, `Simulated` forces the stand-ins; tests that name a session bus of their own keep the real shell under `Auto`):

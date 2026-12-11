@@ -63,6 +63,13 @@ public sealed class FileDialogOptions
 
     /// <summary>The window the dialog belongs to, so the system can keep it on top; null for the app's main window. macOS shows the dialog as its own window and ignores it.</summary>
     public AppWindow? Parent { get; init; }
+
+    /// <summary>
+    /// For <see cref="AppShell.PickFilesAsync"/>, <see cref="AppShell.PickFolderAsync"/> and <see cref="AppShell.PickSaveFileAsync"/> on Android: keeps the app's access
+    /// to the picked item across restarts where the document provider allows it, until <see cref="AppShell.ForgetAsync"/>. Android limits an app to a few
+    /// hundred such grants. Ignored elsewhere (iOS keeps a security-scoped bookmark itself; desktops have paths).
+    /// </summary>
+    public bool Persist { get; init; }
 }
 
 /// <summary>A global keyboard shortcut: pressed anywhere on the desktop, it runs a callback in the app.</summary>

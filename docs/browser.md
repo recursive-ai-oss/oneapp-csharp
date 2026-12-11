@@ -191,6 +191,10 @@ address the page was opened with. The settings can live in `localStorage` throug
 `RecursiveAI.OneApp.Browser`, opt-in, and described in [navigation.md](navigation.md) and [settings.md](settings.md). The site has to answer every
 route's path with the app's page.
 
+## Device services
+
+`BrowserHost` offers the calls `AppShell` has natively, with the types in `OneApp.Device` (`RecursiveAI.OneApp.Core`): `GetPositionAsync` and `WatchPosition` over `navigator.geolocation`, `CaptureAsync` over a file input with `capture`, and `CanConfirmPresenceAsync` and `ConfirmPresenceAsync` over WebAuthn. The browser asks the person itself and serves them in a secure context only (https or localhost); a missing API is a `DeviceUnavailableException`, a refused position a `GeolocationException` with code `PermissionDenied`. `CaptureAsync` reads the file into memory and must start from a click or key press. The browser reports a dismissed WebAuthn prompt and a refused one alike, so both are `Cancelled`. Confirming makes a credential nothing keeps or trusts and uses only its user verification. `samples/Device.Browser` and `tools/web/run-device.mjs` drive them in headless Chrome with a location override and a virtual authenticator. See [mobile.md](mobile.md#camera-position-and-confirm-its-you).
+
 ## Limits
 
 - Elements are created with `document.createElement`; the HTML namespace only (no SVG or MathML elements yet).
