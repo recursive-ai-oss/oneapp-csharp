@@ -109,7 +109,8 @@ try {
         OaApp capture --out (Join-Path $Work 'captures\4-v2-running.png') | Out-Null
         OaApp call update
         "Apps & features after: DisplayVersion=$((Get-ItemProperty $uninstallKey).DisplayVersion)"
-        "install folder after: $((Get-ChildItem $dir | Select-Object -ExpandProperty Name) -join ', ')"
+        "install folder after: $(@(Get-ChildItem $dir).Count) files, program $((Get-Item $exe).VersionInfo.FileVersion), uninstaller present: $(Test-Path (Join-Path $dir 'uninstall.ps1'))"
+        Start-Sleep 8
         "leftover .old / .update folders: $(@(Get-ChildItem (Split-Path $dir) -Filter "$appId.*").Count)"
         OaApp call quit | Out-Null
     }
