@@ -73,6 +73,11 @@ internal static class Packager
             return await Android.AndroidCommands.PackageAsync(args).ConfigureAwait(false);
         }
 
+        if (args.Option("format") == "zip")
+        {
+            return await UpdatePackaging.ZipAsync(args).ConfigureAwait(false);
+        }
+
         if (args.Option("format") == "web")
         {
             return await PackageWebAsync(args).ConfigureAwait(false);
@@ -216,6 +221,11 @@ internal static class Packager
                 }
 
                 Installer.MakeExecutable(file);
+            }
+
+            if (args.Flag("update-manifest") && format == "appimage")
+            {
+                await UpdatePackaging.AddAsync(args, project, "appimage", UpdatePackaging.ArchOf(rid), file, appId, version).ConfigureAwait(false);
             }
 
             Console.Out.WriteLine(Installer.Json(("format", format), ("file", file), ("size", new FileInfo(file).Length.ToString(CultureInfo.InvariantCulture)), ("package", package), ("version", version), ("depends", depends is null ? null : string.Join(", ", depends))));
@@ -501,6 +511,11 @@ internal static class Packager
         var project = Installer.FindProject(args.Word(1, "project file or folder"));
         var output = Path.GetFullPath(args.Option("output") ?? Directory.GetCurrentDirectory());
         var r = await BuildMsixAsync(args, project, output).ConfigureAwait(false);
+        if (args.Flag("update-manifest"))
+        {
+            await UpdatePackaging.AddAsync(args, project, "msix", UpdatePackaging.ArchOf(args.Option("rid") ?? "win-" + (System.Runtime.InteropServices.RuntimeInformation.OSArchitecture == System.Runtime.InteropServices.Architecture.Arm64 ? "arm64" : "x64")), r.File, r.AppId, r.Version).ConfigureAwait(false);
+        }
+
         Console.Out.WriteLine(Installer.Json(("format", "msix"), ("file", r.File), ("size", new FileInfo(r.File).Length.ToString(CultureInfo.InvariantCulture)), ("package", r.AppId), ("version", r.Version), ("publisher", r.Publisher), ("signed", r.Signed ? "true" : "false"), ("timestamped", r.Timestamped ? "true" : "false"), ("note", r.Note)));
         if (r.Note is not null)
         {

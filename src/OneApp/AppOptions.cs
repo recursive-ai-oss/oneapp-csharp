@@ -311,6 +311,12 @@ public sealed class AppOptions
     public string? Harness { get; init; }
 
     /// <summary>
+    /// Settings for <see cref="AppHost.Updater"/>, over what the build wrote into the app (<c>OneAppUpdateUrl</c>, <c>OneAppUpdateKey</c>). Null with no
+    /// update address in the build means the app has no updater.
+    /// </summary>
+    public Update.AppUpdaterOptions? Updates { get; init; }
+
+    /// <summary>
     /// Development trace: a comma-separated list of <c>input</c>, <c>autofill</c> or <c>all</c>. Each named area writes one line per event to standard error
     /// (on Android that is logcat, tag <c>oneplatform</c>): the input events a window takes and the focus changes, or the form and the fill traffic with the
     /// system's autofill. Null reads the <c>ONEAPP_TRACE</c> environment variable, and with neither set nothing is written. Text typed by the person is never

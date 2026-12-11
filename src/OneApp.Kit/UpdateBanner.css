@@ -1,0 +1,22 @@
+.banner {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border-radius: var(--radius-xl);
+  background-color: var(--card);
+  color: var(--card-foreground);
+  border: 1px solid var(--border);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.banner.failed { border-color: var(--destructive); }
+.text { display: flex; flex-direction: column; flex: 1; gap: 2px; min-width: 0; }
+.title { font-weight: 500; }
+.detail { color: var(--muted-foreground); }
+.track { height: 6px; margin-top: 6px; border-radius: 9999px; background-color: var(--secondary); overflow: hidden; }
+.bar { height: 100%; background-color: var(--primary); }
+.close-icon { display: block; color: var(--muted-foreground); fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }

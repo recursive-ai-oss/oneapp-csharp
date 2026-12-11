@@ -191,6 +191,7 @@ public sealed partial class AppHost : IDisposable
     public static AppHost Create(AppOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
+        Update.UpdateHelper.RunIfRequested();
         WaitForPredecessor();
         if (options.SingleInstance)
         {
@@ -216,6 +217,7 @@ public sealed partial class AppHost : IDisposable
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(arguments);
+        Update.UpdateHelper.RunIfRequested();
         WaitForPredecessor();
         if (!options.SingleInstance || OnePlatform.RunningOn.Phone)
         {

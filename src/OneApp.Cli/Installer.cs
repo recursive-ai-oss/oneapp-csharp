@@ -19,7 +19,7 @@ internal static class Installer
 {
     private static readonly System.Buffers.SearchValues<char> Reserved = System.Buffers.SearchValues.Create(" \t\n\"'\\><~|&;$*?#()`");
 
-    private static readonly string[] Properties = ["OneAppId", "OneAppName", "OneAppComment", "OneAppCategories", "OneAppIcon", "OneAppVersion", "OneAppPublisherName", "AssemblyName", "PublishAot", Declarations.SchemesProperty];
+    private static readonly string[] Properties = ["OneAppId", "OneAppName", "OneAppComment", "OneAppCategories", "OneAppIcon", "OneAppVersion", "OneAppPublisherName", "AssemblyName", "PublishAot", "OneAppUpdateMinVersion", Declarations.SchemesProperty];
 
     public static async Task<int> InstallAsync(CliArgs args)
     {

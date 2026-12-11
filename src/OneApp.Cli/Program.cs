@@ -74,6 +74,7 @@ internal static class Program
                 "install" when args.Flag("ios") => await Ios.IosCommands.InstallAsync(args).ConfigureAwait(false),
                 "install" => await Installer.InstallAsync(args).ConfigureAwait(false),
                 "package" => await Packaging.Packager.PackageAsync(args).ConfigureAwait(false),
+                "update-key" => await Packaging.UpdatePackaging.KeyAsync(args).ConfigureAwait(false),
                 "uninstall" => await Installer.UninstallAsync(args).ConfigureAwait(false),
                 "apps" => Apps(),
                 "mcp" => await Bridge(args).ConfigureAwait(false),
