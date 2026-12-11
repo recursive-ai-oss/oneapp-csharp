@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- A page that marks every edge of the window, to see how a phone's status bar, cut-out and gesture area meet it. The same file opens in a
+       mobile browser. `-p:SafeAreaPage=cover` builds the viewport-fit=cover variant. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>SafeAreaSample</RootNamespace>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <PublishAot>true</PublishAot>
+    <IsAotCompatible>true</IsAotCompatible>
+    <IsPackable>false</IsPackable>
+    <OneUIMarkupGlob>false</OneUIMarkupGlob>
+    <SafeAreaPage Condition="'$(SafeAreaPage)' == ''">auto</SafeAreaPage>
+    <OneAppId>dev.recursiveai.oneapp.safearea</OneAppId>
+    <OneAppName>Safe area $(SafeAreaPage)</OneAppName>
+    <OneAppVersion>0.1.0</OneAppVersion>
+    <OneAppIcon>../../assets/icon.png</OneAppIcon>
+    <IosOrientation>all</IosOrientation>
+    <OneAppAndroidTargetSdk>35</OneAppAndroidTargetSdk>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/OneApp/OneApp.csproj" />
+    <EmbeddedResource Include="$(SafeAreaPage).html" LogicalName="Page.html" />
+  </ItemGroup>
+
+</Project>

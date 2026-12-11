@@ -28,8 +28,8 @@ internal static class AndroidPackager
     private const string ConfigChanges = "orientation|screenSize|smallestScreenSize|screenLayout|density|keyboard|keyboardHidden|navigation|uiMode|fontScale|locale|layoutDirection|colorMode";
 
     /// <summary>
-    /// The level the package is built for. Levels from 35 draw the window edge to edge and hand the app the insets; the page cannot use them until the
-    /// renderer supports <c>env(safe-area-inset-*)</c>, so the default stays below it. <c>OneAppAndroidTargetSdk</c> raises it (Google Play asks for 35 or more).
+    /// The level the package is built for. Levels from 35 draw the window edge to edge and hand the app the insets; the host lays the page out inside them
+    /// (<c>viewport-fit=auto</c>) at any level, so the default stays below 35 only for compatibility. <c>OneAppAndroidTargetSdk</c> raises it (Google Play asks for 35 or more).
     /// </summary>
     internal const int DefaultTargetSdk = 34;
 

@@ -35,6 +35,7 @@
     <Project Path="samples/Relay/Relay.csproj" />
     <Project Path="samples/Relay.Browser/Relay.Browser.csproj" />
     <Project Path="samples/Phone/Phone.csproj" />
+    <Project Path="samples/SafeArea/SafeArea.csproj" />
     <Project Path="samples/ShellDemo/ShellDemo.csproj" />
     <Project Path="samples/Canvas.Browser/Canvas.Browser.csproj" />
     <Project Path="samples/Media/Media.csproj" />

@@ -135,29 +135,25 @@ internal sealed partial class PageScreen
     }
 
     private EdgeInsets _safeArea;
+    private bool _safeAreaApplied;
 
     /// <summary>
-    /// Publishes the window's safe area (the part the system bars and display cut-outs cover) to the page as the custom properties
-    /// <c>--safe-area-inset-top</c>, <c>-right</c>, <c>-bottom</c> and <c>-left</c> on the root element, in CSS pixels, so a page can keep clear of them with
-    /// <c>padding-top: var(--safe-area-inset-top, 0px)</c>. They are 0 where the system has none.
+    /// Where the page's safe-area insets are handed to the engine: what <c>env(safe-area-inset-top|right|bottom|left)</c> answers (CSS Environment Variables 1),
+    /// in device pixels, zero while the page is laid out inside the safe area (<c>viewport-fit=auto</c>) and the real ones for <c>cover</c>.
+    /// Nothing receives them yet: the engine's <c>env()</c> is a fixed 0px, so a page that draws under the bars cannot read the insets until it takes host-set
+    /// values. This is the single place to connect when it does.
     /// </summary>
     internal void SetSafeArea(EdgeInsets insets)
     {
-        if (_components is not { } root || (insets == _safeArea && _safeAreaApplied))
+        if (insets == _safeArea && _safeAreaApplied)
         {
             return;
         }
 
         _safeArea = insets;
         _safeAreaApplied = true;
-        string Css(int px) => ((double)px / _scale).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + "px";
-        root.SetRootStyle("--safe-area-inset-top", Css(insets.Top));
-        root.SetRootStyle("--safe-area-inset-right", Css(insets.Right));
-        root.SetRootStyle("--safe-area-inset-bottom", Css(insets.Bottom));
-        root.SetRootStyle("--safe-area-inset-left", Css(insets.Left));
+        // TODO(engine): pass insets (divided by _scale for CSS px) to the page's environment variables once OneHtml accepts them.
     }
-
-    private bool _safeAreaApplied;
 
     /// <summary>
     /// Whether the page draws under the system bars: its <c>&lt;meta name="viewport"&gt;</c> says <c>viewport-fit=cover</c> (CSS Round Display 1; the other

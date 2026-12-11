@@ -42,34 +42,41 @@ public sealed class ComponentWindowTests
     }
 
     [Fact]
-    public void WhileTheKeyboardIsUpThePageKeepsNoBottomInsetAboveIt()
-    {
-        using var host = Open(new Probe(), fit: ViewportFit.Cover);
-        var inj = host.Platform.Injector;
-        var id = host.Window.Id;
-        string Root() => host.Page!.MutableDocument!.DocumentElement.GetAttribute("style") ?? "";
-        inj.SafeAreaChanged(id, new EdgeInsets(0, 24, 0, 32));
-        host.Step(0);
-        Assert.Contains("--safe-area-inset-bottom: 32px", Root(), StringComparison.Ordinal);
-        inj.KeyboardChanged(id, 100);
-        host.Step(0);
-        Assert.Contains("--safe-area-inset-bottom: 0px", Root(), StringComparison.Ordinal);
-        Assert.Contains("--safe-area-inset-top: 24px", Root(), StringComparison.Ordinal);
-        inj.KeyboardChanged(id, 0);
-        host.Step(0);
-        Assert.Contains("--safe-area-inset-bottom: 32px", Root(), StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void WithoutCoverThePageSeesNoInsetsBecauseItLaysOutInsideThem()
+    public void WhileTheKeyboardIsUpThePageEndsAtItAndKeepsNoBottomInsetAboveIt()
     {
         using var host = Open(new Probe());
         var inj = host.Platform.Injector;
         var id = host.Window.Id;
         inj.SafeAreaChanged(id, new EdgeInsets(0, 24, 0, 32));
         host.Step(0);
-        var root = host.Page!.MutableDocument!.DocumentElement.GetAttribute("style") ?? "";
-        Assert.Contains("--safe-area-inset-top: 0px", root, StringComparison.Ordinal);
+        Assert.Equal(300 - 24 - 32, host.MainWindow.Screen.Size.Height);
+        inj.KeyboardChanged(id, 100);
+        host.Step(0);
+        Assert.Equal(300 - 24 - 100, host.MainWindow.Screen.Size.Height);
+        inj.KeyboardChanged(id, 0);
+        host.Step(0);
+        Assert.Equal(300 - 24 - 32, host.MainWindow.Screen.Size.Height);
+    }
+
+    [Fact]
+    public void ACoverPageFillsTheWindowAndSetsNoCustomProperties()
+    {
+        using var host = Open(new Probe(), fit: ViewportFit.Cover);
+        var inj = host.Platform.Injector;
+        inj.SafeAreaChanged(host.Window.Id, new EdgeInsets(0, 24, 0, 32));
+        host.Step(0);
+        Assert.Equal(300, host.MainWindow.Screen.Size.Height);
+        Assert.DoesNotContain("safe-area", host.Page!.MutableDocument!.DocumentElement.GetAttribute("style") ?? "", StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void WithoutCoverThePageLaysOutInsideTheInsets()
+    {
+        using var host = Open(new Probe());
+        var inj = host.Platform.Injector;
+        var id = host.Window.Id;
+        inj.SafeAreaChanged(id, new EdgeInsets(0, 24, 0, 32));
+        host.Step(0);
         Assert.Equal(300 - 24 - 32, host.MainWindow.Screen.Size.Height);
         Assert.True(host.BoundsOf("echo")!.Value.Y >= 24f);
     }
