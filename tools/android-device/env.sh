@@ -7,7 +7,7 @@ unset DBUS_SESSION_BUS_ADDRESS DISPLAY WAYLAND_DISPLAY XDG_RUNTIME_DIR
 export PATH=$HOME/dotnet10:$PATH DOTNET_ROOT=$HOME/dotnet10 DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
 export NUGET_PACKAGES=${NUGET_PACKAGES:-$HOME/ci-dotnet/nuget} NUGET_HTTP_CACHE_PATH=${NUGET_HTTP_CACHE_PATH:-$HOME/ci-dotnet/nuget-http}
 export TMPDIR=$WORK/tmp ONEAPP_ARTIFACTS=$WORK/art
-export ANDROID_HOME=${ANDROID_HOME:-/home/kurtis/android-sdk} ANDROID_SDK_ROOT=${ANDROID_HOME:-/home/kurtis/android-sdk}
+export ANDROID_HOME=${ANDROID_HOME:?set ANDROID_HOME to the Android SDK} ANDROID_SDK_ROOT=$ANDROID_HOME
 export ANDROID_NDK=${ANDROID_NDK:-$(ls -d "$ANDROID_HOME"/ndk/* | tail -1)}
 J=$(ls -d "$HOME"/ci-android/jdk "$HOME"/.jdks/jdk-21* /usr/lib/jvm/java-21* /usr/lib/jvm/java-17* 2>/dev/null | head -1)
 [ -n "$J" ] && export JAVA_HOME=$J PATH=$J/bin:$PATH
