@@ -63,6 +63,10 @@ Ctrl and F (Command and F on macOS) open a find bar in the window's top right co
 
 `AppWindow.OpenFind`, `SetFindQuery`, `FindNext`, `CloseFind` and the read-only `IsFindOpen`, `FindQuery`, `FindCount` and `FindActiveIndex` drive it from code; `AppOptions.FindShortcut`, `AppWindowOptions.FindShortcut` and `AppWindow.FindShortcut` turn the key off for an app with its own search. The harness verb `find` opens, steps and closes it. Not done: an input method's preedit is not shown in the bar (the text it commits is typed), the bar is not in the accessibility tree, and there are no match-case or whole-word switches.
 
+## Memory
+
+A page keeps memory only to make its next change fast: the layout before the current one, the painter's working arrays and the hit-test index. After `AppOptions.IdleTrim` (default five seconds; `AppWindowOptions.IdleTrim` per window) without a change the page frees them and the collector compacts and releases the pages, so a large page's resident size drops. The loop is not woken for this on a timer of its own: the page reports the time and the loop sleeps until then like any other wake-up. A minimized or hidden window, and an app that goes to the background on a phone or tablet, trim at once. The first change after a trim lays out and paints the whole page again (about 0.9 s at 20,000 list rows, nothing noticeable on a small page). `IdleTrim = TimeSpan.Zero` turns the trim off, for a page that must answer its first change at once whatever its size.
+
 ## Browser
 
 In the browser the browser owns zoom and printing: `BrowserHost.DevicePixelRatio` reports the display scale times the zoom the person set (there is no setter), and `BrowserHost.Print()` is `window.print()`. See [printing.md](printing.md).

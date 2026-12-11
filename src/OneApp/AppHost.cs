@@ -632,7 +632,7 @@ public sealed partial class AppHost : IDisposable
             p.Events.ListenerExceptionHandler = OnListenerFailed;
             options.Setup?.Invoke(p);
         };
-        var screen = components is not null ? _drawer.CreateScreen(components, setup, scrollbars, sheets, imageSource, options.WrapTabNavigation, options.Documents ?? _options.Documents, options.DocumentConverters ?? _options.DocumentConverters) : _drawer.CreateScreen(options.Html, setup, scrollbars, sheets, imageSource, options.WrapTabNavigation, options.Documents ?? _options.Documents, options.DocumentConverters ?? _options.DocumentConverters);
+        var screen = components is not null ? _drawer.CreateScreen(components, setup, scrollbars, sheets, imageSource, options.WrapTabNavigation, options.Documents ?? _options.Documents, options.DocumentConverters ?? _options.DocumentConverters, options.IdleTrim) : _drawer.CreateScreen(options.Html, setup, scrollbars, sheets, imageSource, options.WrapTabNavigation, options.Documents ?? _options.Documents, options.DocumentConverters ?? _options.DocumentConverters, options.IdleTrim);
         var opened = Register(window, screen, options.IsMain ?? (options.Parent is null && options.Overlay is null), options.Parent);
         if (components is not null)
         {

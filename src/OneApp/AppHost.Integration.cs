@@ -72,6 +72,11 @@ public sealed partial class AppHost
                 if (e.Lifecycle == AppLifecycleState.Paused)
                 {
                     IsInForeground = false;
+                    // A backgrounded app may be ended for memory: leave only what it needs to come back.
+                    foreach (var w in _windows)
+                    {
+                        w.Screen.TrimNow();
+                    }
                 }
                 else if (e.Lifecycle == AppLifecycleState.Resumed)
                 {

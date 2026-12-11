@@ -54,6 +54,9 @@ internal sealed class PageOptions
     /// <summary>Whether Tab past the last focusable element goes to the first (and Shift+Tab past the first to the last). Default true: an app window has no browser chrome to move focus to.</summary>
     public bool WrapTabNavigation { get; init; } = true;
 
+    /// <summary>How long the page stays unchanged before it trims its memory, and whether a hidden page trims at once; zero turns both off. Default: off, for pages an app builds itself.</summary>
+    public TimeSpan IdleTrim { get; init; }
+
     /// <summary>
     /// Runs when the page is created: once at the start, and again after <see cref="PageScreen.Refresh"/>. A size or scale change resizes the
     /// page in place, so listeners, focus, typed values and scroll positions stay. Register DOM listeners here: <c>s.Interactive!.Events.AddEventListener(...)</c>.
@@ -277,6 +280,8 @@ internal sealed partial class PageScreen
         var wake = Math.Min(TouchWake(now), OtherAnimating(p) ? now + 16 : p.NextCaretBlinkTime(now));
         // Animated images ask for a frame only when one is due, so a GIF at ten frames a second wakes the loop ten times a second, not sixty.
         wake = Math.Min(wake, p.NextImageFrameTime);
+        // The page trims inside Advance once it has been still for IdleTrim; asking for that time here is what keeps the loop from needing a timer of its own.
+        wake = Math.Min(wake, p.NextIdleTrimTime(now));
         return p.IsDragging ? Math.Min(wake, now + 350) : wake;
     }
 
@@ -374,7 +379,7 @@ internal sealed partial class PageScreen
                 SystemColors = _systemColors,
                 Environment = _environment,
             };
-            var interaction = new InteractionOptions { AnimationStartTime = nowMs, WrapTabNavigation = _options.WrapTabNavigation, DragAndDrop = true };
+            var interaction = new InteractionOptions { AnimationStartTime = nowMs, WrapTabNavigation = _options.WrapTabNavigation, DragAndDrop = true, IdleTrimMs = _options.IdleTrim.TotalMilliseconds };
             var document = _components is not null ? _components.Document : MutableDocument.Parse(_html!);
             if (_components is null)
             {
@@ -470,7 +475,14 @@ internal sealed partial class PageScreen
         {
             AdvanceTouch(nowMs);
             var dirtyBefore = ContentDirty;
+            // Asking first tells a trim the page does inside Advance from one it did not do (a change since the last look restarts the delay).
+            var trimDue = _options.IdleTrim > TimeSpan.Zero && page.NextIdleTrimTime(nowMs) <= nowMs;
             Apply(page.Advance(nowMs));
+            if (trimDue && double.IsPositiveInfinity(page.NextIdleTrimTime(nowMs)))
+            {
+                ReturnMemory();
+            }
+
             // A frame that only moved the caret's blink changes nothing a form description or a screen reader would see.
             CaretOnlyFrame = _lastOutcome == InputOutcome.EditChanged;
             if (CaretOnlyFrame)
@@ -798,11 +810,36 @@ internal sealed partial class PageScreen
             if (Interactive is { } p)
             {
                 p.AnimationsPaused = value;
+                if (value)
+                {
+                    // Nothing is on screen, so nobody waits for the next change: give the memory back now. Showing the window again
+                    // draws the whole page, which is why the frame after it is the same as before the trim.
+                    TrimNow();
+                }
             }
         }
     }
 
+    /// <summary>Trims the page's memory now (the window is hidden or the app went to the background), unless <see cref="PageOptions.IdleTrim"/> is zero.</summary>
+    internal void TrimNow()
+    {
+        if (Interactive is { } p && _options.IdleTrim > TimeSpan.Zero)
+        {
+            p.TrimMemory();
+            ReturnMemory();
+        }
+    }
+
     private bool _pageHidden;
+
+    // The trim only drops references; the process keeps the pages until the collector has run and compacted, so a trim that never collects leaves the
+    // resident size where it was, and a collection that does not decommit leaves the freed pages mapped. Once, on the way into idle, a blocking
+    // aggressive collection (it compacts and releases what it frees) is cheap next to the memory it hands back.
+    private static void ReturnMemory()
+    {
+        System.Runtime.GCSettings.LargeObjectHeapCompactionMode = System.Runtime.GCLargeObjectHeapCompactionMode.CompactOnce;
+        GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, blocking: true, compacting: true);
+    }
 
     /// <summary>Dispatches an event that bubbles from the document to the window, such as <c>visibilitychange</c> or <c>fullscreenchange</c>, and lets the page settle what its listeners changed.</summary>
     internal void DispatchDocumentEvent(string type)

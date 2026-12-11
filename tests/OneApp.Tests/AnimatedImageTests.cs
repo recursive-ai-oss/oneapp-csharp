@@ -88,10 +88,11 @@ public sealed class AnimatedImageTests
         public double Ms = 1000;
     }
 
+    // The idle trim is a wake-up of its own; these tests are about what the picture asks for, so they run without it.
     private static AppHost Open(byte[] gif, Clock clock, string mime = "image/gif")
     {
         var html = "<body style='margin:0;background:#fff'><img id=g width=32 height=32 style='display:block' src=\"data:" + mime + ";base64," + Convert.ToBase64String(gif) + "\"></body>";
-        var host = AppHost.Create(new AppOptions(html) { Backend = PlatformBackendKind.Headless, UseGpu = false, Width = 64, Height = 64 });
+        var host = AppHost.Create(new AppOptions(html) { Backend = PlatformBackendKind.Headless, UseGpu = false, Width = 64, Height = 64, IdleTrim = TimeSpan.Zero });
         host.TimeSource = () => clock.Ms;
         host.Step(0);
         return host;
@@ -179,7 +180,7 @@ public sealed class AnimatedImageTests
         var clock = new Clock();
         var gif = Convert.ToBase64String(Gif(8, 0, (0, 10), (1, 10), (2, 10)));
         var html = "<body style='margin:0;background:#fff'><div style='height:2000px'></div><img width=32 height=32 style='display:block' src=\"data:image/gif;base64," + gif + "\"></body>";
-        using var host = AppHost.Create(new AppOptions(html) { Backend = PlatformBackendKind.Headless, UseGpu = false, Width = 64, Height = 64 });
+        using var host = AppHost.Create(new AppOptions(html) { Backend = PlatformBackendKind.Headless, UseGpu = false, Width = 64, Height = 64, IdleTrim = TimeSpan.Zero });
         host.TimeSource = () => clock.Ms;
         host.Step(0);
         host.Step(0);

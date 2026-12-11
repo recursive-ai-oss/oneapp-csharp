@@ -62,6 +62,7 @@ public sealed class AppOptions
         Scrollbars = other.Scrollbars;
         TouchScrollbars = other.TouchScrollbars;
         WrapTabNavigation = other.WrapTabNavigation;
+        IdleTrim = other.IdleTrim;
         SystemBarStyle = other.SystemBarStyle;
         ViewportFit = other.ViewportFit;
         Harness = other.Harness;
@@ -235,6 +236,16 @@ public sealed class AppOptions
     /// finger scrolls, and a 15 px desktop bar would only take space from the content, as it would not in a mobile browser.
     /// </summary>
     public OneRender.Layout.ScrollbarMode TouchScrollbars { get; init; } = OneRender.Layout.ScrollbarMode.Hidden;
+
+    /// <summary>
+    /// How long a page can stay unchanged before it gives back the memory it keeps only to make the next change fast (the spare layout, the painter's
+    /// working arrays, the hit-test index), and also the delay's off switch: <see cref="TimeSpan.Zero"/> never trims, neither after a wait nor when the
+    /// window is hidden. The default is five seconds. The first change after a trim lays out and paints the whole page again, which a page of tens of
+    /// thousands of elements takes a noticeable fraction of a second to do; a small page does not notice. The trim runs inside the loop's normal
+    /// wake-up, so an idle app still sleeps until the operating system wakes it. A window that is minimized or hidden (on a phone or tablet, in the
+    /// background) trims at once, and its first frame after it shows again is drawn in full.
+    /// </summary>
+    public TimeSpan IdleTrim { get; init; } = TimeSpan.FromSeconds(5);
 
     /// <summary>
     /// Whether text fields and editing hosts are spell checked, and in which language. The default, <see cref="SpellcheckSetting.On"/>, checks in the
