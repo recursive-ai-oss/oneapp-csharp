@@ -124,6 +124,11 @@ All notable changes to this project are documented in this file. The format foll
 - Needs `RecursiveAI.OnePlatform` 1.6.0 (context menus, the floating text menu, the long-press delay). Needs `RecursiveAI.OneRender` 1.8.0 (and its `.Fonts`, `.Image` and `.Pdf` packages; installed fonts in collections, language-aware system fallback and alias targets among installed fonts), which also computes `user-select`, and `RecursiveAI.OneUI` 1.5.0, whose markup compiler accepts it in component CSS.
 - Needs `RecursiveAI.OneRender` 1.8.0 and `RecursiveAI.OneFont` 1.9.0 (and its `.Fonts`, `.Image` and `.Pdf` packages; installed fonts in collections, language-aware system fallback and alias targets among installed fonts), which also computes `user-select`, and `RecursiveAI.OneUI` 1.5.0, whose markup compiler accepts it in component CSS.
 
+## [1.7.1] - 2026-12-11
+
+### Fixed
+- On Linux, opening or saving files, picking a folder, taking a screenshot, registering global shortcuts, opening a URL and showing a notification no longer hang or wait 25 seconds when the desktop portal has no working backend: each call now fails at once with `PortalUnavailableException` (or, for a backend that stopped answering, after 5 seconds), and notifications fall back to the notification server. This comes from RecursiveAI.OnePlatform 1.5.1, which OneApp now requires.
+
 ## [1.7.0] - 2026-12-10
 
 ### Added
