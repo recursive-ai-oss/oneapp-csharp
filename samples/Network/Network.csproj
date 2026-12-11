@@ -24,6 +24,8 @@
   <ItemGroup>
     <ProjectReference Include="../../src/OneApp/OneApp.csproj" />
     <EmbeddedResource Include="Page.html" LogicalName="Page.html" />
+    <EmbeddedResource Include="update.json" LogicalName="update.json" />
+    <EmbeddedResource Include="update.pub" LogicalName="update.pub" />
   </ItemGroup>
 
 </Project>

@@ -15,6 +15,24 @@ public sealed class TemplateTests
     private static string Content(string file) => Path.Combine(Root, "src", "OneApp.Templates", "content", "MyApp", file);
 
     [Fact]
+    public void EveryProjectFileOfTheTemplateAndTheRepoIsWellFormedXml()
+    {
+        // A comment holding "--" (a command-line option written out, say) is not XML, and MSBuild refuses the whole project.
+        var files = Directory.EnumerateFiles(Path.Combine(Root, "src", "OneApp.Templates", "content"), "*.csproj", SearchOption.AllDirectories)
+            .Concat(Directory.EnumerateFiles(Path.Combine(Root, "src"), "*.csproj", SearchOption.AllDirectories))
+            .Concat(Directory.EnumerateFiles(Path.Combine(Root, "samples"), "*.csproj", SearchOption.AllDirectories))
+            .Concat(Directory.EnumerateFiles(Root, "Directory.*", SearchOption.TopDirectoryOnly));
+        foreach (var file in files)
+        {
+            var ex = Record.Exception(() => XDocument.Load(file));
+            Assert.True(ex is null, file + ": " + ex?.Message);
+        }
+
+        // The same comment, written with a path that holds "--", is what the test shows is refused.
+        Assert.ThrowsAny<System.Xml.XmlException>(() => XDocument.Parse("<Project><!-- run it in /tmp/a--b --></Project>"));
+    }
+
+    [Fact]
     public void DefaultVersionIsTheVersionBeingBuilt()
     {
         var props = XDocument.Load(Path.Combine(Root, "Directory.Build.props"));
