@@ -184,6 +184,13 @@ Reply s = await BrowserHost.PostJsonAsync("/api/thing", request, AppJson.Default
 Some static servers refuse paths that start with an underscore, which `_framework/` does. Rename the folder after publishing and
 pass its URL: `boot({ runtime: '.../framework/dotnet.js' })`; the runtime finds its files next to `dotnet.js`.
 
+## Addresses and history
+
+`BrowserRouter.Attach(router, basePath)` gives each screen of an app its own address, follows the browser's back and forward buttons and starts on the
+address the page was opened with. The settings can live in `localStorage` through `LocalStorageSettingsStorage`. Both are in
+`RecursiveAI.OneApp.Browser`, opt-in, and described in [navigation.md](navigation.md) and [settings.md](settings.md). The site has to answer every
+route's path with the app's page.
+
 ## Limits
 
 - Elements are created with `document.createElement`; the HTML namespace only (no SVG or MathML elements yet).
