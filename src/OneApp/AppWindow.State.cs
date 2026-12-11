@@ -381,6 +381,11 @@ public sealed partial class AppWindow
 
         if (stateChanged)
         {
+            if (state != WindowState.Fullscreen)
+            {
+                _elementFullscreen = false;
+            }
+
             _screen.ReportFullscreen(state == WindowState.Fullscreen);
             StateChanged?.Invoke(state);
             if (wasFullscreen != (state == WindowState.Fullscreen))

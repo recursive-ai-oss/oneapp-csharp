@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- One page with a video, an audio element, an element that goes fullscreen, two fields, a paragraph, a misspelled textarea and a modal dialog:
+       what an installed app is checked against by hand, with a person's input, in a real window. The media files are read from the walkthrough
+       folder of the user's home (clip.mp4, sound.mp3). -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>WalkthroughApp</RootNamespace>
+    <AssemblyName>walkthrough</AssemblyName>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <PublishAot>true</PublishAot>
+    <IsAotCompatible>true</IsAotCompatible>
+    <TrimmerSingleWarn>false</TrimmerSingleWarn>
+    <IsPackable>false</IsPackable>
+    <OneAppId>dev.oneapp.walkthrough</OneAppId>
+    <OneAppName>OneApp Walkthrough</OneAppName>
+    <OneAppVersion>0.1.0</OneAppVersion>
+    <OneAppComment>A page to check media, fullscreen, zoom, clipboard, spelling and dialogs by hand</OneAppComment>
+    <OneAppCategories>Utility;</OneAppCategories>
+    <OneAppIcon>../../assets/icon.png</OneAppIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/OneApp/OneApp.csproj" />
+  </ItemGroup>
+
+</Project>

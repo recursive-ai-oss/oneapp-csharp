@@ -21,6 +21,8 @@ public sealed partial class AppWindow
     private readonly AppHost _host;
     private readonly PageScreen _screen;
     private GpuSwapchain? _swapchain;
+    // True while the window is fullscreen because an element asked, which is when Escape leaves it.
+    private bool _elementFullscreen;
     private bool _throttled;
     private int _touchesDown;
     private int _layoutKeyboardHeight;
@@ -60,6 +62,7 @@ public sealed partial class AppWindow
             }
 
             Fullscreen = on;
+            _elementFullscreen = on;
             // Where the window system sends no notice (no window manager running), the state the window now has is what the element hears.
             _host.Post(() =>
             {
@@ -817,7 +820,7 @@ public sealed partial class AppWindow
             return false;
         }
 
-        if (down && (TryZoomKey(e, domKey, domCode) || TryPrintKey(e, domKey) || TryFindKey(e, domKey)))
+        if (down && (TryZoomKey(e, domKey, domCode) || TryPrintKey(e, domKey) || TryFindKey(e, domKey) || TryFullscreenKey(e)))
         {
             return false;
         }
@@ -828,6 +831,19 @@ public sealed partial class AppWindow
         }
 
         return false;
+    }
+
+    // Fullscreen API: the user agent gives the person a way out, and Escape is it. Only a fullscreen an element asked for ends this way; a window the
+    // program put into fullscreen itself keeps the program's own exit. A page that handles Escape (a dialog, a popover) has already taken the key.
+    private bool TryFullscreenKey(in PlatformEvent e)
+    {
+        if (!_elementFullscreen || e.Key != OnePlatform.Key.Escape || e.Modifiers != OnePlatform.KeyModifiers.None)
+        {
+            return false;
+        }
+
+        Fullscreen = false;
+        return true;
     }
 
     private bool RaiseKey(Action<WindowKey>? hook, in PlatformEvent e, string domKey, string domCode, bool down)

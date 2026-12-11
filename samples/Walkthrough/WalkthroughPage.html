@@ -1,0 +1,26 @@
+<main class="wt">
+  <h1>Walkthrough</h1>
+  <video id="video" src="{VideoSrc}" controls on:enterpictureinpicture='{Note("enter-pip")}' on:leavepictureinpicture='{Note("leave-pip")}'></video>
+  <audio id="audio" src="{AudioSrc}" controls></audio>
+  <div id="stage" ref="{Stage}" class="stage" on:fullscreenchange='{Note("fullscreenchange")}'>
+    <span>A stage element</span>
+    <button id="fs" on:click="{Stage.RequestFullscreen()}">Fullscreen</button>
+    <button id="unfs" on:click="{Stage.ExitFullscreen()}">Exit fullscreen</button>
+  </div>
+  <div class="row">
+    <input id="source" aria-label="Source" value="">
+    <input id="target" aria-label="Target" value="">
+  </div>
+  <p id="para">Select this sentence by dragging, then copy it with the keyboard.</p>
+  <textarea id="spell" rows="3" aria-label="Notes">I wrote a sentense with a mispeled word.</textarea>
+  <div class="row">
+    <button id="open" on:click="{Dlg.ShowModal()}">Open dialog</button>
+    <button id="count" on:click="Click">Clicked {Clicks}</button>
+  </div>
+  <dialog id="dlg" ref="{Dlg}" on:cancel='{Note("dialog-cancel")}' on:close='{Note("dialog-close")}'>
+    <p>Modal dialog</p>
+    <input id="dlg-input" aria-label="In the dialog">
+    <button id="dlg-close" on:click='{Dlg.Close("done")}'>Close</button>
+  </dialog>
+  <p id="log">{Log}</p>
+</main>
