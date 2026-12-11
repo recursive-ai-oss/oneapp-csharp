@@ -244,6 +244,12 @@ internal sealed class WindowsFolderApplier(string installDir, string exeName, st
         var helper = Path.Combine(Path.GetTempPath(), "oneapp-update-helper-" + Guid.NewGuid().ToString("N"));
         try
         {
+            // The helper of an earlier update cannot remove its own folder while it runs; by now it has ended, so this one clears it.
+            foreach (var old in Directory.EnumerateDirectories(Path.GetTempPath(), "oneapp-update-helper-*"))
+            {
+                TryDeleteTree(old);
+            }
+
             if (Directory.Exists(staging))
             {
                 Directory.Delete(staging, recursive: true);
