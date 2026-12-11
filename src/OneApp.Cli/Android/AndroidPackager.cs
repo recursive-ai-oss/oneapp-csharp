@@ -19,6 +19,12 @@ internal static class AndroidPackager
     /// <summary>The ABIs a package carries by default, and the .NET runtime identifier of each.</summary>
     internal static readonly (string Abi, string Rid)[] Abis = [("arm64-v8a", "linux-bionic-arm64"), ("x86_64", "linux-bionic-x64")];
 
+    /// <summary>
+    /// The ABIs built when <c>--abi</c> is not given. An <c>.apk</c> is what people sideload onto a phone, and every current phone is arm64-v8a, so it carries that one
+    /// (half the size); a store bundle carries every ABI because the store hands each device only its own.
+    /// </summary>
+    internal static string DefaultAbis(bool bundle) => bundle ? string.Join(',', Abis.Select(a => a.Abi)) : Abis[0].Abi;
+
     /// <summary>The oldest Android the package runs on (8.0).</summary>
     internal const int MinSdk = 26;
 
@@ -148,6 +154,7 @@ internal static class AndroidPackager
             var bcert = signing.IsDebugKey ? ApkSigner.DebugKey(out _) : ApkSigner.LoadKeyStore(signing.KeyStore!, signing.Password);
             var bsha = BundleWriter.Write(baseApk, dex, libraries, library, aab, bcert, assets);
             bcert.Dispose();
+            DeleteWork(work);
             return new ApkResult(aab, package, library, versionName, versionCode, abis, debuggable, signing.IsDebugKey ? "debug key" : "release key", bsha, new FileInfo(aab).Length);
         }
 
@@ -178,7 +185,22 @@ internal static class AndroidPackager
         describe = signing.IsDebugKey ? "debug key" : "release key";
         var sha = ApkSigner.Sign(aligned, apk, cert);
         cert.Dispose();
+        DeleteWork(work);
         return new ApkResult(apk, package, library, versionName, versionCode, abis, debuggable, describe, sha, new FileInfo(apk).Length);
+    }
+
+    // The build's scratch folder (the publishes, the unpacked resources) sits beside the package until the package is written; after that it is only clutter
+    // next to the file to hand out. A failed build keeps it, since its files show what went wrong.
+    private static void DeleteWork(string work)
+    {
+        try
+        {
+            Directory.Delete(work, recursive: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Left behind; the next build starts by clearing it.
+        }
     }
 
     /// <summary>The name that lists the unpacked assets, which the platform layer reads at start.</summary>

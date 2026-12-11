@@ -93,4 +93,35 @@ public sealed class TemplateTests
         Assert.Contains(id, File.ReadAllText(Content("MyApp.csproj")));
         Assert.Contains(id, File.ReadAllText(Content("Program.cs")));
     }
+
+    [Fact]
+    public void BrowserProjectReferencesOnlyOurPackagesAndIsLeftOutUnlessAsked()
+    {
+        var project = XDocument.Load(Content("MyApp.Browser/MyApp.Browser.csproj"));
+        var packages = project.Descendants("PackageReference").Select(e => (string)e.Attribute("Include")!).ToList();
+
+        Assert.Contains("RecursiveAI.OneApp.Browser", packages);
+        Assert.All(packages, p => Assert.StartsWith("RecursiveAI.", p, StringComparison.Ordinal));
+        Assert.Equal("Microsoft.NET.Sdk.WebAssembly", (string)project.Root!.Attribute("Sdk")!);
+        Assert.Equal("false", project.Descendants("WasmFingerprintAssets").Single().Value);
+        Assert.Empty(project.Descendants("ProjectReference"));
+        using var template = JsonDocument.Parse(File.ReadAllText(Content(".template.config/template.json")));
+        Assert.Equal("bool", template.RootElement.GetProperty("symbols").GetProperty("browser").GetProperty("datatype").GetString());
+        // The folder is excluded when the option is off, and the desktop project keeps out of it when it is on.
+        Assert.Contains("MyApp.Browser/**", template.RootElement.GetProperty("sources")[0].GetProperty("modifiers")[0].GetProperty("exclude")[0].GetString(), StringComparison.Ordinal);
+        Assert.Contains("MyApp.Browser/**", File.ReadAllText(Content("MyApp.csproj")), StringComparison.Ordinal);
+        // Both projects name the version placeholder the symbol replaces.
+        Assert.Contains("0.0.0-oneapp", File.ReadAllText(Content("MyApp.Browser/MyApp.Browser.csproj")), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void GitIgnoreLeavesOutWhatPackagingWrites()
+    {
+        var lines = File.ReadAllLines(Content(".gitignore")).Select(l => l.Trim()).ToList();
+
+        foreach (var entry in new[] { "bin/", "obj/", "dist/", "*.apk", "*.aab", "*.ipa", "*.msix", "*.AppImage", "*.deb", "*.dmg" })
+        {
+            Assert.Contains(entry, lines);
+        }
+    }
 }

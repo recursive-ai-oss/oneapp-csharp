@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk.WebAssembly">
+
+  <!-- The same components as the desktop app, compiled to WebAssembly and registered as a custom element.
+       `dotnet run` in this folder serves the page; `dotnet publish -c Release` writes a static site (bin/Release/net10.0/publish/wwwroot).
+       docs/browser.md in the OneApp repository lists what a browser project needs. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>MyApp</RootNamespace>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <IsPackable>false</IsPackable>
+    <!-- The page loads _framework/dotnet.js by its plain name. -->
+    <WasmFingerprintAssets>false</WasmFingerprintAssets>
+    <!-- The markup files are listed below, because they live in the folder above. -->
+    <OneUIMarkupGlob>false</OneUIMarkupGlob>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Everything the desktop project has except its entry point: components, logic classes and their markup. Code that only makes sense on a
+         desktop (windows, the tray, files) goes in a folder you add to the Exclude list. -->
+    <Compile Include="../**/*.cs" Exclude="../Program.cs;../MyApp.Browser/**;../bin/**;../obj/**;../artifacts/**;../dist/**" LinkBase="Shared" />
+    <AdditionalFiles Include="../**/*.html;../**/*.css" Exclude="../MyApp.Browser/**;../bin/**;../obj/**;../artifacts/**;../dist/**" LinkBase="Shared" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="RecursiveAI.OneApp.Browser" Version="0.0.0-oneapp" />
+    <PackageReference Include="RecursiveAI.OneApp.Kit" Version="0.0.0-oneapp" />
+  </ItemGroup>
+
+</Project>

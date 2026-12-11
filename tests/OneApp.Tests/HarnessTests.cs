@@ -363,6 +363,34 @@ public sealed class HarnessTests : IDisposable
     }
 
     [Fact]
+    public void AToolThatAsksForTheHeadlessBackendGetsNoGpuWhateverTheProgramSays()
+    {
+        // `oneapp run --headless` sets ONEAPP_BACKEND; a program whose options leave UseGpu on (the default) must still not open a GPU.
+        var saved = Environment.GetEnvironmentVariable("ONEAPP_BACKEND");
+        Environment.SetEnvironmentVariable("ONEAPP_BACKEND", "headless");
+        try
+        {
+            using var host = AppHost.Create(new AppOptions(HelloApp.LoadHtml())
+            {
+                Backend = PlatformBackendKind.Auto,
+                UseGpu = true,
+                Harness = "unix:" + Path.Combine(_dir, "app.sock"),
+            });
+            Drive(host, null, async s =>
+            {
+                var status = (await s.Call("status")).Json;
+                Assert.False(status.GetProperty("gpu").GetBoolean());
+                Assert.Equal("Requested", status.GetProperty("presenterReason").GetString());
+                return 0;
+            });
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("ONEAPP_BACKEND", saved);
+        }
+    }
+
+    [Fact]
     public void WindowsResizeAndAccessibilityTree()
     {
         using var host = Start();

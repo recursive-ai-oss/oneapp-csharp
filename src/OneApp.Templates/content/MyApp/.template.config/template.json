@@ -19,6 +19,12 @@
       "defaultValue": "dev.example.myapp",
       "replaces": "dev.example.myapp"
     },
+    "browser": {
+      "type": "parameter",
+      "datatype": "bool",
+      "description": "Also create MyApp.Browser: a browser-wasm project that runs the same components as a custom element (dotnet run in that folder).",
+      "defaultValue": "false"
+    },
     "oneappVersion": {
       "type": "parameter",
       "datatype": "text",
@@ -27,6 +33,7 @@
       "replaces": "0.0.0-oneapp"
     }
   },
+  "sources": [ { "modifiers": [ { "condition": "(!browser)", "exclude": [ "MyApp.Browser/**" ] } ] } ],
   "postActions": [
     {
       "description": "Restore the oneapp tool and the packages.",

@@ -22,12 +22,12 @@ Set it in the project file (or with `-p:OneAppHarness=true`) to override the def
 | `ONEAPP_HARNESS=unix:auto` (or `1`) | Unix socket `<private folder>/<pid>.sock` (see below for the folder); a second host in the same process listens on `<pid>-2.sock`, and so on |
 | `ONEAPP_HARNESS=unix:PATH` | Unix socket at `PATH`; at most 103 bytes, or the app refuses to start the listener and says so |
 | `ONEAPP_HARNESS=tcp:PORT` | loopback TCP, `0` picks a port; needs the token below |
-| `ONEAPP_HARNESS_INFO=FILE` | where to write the discovery file (default `<private folder>/<pid>.json`) |
+| `ONEAPP_HARNESS_INFO=FILE` | where to write the discovery file (default `<private folder>/<pid>.json`). It moves the discovery file only, not the socket: the socket stays under `ONEAPP_HARNESS`. A tool reads the same variable to find the app, so `ONEAPP_HARNESS_INFO=/work/app.json` in both places pins one app; to put the socket itself somewhere, use `ONEAPP_HARNESS=unix:PATH` |
 | `ONEAPP_HARNESS_TOKEN=…` | the TCP token (default: random, written to the discovery file) |
-| `ONEAPP_BACKEND=headless` | run with no window system at all (any `PlatformBackendKind` name works) |
+| `ONEAPP_BACKEND=headless` | run with no window system at all (any `PlatformBackendKind` name works). `headless` also turns the GPU off, whatever the program's `AppOptions.UseGpu` says (`status` shows `gpu: false`, `presenterReason: Requested`); `oneapp run --headless` sets it |
 | `AppOptions.Harness` | the same as `ONEAPP_HARNESS`, from code; the variable is read when this is null |
 
-The private folder is `oneapp-harness-<user>` under the temp folder (`TMPDIR`), when the longest path in it (`<pid>.sock`, ten-digit pid) is at most 103 bytes, the size of a Unix socket address on macOS (`sun_path` is 104 bytes there, 108 on Linux). When it is not, which is the normal case on macOS where `TMPDIR` is `/var/folders/xx/…/T/`, the folder is `/tmp/oneapp-harness-<user>`. The app and the `oneapp` tool choose with the same code, and `oneapp` also looks in the other candidate when it lists running apps, so a different `TMPDIR` in the two processes does not hide an app. An explicit `unix:PATH` is never rewritten.
+The private folder is `oneapp-harness-<user>` under the temp folder (`TMPDIR`), when the longest path in it (`<pid>.sock`, ten-digit pid) is at most 103 bytes, the size of a Unix socket address on macOS (`sun_path` is 104 bytes there, 108 on Linux). When it is not, which is the normal case on macOS where `TMPDIR` is `/var/folders/xx/…/T/`, the folder is `/tmp/oneapp-harness-<user>`. The app and the `oneapp` tool choose with the same code, and `oneapp` also looks in the other candidate when it lists running apps, so a different `TMPDIR` in the two processes does not hide an app. An explicit `unix:PATH` is never rewritten, and one longer than that limit makes the app refuse to start the listener, with a message that names the path, its length and the limit.
 
 `oneapp run` sets these for you. The discovery file is JSON: `{"pid":…,"address":"unix:…" | "tcp:127.0.0.1:PORT","token":"…"}` (the token only for TCP).
 

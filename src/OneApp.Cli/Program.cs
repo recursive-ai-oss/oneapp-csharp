@@ -32,6 +32,8 @@ internal static class Program
           oneapp run <project|dir> --ios [--simulator NAME|UDID | --device ID] [--no-harness] [-- app args]
                                            iOS: build, install and launch with the development listener; prints its address and an info file for --app
           oneapp uninstall <app id|project|dir> [--prefix DIR] [--android --serial S]
+          oneapp doctor [--target linux|windows|macos|android|ios|browser] [--text]
+                                           what this computer has and lacks for building, NativeAOT publishing and packaging, with how to install each; exit 1 when a required piece is missing
           oneapp apps                      running apps and where they listen
           oneapp tools                     the verbs the app offers
           oneapp call <verb> [json]        any verb, with its arguments as a JSON object
@@ -76,6 +78,7 @@ internal static class Program
                 "package" => await Packaging.Packager.PackageAsync(args).ConfigureAwait(false),
                 "update-key" => await Packaging.UpdatePackaging.KeyAsync(args).ConfigureAwait(false),
                 "uninstall" => await Installer.UninstallAsync(args).ConfigureAwait(false),
+                "doctor" => Doctor.Run(args),
                 "apps" => Apps(),
                 "mcp" => await Bridge(args).ConfigureAwait(false),
                 _ => await Drive(command, args).ConfigureAwait(false),

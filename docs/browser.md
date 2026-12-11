@@ -29,6 +29,30 @@ is a static folder (`wwwroot/` with `index.html`, `oneui-browser.js` and `_frame
 registers the tags, and returns when `Main` has returned. Elements already in the page upgrade as soon as their tag is defined.
 `options.onCommit` receives `{host, sequence, ops, bytes, ms}` after each applied commit.
 
+## A browser project beside a desktop app
+
+`dotnet new oneapp -n Notes --browser` creates the desktop app and, in `Notes.Browser/`, a browser project that compiles the same components:
+
+```
+cd Notes/Notes.Browser
+dotnet run                          # serves the page; open the address it prints
+dotnet publish -c Release           # bin/Release/net10.0/publish/wwwroot: a static site (needs the wasm-tools workload)
+dotnet oneapp package Notes.Browser --format web
+```
+
+`Program.cs` defines `<app-main-page>` for `MainPage` and `wwwroot/index.html` boots it. The project file is the whole recipe, and these are the properties a browser project needs:
+
+| | |
+|---|---|
+| `Sdk="Microsoft.NET.Sdk.WebAssembly"` | the browser-wasm project type; `dotnet run` serves it |
+| `WasmFingerprintAssets` = `false` | the page loads `_framework/dotnet.js` by its plain name |
+| `OneUIMarkupGlob` = `false` and `<AdditionalFiles>` | the markup compiler picks up `.html` and `.css` files inside the project folder on its own; the shared components live in the folder above, so they are listed (with `LinkBase`) |
+| `<Compile Include="../**/*.cs" Exclude="../Program.cs;…">` | the desktop project's components and logic classes, not its entry point |
+| `PackageReference` `RecursiveAI.OneApp.Browser` and `RecursiveAI.OneApp.Kit` | the bridge and the kit; neither references the native host, so no GPU or window code is in the site |
+| `InvariantGlobalization` = `true` | smaller site; drop it when the page needs culture data |
+
+The desktop project keeps out of the `.Browser` folder (`DefaultItemExcludes`, and its own `AdditionalFiles` list), which the template writes when `--browser` is given. Desktop-only code (windows, tray, files) goes in a folder that the browser project's `Exclude` lists. `tools/web/run-template.mjs` drives the published page in headless Chrome: it clicks the button, types a name and fails on any console error.
+
 ## Custom elements
 
 - `BrowserApp.Define<T>(tag, create, configure)` calls `customElements.define`. The tag follows the HTML custom element name rules.

@@ -17,10 +17,10 @@ export async function launch({ site, out, chrome = '/usr/bin/google-chrome', wid
     server = createServer(async (req, res) => {
       const path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)).replace(/^(\.\.[/\\])+/, '');
       const file = join(site, path.endsWith('/') ? path + 'index.html' : path);
-      try {
-        res.writeHead(200, { 'content-type': types[extname(file)] ?? 'application/octet-stream', 'cache-control': 'no-store' });
-        res.end(await readFile(file));
-      } catch { res.writeHead(404); res.end('not found'); }
+      let body;
+      try { body = await readFile(file); } catch { res.writeHead(404); res.end('not found'); return; }
+      res.writeHead(200, { 'content-type': types[extname(file)] ?? 'application/octet-stream', 'cache-control': 'no-store' });
+      res.end(body);
     });
     await new Promise((r) => server.listen(0, '127.0.0.1', r));
     base = `http://127.0.0.1:${server.address().port}`;

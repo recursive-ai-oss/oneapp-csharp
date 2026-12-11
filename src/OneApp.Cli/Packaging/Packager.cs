@@ -104,7 +104,7 @@ internal static class Packager
             throw new CliException("usage", $"Unknown --rid '{rid}': use linux-x64 or linux-arm64.", 2);
         }
 
-        var output = Path.GetFullPath(args.Option("output") ?? Directory.GetCurrentDirectory());
+        var output = OutputFolder(args, project);
         var name = p.GetValueOrDefault("AssemblyName") is { Length: > 0 } an ? an : Path.GetFileNameWithoutExtension(project);
         var version = p.GetValueOrDefault("OneAppVersion") is { Length: > 0 } v ? v : "1.0.0";
         DebPackage.CheckVersion(version);
@@ -450,13 +450,20 @@ internal static class Packager
     /// <c>--format web</c>: publishes a <c>browser-wasm</c> project and copies its static site to <c>&lt;output&gt;/&lt;name&gt;-&lt;version&gt;-web</c>, a folder any
     /// static file server can host. Runs on every OS: nothing in a browser build is native.
     /// </summary>
+    /// <summary>
+    /// Where a package is written: <c>--output</c>, else the <c>dist</c> folder beside the project file, the same for every format, so the files
+    /// to hand out are in one place and one ignore line covers them.
+    /// </summary>
+    internal static string OutputFolder(CliArgs args, string project) =>
+        Path.GetFullPath(args.Option("output") ?? Path.Combine(Path.GetDirectoryName(Path.GetFullPath(project))!, "dist"));
+
     private static async Task<int> PackageWebAsync(CliArgs args)
     {
         var project = Installer.FindProject(args.Word(1, "project file or folder"));
         var p = await Installer.ReadProperties(project).ConfigureAwait(false);
         var name = p.GetValueOrDefault("AssemblyName") is { Length: > 0 } an ? an : Path.GetFileNameWithoutExtension(project);
         var version = p.GetValueOrDefault("OneAppVersion") is { Length: > 0 } v ? v : "1.0.0";
-        var output = Path.GetFullPath(args.Option("output") ?? Directory.GetCurrentDirectory());
+        var output = OutputFolder(args, project);
         var safe = new string(name.Select(ch => char.IsAsciiLetterOrDigit(ch) || ch is '-' or '.' or '_' ? ch : '_').ToArray());
         var folder = Path.Combine(output, $"{safe}-{version}-web");
         var stage = Path.Combine(Path.GetTempPath(), "oneapp-package-" + Guid.NewGuid().ToString("N"));
@@ -509,7 +516,7 @@ internal static class Packager
     private static async Task<int> PackageMsixAsync(CliArgs args)
     {
         var project = Installer.FindProject(args.Word(1, "project file or folder"));
-        var output = Path.GetFullPath(args.Option("output") ?? Directory.GetCurrentDirectory());
+        var output = OutputFolder(args, project);
         var r = await BuildMsixAsync(args, project, output).ConfigureAwait(false);
         if (args.Flag("update-manifest"))
         {

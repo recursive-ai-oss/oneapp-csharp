@@ -138,8 +138,8 @@ internal static class AndroidCommands
         var release = !string.Equals(configuration, "Debug", StringComparison.OrdinalIgnoreCase) && !args.Flag("debug-key");
         var config = SigningConfig.ForCommand(args, p, projectDir);
         var signing = AndroidSigning.Resolve(config, release);
-        var abis = (args.Option("abi") ?? (deviceAbi ?? string.Join(',', AndroidPackager.Abis.Select(a => a.Abi)))).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        var output = args.Option("output") ?? (deviceAbi is null ? Directory.GetCurrentDirectory() : Path.Combine(projectDir, "obj", "oneapp-android"));
+        var abis = (args.Option("abi") ?? deviceAbi ?? AndroidPackager.DefaultAbis(bundle)).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var output = deviceAbi is null ? Packaging.Packager.OutputFolder(args, project) : args.Option("output") ?? Path.Combine(projectDir, "obj", "oneapp-android");
         return await AndroidPackager.BuildAsync(project, p, configuration, abis, output, signing, sdk, m => Console.Error.WriteLine(m), bundle).ConfigureAwait(false);
     }
 

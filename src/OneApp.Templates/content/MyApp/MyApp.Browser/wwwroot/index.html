@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="data:,">
+  <title>MyApp</title>
+  <style>body { margin: 0; }</style>
+</head>
+<body>
+  <app-main-page></app-main-page>
+  <script type="module">
+    // oneui-browser.js comes with the RecursiveAI.OneApp.Browser package; boot() starts .NET and runs Program.cs, which defines the tags.
+    import { boot } from './oneui-browser.js';
+    await boot();
+    window.ready = true;
+  </script>
+</body>
+</html>
