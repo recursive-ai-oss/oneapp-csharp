@@ -77,6 +77,8 @@ public sealed class AppOptions
         WindowState = other.WindowState;
         RememberPlacement = other.RememberPlacement;
         StateDirectory = other.StateDirectory;
+        CrashReports = other.CrashReports;
+        CrashReportDirectory = other.CrashReportDirectory;
         Exit = other.Exit;
         SingleInstance = other.SingleInstance;
         ActivateOnSecondLaunch = other.ActivateOnSecondLaunch;
@@ -355,6 +357,15 @@ public sealed class AppOptions
 
     /// <summary>The folder the app keeps its per-user state in, such as remembered window places. Default: the app's folder (<see cref="AppId"/>) under the user's local application data.</summary>
     public string? StateDirectory { get; init; }
+
+    /// <summary>
+    /// Writes a crash report, a plain text file with the exception and the system, when an exception ends the process (see <see cref="AppHost.UnhandledException"/>). Default true.
+    /// Reports stay on this machine; nothing is sent anywhere.
+    /// </summary>
+    public bool CrashReports { get; init; } = true;
+
+    /// <summary>The folder crash reports go to. Default: <c>crashes</c> inside the state folder (<see cref="StateDirectory"/>).</summary>
+    public string? CrashReportDirectory { get; init; }
 
     /// <summary>Asks for the main window to be kept above ordinary windows once it is shown; see <see cref="AppWindow.KeepAbove"/>.</summary>
     public bool KeepAbove { get; init; }

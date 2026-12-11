@@ -12,7 +12,21 @@ internal sealed class HostSynchronizationContext(AppHost host) : Synchronization
     public override void Post(SendOrPostCallback d, object? state)
     {
         ArgumentNullException.ThrowIfNull(d);
-        host.Post(() => d(state));
+        host.Post(() =>
+        {
+            try
+            {
+                d(state);
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                // What an async void method throws after an await arrives here: the app may decide to go on.
+                if (!host.OfferUiException(ex, UnhandledExceptionSource.UiContext))
+                {
+                    throw;
+                }
+            }
+        });
     }
 
     public override void Send(SendOrPostCallback d, object? state)

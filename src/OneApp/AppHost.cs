@@ -92,6 +92,7 @@ public sealed partial class AppHost : IDisposable
             SynchronizationContext.SetSynchronizationContext(_context);
         }
 
+        WatchExceptions();
         try
         {
             if (PresenterStatus.ForcedReason(options.UseGpu, Environment.GetEnvironmentVariable(PresenterStatus.EnvironmentVariable)) is { } forced)
@@ -151,6 +152,7 @@ public sealed partial class AppHost : IDisposable
         }
         catch
         {
+            StopWatchingExceptions();
             foreach (var w in _windows.ToArray())
             {
                 w.ReleaseGpu();
@@ -563,7 +565,13 @@ public sealed partial class AppHost : IDisposable
             imageSource = new Rendering.CanvasImages(components.Canvases, imageSource);
         }
 
-        var screen = components is not null ? _drawer.CreateScreen(components, options.Setup, scrollbars, sheets, imageSource, options.WrapTabNavigation, options.Documents ?? _options.Documents) : _drawer.CreateScreen(options.Html, options.Setup, scrollbars, sheets, imageSource, options.WrapTabNavigation, options.Documents ?? _options.Documents);
+        Action<OneRender.Interaction.InteractivePage> setup = p =>
+        {
+            // Listener exceptions reach UnhandledException; a Setup of the app may replace this handler on its own page.
+            p.Events.ListenerExceptionHandler = OnListenerFailed;
+            options.Setup?.Invoke(p);
+        };
+        var screen = components is not null ? _drawer.CreateScreen(components, setup, scrollbars, sheets, imageSource, options.WrapTabNavigation, options.Documents ?? _options.Documents) : _drawer.CreateScreen(options.Html, setup, scrollbars, sheets, imageSource, options.WrapTabNavigation, options.Documents ?? _options.Documents);
         var opened = Register(window, screen, options.IsMain ?? (options.Parent is null && options.Overlay is null), options.Parent);
         if (components is not null)
         {
@@ -730,10 +738,28 @@ public sealed partial class AppHost : IDisposable
     }
 
     /// <summary>Runs until the app ends (see <see cref="IsClosed"/>).</summary>
+    /// <remarks>
+    /// An exception from the loop is offered to <see cref="UnhandledException"/>; when the app chooses to continue the loop goes on, otherwise the exception
+    /// leaves <c>Run</c> as it always did.
+    /// </remarks>
     public void Run()
     {
-        while (Step(IdleSleepMilliseconds))
+        while (true)
         {
+            try
+            {
+                if (!Step(IdleSleepMilliseconds))
+                {
+                    return;
+                }
+            }
+            catch (Exception ex) when (ex is not (PresenterUnavailableException or OutOfMemoryException))
+            {
+                if (!OfferUiException(ex, UnhandledExceptionSource.UiThread))
+                {
+                    throw;
+                }
+            }
         }
     }
 
@@ -797,7 +823,18 @@ public sealed partial class AppHost : IDisposable
 
         while (_app.TryGetEvent(out var e))
         {
-            Route(e);
+            try
+            {
+                Route(e);
+                ThrowFailedListener();
+            }
+            catch (Exception ex) when (UnhandledException is not null && ex is not (OutOfMemoryException or PresenterUnavailableException))
+            {
+                if (!OfferUiException(ex, UnhandledExceptionSource.EventHandler))
+                {
+                    throw;
+                }
+            }
         }
 
         foreach (var w in _windows.ToArray())
@@ -807,6 +844,7 @@ public sealed partial class AppHost : IDisposable
 
         // Work the input posted (a handler's follow-up) shows in this frame instead of the next.
         RunPosted();
+        ThrowFailedListener();
 
         Reap();
         foreach (var w in _windows.ToArray())
@@ -878,6 +916,7 @@ public sealed partial class AppHost : IDisposable
             w.RememberPlacement();
         }
 
+        StopWatchingExceptions();
         StopWatchingSystem();
         DetachHarness();
         DetachHotReload();
@@ -1140,7 +1179,17 @@ public sealed partial class AppHost : IDisposable
         // Work posted while this runs waits for the next turn, so a callback that posts again cannot starve the loop.
         for (var n = _posted.Count; n > 0 && _posted.TryDequeue(out var work); n--)
         {
-            work();
+            try
+            {
+                work();
+            }
+            catch (Exception ex) when (UnhandledException is not null && ex is not OutOfMemoryException)
+            {
+                if (!OfferUiException(ex, UnhandledExceptionSource.UiThread))
+                {
+                    throw;
+                }
+            }
         }
     }
 
