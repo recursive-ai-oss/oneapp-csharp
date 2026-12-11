@@ -52,4 +52,28 @@ public sealed class PresenterTests
         Assert.Equal(status, ex.Status);
         Assert.IsAssignableFrom<InvalidOperationException>(ex);
     }
+
+    // X11 shows CPU pixels with PutImage, so the CPU presenter works there and nothing is refused. Needs an X display the run owns.
+    [Fact]
+    public void AnX11WindowOnTheCpuPresenterDrawsInsteadOfRefusing()
+    {
+        Assert.SkipUnless(Environment.GetEnvironmentVariable("ONEAPP_REAL_WINDOW") == "1" && OperatingSystem.IsLinux(), "set ONEAPP_REAL_WINDOW=1 on a display the run owns to open a real window");
+        using var host = AppHost.Create(new AppOptions("<p>cpu</p>")
+        {
+            Width = 320,
+            Height = 200,
+            Backend = PlatformBackendKind.X11,
+            UseGpu = false,
+            Accessibility = AccessibilityMode.Off,
+        });
+        var window = host.MainWindow;
+        Assert.True(window.Window.CanPresentPixels);
+        Assert.Equal(PresenterKind.Cpu, window.Presenter.Kind);
+        for (var i = 0; i < 100 && window.PresentedFrames < 1; i++)
+        {
+            host.Step(20);
+        }
+
+        Assert.True(window.PresentedFrames >= 1, "the window drew nothing");
+    }
 }

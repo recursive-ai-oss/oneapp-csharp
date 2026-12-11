@@ -4,6 +4,8 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+- `docs/navigation.md` now says what `Router` does with a URL no route matches: it moves there with an empty `Name` (for a "not found" screen), as the browser's address bar and outside links need. The CPU presenter on X11 is documented as working (`PutImage`); `ONEAPP_PRESENTER=cpu` there draws instead of throwing `PresenterUnavailableException`.
+
 - Camera, position and "confirm it's you", the same calls natively and in the browser. `AppShell.CaptureAsync`, `GetPositionAsync`, `WatchPosition`, `CanConfirmPresenceAsync` and `ConfirmPresenceAsync` work on Android and iOS (and the position and confirmation on macOS, the position on Linux through GeoClue); `BrowserHost` has the same calls over `navigator.geolocation`, a file input with `capture` and WebAuthn user verification. The shared types are in `OneApp.Device` in `RecursiveAI.OneApp.Core`: `GeoPosition`, `GeolocationOptions`, `GeolocationException` (the Geolocation API's three codes), `DeviceUnavailableException`, `DevicePermissionDeniedException`, `CaptureOptions`, `UserPresenceResult`, `DeviceFile` (the new base of `AppFile`). A file input with `capture` opens the camera on a phone. `OneAppPermissionUsage` accepts `Biometrics` and `Location` also declares `ACCESS_COARSE_LOCATION`.
 - `FileDialogOptions.Persist`, `AppShell.ForgetAsync` and `AppFile.Uri` expose Android's persisted picker grants.
 - Pins: OnePlatform 1.6.0-preview.29.

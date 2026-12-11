@@ -16,6 +16,20 @@ public sealed class RouterTests
     }
 
     [Fact]
+    public void AUrlNoRouteMatchesStillMovesAndHasAnEmptyName()
+    {
+        var r = Make("/");
+        Assert.True(r.Push("/nowhere"));
+        Assert.Equal("", r.Current.Name);
+        Assert.Equal("/nowhere", r.Current.Url);
+        Assert.True(r.Back());
+        Assert.Equal("home", r.Current.Name);
+        Assert.True(r.Open("/also/nowhere"));
+        Assert.False(r.Open("/also/nowhere"));
+        Assert.False(r.Open("a\\b"));
+    }
+
+    [Fact]
     public void MatchesPatternsAndDecodesParameters()
     {
         var r = Make("/deployments/a%20b?tab=logs&x=1");
