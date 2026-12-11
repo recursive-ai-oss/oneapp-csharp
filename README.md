@@ -16,17 +16,6 @@ You write each screen as an HTML and CSS template plus a C# class. OneApp draws 
 
 *[Relay](samples/Relay), a sample app: charts, a sortable table, dialogs and a command palette from the kit. The window above was captured headlessly through the app's own test harness; the same source runs in a browser tab.*
 
-## Why OneApp
-
-- **No browser engine to ship.** A hello-world window is one 45 MB executable and 97 MB of memory. Electron 45.7's runtime alone is 287 MB on disk and a blank window takes 206 MB across five processes. Idle CPU is zero for both ([numbers and method](docs/comparison.md#the-numbers)).
-- **One engine on every platform.** Tauri and Blazor Hybrid render in whatever webview the operating system has, at whatever version it has. OneApp draws every page itself, so a screen looks the same on all three desktops and on phones.
-- **HTML and CSS, in C#.** Web skills, design systems and a shadcn/ui-style kit carry over, and the build checks every binding, event and CSS property. Avalonia and MAUI use XAML and have larger control sets and longer track records; MAUI has no browser target.
-- **One codebase for desktop, phone and web.** The same components run natively and as WebAssembly custom elements ([browser](docs/browser.md)).
-- **Apps you can test like a person uses them.** Debug builds listen for MCP on a local socket: click, type, query the DOM and accessibility tree and capture pixels without a window on your screen. The `Hello` sample's self-check opens a window, clicks, types and verifies the result in under 100 ms ([harness](docs/harness.md)).
-- **Native where it counts.** NativeAOT, tray, notifications, file dialogs, global hotkeys, accessibility on every platform (AT-SPI, NSAccessibility, UI Automation, UIAccessibility, TalkBack), installers for `.deb`, AppImage, MSIX, DMG, APK and IPA.
-
-[How OneApp compares](docs/comparison.md) with Electron, Tauri, Avalonia, MAUI and Blazor Hybrid, including what they do better.
-
 ## Install
 
 ```sh
@@ -35,7 +24,7 @@ dotnet new oneapp -n MyApp
 cd MyApp && dotnet tool restore && dotnet run
 ```
 
-Target framework `net10.0`. The template references `RecursiveAI.OneApp` (the app host) and `RecursiveAI.OneApp.Kit` (the components), and brings the `oneapp` tool for running, driving and packaging.
+Target framework `net10.0`. The template references `RecursiveAI.OneApp` (the app host) and `RecursiveAI.OneApp.Kit` (the components), and brings the `oneapp` tool, which runs, drives and packages your app.
 
 ## A component
 
@@ -87,12 +76,39 @@ using var host = AppHost.Create(new AppOptions(new Greeting()) { Title = "Greeti
 host.Run();
 ```
 
+The two namespaces: `OneUI` is the component model (`[State]`, the template compiler) and comes with `RecursiveAI.OneUI`, which the packages bring in; `OneApp.Kit` holds the ready-made components (`Card`, `Input`, `Button`), and `<Theme>` wraps a page in the kit's colours, fonts and base text style (light or dark). `AppHost` is the native window and its loop.
+
 Typing in the field updates the title and clicking the button updates its label; only the nodes bound to the changed state are touched, and the window draws a frame only when something changed. A binding to a member that does not exist, or a CSS property the engine does not support, is a build error. [Getting started](docs/getting-started.md) has the plain-HTML form and how to structure an app around plain classes.
 
 <p>
   <img alt="The Relay deployments screen: a filter row, a sortable table of deployments with status badges, and paging." src="https://raw.githubusercontent.com/recursive-ai-oss/oneapp-csharp/main/docs/img/relay-deployments-light.png" width="560">
   <img alt="Relay at phone width, with a tab bar in place of the sidebar." src="https://raw.githubusercontent.com/recursive-ai-oss/oneapp-csharp/main/docs/img/relay-phone-light.png" width="170">
 </p>
+
+## Why OneApp
+
+- **No browser engine to ship.** A hello-world window is a 45 MB NativeAOT executable (the app compiled ahead of time to native code, no .NET install needed); Electron 45.7's runtime alone is 287 MB.
+- **Less memory, same idle.** 97 MB for that window against 206 MB across Electron's five processes; both use 0 CPU idle, because OneApp draws only when something changed. [Method](docs/comparison.md#the-numbers).
+- **One codebase, one look, every platform.** The same components run on Windows, macOS, Linux, iOS and Android, and in a browser as WebAssembly custom elements (components a page loads like any web component), drawn by one engine rather than each system's webview.
+- **Testable like a person uses it.** Debug builds let tests and AI agents drive the running app (click, type, read the page and its accessibility tree, take screenshots) over MCP, a standard protocol for tools, with no window on your screen ([harness](docs/harness.md)).
+
+[How OneApp compares](docs/comparison.md) with Electron, Tauri, Avalonia, MAUI and Blazor Hybrid, including what they do better.
+
+## Is the engine real?
+
+OneApp does not use a browser engine; it uses [onerender](https://github.com/recursive-ai-oss/onerender-csharp), our own HTML and CSS engine. Its layout is compared element by element with Chrome ([99.967% of elements within tolerance on six document templates](https://github.com/recursive-ai-oss/onerender-csharp/blob/main/docs/geometry-differential.md)) and it passes 19,052 tests of the Web Platform Tests `css/` tree, scoring slightly above Chrome 156 under the same judge ([results](https://github.com/recursive-ai-oss/onerender-csharp/blob/main/docs/wpt-results.md)). The kit is compared side by side with shadcn/ui's rendered components ([kit](docs/kit.md)). OneApp itself is a stable 1.x release on nuget.org (1.7.1).
+
+## Packages
+
+| Package | For |
+|---|---|
+| `RecursiveAI.OneApp` | The app host: windows, the loop, input, the desktop shell, accessibility, the test harness |
+| `RecursiveAI.OneApp.Kit` | Ready-made components styled after shadcn/ui: button, input, card, dialog, table, tabs and more |
+| `RecursiveAI.OneApp.Browser` | Runs the same components in a web page on WebAssembly, as custom elements |
+| `RecursiveAI.OneApp.Cli` | The `oneapp` tool: run, drive and package your app (`.deb`, AppImage, MSIX, DMG, APK, IPA) |
+| `RecursiveAI.OneApp.Templates` | The `dotnet new oneapp` project template |
+| `RecursiveAI.OneApp.Pdf` | Shows PDF documents inside a window's `iframe`, `object` and `embed` elements |
+| `RecursiveAI.OneApp.Push` | Server-side push notification sender for APNs and Firebase, usable without an app host |
 
 ## Where it runs
 
@@ -104,13 +120,11 @@ OneApp's engine implements HTML and CSS itself, so layout can differ from Chrome
 
 ## Where to go
 
-- **Start:** [getting-started](docs/getting-started.md), [the template](docs/templates.md), [structuring an app](docs/app-structure.md).
-- **Build the UI:** [components](docs/components.md), [the kit](docs/kit.md), [hot reload](docs/hot-reload.md), [browser](docs/browser.md).
-- **Desktop and phone:** [windows](docs/window.md), [desktop shell](docs/shell.md), [mobile](docs/mobile.md), [accessibility](docs/accessibility.md).
-- **Test and ship:** [the harness](docs/harness.md), [packaging](docs/packaging.md), [in-app updates](docs/updates.md).
-- **Everything else:** the [documentation index](docs/README.md), [CHANGELOG.md](CHANGELOG.md), [building from source](docs/building.md).
-
-Related packages: `RecursiveAI.OneApp.Pdf` (PDFs in frames, [docs](docs/pdf-embed.md)), `RecursiveAI.OneApp.Push` (a server-side push sender, [docs](docs/push.md)).
+- [Getting started](docs/getting-started.md) and [structuring an app](docs/app-structure.md).
+- [The kit](docs/kit.md) and [components](docs/components.md).
+- [Platforms](docs/platforms.md), [browser](docs/browser.md) and [packaging](docs/packaging.md).
+- [The test harness](docs/harness.md).
+- The full [documentation index](docs/README.md).
 
 ## License
 
