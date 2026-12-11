@@ -21,6 +21,7 @@ public sealed class HotkeyTests : IDisposable
         _bus.RequireBus();
         using var desk = _bus.Connect();
         desk.RequestName("org.freedesktop.portal.Desktop");
+        desk.RequestName("org.freedesktop.impl.portal.desktop.test"); // the backend the frontend needs
         desk.Export(PortalPath, new Shortcuts(desk));
 
         using var host = AppHost.Create(new AppOptions("<html><body>x</body></html>")
