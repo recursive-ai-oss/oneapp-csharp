@@ -48,12 +48,10 @@ app=$(sed -n 's/.*"pid":\([0-9]*\).*/\1/p' "$work/app/run.json" | head -1)
 echo "--- voices (first 3 English)"
 $cli call speech '{"voiceLang":"en","voiceLimit":3}'
 echo "--- speak, run to the end"
-$cli call speech '{"speak":"Hello brave new world","waitMs":10000,"voiceLimit":0}'
-echo "--- speak a long one and cancel it midway, with a second queued"
-$cli call speech '{"speak":"This sentence is long enough that it is still being spoken when the cancel arrives","voiceLimit":0}'
-$cli call speech '{"speak":"And this one waits behind it","voiceLimit":0}'
-$cli call speech '{"waitMs":150,"voiceLimit":0}' > /dev/null
-$cli call speech '{"cancel":true,"waitMs":3000,"voiceLimit":0}'
+$cli call speech '{"speak":"Hello brave new world","waitMs":10000,"voiceLimit":0,"sinceUtterance":1}'
+echo "--- speak a long one with a second queued, cancel at once"
+$cli call speech '{"speak":"This sentence is long enough that it is still being spoken when the cancel arrives","voiceLimit":0}' > /dev/null
+$cli call speech '{"speak":"And this one waits behind it","cancel":true,"waitMs":3000,"voiceLimit":0,"sinceUtterance":2}'
 echo "--- speak again after the cancel"
-$cli call speech '{"speak":"Back again","waitMs":10000,"voiceLimit":0}'
+$cli call speech '{"speak":"Back again","waitMs":10000,"voiceLimit":0,"sinceUtterance":4}'
 $cli call quit '{}' || true

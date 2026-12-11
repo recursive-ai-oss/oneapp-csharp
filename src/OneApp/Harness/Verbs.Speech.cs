@@ -9,7 +9,7 @@ internal sealed partial class Verbs
         "Reports the speech service and the utterances' events, and drives AppHost.SpeechSynthesis. Returns {available, reason, capabilities, speaking, pending, paused, voiceCount, voices[{voiceURI, name, lang, default, localService}], trace[{utterance, type, elapsed, charIndex, charLength, error}]}. "
         + "'trace' lists the events since the host started, oldest first (start, boundary, pause, resume, end, error), at most 512. 'voices' holds at most 'voiceLimit' voices (default 10), those whose language starts with 'voiceLang' when given. "
         + "'speak' queues an utterance with 'lang', 'voice' (a voiceURI or a name from 'voices'), 'rate', 'pitch' and 'volume'; 'silent' speaks it at volume 0 so nothing is heard; 'cancel', 'pause' and 'resume' act as the Web Speech calls do, after the speak. "
-        + "'waitMs' then runs the app until nothing is speaking or queued, or that long has passed. The system's own service is used; a machine with none reports available false and each utterance ends with synthesis-unavailable.",
+        + "'sinceUtterance' skips the events of earlier utterances. 'waitMs' then runs the app until nothing is speaking or queued, or that long has passed. The system's own service is used; a machine with none reports available false and each utterance ends with synthesis-unavailable.",
         Schema(Props(
             Prop("speak", "string", "Text to say."),
             Prop("lang", "string", "Language tag for the utterance."),
@@ -23,6 +23,7 @@ internal sealed partial class Verbs
             Prop("resume", "boolean", "Call resume()."),
             Prop("voiceLimit", "integer", "How many voices to list (default 10).", ",\"minimum\":0,\"maximum\":1000"),
             Prop("voiceLang", "string", "List only voices whose language starts with this."),
+            Prop("sinceUtterance", "integer", "List only the events of utterances numbered from this (the first is 1).", ",\"minimum\":1"),
             Prop("waitMs", "integer", "Run the app until nothing is speaking or queued, at most this long.", ",\"minimum\":0,\"maximum\":600000"))), true,
         a =>
         {
@@ -133,7 +134,8 @@ internal sealed partial class Verbs
 
             w.WriteEndArray();
             w.WriteStartArray("trace");
-            foreach (var e in speech.Trace)
+            var since = a.Int("sinceUtterance", 1, int.MaxValue) ?? 1;
+            foreach (var e in speech.Trace.Where(e => e.Utterance >= since))
             {
                 w.WriteStartObject();
                 w.WriteNumber("utterance", e.Utterance);
