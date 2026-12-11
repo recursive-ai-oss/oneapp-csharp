@@ -1,49 +1,69 @@
 # OneApp
 
-A .NET framework for apps whose UI is HTML and CSS components with C# behind them. The same components run as native apps on Windows, macOS, Linux, iOS and Android, drawn by our own renderer with no web view, and in the browser on WebAssembly. It is five packages built from this repository:
+**Desktop and phone apps in .NET with HTML and CSS components and C# behind them, drawn by its own engine on the GPU (no Chromium, no system webview), and runnable in the browser as WebAssembly.**
 
-| Package | What it is |
-|---|---|
-| `RecursiveAI.OneApp` | The app host: windows, the loop, input, the desktop shell, the harness, accessibility bridges |
-| `RecursiveAI.OneApp.Kit` | A component kit with a shadcn/ui-style look, as OneUI markup components |
-| `RecursiveAI.OneApp.Browser` | Runs the same components in the browser as custom elements on `browser-wasm` |
-| `RecursiveAI.OneApp.Cli` | The `oneapp` tool: run, drive, install and package apps for every target |
-| `RecursiveAI.OneApp.Templates` | The `dotnet new oneapp` template |
+You write each screen as an HTML and CSS template plus a C# class. OneApp draws it with its own HTML and CSS engine on the GPU, in a native window on Windows, macOS, Linux, iOS and Android: no bundled browser, no system webview, no JavaScript runtime. The stack: [OneUI](https://www.nuget.org/packages/RecursiveAI.OneUI) is the component model (in `RecursiveAI.OneUI`, pulled in by OneApp), `OneApp.Kit` the ready-made components, and [onerender](https://github.com/recursive-ai-oss/onerender-csharp) the HTML and CSS engine that styles, lays out and paints the page. The same components also compile to WebAssembly and run in a web page as custom elements. The default kit looks like [shadcn/ui](https://ui.shadcn.com).
 
-## Start an app
+[![NuGet](https://img.shields.io/nuget/v/RecursiveAI.OneApp)](https://www.nuget.org/packages/RecursiveAI.OneApp)
+[![CI](https://github.com/recursive-ai-oss/oneapp-csharp/actions/workflows/ci.yml/badge.svg)](https://github.com/recursive-ai-oss/oneapp-csharp/actions/workflows/ci.yml)
+[![.NET 10](https://img.shields.io/badge/.NET-10.0-512BD4)](#install)
+[![License](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue)](#license)
 
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/recursive-ai-oss/oneapp-csharp/main/docs/img/relay-overview-dark.png">
+  <img alt="Relay, a deployment console written with OneApp: a sidebar, four headline numbers with trend lines, a traffic chart, a bar chart of deployments per week and a recent-activity list, in the light theme." src="https://raw.githubusercontent.com/recursive-ai-oss/oneapp-csharp/main/docs/img/relay-overview-light.png">
+</picture>
+
+*[Relay](samples/Relay), a sample app: charts, a sortable table, dialogs and a command palette from the kit. The window above was captured headlessly through the app's own test harness; the same source runs in a browser tab.*
+
+## Install
+
+```sh
 dotnet new install RecursiveAI.OneApp.Templates
 dotnet new oneapp -n MyApp
 cd MyApp && dotnet tool restore && dotnet run
 ```
 
-The new app has one kit-based markup component, the app host, an app id and icon, and the `oneapp` tool. [docs/templates.md](docs/templates.md)
+Requires .NET 10 (`net10.0`). The template references `RecursiveAI.OneApp` (the app host) and `RecursiveAI.OneApp.Kit` (the components), and brings the `oneapp` tool, which runs, drives and packages your app.
 
-## A minimal app
+## A component
 
-A component is a template, an optional stylesheet and a partial class with the same name; the markup compiler in [RecursiveAI.OneUI](https://www.nuget.org/packages/RecursiveAI.OneUI) checks every binding, event and CSS property when the project builds.
+A component is a template, an optional stylesheet and a partial class of the same name.
 
-`Counter.html`
+`Greeting.html`
 
 ```html
-<main>
-  <h1>Counter</h1>
-  <button id="add" on:click="Increment">Clicked {Count} times</button>
-</main>
+<Theme>
+  <Card>
+    <CardHeader>
+      <CardTitle>Hello, {Name}</CardTitle>
+    </CardHeader>
+    <CardContent>
+      <Label For="name">Your name</Label>
+      <Input Id="name" Value="{Name}" OnValueChange="{v => Name = v}" />
+    </CardContent>
+    <CardFooter>
+      <Button Id="count" OnClick="{() => Clicks++}">Clicked {Clicks} times</Button>
+    </CardFooter>
+  </Card>
+</Theme>
 ```
 
-`Counter.cs`
+`Greeting.cs`
 
 ```csharp
+using OneApp.Kit;
 using OneUI.Components;
 
-public partial class Counter
+public partial class Greeting
 {
     [State]
-    public partial int Count { get; set; }
+    public partial string Name { get; set; }
 
-    private void Increment() => Count++;
+    [State]
+    public partial int Clicks { get; set; }
+
+    public Greeting() => Name = "World";
 }
 ```
 
@@ -52,120 +72,62 @@ public partial class Counter
 ```csharp
 using OneApp;
 
-using var host = AppHost.Create(new AppOptions(new Counter()) { Title = "Counter", AppId = "org.example.Counter" });
+using var host = AppHost.Create(new AppOptions(new Greeting()) { Title = "Greeting", AppId = "org.example.Greeting" });
 host.Run();
-
 ```
 
-`AppHost` opens the window, mounts the component and runs the loop until the window closes. The loop sleeps in the operating system until input, a timer the page asked for, or a posted action arrives, and it draws a frame only when the page changed, so an idle window uses no CPU. Pages written as plain HTML work the same way: `new AppOptions("<h1>Hello</h1>")`.
+`[State]` marks a partial property; the source generator writes the code that updates only the nodes bound to it when it changes. The two namespaces: `OneUI` is the component model (`[State]`, the template compiler) and comes with `RecursiveAI.OneUI`, which the packages bring in; `OneApp.Kit` holds the ready-made components (`Card`, `Input`, `Button`), and `<Theme>` wraps a page in the kit's colours, fonts and base text style (light or dark). `AppHost` is the native window and its loop.
 
-Keep the app's data and rules in plain classes and hand them to components as parameters: [docs/app-structure.md](docs/app-structure.md) shows the structure, how a component follows a shared service, tests without a window, and what works with dependency injection containers.
+Typing in the field updates the title and clicking the button updates its label; only the nodes bound to the changed state are touched, and the window draws a frame only when something changed. A binding to a member that does not exist, or a CSS property the engine does not support, is a build error. [Getting started](docs/getting-started.md) has the plain-HTML form and how to structure an app around plain classes.
 
-## Export to PDF
+<p>
+  <img alt="The Relay deployments screen: a filter row, a sortable table of deployments with status badges, and paging." src="https://raw.githubusercontent.com/recursive-ai-oss/oneapp-csharp/main/docs/img/relay-deployments-light.png" width="560">
+  <img alt="Relay at phone width, with a tab bar in place of the sidebar." src="https://raw.githubusercontent.com/recursive-ai-oss/oneapp-csharp/main/docs/img/relay-phone-light.png" width="170">
+</p>
 
-`AppWindow.ExportPdf` writes the window's page to a PDF as it is now, so the report on screen with its current values is the file you get: what was typed into fields and text areas, which boxes are ticked, which option is chosen, text edited in `contenteditable`, the conditionals and lists as they render, the component styles and the theme in effect, your fonts and images. It writes the whole page cut into pages, not only the part the window shows. `ExportPdf(ElementRef, ...)` writes one element (a component's root element, bound with `ref`) instead.
+## Why OneApp
 
-`Inspection.html`
+- **No browser engine to ship.** A hello-world window is a 45 MB NativeAOT executable (the app compiled ahead of time to native code, no .NET install needed); Electron 45.7's runtime alone is 287 MB.
+- **Less memory, same idle.** 97 MB for that window against 206 MB across Electron's five processes; both use 0 CPU idle, because OneApp draws only when something changed. [Method](docs/comparison.md#the-numbers).
+- **One codebase, one look, every platform.** The same components run on Windows, macOS, Linux, iOS and Android, and in a browser as WebAssembly custom elements (components a page loads like any web component), drawn by one engine rather than each system's webview.
+- **Testable like a person uses it.** Debug builds let tests and AI agents drive the running app (click, type, read the page and its accessibility tree, take screenshots) over MCP, a standard protocol for tools, with no window on your screen ([harness](docs/harness.md)).
 
-```html
-<main>
-  <h1>Inspection report</h1>
-  <p><label for="site">Site</label> <input id="site" type="text" bind:value="Site" /></p>
-  <p><label for="notes">Notes</label> <textarea id="notes" bind:value="Notes"></textarea></p>
-  <p><label><input id="passed" type="checkbox" bind:checked="Passed" /> Passed</label></p>
-  <button id="export" on:click="Export">Export PDF</button>
-</main>
-```
+[How OneApp compares](docs/comparison.md) with Electron, Tauri, Avalonia, MAUI and Blazor Hybrid, including what they do better.
 
-`Inspection.cs`
+## Is the engine real?
 
-```csharp
-using OneUI.Components;
+OneApp does not use a browser engine; it uses [onerender](https://github.com/recursive-ai-oss/onerender-csharp), our own HTML and CSS engine. Its layout is compared element by element with Chrome ([99.967% of elements within tolerance on six document templates](https://github.com/recursive-ai-oss/onerender-csharp/blob/main/docs/geometry-differential.md)) and it passes 19,052 tests of the Web Platform Tests `css/` tree, scoring slightly above Chrome 156 under the same judge ([results](https://github.com/recursive-ai-oss/onerender-csharp/blob/main/docs/wpt-results.md)). The kit is compared side by side with shadcn/ui's rendered components ([kit](docs/kit.md)). OneApp itself is a stable 1.x release on nuget.org (1.7.1).
 
-public partial class Inspection
-{
-    [State]
-    public partial string Site { get; set; }
+## Packages
 
-    [State]
-    public partial string Notes { get; set; }
+| Package | For |
+|---|---|
+| `RecursiveAI.OneApp` | The app host: windows, the loop, input, the desktop shell, accessibility, the test harness |
+| `RecursiveAI.OneApp.Kit` | Ready-made components styled after shadcn/ui: button, input, card, dialog, table, tabs and more |
+| `RecursiveAI.OneApp.Browser` | Runs the same components in a web page on WebAssembly, as custom elements |
+| `RecursiveAI.OneApp.Cli` | The `oneapp` tool: run, drive and package your app (`.deb`, AppImage, MSIX, DMG, APK, IPA) |
+| `RecursiveAI.OneApp.Templates` | The `dotnet new oneapp` project template |
+| `RecursiveAI.OneApp.Pdf` | Shows PDF documents inside a window's `iframe`, `object` and `embed` elements |
+| `RecursiveAI.OneApp.Push` | Server-side push notification sender for APNs and Firebase, usable without an app host |
 
-    [State]
-    public partial bool Passed { get; set; }
+## Where it runs
 
-    public Action? ExportRequested { get; set; }
+Windows, macOS (Apple silicon), Linux (Wayland and X11), iOS, Android, and the browser as WebAssembly custom elements. [Platform table](docs/platforms.md).
 
-    public Inspection()
-    {
-        Site = "";
-        Notes = "";
-    }
+## Limits
 
-    private void Export() => ExportRequested?.Invoke();
-}
-```
+OneApp's engine implements HTML and CSS itself, so layout can differ from Chrome's in places, and a native app does not run JavaScript: npm libraries are not usable there. The kit covers shadcn/ui's common components, not a complete desktop control set. [More](docs/comparison.md#limits).
 
-`Program.cs`
+## Where to go
 
-```csharp
-using OneApp;
+- [Getting started](docs/getting-started.md) and [structuring an app](docs/app-structure.md).
+- [The kit](docs/kit.md) and [components](docs/components.md).
+- [Platforms](docs/platforms.md), [browser](docs/browser.md) and [packaging](docs/packaging.md).
+- [The test harness](docs/harness.md).
+- The full [documentation index](docs/README.md).
 
-var report = new Inspection();
-using var host = AppHost.Create(new AppOptions(report) { Title = "Inspection", AppId = "org.example.Inspection" });
-report.ExportRequested = () => host.MainWindow.ExportPdf("inspection.pdf");
-host.Run();
+## License
 
-```
+Licensed under either of [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE) at your option.
 
-The button writes `inspection.pdf` with the site, the notes, the ticked box and the heading, in tagged PDF that readers and screen readers can navigate. The same works from tests: `oneapp export-pdf --out report.pdf` (or the `export_pdf` verb) exports the running app's page after the harness has typed into it. Page size, margins, tagging and print rules are options; fillable form fields and the browser path are not covered. [docs/pdf.md](docs/pdf.md)
-
-## Platforms
-
-| Platform | Window and drawing | Desktop services | Accessibility | Packaging |
-|---|---|---|---|---|
-| Linux | Wayland (server-side decorations, layer-shell overlays) and X11; Vulkan | tray, notifications, file dialogs, global hotkeys, screenshots and single instance through the desktop portals and the session bus | AT-SPI | `.deb`, AppImage, desktop entry |
-| macOS (Apple silicon) | Cocoa; Metal | menu bar, status item, notifications, file dialogs, single instance | NSAccessibility | `.app` bundle, `.dmg` |
-| Windows | Win32; Vulkan where the driver has it, otherwise OneRender's CPU rasterizer shown through GDI | menu bar, tray icon, notifications, file dialogs, global hotkeys, screenshots, single instance | UI Automation | `.msix` (signed with your certificate, a store thumbprint or Microsoft's cloud signing; `oneapp install` adds a Start-menu entry) |
-| iOS and iPadOS | UIKit; Metal | touch, soft keyboard, safe-area insets, status bar style, open URL, share | UIAccessibility (VoiceOver) | `.ipa`, Simulator app |
-| Android | `NativeActivity`; Vulkan, or the CPU rasterizer | touch, soft keyboard, back gesture, system bars, open URL, share | accessibility node provider (TalkBack) | `.apk`, `.aab` |
-| Browser | Components only, in `RecursiveAI.OneApp.Browser`: custom elements on `browser-wasm`, drawn by the browser | | the browser's | static folder |
-
-Native apps are NativeAOT- and trim-compatible. `AppHost` with HTML pages is native only. [docs/mobile.md](docs/mobile.md) covers the phone and tablet hosts.
-
-## Everything else
-
-- **Embedding.** A window's page is over a `MutableDocument`; a frame hook, `Invalidate` and a custom-element hook let another document layer attach. [docs/embedding.md](docs/embedding.md)
-- **Hot reload.** Saving a stylesheet restyles the running app; saving a template applies it in place, keeping state, focus and scroll, and a template that needs new code rebuilds and restarts the app; errors leave the app as it was. [docs/hot-reload.md](docs/hot-reload.md)
-- **Harness.** Debug builds listen for MCP on a local socket, so tests and automation tools can click, type, query the DOM and accessibility tree and capture pixels; Release builds contain no listener. [docs/harness.md](docs/harness.md)
-- **Accessibility.** AT-SPI on Linux, NSAccessibility on macOS, UI Automation on Windows, UIAccessibility on iOS and an accessibility node provider on Android, all from OneHtml's accessibility tree. [docs/accessibility.md](docs/accessibility.md)
-- **Windows.** Maximize, minimize, fullscreen, move, resize, center, hide, display list, remembered placement, and frameless windows with a page-drawn title bar (`--app-region: drag`). [docs/window.md](docs/window.md)
-- **Links, lifecycle, taskbar, login start, permissions, transparent windows.** [docs/integration.md](docs/integration.md)
-- **Desktop shell.** Windows, dialogs, overlays, menus, tray, notifications, file dialogs, hotkeys, screenshots, single instance. [docs/shell.md](docs/shell.md)
-- **Selecting and copying text.** Drag, double-click, triple-click and Shift+click select page text, Ctrl/Cmd+C copies it, and CSS `user-select` and `cursor` control it. [docs/components.md](docs/components.md)
-- **System appearance.** Pages follow the system's light or dark scheme, reduced motion and text size, restyle when they change, and apps and windows can choose their own scheme. [docs/appearance.md](docs/appearance.md)
-- **Fonts and emoji.** Installed system fonts by name (collections included), per-script and per-language fallback for CJK, Arabic, Indic, Thai and the rest, the platform's UI fonts for `system-ui`, and a switch for bundled-only output; colour emoji on the GPU and in captures; a font the reader cannot load is skipped, not fatal. [docs/fonts.md](docs/fonts.md)
-- **Links and keys.** `<a href>` opens web and mail addresses in the system's handler and scrolls `#fragment` links into view, with a cancelable `LinkActivated` hook and `OpenUrl`; keys with nothing focused reach root handlers and window-level hooks; `accesskey` works. [docs/links.md](docs/links.md)
-- **Images.** `<img>`, `srcset`, `<picture>` and CSS `url()` load from relative paths, `file:`, `http(s):` and `data:` addresses, with `load` and `error` events; project files marked `OneAppAsset` ship in every package. [docs/images.md](docs/images.md)
-- **PDF.** Export a window or one element, with the values people typed, to tagged PDF. [docs/pdf.md](docs/pdf.md)
-- **PDF in frames.** `RecursiveAI.OneApp.Pdf` shows PDF documents, scrollable, in `iframe`, `object` and `embed`. [docs/pdf-embed.md](docs/pdf-embed.md)
-- **Crashes.** `AppHost.UnhandledException` sees every unhandled exception with its source and lets the app keep running; a crash report is written locally before the process ends. [docs/crash-reports.md](docs/crash-reports.md)
-- **Components in a native window.** [docs/components.md](docs/components.md)
-- **Kit.** Tokens, components and parameters; the look follows shadcn/ui's published design and is not affiliated with it. [docs/kit.md](docs/kit.md)
-- **Browser.** [docs/browser.md](docs/browser.md)
-- **Template.** `dotnet new oneapp`. [docs/templates.md](docs/templates.md)
-- **Mobile.** Touch, the soft keyboard, back, safe areas and system bars on iOS and Android; `oneapp run --ios` and `--android` build, install and start the app with the harness reachable. [docs/mobile.md](docs/mobile.md)
-- **Packaging.** `.deb`, AppImage, `.msix`, `.app` and `.dmg`, a static web folder, `.apk`, `.aab` and `.ipa`, each with install, update and uninstall steps. [docs/packaging.md](docs/packaging.md)
-- **In-app updates.** A signed manifest, a resumable verified download, replace and restart on AppImage, Windows, MSIX and macOS, and a kit banner. [docs/updates.md](docs/updates.md)
-
-## Building from source
-
-```
-dotnet build OneApp.slnx
-dotnet test --project tests/OneApp.Tests
-```
-
-`RecursiveAI.OnePlatform` and `RecursiveAI.OneUI` are referenced one of two ways, chosen by the MSBuild property `OneAppSiblingSources` (default in `Directory.Build.props`). With `true` the projects reference sibling checkouts (`../oneplatform-csharp`, `../oneui-csharp`), for developing the three together. With `false` they are package references, at `OnePlatformVersion` and `OneUIVersion` from `Directory.Packages.props`, and the repository builds on its own: `dotnet build -p:OneAppSiblingSources=false`. To try that against unreleased packages, pack the two libraries into a folder and add `-p:OnePlatformVersion=<version> -p:OneUIVersion=<version> -p:RestoreAdditionalProjectSources=<folder>`. `samples/` has a hello window (`Hello`), the kit gallery, a native component sample, a desktop-shell demo, `Relay` (a multi-screen app that runs on every target, with `Relay.Browser`), phone samples (`Phone`, `Mobile`), an installer check app (`Installable`) and browser samples. Set `ONEAPP_ARTIFACTS` to choose where build output goes.
-
-The tests run on the headless backend and open no window, tray item or dialog on your desktop. A test that needs a real window on macOS must skip unless `ONEPLATFORM_LIVE_DESKTOP=1` is set, so background runs on a logged-in Mac never touch the session.
-
-Licensed under MIT OR Apache-2.0.
+Copyright (c) Recursive AI, LLC.

@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <Description>Shows PDF documents in OneApp's iframe, object and embed elements: each page is drawn by OneImage's PDF renderer and the pages scroll inside the element. Opt-in, so apps that show no PDFs do not carry the PDF engine.</Description>
+    <Description>Shows PDF documents in OneApp's iframe, object and embed elements, drawn by OneImage's PDF renderer and scrollable inside the element.</Description>
     <PackageTags>pdf;viewer;embed;desktop;nativeaot;trimmable</PackageTags>
     <RootNamespace>OneApp.Pdf</RootNamespace>
     <AssemblyName>OneApp.Pdf</AssemblyName>

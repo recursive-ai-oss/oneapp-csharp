@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <Description>The default component kit for OneApp: buttons, inputs, checkboxes, switches, cards, badges, separators, avatars, tabs, dialogs, popovers, menus, tooltips, toasts, selects, tables, scroll areas, a calendar and a date picker as OneUI markup components, themed with shadcn/ui's design tokens. Runs natively and in the browser.</Description>
+    <Description>A component kit for OneApp and OneUI apps, styled after shadcn/ui: buttons, inputs, cards, dialogs, popovers, menus, tooltips, toasts, selects, tables, a calendar and more as markup components that run natively and in the browser.</Description>
     <PackageTags>ui;components;kit;shadcn;theme;css;nativeaot;trimmable</PackageTags>
     <RootNamespace>OneApp.Kit</RootNamespace>
     <AssemblyName>OneApp.Kit</AssemblyName>

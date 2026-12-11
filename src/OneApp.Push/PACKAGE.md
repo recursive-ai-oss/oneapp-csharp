@@ -1,6 +1,6 @@
 # RecursiveAI.OneApp.Push
 
-Sends push notifications from a server to phones: Apple's provider API (APNs, HTTP/2, token-based authentication from a `.p8` key) and Firebase Cloud Messaging's HTTP v1 API (OAuth2 access tokens from a service-account key file), behind one interface with typed results.
+Sends push notifications from a server to phones, with no OneApp host needed: Apple's provider API (APNs, HTTP/2, token-based authentication from a `.p8` key) and Firebase Cloud Messaging's HTTP v1 API (OAuth2 access tokens from a service-account key file), behind one interface with typed results.
 
 ```csharp
 using OneApp.Push;

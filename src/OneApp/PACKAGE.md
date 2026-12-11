@@ -1,31 +1,59 @@
 # RecursiveAI.OneApp
 
-A .NET framework for apps on Windows, macOS, Linux, iOS and Android, whose components also run in the browser on WebAssembly. The UI is HTML and CSS: components written as a markup template plus a C# class (from [RecursiveAI.OneUI](https://www.nuget.org/packages/RecursiveAI.OneUI)), or plain HTML pages. [OneRender](https://github.com/recursive-ai-oss/onerender-csharp) styles, lays out and paints them, and the result is drawn on the GPU with [OneGpu](https://github.com/recursive-ai-oss/onegpu-csharp) in a window from [RecursiveAI.OnePlatform](https://www.nuget.org/packages/RecursiveAI.OnePlatform). There is no web view, no Chromium and no JavaScript runtime, and the package depends only on .NET and Recursive AI packages.
+Desktop and phone apps in .NET with HTML and CSS components and C# behind them, drawn by its own engine on the GPU (no Chromium, no system webview), and runnable in the browser as WebAssembly.
 
-## A minimal app
+You write each screen as an HTML and CSS template plus a C# class. OneApp draws it with its own HTML and CSS engine on the GPU, in a native window on Windows, macOS, Linux, iOS and Android: no bundled browser, no system webview, no JavaScript runtime. The same components compile to WebAssembly and run in a web page as custom elements through [RecursiveAI.OneApp.Browser](https://www.nuget.org/packages/RecursiveAI.OneApp.Browser). [RecursiveAI.OneApp.Kit](https://www.nuget.org/packages/RecursiveAI.OneApp.Kit) has the ready-made components, styled after shadcn/ui.
 
-A component is a template, an optional stylesheet and a partial class with the same name; the markup compiler in [RecursiveAI.OneUI](https://www.nuget.org/packages/RecursiveAI.OneUI) checks every binding, event and CSS property when the project builds.
+A hello-world window is a 45 MB NativeAOT executable and 97 MB of memory, and an idle window uses no CPU: the loop sleeps in the operating system and draws only when the page changed. [Numbers and method, and how OneApp compares with Electron, Tauri, Avalonia, MAUI and Blazor Hybrid](https://github.com/recursive-ai-oss/oneapp-csharp/blob/main/docs/comparison.md).
 
-`Counter.html`
+## Install
 
-```html
-<main>
-  <h1>Counter</h1>
-  <button id="add" on:click="Increment">Clicked {Count} times</button>
-</main>
+```sh
+dotnet new install RecursiveAI.OneApp.Templates
+dotnet new oneapp -n MyApp
+cd MyApp && dotnet tool restore && dotnet run
 ```
 
-`Counter.cs`
+Or add `RecursiveAI.OneApp` and `RecursiveAI.OneApp.Kit` to a `net10.0` project.
+
+## A component
+
+A component is a template, an optional stylesheet and a partial class of the same name. The build checks every binding, event and CSS property.
+
+`Greeting.html`
+
+```html
+<Theme>
+  <Card>
+    <CardHeader>
+      <CardTitle>Hello, {Name}</CardTitle>
+    </CardHeader>
+    <CardContent>
+      <Label For="name">Your name</Label>
+      <Input Id="name" Value="{Name}" OnValueChange="{v => Name = v}" />
+    </CardContent>
+    <CardFooter>
+      <Button Id="count" OnClick="{() => Clicks++}">Clicked {Clicks} times</Button>
+    </CardFooter>
+  </Card>
+</Theme>
+```
+
+`Greeting.cs`
 
 ```csharp
+using OneApp.Kit;
 using OneUI.Components;
 
-public partial class Counter
+public partial class Greeting
 {
     [State]
-    public partial int Count { get; set; }
+    public partial string Name { get; set; }
 
-    private void Increment() => Count++;
+    [State]
+    public partial int Clicks { get; set; }
+
+    public Greeting() => Name = "World";
 }
 ```
 
@@ -34,41 +62,19 @@ public partial class Counter
 ```csharp
 using OneApp;
 
-using var host = AppHost.Create(new AppOptions(new Counter()) { Title = "Counter", AppId = "org.example.Counter" });
+using var host = AppHost.Create(new AppOptions(new Greeting()) { Title = "Greeting", AppId = "org.example.Greeting" });
 host.Run();
-
 ```
 
-`AppHost` opens the window, mounts the component and runs the loop until the window closes. The loop sleeps in the operating system until input, a timer the page asked for, or a posted action arrives, and it draws a frame only when the page changed, so an idle window uses no CPU. Pages written as plain HTML work the same way: `new AppOptions("<h1>Hello</h1>")`.
+`AppHost` opens the window, mounts the component and runs the loop until the window closes. Pages written as plain HTML work the same way: `new AppOptions("<h1>Hello</h1>")`.
 
-## Platforms
+## Where to go
 
-| Platform | Window and drawing | Desktop services | Accessibility | Packaging |
-|---|---|---|---|---|
-| Linux | Wayland (server-side decorations, layer-shell overlays) and X11; Vulkan | tray, notifications, file dialogs, global hotkeys, screenshots and single instance through the desktop portals and the session bus | AT-SPI | `.deb`, AppImage, desktop entry |
-| macOS (Apple silicon) | Cocoa; Metal | menu bar, status item, notifications, file dialogs, single instance | NSAccessibility | `.app` bundle, `.dmg` |
-| Windows | Not supported by this version | | | |
-| iOS and iPadOS | UIKit; Metal | touch, soft keyboard, safe-area insets, status bar style, open URL, share | UIAccessibility (VoiceOver) | `.ipa`, Simulator app |
-| Android | `NativeActivity`; Vulkan, or the CPU rasterizer | touch, soft keyboard, back gesture, system bars, open URL, share | accessibility node provider (TalkBack) | `.apk`, `.aab` |
-| Browser | Components only, in `RecursiveAI.OneApp.Browser`: custom elements on `browser-wasm`, drawn by the browser | | the browser's | static folder |
+- [Getting started](https://github.com/recursive-ai-oss/oneapp-csharp/blob/main/docs/getting-started.md), [structuring an app](https://github.com/recursive-ai-oss/oneapp-csharp/blob/main/docs/app-structure.md), [components](https://github.com/recursive-ai-oss/oneapp-csharp/blob/main/docs/components.md).
+- [Platforms](https://github.com/recursive-ai-oss/oneapp-csharp/blob/main/docs/platforms.md), [desktop shell](https://github.com/recursive-ai-oss/oneapp-csharp/blob/main/docs/shell.md), [mobile](https://github.com/recursive-ai-oss/oneapp-csharp/blob/main/docs/mobile.md), [accessibility](https://github.com/recursive-ai-oss/oneapp-csharp/blob/main/docs/accessibility.md).
+- [The harness](https://github.com/recursive-ai-oss/oneapp-csharp/blob/main/docs/harness.md): Debug builds listen for MCP on a local socket, so tests and automation click, type, query the DOM and accessibility tree and capture pixels without a window on the screen. Release builds contain no listener.
+- [Packaging](https://github.com/recursive-ai-oss/oneapp-csharp/blob/main/docs/packaging.md) and the [`oneapp` tool](https://www.nuget.org/packages/RecursiveAI.OneApp.Cli).
 
-Native apps are NativeAOT- and trim-compatible. `AppHost` with HTML pages is native only.
-
-## Harness
-
-A Debug build of an app listens for [MCP](https://modelcontextprotocol.io) on a local socket (a Unix socket in a private per-user folder, or loopback TCP with a token) when `ONEAPP_HARNESS` is set. Tests and automation tools click by selector, type, press keys, wait, query the DOM and the accessibility tree, and capture pixels through the window's real event queue, and an app can run on a headless backend with no window system. A Release build contains no listener. The `oneapp` tool launches and drives apps. See [harness](https://github.com/recursive-ai-oss/oneapp-csharp/blob/main/docs/harness.md).
-
-## Accessibility
-
-On Linux an app's windows are exported to assistive technology such as Orca on the AT-SPI bus, and on macOS through NSAccessibility, from the accessibility tree OneHtml computes for each page. With `AppOptions.Accessibility` left at `Auto` the bridge connects only when the desktop asks for it, and `AppHost.AccessibilityStatus` says why it is or is not active. See [accessibility](https://github.com/recursive-ai-oss/oneapp-csharp/blob/main/docs/accessibility.md).
-
-## More
-
-- Desktop shell: several windows, dialogs, overlays, menus, tray, notifications, file dialogs, hotkeys: [shell](https://github.com/recursive-ai-oss/oneapp-csharp/blob/main/docs/shell.md).
-- Export a window or an element to PDF with the values people typed: [pdf](https://github.com/recursive-ai-oss/oneapp-csharp/blob/main/docs/pdf.md).
-- Components in a native window: [components](https://github.com/recursive-ai-oss/oneapp-csharp/blob/main/docs/components.md).
-- Default component kit with a shadcn/ui-style look: [RecursiveAI.OneApp.Kit](https://www.nuget.org/packages/RecursiveAI.OneApp.Kit).
-- Components in the browser: [RecursiveAI.OneApp.Browser](https://www.nuget.org/packages/RecursiveAI.OneApp.Browser).
-- Packaging and the command line tool: [packaging](https://github.com/recursive-ai-oss/oneapp-csharp/blob/main/docs/packaging.md), [RecursiveAI.OneApp.Cli](https://www.nuget.org/packages/RecursiveAI.OneApp.Cli).
+Limits: the engine implements HTML and CSS itself, so layout can differ from Chrome's in places, and a native app does not run JavaScript. [More](https://github.com/recursive-ai-oss/oneapp-csharp/blob/main/docs/comparison.md#limits).
 
 Source and issues: <https://github.com/recursive-ai-oss/oneapp-csharp>. Licensed under MIT OR Apache-2.0.

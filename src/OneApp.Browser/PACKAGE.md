@@ -1,6 +1,6 @@
 # RecursiveAI.OneApp.Browser
 
-Runs OneUI components in the browser. The app is compiled to `browser-wasm`; each top-level component is registered as a custom element, and a small ES module that ships in the package (`oneui-browser.js`, no dependencies) applies the component model's change sets to the real DOM and sends DOM events back. Layout and painting are the browser's. The same components run natively through RecursiveAI.OneApp.
+Runs OneUI components in the browser as WebAssembly: each top-level component becomes a custom element, so a page loads it like any web component. The app is compiled to `browser-wasm`; each top-level component is registered as a custom element, and a small ES module that ships in the package (`oneui-browser.js`, no dependencies) applies the component model's change sets to the real DOM and sends DOM events back. Layout and painting are the browser's. The same components run natively through RecursiveAI.OneApp.
 
 ```csharp
 // Program.cs of a Microsoft.NET.Sdk.WebAssembly app
