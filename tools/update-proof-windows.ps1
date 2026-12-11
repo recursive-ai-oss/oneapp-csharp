@@ -111,7 +111,7 @@ try {
         "Apps & features after: DisplayVersion=$((Get-ItemProperty $uninstallKey).DisplayVersion)"
         "install folder after: $(@(Get-ChildItem $dir).Count) files, program $((Get-Item $exe).VersionInfo.FileVersion), uninstaller present: $(Test-Path (Join-Path $dir 'uninstall.ps1'))"
         Start-Sleep 8
-        "leftover .old / .update folders: $(@(Get-ChildItem (Split-Path $dir) -Filter "$appId.*").Count)"
+        "leftover .old / .update folders: $(@(Get-ChildItem (Split-Path $dir) | Where-Object { $_.Name -in "$appId.old", "$appId.update" }).Count)"
         OaApp call quit | Out-Null
     }
     else {
@@ -171,8 +171,7 @@ finally {
     Get-Process updatable -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "*Programs\$appId*" } | Stop-Process -Force
     Stop-Job $server -ErrorAction SilentlyContinue; Remove-Job $server -Force -ErrorAction SilentlyContinue
     if ($Step -eq 'user') {
-        "leftover folders next to the install: $(@(Get-ChildItem (Join-Path $env:LOCALAPPDATA 'Programs') -Filter "$appId.*" -ErrorAction SilentlyContinue | ForEach-Object Name) -join ', ')"
-        Get-ChildItem (Join-Path $env:LOCALAPPDATA 'Programs') -Filter "$appId.*" -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
+        Get-ChildItem (Join-Path $env:LOCALAPPDATA 'Programs') -ErrorAction SilentlyContinue | Where-Object { $_.Name -in "$appId.old", "$appId.update" } | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
         Get-ChildItem $env:TEMP -Filter 'oneapp-update-helper-*' -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
         Oa uninstall $appId; "after uninstall: install folder exists = $(Test-Path (Join-Path $env:LOCALAPPDATA "Programs\$appId")), Uninstall entry exists = $(Test-Path $uninstallKey)" }
 }
