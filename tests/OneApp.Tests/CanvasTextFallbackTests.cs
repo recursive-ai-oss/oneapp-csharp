@@ -167,4 +167,28 @@ public sealed class CanvasTextFallbackTests : IDisposable
 
         Assert.True(coloured > 300, $"only {coloured} coloured pixels");
     }
+
+    [Fact]
+    public void GlyphsBuiltOfColourLayersDrawLayerByLayerInTheirPaletteColours()
+    {
+        // The platform's own emoji font on Windows keeps its colour glyphs as COLR layers; the test font's A is a blue left half, a red right half
+        // and a strip along the bottom in the text colour.
+        File.WriteAllBytes(Path.Combine(_dir, "colr.ttf"), ColorFontMaker.Colr());
+        using var host = Open(new CanvasStage
+        {
+            Draw = g =>
+            {
+                g.Font = "100px ColrTest";
+                g.FillStyle = "rgb(0,128,0)";
+                g.FillText("A", 10, 100);
+            },
+        });
+        host.Step(0);
+        var f = host.CaptureRasterized();
+        (int R, int G, int B) At(int x, int y) => (f.Rgba[((y * f.Width) + x) * 4], f.Rgba[(((y * f.Width) + x) * 4) + 1], f.Rgba[(((y * f.Width) + x) * 4) + 2]);
+        // 100px: the glyph is a 0.8 em box above the baseline at y=100, from x=10 to 110; the strip is its bottom 20px.
+        Assert.True(At(30, 40) is { B: > 200, R: < 60 }, "left half is blue: " + At(30, 40));
+        Assert.True(At(90, 40) is { R: > 200, B: < 60 }, "right half is red: " + At(90, 40));
+        Assert.True(At(60, 90) is { G: > 100, R: < 60, B: < 60 }, "the strip takes the text colour: " + At(60, 90));
+    }
 }

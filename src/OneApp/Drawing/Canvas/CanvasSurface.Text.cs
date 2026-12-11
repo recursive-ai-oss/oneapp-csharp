@@ -484,7 +484,7 @@ internal sealed partial class CanvasSurface
     }
 
     // The picture of a glyph in a face that stores colour glyphs as pictures (bitmap strikes or SVG documents), at a pixel size; null when the face keeps
-    // outlines or the glyph has no picture. Colour glyphs built of COLR layers are drawn as their base outline.
+    // outlines or the glyph has no picture. Colour glyphs built of COLR layers are drawn by DrawText, layer by layer.
     private ColorGlyphPicture? PictureOf(FontFace face, int glyph, double ppem)
     {
         if (!_pictureFaces.TryGetValue(face, out var isPicture))
@@ -706,6 +706,45 @@ internal sealed partial class CanvasSurface
                 if (fill && PictureOf(g.Face, g.Glyph, g.Size * scale) is { } picture)
                 {
                     DrawPicture(picture, left + (picture.LeftEm * g.Size * scaleX), y - g.YOffset - (picture.TopEm * g.Size), picture.WidthEm * g.Size * scaleX, picture.HeightEm * g.Size);
+                    pen += g.Advance;
+                    continue;
+                }
+
+                // A glyph built of colour layers (the platform's emoji font on Windows keeps them so) is drawn layer by layer, each in its palette colour;
+                // a layer with no palette colour takes the text colour.
+                if (fill && ColorLayers.For(g.Face) is { } colour && colour.TryGetLayers(g.Glyph, out var layers))
+                {
+                    var layerLocal = Matrix3x2.CreateScale(k * (float)scaleX, -k) * Matrix3x2.CreateTranslation((float)left, (float)(y - g.YOffset)) * s.Matrix;
+                    foreach (var (layerGlyph, straight) in layers)
+                    {
+                        var layerOutline = g.Face.GetOutline(layerGlyph);
+                        if (layerOutline.IsEmpty)
+                        {
+                            continue;
+                        }
+
+                        CanvasPaintSource? source = straight is { } rgba
+                            ? new SolidPaint(new Vector4(rgba.X * rgba.W, rgba.Y * rgba.W, rgba.Z * rgba.W, rgba.W))
+                            : Source(s.Fill);
+                        if (source is null)
+                        {
+                            continue;
+                        }
+
+                        var layerFigures = new List<Figure>();
+                        layerOutline.Write(new Outline(layerFigures, layerLocal));
+                        var polys = new List<IReadOnlyList<Vector2>>();
+                        foreach (var figure in layerFigures)
+                        {
+                            if (figure.Points.Count >= 3)
+                            {
+                                polys.Add(figure.Points);
+                            }
+                        }
+
+                        Composite(CanvasRaster.Fill(polys, false, Width, Height), source);
+                    }
+
                     pen += g.Advance;
                     continue;
                 }

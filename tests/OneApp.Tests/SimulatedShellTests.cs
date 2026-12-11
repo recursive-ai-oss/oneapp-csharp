@@ -65,6 +65,7 @@ public sealed class SimulatedShellTests : IDisposable
             TrayMenuItem.Separator(),
             new TrayMenuItem { Label = "More", Children = [new TrayMenuItem { Label = "Deep", Click = () => chosen.Add("deep") }] },
             new TrayMenuItem { Label = "Off", Enabled = false, Click = () => chosen.Add("off") },
+            new TrayMenuItem { Label = "Mute", Checked = true, Click = () => chosen.Add("mute") },
         ], TestContext.Current.CancellationToken));
         HarnessTests.Drive(host, null, async s =>
         {
@@ -72,8 +73,11 @@ public sealed class SimulatedShellTests : IDisposable
             var tray = bar.GetProperty("tray");
             Assert.True(tray.GetProperty("visible").GetBoolean());
             var items = tray.GetProperty("items");
-            Assert.Equal(4, items.GetArrayLength());
+            Assert.Equal(5, items.GetArrayLength());
             Assert.Equal("Open", items[0].GetProperty("title").GetString());
+            // Every item states whether it is checked, not only the checked ones.
+            Assert.False(items[0].GetProperty("checked").GetBoolean());
+            Assert.True(items[4].GetProperty("checked").GetBoolean());
             Assert.Equal("Deep", items[2].GetProperty("items")[0].GetProperty("title").GetString());
             Assert.False((await s.Call("menu_bar", """{"path":"tray > Open"}""")).IsError);
             Assert.False((await s.Call("menu_bar", """{"path":"tray > More > Deep"}""")).IsError);
