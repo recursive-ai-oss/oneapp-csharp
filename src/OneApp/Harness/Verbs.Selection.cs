@@ -194,18 +194,33 @@ internal sealed partial class Verbs
     }
 
     private Verb ClipboardVerb => new("clipboard",
-        "Reads the system clipboard's text, HTML and files (the run's own private clipboard when headless), after a copy for example. With 'set', 'setHtml' and 'setFiles' it first puts those on the clipboard together, to set up a paste.",
+        "Reads the system clipboard's text, HTML, files and picture (the run's own private clipboard when headless), after a copy for example. With 'set', 'setHtml', 'setFiles' and 'setImage' it first puts those on the clipboard together, to set up a paste. 'image' is {width, height, bytes} of the PNG on the clipboard, or null.",
         Schema(Props(Prop("set", "string", "Text to put on the clipboard before reading it."),
             Prop("setHtml", "string", "An HTML fragment to offer beside the text."),
-            Prop("setFiles", "array", "Absolute paths of local files to offer, as a file manager's copy does.", ",\"items\":{\"type\":\"string\"}"))), true,
+            Prop("setFiles", "array", "Absolute paths of local files to offer, as a file manager's copy does.", ",\"items\":{\"type\":\"string\"}"),
+            Prop("setImage", "string", "Absolute path of a PNG file to offer as the clipboard's picture."))), true,
         a =>
         {
             var clipboard = _host.Platform.Clipboard;
             var html = a.String("setHtml");
             var setFiles = a.StringList("setFiles");
-            if (html is not null || setFiles is { Count: > 0 })
+            var imagePath = a.String("setImage");
+            byte[]? image = null;
+            if (imagePath is not null)
             {
-                if (!clipboard.Set(new OnePlatform.ClipboardContent { Text = a.String("set"), Html = html, Files = setFiles is { Count: > 0 } ? setFiles : null }))
+                try
+                {
+                    image = File.ReadAllBytes(imagePath);
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+                {
+                    throw new HarnessException("invalid_argument", $"'setImage' cannot be read: {e.Message}");
+                }
+            }
+
+            if (html is not null || setFiles is { Count: > 0 } || image is not null)
+            {
+                if (!clipboard.Set(new OnePlatform.ClipboardContent { Text = a.String("set"), Html = html, Files = setFiles is { Count: > 0 } ? setFiles : null, ImagePng = image }))
                 {
                     throw new HarnessException("unavailable", "The clipboard refused the content.");
                 }
@@ -245,6 +260,21 @@ internal sealed partial class Verbs
             }
 
             o.Writer.WriteEndArray();
+            o.Writer.WritePropertyName("image");
+            if (clipboard.IsAvailable && clipboard.GetImage() is { Length: >= 24 } png)
+            {
+                // The PNG's IHDR holds the size: width and height are big-endian 32-bit numbers at bytes 16 and 20.
+                o.Writer.WriteStartObject();
+                o.Writer.WriteNumber("width", System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(png.AsSpan(16)));
+                o.Writer.WriteNumber("height", System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(png.AsSpan(20)));
+                o.Writer.WriteNumber("bytes", png.Length);
+                o.Writer.WriteEndObject();
+            }
+            else
+            {
+                o.Writer.WriteNullValue();
+            }
+
             o.Writer.WriteEndObject();
             return new VerbResult(o.Finish());
         });

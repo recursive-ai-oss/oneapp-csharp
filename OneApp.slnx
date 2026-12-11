@@ -8,6 +8,7 @@
     <Project Path="src/OneApp.Templates/OneApp.Templates.csproj" />
   </Folder>
   <Folder Name="/samples/">
+    <Project Path="samples/ClipboardPower/ClipboardPower.csproj" />
     <Project Path="samples/Hello/Hello.csproj" />
     <Project Path="samples/CrashReport/CrashReport.csproj" />
     <Project Path="samples/PdfFrame/PdfFrame.csproj" />

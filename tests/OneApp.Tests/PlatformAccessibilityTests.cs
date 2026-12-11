@@ -17,6 +17,7 @@ public sealed class PlatformAccessibilityTests : IDisposable
         <input id="agree" type="checkbox" aria-label="Agree" style="width:20px;height:20px">
         <div id="vol" role="slider" aria-label="Volume" aria-valuenow="3" aria-valuemin="0" aria-valuemax="10" tabindex="0" style="width:100px;height:20px"></div>
         <div id="status">idle</div>
+        <div id="notes" contenteditable="true" aria-label="Notes" style="width:200px;height:60px">Some notes</div>
         </body></html>
         """;
 
@@ -62,6 +63,15 @@ public sealed class PlatformAccessibilityTests : IDisposable
     private void Settle()
     {
         _host.Step(0);
+    }
+
+    [Fact]
+    public void AContentEditableElementIsATextAreaWithItsTextAndCaret()
+    {
+        var notes = Find(AccessibleRole.TextArea, "Notes");
+        Assert.NotNull(notes);
+        Assert.Equal("Some notes", notes!.Text);
+        Assert.True(notes.States.HasFlag(AccessibleStates.Focusable));
     }
 
     [Fact]

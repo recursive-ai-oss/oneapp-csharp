@@ -122,6 +122,14 @@ internal static class AccessibilityMap
     public static AccessibleRole RoleOf(AtspiNode n)
     {
         var multiline = n.Has(Atspi.MultiLine);
+        // A contenteditable host with no role of its own is a text area to a screen reader on every system (AXTextArea, a UIA Edit with the text
+        // patterns, ROLE_TEXT-style editable text): it has a caret, a selection and editable text, which a generic group does not tell. An author's
+        // own role (a textbox, a combobox, a heading) still wins.
+        if (n.IsEditingHost && n.AriaRole is "" or "generic" or "none" or "presentation" or "group" or "paragraph" or "StaticText")
+        {
+            return AccessibleRole.TextArea;
+        }
+
         return n.AriaRole switch
         {
             "button" => n.Role == Atspi.ToggleButton ? AccessibleRole.ToggleButton : n.Has(Atspi.HasPopup) ? AccessibleRole.MenuButton : AccessibleRole.Button,

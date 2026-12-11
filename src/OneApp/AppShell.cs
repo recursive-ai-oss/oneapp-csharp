@@ -61,7 +61,7 @@ public sealed class FileDialogOptions
     /// <summary>The kinds of file offered: each a name and glob patterns such as <c>*.png</c>. Empty offers all files.</summary>
     public IReadOnlyList<(string Name, IReadOnlyList<string> Globs)> Filters { get; init; } = [];
 
-    /// <summary>The window the dialog belongs to, so the system can keep it on top; null for none. macOS shows the dialog as its own window and ignores it.</summary>
+    /// <summary>The window the dialog belongs to, so the system can keep it on top; null for the app's main window. macOS shows the dialog as its own window and ignores it.</summary>
     public AppWindow? Parent { get; init; }
 }
 
@@ -382,7 +382,7 @@ public sealed partial class AppShell : IDisposable
         OnUi<IReadOnlyList<string>>(async ct => IsSimulated ? await Simulation.AskAsync(SimulatedDialogKind.OpenFiles, options ?? new(), ct).ConfigureAwait(false) ?? []
             : OnMac ? Paths(await Mac.OpenFileAsync(Chooser(options)).ConfigureAwait(false))
             : OnWindows ? Paths(await Windows.OpenFileAsync(Chooser(options)).ConfigureAwait(false))
-            : Paths(await new FileChooserPortal(SessionBus).OpenFileAsync(Chooser(options), ct).ConfigureAwait(false)), cancellationToken);
+            : Paths(await new FileChooserPortal(SessionBus).OpenFileAsync(Chooser(options), ct).ConfigureAwait(false)), cancellationToken, needsUi: true);
 
     /// <summary>Asks the user to pick a folder.</summary>
     /// <param name="options">The dialog's starting point; null for the defaults.</param>
@@ -393,7 +393,7 @@ public sealed partial class AppShell : IDisposable
     public Task<string?> OpenFolderAsync(FileDialogOptions? options = null, CancellationToken cancellationToken = default) =>
         OnUi<string?>(async ct => IsSimulated ? SimulatedShell.First(await Simulation.AskAsync(SimulatedDialogKind.OpenFolder, options ?? new(), ct).ConfigureAwait(false)) : (OnMac ? Paths(await Mac.OpenFolderAsync(Chooser(options)).ConfigureAwait(false))
             : OnWindows ? Paths(await Windows.OpenFolderAsync(Chooser(options)).ConfigureAwait(false))
-            : Paths(await new FileChooserPortal(SessionBus).OpenFolderAsync(Chooser(options), ct).ConfigureAwait(false))).FirstOrDefault(), cancellationToken);
+            : Paths(await new FileChooserPortal(SessionBus).OpenFolderAsync(Chooser(options), ct).ConfigureAwait(false))).FirstOrDefault(), cancellationToken, needsUi: true);
 
     /// <summary>Asks the user where to save a file.</summary>
     /// <param name="options">The dialog's starting point; null for the defaults.</param>
@@ -404,7 +404,7 @@ public sealed partial class AppShell : IDisposable
     public Task<string?> SaveFileAsync(FileDialogOptions? options = null, CancellationToken cancellationToken = default) =>
         OnUi<string?>(async ct => IsSimulated ? SimulatedShell.First(await Simulation.AskAsync(SimulatedDialogKind.Save, options ?? new(), ct).ConfigureAwait(false)) : (OnMac ? Paths(await Mac.SaveFileAsync(Chooser(options)).ConfigureAwait(false))
             : OnWindows ? Paths(await Windows.SaveFileAsync(Chooser(options)).ConfigureAwait(false))
-            : Paths(await new FileChooserPortal(SessionBus).SaveFileAsync(Chooser(options), ct).ConfigureAwait(false))).FirstOrDefault(), cancellationToken);
+            : Paths(await new FileChooserPortal(SessionBus).SaveFileAsync(Chooser(options), ct).ConfigureAwait(false))).FirstOrDefault(), cancellationToken, needsUi: true);
 
     /// <summary>Puts an icon with a menu in the system tray. Picking an item runs its callback on the UI thread. An icon shown before is removed first.</summary>
     /// <param name="title">The tooltip title.</param>
@@ -655,7 +655,7 @@ public sealed partial class AppShell : IDisposable
     // The handle a portal or system dialog takes to stay on top of a window (Window.GetPortalParent). The Wayland export talks to the compositor, so
     // it is asked on the UI thread only; a call from another thread gets a dialog with no parent, which every system accepts.
     private string PortalParentOf(AppWindow? parent) =>
-        parent is { IsClosed: false } && !IsSimulated && _host.IsOnUiThread ? parent.Window.GetPortalParent() : "";
+        (parent ?? _host.MainWindow) is { IsClosed: false } window && !IsSimulated && _host.IsOnUiThread ? window.Window.GetPortalParent() : "";
 
     private static List<string> Paths(FileChooserResult r) => r.Cancelled ? [] : [.. r.Paths];
 
@@ -681,7 +681,7 @@ public sealed partial class AppShell : IDisposable
 
     // Runs the service call and hands the result back on the UI thread, whatever thread the bus completed it on, so callers can await it
     // and go on touching windows. Cancelling completes the task at once; `discard` undoes a result that arrives after that.
-    private Task<T> OnUi<T>(Func<CancellationToken, Task<T>> call, CancellationToken cancellationToken, Action<T>? discard = null, [System.Runtime.CompilerServices.CallerMemberName] string? caller = null)
+    private Task<T> OnUi<T>(Func<CancellationToken, Task<T>> call, CancellationToken cancellationToken, Action<T>? discard = null, bool needsUi = false, [System.Runtime.CompilerServices.CallerMemberName] string? caller = null)
     {
         if (OnPhone && caller is not null)
         {
@@ -696,7 +696,7 @@ public sealed partial class AppShell : IDisposable
         }
 
         var done = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
-        if ((OnWindows || OnMac) && !_host.IsOnUiThread)
+        if ((OnWindows || OnMac || needsUi) && !_host.IsOnUiThread)
         {
             // The Win32 and Cocoa services create windows and hooks on the calling thread, so a caller on a thread that never pumps would bind
             // a hotkey nothing delivers. Start the call on the UI thread instead; the result still comes back there.

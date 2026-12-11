@@ -72,9 +72,9 @@ internal sealed partial class Verbs
     {
         var screen = W.Screen;
         var context = screen.EditContextNow();
-        w.WriteString("kind", context.Kind.ToString().ToLowerInvariant());
-        w.WriteString("selectedText", screen.EditSelectedText(context));
         var menu = W.OpenEditMenu();
+        w.WriteString("kind", (menu is not null && screen.ImageMenuOpen ? EditKind.Image : context.Kind).ToString().ToLowerInvariant());
+        w.WriteString("selectedText", screen.EditSelectedText(context));
         w.WriteBoolean("menuOpen", menu is not null);
         if (menu is not null)
         {

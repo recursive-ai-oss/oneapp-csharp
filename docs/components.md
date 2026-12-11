@@ -91,6 +91,7 @@ A right click (or the Menu key, or Shift+F10) fires the page's cancelable `conte
 
 - in a text field or `contenteditable` element it focuses the field, keeping its caret and selection, and opens **Undo, Redo, Cut, Copy, Paste, Delete, Select All** with the ones that cannot apply greyed out; a read-only field has Copy and Select All only;
 - over selected page text it opens **Copy, Select All**;
+- over a loaded `img` (with no field or selection under the pointer) it opens **Copy Image**, which puts the picture on the clipboard as PNG;
 - anywhere else it opens nothing.
 
 On Windows and macOS this is the system's own popup menu; on Linux it is a popup window the app draws (keyboard navigable: arrows, Enter, Escape; a click elsewhere closes it). In the browser path the browser's own menu applies.
