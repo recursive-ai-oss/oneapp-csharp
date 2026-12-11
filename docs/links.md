@@ -32,7 +32,7 @@ app window has no tabs, so the default for an external address is the same.
 
 If opening fails (no portal on Linux, nothing registered for the scheme) the failure goes to `AppHost.LinkOpenFailed(url, exception)` and is otherwise
 dropped. `AppHost.OpenUrl(url)` and `AppWindow.OpenUrl(url)` open an address directly and throw instead: `ArgumentException` for anything but an
-absolute `http`, `https`, `mailto` or `tel` address, `MobileCapabilityException` where the backend has no handler, `ShellUnavailableException` where
+absolute `http`, `https`, `mailto`, `tel` or local `file` address (a `file` address is opened like `AppShell.OpenPathAsync`, so a missing file throws `FileNotFoundException` and a later failure goes to `LinkOpenFailed`; with `AppOptions.UrlOpener` set, that opener gets only the four web and phone schemes, and a page's link never opens a `file` address), `MobileCapabilityException` where the backend has no handler, `ShellUnavailableException` where
 a desktop's portal or program is missing or silent. Call them on the UI thread.
 
 `AppOptions.UrlOpener` replaces the system's handler, to show addresses in the app's own window or to record them in a test. A headless app on the

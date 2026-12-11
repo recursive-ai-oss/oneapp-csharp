@@ -26,6 +26,9 @@ internal enum SimulatedDialogKind : byte
 /// <summary>A notification the stand-in service was given, for the harness to list.</summary>
 internal sealed record SimulatedNotification(string Id, string Title, string Body, string? Icon, bool HasClick, IReadOnlyList<string> Buttons);
 
+/// <summary>A request to open or reveal a file that the stand-in service was given, for the harness to list.</summary>
+internal sealed record SimulatedFileRequest(string Action, string Path);
+
 /// <summary>A file dialog the app opened that nobody has answered yet.</summary>
 internal sealed class SimulatedDialog
 {
@@ -68,6 +71,21 @@ internal sealed class SimulatedShell
     private readonly List<SimulatedDialog> _dialogs = [];
 
     internal SimulatedPrinter Printer { get; } = new();
+
+    private readonly Dictionary<(string, string), byte[]> _secrets = [];
+    private readonly List<SimulatedFileRequest> _fileRequests = [];
+
+    internal void SetSecret(string service, string account, byte[] value) => _secrets[(service, account)] = value;
+
+    internal byte[]? GetSecret(string service, string account) => _secrets.TryGetValue((service, account), out var v) ? (byte[])v.Clone() : null;
+
+    internal bool DeleteSecret(string service, string account) => _secrets.Remove((service, account));
+
+    internal IReadOnlyList<SimulatedFileRequest> FileRequests => _fileRequests;
+
+    internal void ClearFileRequests() => _fileRequests.Clear();
+
+    internal void RecordFileRequest(string action, string path) => _fileRequests.Add(new SimulatedFileRequest(action, path));
 
     internal IReadOnlyList<SimulatedNotification> Notifications => _notifications;
 
