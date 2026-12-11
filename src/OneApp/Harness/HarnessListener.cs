@@ -112,11 +112,35 @@ internal sealed class HarnessListener : IDisposable
         WriteInfo(infoPath);
     }
 
+    // A process that runs several hosts (a test run, an app with a second AppHost) must give each its own socket: the same name would hand the second host's
+    // clients to the first, and closing either would delete the file the other listens on. The first is "<pid>.sock", as tools look for it; later ones are numbered.
+    private static readonly HashSet<string> s_autoPaths = [];
+
+    private string? _autoPath;
+
+    private string ClaimAutoPath()
+    {
+        var pid = Environment.ProcessId.ToString(CultureInfo.InvariantCulture);
+        lock (s_autoPaths)
+        {
+            for (var n = 1; ; n++)
+            {
+                var name = n == 1 ? pid + ".sock" : pid + "-" + n.ToString(CultureInfo.InvariantCulture) + ".sock";
+                var path = Path.Combine(PrivateDirectory(), name);
+                if (s_autoPaths.Add(path))
+                {
+                    _autoPath = path;
+                    return path;
+                }
+            }
+        }
+    }
+
     private void StartUnix(string path)
     {
         if (path == "auto" || path.Length == 0)
         {
-            path = Path.Combine(PrivateDirectory(), Environment.ProcessId.ToString(CultureInfo.InvariantCulture) + ".sock");
+            path = ClaimAutoPath();
         }
 
         _socketPath = Path.GetFullPath(path);
@@ -420,6 +444,13 @@ internal sealed class HarnessListener : IDisposable
 
         TryDelete(_socketPath);
         TryDelete(_infoPath);
+        if (_autoPath is not null)
+        {
+            lock (s_autoPaths)
+            {
+                s_autoPaths.Remove(_autoPath);
+            }
+        }
     }
 
     private static void TryDelete(string? path)

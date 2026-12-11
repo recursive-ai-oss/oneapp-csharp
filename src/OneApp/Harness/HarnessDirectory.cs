@@ -18,8 +18,8 @@ internal static class HarnessDirectory
     /// <summary>The most bytes (UTF-8) a socket path may have: the macOS limit, which is the smaller one.</summary>
     internal const int MaxSocketPathBytes = 103;
 
-    // "<pid>.sock" with a pid of up to 10 digits, and the separator before it.
-    private const int LongestFileName = 1 + 10 + 5;
+    // "<pid>-<n>.sock" with a pid of up to 10 digits and a number of up to 4, and the separator before it.
+    private const int LongestFileName = 1 + 10 + 5 + 5;
 
     /// <summary>Candidate parent folders, best first: the temp folder (it follows <c>TMPDIR</c>), then <c>/tmp</c>.</summary>
     internal static IEnumerable<string> Parents()

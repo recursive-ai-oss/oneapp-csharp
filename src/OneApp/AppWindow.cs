@@ -532,7 +532,7 @@ public sealed partial class AppWindow
             // method turned into a preedit update (the key that starts a composition, on Windows) was the input method's: the page sees it
             // as a composing key and it types nothing.
             _heldKey = null;
-            KeyEvent(held, textFollows: e.Kind == EventKind.TextComposition);
+            KeyEvent(held, composing: e.Kind == EventKind.TextComposition);
         }
 
         switch (e.Kind)
@@ -688,7 +688,7 @@ public sealed partial class AppWindow
                 _heldKey = e;
                 break;
             case EventKind.KeyDown or EventKind.KeyUp:
-                KeyEvent(e, textFollows: false);
+                KeyEvent(e, composing: false);
                 break;
             case EventKind.TextInput when !string.IsNullOrEmpty(e.Text):
                 if (_heldKey is { } key)
@@ -696,7 +696,8 @@ public sealed partial class AppWindow
                     // A keystroke that types a character arrives as a key and as the text it produced. The page gets the key for its
                     // listeners and the text for the field, and the key does not type a second copy.
                     _heldKey = null;
-                    if (KeyEvent(key, textFollows: true))
+                    // The key that types text is an ordinary key: UI Events sets isComposing only while an input method composes.
+                    if (KeyEvent(key, composing: false, typesText: true) || _screen.KeyInsertedText)
                     {
                         break;
                     }
@@ -759,7 +760,7 @@ public sealed partial class AppWindow
         if (_heldKey is { } held)
         {
             _heldKey = null;
-            KeyEvent(held, textFollows: false);
+            KeyEvent(held, composing: false);
             if (_screen.TakeChanged())
             {
                 DrawPending = true;
@@ -795,7 +796,7 @@ public sealed partial class AppWindow
     }
 
     // Returns true when a key hook took the key before the page saw it, so the character it types (if any) is not typed either.
-    internal bool KeyEvent(in PlatformEvent e, bool textFollows)
+    internal bool KeyEvent(in PlatformEvent e, bool composing, bool typesText = false)
     {
         var shift = (e.Modifiers & OnePlatform.KeyModifiers.Shift) != 0;
         var modifiers = DomModifiersOf(e.Modifiers);
@@ -810,7 +811,7 @@ public sealed partial class AppWindow
 
         // Keys pressed during a composition belong to the input method (UI Events: isComposing), and the page must not also act on them as it would on a
         // plain key: Enter that commits is not a new line, Backspace that edits the preedit does not delete committed text.
-        _screen.Key(domKey, domCode, down, modifiers, textFollows || _screen.IsComposing);
+        _screen.Key(domKey, domCode, down, modifiers, composing || _screen.IsComposing, typesText);
         if (_screen.LastKeyPrevented)
         {
             return false;

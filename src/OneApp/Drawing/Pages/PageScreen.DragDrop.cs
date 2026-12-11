@@ -482,12 +482,24 @@ internal sealed partial class PageScreen
 
     private bool OutsideWindow(float x, float y) => x < 0 || y < 0 || x >= _width || y >= _height;
 
-    /// <summary>The pointer left the window with a page drag running (a platform that reports the leave): the drag goes to the system.</summary>
+    /// <summary>
+    /// The pointer left the window (a platform that reports the leave). A page drag running goes to the system; otherwise the page learns the pointer is
+    /// gone, so what was under it stops matching <c>:hover</c> and gets <c>mouseleave</c>. A press that holds the pointer keeps it: the window still owns it.
+    /// </summary>
     internal void PointerLeft()
     {
-        if (Interactive is { IsDragging: true } p)
+        if (Interactive is not { } p)
+        {
+            return;
+        }
+
+        if (p.IsDragging)
         {
             HandOverDrag(p);
+        }
+        else if (_buttonsDown == 0)
+        {
+            Apply(p.HandlePointer(new PointerInput { Action = PointerAction.Leave, Time = _now, PointerType = "mouse" }));
         }
     }
 }

@@ -19,7 +19,7 @@ Set it in the project file (or with `-p:OneAppHarness=true`) to override the def
 
 | | |
 |---|---|
-| `ONEAPP_HARNESS=unix:auto` (or `1`) | Unix socket `<private folder>/<pid>.sock` (see below for the folder) |
+| `ONEAPP_HARNESS=unix:auto` (or `1`) | Unix socket `<private folder>/<pid>.sock` (see below for the folder); a second host in the same process listens on `<pid>-2.sock`, and so on |
 | `ONEAPP_HARNESS=unix:PATH` | Unix socket at `PATH`; at most 103 bytes, or the app refuses to start the listener and says so |
 | `ONEAPP_HARNESS=tcp:PORT` | loopback TCP, `0` picks a port; needs the token below |
 | `ONEAPP_HARNESS_INFO=FILE` | where to write the discovery file (default `<private folder>/<pid>.json`) |

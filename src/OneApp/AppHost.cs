@@ -82,6 +82,9 @@ public sealed partial class AppHost : IDisposable
         var backend = options.Backend;
         OverrideBackend(ref backend);
         _app = PlatformApp.Create(new PlatformOptions { Backend = backend, DisplayName = options.DisplayName, EnableGamepadDevices = false, TouchEmulatesPointer = false, UrlSchemes = options.UrlSchemes });
+        // Windows runs its own loop while a window is moved, sized or its system menu is open. Without this turn nothing of ours would run for
+        // that whole time: the harness would not answer, timers would stop, and the page would not follow a live resize.
+        _app.ModalLoopTick = ModalTurn;
         if (SynchronizationContext.Current is null)
         {
             // Awaits begun on this thread come back to it (see HostSynchronizationContext).
@@ -681,6 +684,27 @@ public sealed partial class AppHost : IDisposable
         _app.Wake();
     }
 
+    private bool _inModalTurn;
+
+    // One turn of the loop from inside the system's modal loop: the platform already queued the events, and must not be asked to pump again.
+    private void ModalTurn()
+    {
+        if (_inModalTurn || IsClosed || _disposed)
+        {
+            return;
+        }
+
+        _inModalTurn = true;
+        try
+        {
+            Step(0);
+        }
+        finally
+        {
+            _inModalTurn = false;
+        }
+    }
+
     /// <summary>True on the thread that created the host, which runs its loop.</summary>
     internal bool IsOnUiThread => Environment.CurrentManagedThreadId == _uiThreadId;
 
@@ -746,7 +770,10 @@ public sealed partial class AppHost : IDisposable
         // The wait blocks in the operating system. Post (and so the session bus and the harness listener) ends it through Wake.
         try
         {
-            _app.PumpEvents(Math.Max(0, wait));
+            if (!_inModalTurn)
+            {
+                _app.PumpEvents(Math.Max(0, wait));
+            }
         }
         catch (PlatformException ex) when (_device is not null && _app.Backend == PlatformBackendKind.Wayland && PresentedFrames <= 2)
         {

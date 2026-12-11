@@ -167,7 +167,8 @@ internal sealed partial class Verbs
             return false;
         }
 
-        var hit = Page.ElementFromPoint(b.X + (b.Width / 2), b.Y + (b.Height / 2));
+        var (x, y) = AimPoint(n) ?? (b.X + (b.Width / 2), b.Y + (b.Height / 2));
+        var hit = Page.ElementFromPoint(x, y);
         return !hit.IsNull && (hit == n || n.Contains(hit));
     }
 

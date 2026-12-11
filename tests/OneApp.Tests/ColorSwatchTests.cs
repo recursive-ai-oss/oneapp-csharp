@@ -68,7 +68,7 @@ public sealed class ColorSwatchTests
     }
 
     // A component's input is made by change sets rather than parsed, and its page lays out again when the viewport changes; the swatch has to survive that.
-    [Fact(Skip = "OneRender: a colour input built by edits to a MutableDocument loses its swatch when the page lays out again with a sibling after it (the centre shows the swatch's 1 px #777 border). Remove the skip once OneRender lays the swatch out again correctly.")]
+    [Fact]
     public void AComponentsSwatchSurvivesTheWindowChangingSize()
     {
         using var host = AppHost.Create(new AppOptions(new ColorParagraph())

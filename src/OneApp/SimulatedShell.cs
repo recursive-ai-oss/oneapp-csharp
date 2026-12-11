@@ -43,10 +43,22 @@ internal sealed class SimulatedDialog
 
     internal Task<IReadOnlyList<string>?> Answer => _answer.Task;
 
-    // A null result is the user cancelling.
-    internal void Complete(IReadOnlyList<string>? paths) => _answer.TrySetResult(paths);
+    // Set by the shell that lists the dialog: called before the answer is published, so a caller who sees the answer never still sees the dialog
+    // (the code that awaits the answer runs later, on another thread).
+    internal Action<SimulatedDialog>? Closed { get; set; }
 
-    internal void Withdraw() => _answer.TrySetCanceled();
+    // A null result is the user cancelling.
+    internal void Complete(IReadOnlyList<string>? paths)
+    {
+        Closed?.Invoke(this);
+        _answer.TrySetResult(paths);
+    }
+
+    internal void Withdraw()
+    {
+        Closed?.Invoke(this);
+        _answer.TrySetCanceled();
+    }
 }
 
 /// <summary>The state behind <see cref="AppShell"/> when it runs on stand-ins: what was shown, and what is waiting for an answer.</summary>
@@ -59,7 +71,25 @@ internal sealed class SimulatedShell
 
     internal IReadOnlyList<SimulatedNotification> Notifications => _notifications;
 
-    internal IReadOnlyList<SimulatedDialog> Dialogs => _dialogs;
+    // A copy: dialogs open and close on different threads.
+    internal IReadOnlyList<SimulatedDialog> Dialogs
+    {
+        get
+        {
+            lock (_dialogs)
+            {
+                return [.. _dialogs];
+            }
+        }
+    }
+
+    private void Forget(SimulatedDialog dialog)
+    {
+        lock (_dialogs)
+        {
+            _dialogs.Remove(dialog);
+        }
+    }
 
     internal void Show(SimulatedNotification notification)
     {
@@ -73,7 +103,12 @@ internal sealed class SimulatedShell
     internal async Task<IReadOnlyList<string>?> AskAsync(SimulatedDialogKind kind, FileDialogOptions options, CancellationToken cancellationToken)
     {
         var dialog = new SimulatedDialog(kind, options);
-        _dialogs.Add(dialog);
+        dialog.Closed = Forget;
+        lock (_dialogs)
+        {
+            _dialogs.Add(dialog);
+        }
+
         using var registration = cancellationToken.Register(dialog.Withdraw);
         try
         {
@@ -85,7 +120,7 @@ internal sealed class SimulatedShell
         }
         finally
         {
-            _dialogs.Remove(dialog);
+            Forget(dialog);
         }
     }
 

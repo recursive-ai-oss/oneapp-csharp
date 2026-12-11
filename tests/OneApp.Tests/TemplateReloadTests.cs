@@ -22,6 +22,11 @@ public sealed class TemplateReloadTests : IDisposable
     private static string RepoRoot([System.Runtime.CompilerServices.CallerFilePath] string here = "") =>
         Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", ".."));
 
+    private static string PackageCache() =>
+        Environment.GetEnvironmentVariable("NUGET_PACKAGES") is { Length: > 0 } set
+            ? set
+            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".nuget", "packages");
+
     // The template's files as they are, with the package references pointed at this checkout's projects so the test runs the code under test.
     private string CreateApp()
     {
@@ -43,6 +48,11 @@ public sealed class TemplateReloadTests : IDisposable
         File.WriteAllText(Path.Combine(app, "MyApp.csproj"), project);
         // A project that is not the repo's own restores from the default sources; the repo's central versions would not apply.
         File.WriteAllText(Path.Combine(_root, "Directory.Build.props"), "<Project />");
+        // The packages this checkout is pinned to may be previews that only a local feed or the machine's package cache has. That cache already holds every
+        // package the test project restored, so the app restores from it and from nuget.org for anything else, whatever feed this run was set up with.
+        File.WriteAllText(
+            Path.Combine(_root, "NuGet.Config"),
+            "<configuration><packageSources><clear /><add key=\"cache\" value=\"" + PackageCache() + "\" /><add key=\"nuget.org\" value=\"https://api.nuget.org/v3/index.json\" /></packageSources></configuration>");
         return Path.Combine(app, "MyApp.csproj");
     }
 
