@@ -32,7 +32,7 @@ internal sealed partial class PageScreen
     }
 
     /// <summary>Floats or restores a video through the page's media host; false when the app declines.</summary>
-    internal bool RequestPictureInPicture(Node element, bool enter) => _screenMedia?.SetPictureInPicture(element, enter) ?? false;
+    internal bool RequestPictureInPicture(Node element, bool enter) => _screenMedia?.Float(element, enter) ?? false;
 
     private void WatchMedia(InteractivePage page)
     {
@@ -59,7 +59,8 @@ internal sealed partial class PageScreen
     private sealed class ScreenMedia(PageScreen owner) : IMediaHost, IVideoPresenter
     {
         private int _next;
-        private readonly Dictionary<Node, MediaSink> _sinks = [];
+        // Keyed the same way as _keys, for the same reason: the element's handle on a component page is not the one it was opened with.
+        private readonly Dictionary<ulong, MediaSink> _sinks = [];
 
         // By the element's stable key in the document: a Node handle is not the same value on every read of a component page.
         private readonly Dictionary<ulong, int> _keys = [];
@@ -70,14 +71,34 @@ internal sealed partial class PageScreen
             MediaHostFeatures.PlaybackRate
             | (owner.PictureInPicture is { } pip && owner.PictureInPictureWindow is { } w && pip.Offered(w) ? MediaHostFeatures.PictureInPicture : MediaHostFeatures.None);
 
-        public bool SetPictureInPicture(Node element, bool enter) =>
-            owner.PictureInPicture is { } pip && owner.PictureInPictureWindow is { } w && _keys.TryGetValue(KeyOf(element), out var key) && pip.Request(w, element, key, enter);
+        // The menu entry of the built-in controls (the engine calls this one).
+        public bool SetPictureInPicture(Node element, bool enter)
+        {
+            // The entry asks to enter every time it is chosen; for a video that already floats a person means to bring it back.
+            if (enter && owner.PictureInPicture is { } pip && owner.PictureInPictureWindow is { } w && owner.Interactive is { } page && pip.IsFloating(w, page.MutableNodeOf(element)))
+            {
+                return pip.Exit();
+            }
+
+            return Float(element, enter);
+        }
+
+        // The script and API path: entering a video that already floats changes nothing.
+        public bool Float(Node element, bool enter)
+        {
+            if (owner.PictureInPicture is not { } pip || owner.PictureInPictureWindow is not { } w || !_keys.TryGetValue(KeyOf(element), out var key))
+            {
+                return false;
+            }
+
+            return pip.Request(w, element, key, enter);
+        }
 
         public MediaCanPlay CanPlayType(string type) => owner._options.Media!.CanPlayType(type);
 
         public IMediaPlayer? Open(MediaPlayerRequest request)
         {
-            _sinks[request.Element] = request.Sink;
+            _sinks[KeyOf(request.Element)] = request.Sink;
             var key = ++_next;
             if (request.Url == OneApp.Media.PictureInPicture.MirrorUrl && owner.PictureInPicture is { } pip)
             {
@@ -102,7 +123,7 @@ internal sealed partial class PageScreen
 
             // The window may report the new state before the request returns, so who asked is remembered first.
             var previous = _fullscreenSink;
-            _fullscreenSink = _sinks.GetValueOrDefault(element);
+            _fullscreenSink = _sinks.GetValueOrDefault(KeyOf(element));
             if (request(enter))
             {
                 return true;

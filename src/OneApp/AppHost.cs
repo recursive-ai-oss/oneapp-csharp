@@ -507,7 +507,7 @@ public sealed partial class AppHost : IDisposable
         Width = options.Width,
         Height = options.Height,
         Resizable = options.Resizable,
-        AppId = app.AppId,
+        AppId = options.PlatformAppId ?? app.AppId,
         Decorations = options.Frameless && options.Decorations == DecorationPreference.Auto ? DecorationPreference.None : options.Decorations,
         MinWidth = options.MinWidth,
         MinHeight = options.MinHeight,
