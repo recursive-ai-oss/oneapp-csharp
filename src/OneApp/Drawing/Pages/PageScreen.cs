@@ -216,6 +216,18 @@ internal sealed partial class PageScreen
         return changed;
     }
 
+    private InputOutcome _lastOutcome;
+
+    /// <summary>
+    /// True while the latest change of the page was the caret's blink and nothing else (the clock advanced, no input, no edit, no layout). Work that
+    /// only depends on the page's content, such as describing a form to the system, has nothing new to look at then; on a page of tens of
+    /// thousands of elements that work is milliseconds per blink.
+    /// </summary>
+    internal bool CaretOnlyFrame { get; private set; }
+
+    /// <summary>True from any change other than a caret blink until the window has looked at the page again (see <see cref="CaretOnlyFrame"/>).</summary>
+    internal bool ContentDirty { get; set; } = true;
+
     /// <summary>The viewport size in device pixels the page was last created for.</summary>
     internal (int Width, int Height, float Scale) Size => (_width, _height, _scale);
 
@@ -457,7 +469,14 @@ internal sealed partial class PageScreen
         if (Interactive is { } page)
         {
             AdvanceTouch(nowMs);
+            var dirtyBefore = ContentDirty;
             Apply(page.Advance(nowMs));
+            // A frame that only moved the caret's blink changes nothing a form description or a screen reader would see.
+            CaretOnlyFrame = _lastOutcome == InputOutcome.EditChanged;
+            if (CaretOnlyFrame)
+            {
+                ContentDirty = dirtyBefore;
+            }
         }
         else
         {
@@ -470,6 +489,8 @@ internal sealed partial class PageScreen
     private void Apply(InputOutcome outcome)
     {
         var page = Interactive!;
+        CaretOnlyFrame = false;
+        ContentDirty = true;
         // The toggle and close events a dialog or popover change queued while the input was handled run now, as a browser's tasks would.
         outcome |= page.DispatchQueuedEvents();
         // Edits made to the document (the components', or a host's through MutableDocument, from a listener, a timer or a posted action) show now,
@@ -487,6 +508,7 @@ internal sealed partial class PageScreen
             outcome |= InputOutcome.Relaid;
         }
 
+        _lastOutcome = outcome;
         if (outcome != InputOutcome.None)
         {
             _changed = true;

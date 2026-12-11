@@ -6,8 +6,23 @@ using RecursiveAI.OneHtml;
 namespace OneApp;
 
 // One window's side of spell checking: answers the page's requests from the app's service and remembers which fields it marked, for the harness.
-internal sealed class WindowSpelling(SpellingService service, PageScreen screen) : ISpellingHost
+internal sealed class WindowSpelling : ISpellingHost
 {
+    private readonly SpellingService service;
+    private readonly PageScreen screen;
+    private readonly AnswerBatch<(InteractivePage Page, SpellCheckRequest Request, List<SpellRange> Ranges)> _answers;
+
+    internal WindowSpelling(SpellingService service, PageScreen screen)
+    {
+        this.service = service;
+        this.screen = screen;
+        // Answers finish on the UI thread one by one; running them in one posted step applies them all and repaints once.
+        var context = SynchronizationContext.Current;
+        _answers = new(run => { if (context is null) { run(); } else { context.Post(_ => run(), null); } }, Apply);
+    }
+
+    private HashSet<MutableNode> FieldSet { get; } = [];
+
     /// <summary>
     /// The fields the page was answered for, newest last, as stable handles: a node of the page's current snapshot goes stale as soon as an edit
     /// elsewhere rebuilds it, so <see cref="CurrentFields"/> resolves them when they are looked at.
@@ -27,6 +42,7 @@ internal sealed class WindowSpelling(SpellingService service, PageScreen screen)
         {
             if (Fields[i].IsNull || !Fields[i].IsConnected)
             {
+                FieldSet.Remove(Fields[i]);
                 Fields.RemoveAt(i);
             }
         }
@@ -74,17 +90,41 @@ internal sealed class WindowSpelling(SpellingService service, PageScreen screen)
             return;
         }
 
+        _answers.Add((page, request, ranges));
+    }
+
+    // All the answers that came in since the last step, in one repaint. The page may have been replaced since an answer was asked for; those are dropped.
+    private void Apply(IReadOnlyList<(InteractivePage Page, SpellCheckRequest Request, List<SpellRange> Ranges)> batch)
+    {
+        foreach (var group in batch.GroupBy(a => a.Page))
+        {
+            var answers = group.ToList();
+            try
+            {
+                CompleteGroup(group.Key, answers);
+            }
+            catch (ArgumentException)
+            {
+                // A field that left the page while it was being checked: nothing to mark.
+            }
+        }
+    }
+
+    private void CompleteGroup(InteractivePage page, List<(InteractivePage Page, SpellCheckRequest Request, List<SpellRange> Ranges)> answers) =>
         screen.Complete(page, p =>
         {
-            var outcome = p.CompleteSpellCheck(request, ranges);
-            if (ranges.Count > 0 && StableHandle(p, request.Element) is { IsNull: false } field && !Fields.Contains(field))
+            var outcome = InputOutcome.None;
+            foreach (var (_, request, ranges) in answers)
             {
-                Fields.Add(field);
+                outcome |= p.CompleteSpellCheck(request, ranges);
+                if (ranges.Count > 0 && StableHandle(p, request.Element) is { IsNull: false } field && FieldSet.Add(field))
+                {
+                    Fields.Add(field);
+                }
             }
 
             return outcome;
         });
-    }
 
     // The request was made against a snapshot that an edit may have replaced twice since; a field that old is no longer in the page.
     private static MutableNode StableHandle(InteractivePage page, Node element)

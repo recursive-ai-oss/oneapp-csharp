@@ -210,8 +210,8 @@ public sealed partial class AppHost : IDisposable
     /// <param name="options">What to show.</param>
     /// <param name="arguments">This launch's command-line arguments, passed to the running copy when there is one.</param>
     /// <returns>The running host, or null when another instance took over.</returns>
+    /// <remarks>On Linux without a D-Bus session bus (a bare X session, a container) the copies find each other through a private Unix socket, as on macOS and Windows.</remarks>
     /// <exception cref="ArgumentNullException">An argument is null.</exception>
-    /// <exception cref="OnePlatform.Shell.ShellUnavailableException">Single instance needs a session bus (Linux) and there is none. A headless app (see <see cref="AppOptions.DesktopServices"/>) needs none and is always the only instance.</exception>
     /// <exception cref="DBusException">The bus refused, or the hand-over failed.</exception>
     /// <exception cref="PlatformException">The window system refused.</exception>
     /// <exception cref="PresenterUnavailableException">The GPU is not used and the window cannot show CPU pixels either (see <see cref="PresenterStatus"/>).</exception>
@@ -251,8 +251,8 @@ public sealed partial class AppHost : IDisposable
         }
         catch (DBusException ex) when (ex is not DBusServiceUnavailableException)
         {
-            throw new OnePlatform.Shell.ShellUnavailableException("Single instance",
-                "a D-Bus session bus (DBUS_SESSION_BUS_ADDRESS is unset or unreachable), which one-copy-per-session rides on. Run inside a desktop session, or run the app headless, where it is the only instance", ex);
+            // A bare X session or a container has no bus: one copy per user still works through the private socket macOS and Windows use.
+            return CreateOrActivateLocal(options, arguments);
         }
         SingleInstance single;
         try
@@ -406,8 +406,8 @@ public sealed partial class AppHost : IDisposable
     public event Action<LinkActivation>? LinkActivated;
 
     /// <summary>
-    /// Raised on the UI thread when opening the address of a followed link failed (nothing on the desktop opens addresses, or the portal did not
-    /// answer). The arguments are the address and the exception <see cref="OpenUrl"/> threw. Without a handler the failure is dropped, as a browser
+    /// Raised on the UI thread when opening the address of a followed link failed (nothing on the desktop opens addresses, the portal did not
+    /// answer, or the person dismissed the program chooser of a <c>file</c> address). The arguments are the address and the exception <see cref="OpenUrl"/> threw. Without a handler the failure is dropped, as a browser
     /// drops a link that nothing handles.
     /// </summary>
     public event Action<string, Exception>? LinkOpenFailed;
@@ -418,7 +418,7 @@ public sealed partial class AppHost : IDisposable
     /// system's open-URL call). It returns once the request was handed over. With <see cref="AppOptions.UrlOpener"/> that opener gets the address
     /// instead; a headless app on stand-ins (<see cref="AppOptions.DesktopServices"/>) records it for the harness's <c>opened_urls</c> verb.
     /// </summary>
-    /// <param name="url">An absolute <c>http</c>, <c>https</c>, <c>mailto</c>, <c>tel</c> or <c>file</c> address. A <c>file</c> address names a local file or folder (no host, or <c>localhost</c>) and is opened like <see cref="AppShell.OpenPathAsync"/>; since that finishes later, a failure of the system to open it goes to <see cref="LinkOpenFailed"/>. Page links never reach this path with a <c>file</c> address: a page cannot make the app open local files.</param>
+    /// <param name="url">An absolute <c>http</c>, <c>https</c>, <c>mailto</c>, <c>tel</c> or <c>file</c> address. A <c>file</c> address names a local file or folder (no host, or <c>localhost</c>) and is opened like <see cref="AppShell.OpenPathAsync"/>; since that finishes later, a failure of the system to open it, or a person dismissing its program chooser (an <see cref="OperationCanceledException"/>), goes to <see cref="LinkOpenFailed"/>. Page links never reach this path with a <c>file</c> address: a page cannot make the app open local files.</param>
     /// <exception cref="ArgumentException"><paramref name="url"/> is not such an address, or a <c>file</c> address names another host.</exception>
     /// <exception cref="FileNotFoundException">A <c>file</c> address names a file or folder that does not exist.</exception>
     /// <exception cref="MobileCapabilityException">This backend has no handler to give the address to (a headless or browser backend without stand-ins).</exception>
@@ -461,10 +461,15 @@ public sealed partial class AppHost : IDisposable
             throw new FileNotFoundException("There is no file or folder at this address.", path);
         }
 
-        Shell.OpenPathAsync(path).ContinueWith(
-            t => Post(() => LinkOpenFailed?.Invoke(url, t.Exception!.InnerException ?? t.Exception)),
-            CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
+        ReportFileOpen(url, Shell.OpenPathAsync(path));
     }
+
+    // A chooser the person dismissed ends the open as a cancellation and a missing opener as ShellUnavailableException; neither is thrown into the
+    // caller, which has long returned, so both reach LinkOpenFailed.
+    internal void ReportFileOpen(string url, Task opening) =>
+        opening.ContinueWith(
+            t => Post(() => LinkOpenFailed?.Invoke(url, t.Exception?.InnerException ?? t.Exception ?? (Exception)new OperationCanceledException("The open was dismissed or canceled."))),
+            CancellationToken.None, TaskContinuationOptions.NotOnRanToCompletion, TaskScheduler.Default);
 
     private readonly List<string> _openedUrls = [];
 

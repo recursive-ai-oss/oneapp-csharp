@@ -28,10 +28,18 @@ public sealed partial class AppWindow
         }
     };
 
+    /// <summary>How many times the page was described to the system, for tests.</summary>
+    internal int AutofillRuns { get; private set; }
+
     // Called after each frame and after the text input state: the fields of the form the person is in go to the system when they changed.
     private void SyncAutofill()
     {
         if (Window.Autofill.Support == AutofillSupport.None)
+        {
+            return;
+        }
+
+        if (_screen.CaretOnlyFrame && !_screen.ContentDirty)
         {
             return;
         }
@@ -43,6 +51,8 @@ public sealed partial class AppWindow
             return;
         }
 
+        _screen.ContentDirty = false;
+        AutofillRuns++;
         var page = _screen.Interactive;
         if (!ReferenceEquals(page, _autofillPage))
         {

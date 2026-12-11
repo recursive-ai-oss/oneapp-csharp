@@ -256,21 +256,24 @@ public sealed class SimulatedShellTests : IDisposable
     }
 
     [Fact]
-    public void ASingleInstanceAppOnTheRealShellWithNoBusThrowsATypedError()
+    public void ASingleInstanceAppOnTheRealShellWithAnUnreachableBusStartsOnTheLocalSocket()
     {
         Assert.SkipUnless(OperatingSystem.IsLinux(), "Linux's single instance rides on the session bus; the other systems use a local socket");
         var saved = Environment.GetEnvironmentVariable("DBUS_SESSION_BUS_ADDRESS");
+        var savedTmp = Environment.GetEnvironmentVariable("TMPDIR");
         Environment.SetEnvironmentVariable("DBUS_SESSION_BUS_ADDRESS", "unix:path=" + Path.Combine(_dir, "none.sock"));
+        // The socket lives in the temp folder and a Unix socket path is limited to 108 characters.
+        Environment.SetEnvironmentVariable("TMPDIR", "/tmp");
         try
         {
-            var options = new AppOptions("<p>x</p>") { Backend = PlatformBackendKind.Headless, UseGpu = false, SingleInstance = true, AppId = "org.example.NeedsBus", DesktopServices = DesktopServicesMode.Real };
-            var error = Assert.Throws<ShellUnavailableException>(() => AppHost.CreateOrActivate(options, []));
-            Assert.IsAssignableFrom<OnePlatform.DBus.DBusException>(error.InnerException);
-            Assert.Contains("session bus", error.Message);
+            var options = new AppOptions("<p>x</p>") { Backend = PlatformBackendKind.Headless, UseGpu = false, SingleInstance = true, AppId = "org.example.NeedsBus" + Environment.ProcessId, DesktopServices = DesktopServicesMode.Real };
+            using var host = AppHost.CreateOrActivate(options, []);
+            Assert.NotNull(host);
         }
         finally
         {
             Environment.SetEnvironmentVariable("DBUS_SESSION_BUS_ADDRESS", saved);
+            Environment.SetEnvironmentVariable("TMPDIR", savedTmp);
         }
     }
 

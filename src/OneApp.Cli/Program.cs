@@ -34,6 +34,7 @@ internal static class Program
           oneapp uninstall <app id|project|dir> [--prefix DIR] [--android --serial S]
           oneapp apps                      running apps and where they listen
           oneapp tools                     the verbs the app offers
+          oneapp status                    the app's state: presenter, frames drawn, accessibility, viewport, focus
           oneapp call <verb> [json]        any verb, with its arguments as a JSON object
           oneapp query <selector> [--limit N]      every command that acts on a page takes --window <id|main|focused>
           oneapp click <selector> [--index N] [--button left|middle|right]      (or: click --at X,Y)
