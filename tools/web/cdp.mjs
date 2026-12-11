@@ -20,10 +20,10 @@ export async function launch({ site, out, chrome = '/usr/bin/google-chrome', wid
       // A single-page app is served for every address that is not a file (spa names its page), as such an app's host does.
       if (spa && !extname(path) && !existsSync(file)) file = join(site, spa);
       else if (spa && path === '/') file = join(site, spa);
-      try {
-        res.writeHead(200, { 'content-type': types[extname(file)] ?? 'application/octet-stream', 'cache-control': 'no-store' });
-        res.end(await readFile(file));
-      } catch { res.writeHead(404); res.end('not found'); }
+      let body;
+      try { body = await readFile(file); } catch { res.writeHead(404); res.end('not found'); return; }
+      res.writeHead(200, { 'content-type': types[extname(file)] ?? 'application/octet-stream', 'cache-control': 'no-store' });
+      res.end(body);
     });
     await new Promise((r) => server.listen(0, '127.0.0.1', r));
     base = `http://127.0.0.1:${server.address().port}`;

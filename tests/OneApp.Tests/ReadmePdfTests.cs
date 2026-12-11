@@ -4,7 +4,7 @@ using Xunit;
 
 namespace OneApp.Tests;
 
-/// <summary>The PDF example in the README is the code in these tests: it builds, and exporting from its button writes a PDF with what was typed.</summary>
+/// <summary>The PDF example in the docs is the code in these tests: it builds, and exporting from its button writes a PDF with what was typed.</summary>
 public sealed class ReadmePdfTests
 {
     private static readonly string Root = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(Where())!, "..", ".."));
@@ -14,7 +14,6 @@ public sealed class ReadmePdfTests
     private static string Read(params string[] parts) => File.ReadAllText(Path.Combine([Root, .. parts])).ReplaceLineEndings("\n");
 
     [Theory]
-    [InlineData("README.md")]
     [InlineData("docs/pdf.md")]
     public void TheDocumentedExampleIsTheTestedCode(string file)
     {

@@ -111,7 +111,7 @@ internal static class UpdatePackaging
     internal static async Task<int> ZipAsync(CliArgs args)
     {
         var project = Installer.FindProject(args.Word(1, "project file or folder"));
-        var output = Path.GetFullPath(args.Option("output") ?? Directory.GetCurrentDirectory());
+        var output = Packager.OutputFolder(args, project);
         var projectDir = Path.GetDirectoryName(project)!;
         var p = await Installer.ReadProperties(project, SigningConfig.ProjectProperties).ConfigureAwait(false);
         var appId = Installer.RequireAppId(p, project);

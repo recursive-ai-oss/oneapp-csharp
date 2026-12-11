@@ -3,7 +3,7 @@ using OnePlatform;
 
 namespace OneApp.Tests;
 
-/// <summary>The examples in the README files are the code in the tests, so they stay compiling and true.</summary>
+/// <summary>The documented examples are the code in the tests, so they stay compiling and true.</summary>
 public sealed class ReadmeTests
 {
     private static readonly string Root = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(Where())!, "..", ".."));
@@ -21,8 +21,7 @@ public sealed class ReadmeTests
     }
 
     [Theory]
-    [InlineData("README.md")]
-    [InlineData("src/OneApp/PACKAGE.md")]
+    [InlineData("docs/getting-started.md")]
     public void TheMinimalAppIsTheTestedCode(string file)
     {
         string doc = Read(file.Split('/'));

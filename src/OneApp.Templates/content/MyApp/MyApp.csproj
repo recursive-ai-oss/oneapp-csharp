@@ -20,6 +20,16 @@
     <OneAppMain>MyApp.Program.Main</OneAppMain>
   </PropertyGroup>
 
+<!--#if (browser)
+  <PropertyGroup>
+    <DefaultItemExcludes>$(DefaultItemExcludes);MyApp.Browser/**</DefaultItemExcludes>
+    <OneUIMarkupGlob>false</OneUIMarkupGlob>
+  </PropertyGroup>
+  <ItemGroup>
+    <AdditionalFiles Include="**/*.html;**/*.css" Exclude="MyApp.Browser/**;bin/**;obj/**;artifacts/**;dist/**" />
+  </ItemGroup>
+
+#endif-->
   <ItemGroup>
     <!-- Pictures and other files the pages name by relative address (<img src="img/logo.png">): copied beside the program and into every package. -->
     <OneAppAsset Include="img/**" />
