@@ -170,6 +170,59 @@ public sealed class AppearanceTests
     }
 
     [Fact]
+    public void ForcedColoursKeepASystemColourTheAuthorWroteAndReplaceTheRest()
+    {
+        // CSS Color Adjust 1 section 3.1: under forced colours the user's palette replaces the author's colours, except a value that is itself a
+        // system colour keyword, which stays. Chrome shows the explicit CanvasText link in CanvasText, a plain link in LinkText and a red one in LinkText.
+        const string page = """
+            <style>
+              body { margin: 0; background: white; }
+              a { display: block; font: 40px sans-serif; }
+              #keep { color: CanvasText; }
+              #red { color: rgb(255, 0, 0); }
+            </style>
+            <a id=keep href="https://example.com/a">keep</a>
+            <a id=red href="https://example.com/b">red</a>
+            <a id=plain href="https://example.com/c">plain</a>
+            """;
+        using var host = Open(new AppOptions(page) { Backend = PlatformBackendKind.Headless, UseGpu = false, Width = 400, Height = 200 });
+        host.Step(0);
+        var palette = new ForcedColorPalette(
+            new SystemColor(0, 0, 0), new SystemColor(255, 255, 0), new SystemColor(0, 255, 255), new SystemColor(0, 255, 0),
+            new SystemColor(255, 0, 255), new SystemColor(0, 0, 0), new SystemColor(0, 0, 0), new SystemColor(255, 255, 255));
+        Change(host, a => a with { ForcedColors = true, ForcedPalette = palette });
+        var read = host.MainWindow.Page!;
+        string Colour(string id) => read.GetResolvedValue(read.FindElement(id), "color")!;
+        Assert.Equal("rgb(255, 255, 0)", Colour("keep"));
+        Assert.Equal("rgb(0, 255, 255)", Colour("red"));
+        Assert.Equal("rgb(0, 255, 255)", Colour("plain"));
+
+        // What is painted agrees: the explicit link's glyphs are yellow, the others cyan, and nothing is red.
+        var frame = host.CaptureRasterized();
+        int Count(string id, byte r, byte g, byte b)
+        {
+            var box = host.BoundsOf(id)!.Value;
+            var n = 0;
+            for (var y = (int)box.Y; y < (int)(box.Y + box.H); y++)
+            {
+                for (var x = (int)box.X; x < (int)(box.X + 150); x++)
+                {
+                    var i = ((y * frame.Width) + x) * 4;
+                    n += frame.Rgba[i] == r && frame.Rgba[i + 1] == g && frame.Rgba[i + 2] == b ? 1 : 0;
+                }
+            }
+
+            return n;
+        }
+
+        Assert.True(Count("keep", 255, 255, 0) > 50, "the CanvasText link is painted in CanvasText");
+        Assert.Equal(0, Count("keep", 0, 255, 255));
+        Assert.True(Count("red", 0, 255, 255) > 50, "the red link is painted in LinkText");
+        Assert.Equal(0, Count("red", 255, 0, 0));
+        Assert.True(Count("plain", 0, 255, 255) > 50);
+    }
+
+    [Fact]
     public void AFlipToDarkRestylesInPlaceAndKeepsFocusCaretScrollAndTypedValue()
     {
         const string form = """

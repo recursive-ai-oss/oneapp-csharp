@@ -129,12 +129,35 @@ public sealed class FindTests : IDisposable
         });
     }
 
-    private static OneApp.Accessibility.AtspiSnapshot Snapshot(AppHost host)
+    // The page and its painter belong to the thread that runs the loop; a script of the harness runs on another one, so what it asks of the page goes there.
+    private static T OnUi<T>(AppHost host, Func<T> work)
+    {
+        if (host.IsOnUiThread)
+        {
+            return work();
+        }
+
+        var done = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
+        host.Post(() =>
+        {
+            try
+            {
+                done.SetResult(work());
+            }
+            catch (Exception e)
+            {
+                done.SetException(e);
+            }
+        });
+        return done.Task.GetAwaiter().GetResult();
+    }
+
+    private static OneApp.Accessibility.AtspiSnapshot Snapshot(AppHost host) => OnUi(host, () =>
     {
         var next = 0;
         var ids = new Dictionary<string, int>();
         return OneApp.Accessibility.AtspiSnapshot.Build(host, "find", key => ids.TryGetValue(key, out var id) ? id : ids[key] = ++next);
-    }
+    });
 
     [Fact]
     public void TabWalksTheBarsFieldAndButtonsAndWrapsAndEnterPressesTheOneInFocus()
@@ -250,7 +273,7 @@ public sealed class FindTests : IDisposable
 
             // A screen reader presses the next button: the page's match moves and the count is announced politely.
             var next = before.ById.Values.Single(n => n.Name == "Next match");
-            Assert.True(OneApp.Accessibility.PageActions.Press(next, static () => { }));
+            Assert.True(OnUi(host, () => OneApp.Accessibility.PageActions.Press(next, static () => { })));
             Assert.Equal(1, window.FindActiveIndex);
             var after = Snapshot(host);
             var said = OneApp.Accessibility.AccessibilityDiff.Compare(before, after);
@@ -258,12 +281,12 @@ public sealed class FindTests : IDisposable
 
             // Setting the field's text searches.
             var sameField = after.ById.Values.Single(n => n.AriaRole == "searchbox");
-            Assert.True(OneApp.Accessibility.PageActions.ReplaceText(sameField, "fox", 3, static () => { }));
+            Assert.True(OnUi(host, () => OneApp.Accessibility.PageActions.ReplaceText(sameField, "fox", 3, static () => { })));
             Assert.Equal("fox", window.FindQuery);
             Assert.Equal(1, window.FindCount);
 
             var close = Snapshot(host).ById.Values.Single(n => n.Name == "Close find bar");
-            Assert.True(OneApp.Accessibility.PageActions.Press(close, static () => { }));
+            Assert.True(OnUi(host, () => OneApp.Accessibility.PageActions.Press(close, static () => { })));
             Assert.False(window.IsFindOpen);
             Assert.DoesNotContain(Snapshot(host).ById.Values, n => n.AriaRole == "search");
             return 0;

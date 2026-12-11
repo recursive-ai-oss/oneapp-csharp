@@ -28,6 +28,19 @@ public sealed class HostApiTests : IDisposable
         }
     }
 
+    // What a test waits for after a hop through the shell's worker threads (a chooser's answer, a dropped file read): the thing itself, not a count of
+    // steps, so a busy machine only makes it slower.
+    private static void PumpUntil(AppHost host, Func<bool> done, string what)
+    {
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        while (!done() && clock.Elapsed < TimeSpan.FromSeconds(20))
+        {
+            host.Step(10);
+        }
+
+        Assert.True(done(), "timed out waiting for " + what);
+    }
+
     private static (float X, float Y) Center(AppHost host, string id)
     {
         var b = host.BoundsOf(id)!.Value;
@@ -94,7 +107,7 @@ public sealed class HostApiTests : IDisposable
         data.Files.Add(path);
         var (x, y) = Over(host, data, "zone");
         host.Window.TestHooks.Drop(x, y);
-        Pump(host);
+        PumpUntil(host, () => seen.Count >= 2, "the listener to see the dropped file");
         Assert.Equal(["types=Files", "notes.txt|text/plain|10|hello file"], seen);
         Assert.Equal(DragActions.Copy, host.Window.TestHooks.DropResult);
     }
@@ -286,7 +299,7 @@ public sealed class HostApiTests : IDisposable
         host.Step(0);
         Click(host, "f");
         Assert.Single(host.Shell.Simulation.Dialogs).Complete([a, b]);
-        Pump(host);
+        PumpUntil(host, () => fired.Contains("change"), "the chosen files to reach the input");
         var page = host.MainWindow.Page!;
         var files = page.GetFiles(page.FindElement("f"));
         Assert.Equal(["a.txt|4|text/plain", "b.png|2|image/png"], files.Select(x => $"{x.Name}|{x.Size}|{x.Type}"));
@@ -305,7 +318,7 @@ public sealed class HostApiTests : IDisposable
         host.Step(0);
         Click(host, "f");
         Assert.Single(host.Shell.Simulation.Dialogs).Complete(null);
-        Pump(host);
+        PumpUntil(host, () => fired.Contains("cancel"), "the cancel event");
         var page = host.MainWindow.Page!;
         Assert.Empty(page.GetFiles(page.FindElement("f")));
         Assert.Equal(["cancel"], fired);

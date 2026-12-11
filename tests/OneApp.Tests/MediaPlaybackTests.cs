@@ -184,7 +184,18 @@ public sealed class MediaPlaybackTests : IDisposable
         a.Play();
         Until(host, () => a.CurrentTime > 0.05, "playback");
         a.Pause();
-        host.Step(50);
+        // Callbacks that were already queued when it paused (a timer tick, a decoder wake-up) still run; the claim is about the steady state after them, which
+        // is a turn that sleeps its whole time.
+        var settle = System.Diagnostics.Stopwatch.StartNew();
+        var quiet = 0;
+        while (quiet < 2 && settle.Elapsed < TimeSpan.FromSeconds(15))
+        {
+            var turn = System.Diagnostics.Stopwatch.StartNew();
+            host.Step(100);
+            quiet = turn.ElapsedMilliseconds >= 90 ? quiet + 1 : 0;
+        }
+
+        Assert.True(quiet >= 2, "the loop never went quiet after the pause");
         var before = host.PresentedFrames;
 
         // What an idle element must not do is wake the loop: a turn that has nothing to do sleeps in the system for the whole time it was given. The process's CPU
@@ -232,7 +243,10 @@ public sealed class MediaPlaybackTests : IDisposable
         var first = Player(host).Shown;
         v.Play();
         Until(host, () => v.CurrentTime > 1.0, "playback");
-        Assert.True(Player(host).Shown > first + 5, "pictures shown: " + Player(host).Shown);
+        // How many pictures are decoded by the first second depends on what else the machine is doing (the decoder is a thread of its own, and a picture
+        // that is late is dropped for a newer one), so the test waits for the pictures to keep coming while the clock runs instead of counting them at one instant.
+        Until(host, () => Player(host).Shown > first + 5 || v.Ended, "pictures to keep coming while the clip plays");
+        Assert.True(Player(host).Shown > first + 5, $"pictures shown: {Player(host).Shown}, dropped {Player(host).P.FramesDropped}, time {v.CurrentTime:F2}");
         SaveCapture(host, "video-playing");
         Until(host, () => v.Ended, "the end");
         Assert.True(Player(host).Shown >= 12, "pictures shown over 3 s at 10 fps (30 in the clip; late ones are dropped on a busy machine): " + Player(host).Shown);

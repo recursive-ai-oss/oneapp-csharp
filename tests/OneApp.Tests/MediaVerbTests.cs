@@ -35,10 +35,21 @@ public sealed class MediaVerbTests : IDisposable
             Assert.True(sought.GetProperty("muted").GetBoolean());
             var playing = (await s.Call("media", "{\"selector\":\"#v\",\"play\":true}")).Json.GetProperty("media")[0];
             Assert.False(playing.GetProperty("paused").GetBoolean());
-            await Task.Delay(500);
-            var later = (await s.Call("media", "{\"selector\":\"#v\"}")).Json.GetProperty("media")[0];
-            Assert.True(later.GetProperty("currentTime").GetDouble() > 1.5);
-            Assert.True(later.GetProperty("picturesShown").GetInt64() > 1);
+            // Playback starts when the decoder has sound for the clock and a picture to show, which on a busy machine is later than any fixed delay; wait for what the
+            // test is about, with a bound only so a hang ends.
+            System.Text.Json.JsonElement later = default;
+            for (var i = 0; i < 400; i++)
+            {
+                await Task.Delay(50);
+                later = (await s.Call("media", "{\"selector\":\"#v\"}")).Json.GetProperty("media")[0];
+                if (later.GetProperty("currentTime").GetDouble() > 1.5 && later.GetProperty("picturesShown").GetInt64() > 1)
+                {
+                    break;
+                }
+            }
+
+            Assert.True(later.GetProperty("currentTime").GetDouble() > 1.5, "time " + later.GetProperty("currentTime"));
+            Assert.True(later.GetProperty("picturesShown").GetInt64() > 1, "shown " + later.GetProperty("picturesShown"));
 
             var notMedia = await s.Call("media", "{\"selector\":\"#other\",\"play\":true}");
             Assert.True(notMedia.IsError);
