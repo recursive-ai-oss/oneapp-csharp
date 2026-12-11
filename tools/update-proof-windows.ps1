@@ -115,7 +115,9 @@ try {
         OaApp call quit | Out-Null
     }
     else {
-        Log 'self-signed test certificate, current user only'
+        function Counts { "certificates named OneAppUpdateTest: user My=$(@(Get-ChildItem Cert:\CurrentUser\My | Where-Object Subject -eq 'CN=OneAppUpdateTest').Count) user TrustedPeople=$(@(Get-ChildItem Cert:\CurrentUser\TrustedPeople | Where-Object Subject -eq 'CN=OneAppUpdateTest').Count) machine TrustedPeople=$(@(Get-ChildItem Cert:\LocalMachine\TrustedPeople | Where-Object Subject -eq 'CN=OneAppUpdateTest').Count); packages=$(@(Get-AppxPackage -Name $appId).Count)" }
+        "before: $(Counts)"
+        Log 'self-signed test certificate: current user key, trusted for the run in the machine store (removed at the end)'
         $cert = New-SelfSignedCertificate -Type CodeSigningCert -Subject 'CN=OneAppUpdateTest' -CertStoreLocation Cert:\CurrentUser\My -NotAfter (Get-Date).AddDays(2)
         $thumb = $cert.Thumbprint
         "certificate $thumb"
@@ -124,7 +126,7 @@ try {
         Export-PfxCertificate -Cert $cert -FilePath $pfx -Password $pw | Out-Null
         $cer = Join-Path $Work 'test.cer'
         Export-Certificate -Cert $cert -FilePath $cer | Out-Null
-        Import-Certificate -FilePath $cer -CertStoreLocation Cert:\CurrentUser\TrustedPeople | Out-Null
+        Import-Certificate -FilePath $cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
         $env:ONEAPP_WINDOWS_CERT_PASSWORD = 'test'
         try {
             Log 'package versions 1 and 2'
@@ -161,9 +163,10 @@ try {
         finally {
             Get-Process updatable -ErrorAction SilentlyContinue | Where-Object { $_.Path -like '*WindowsApps*' } | Stop-Process -Force
             Get-AppxPackage -Name $appId | Remove-AppxPackage
+            Remove-Item "Cert:\LocalMachine\TrustedPeople\$thumb" -ErrorAction SilentlyContinue
             Remove-Item "Cert:\CurrentUser\TrustedPeople\$thumb" -ErrorAction SilentlyContinue
             Remove-Item "Cert:\CurrentUser\My\$thumb" -ErrorAction SilentlyContinue
-            "removed: package left = $(@(Get-AppxPackage -Name $appId).Count), certificate left = $(@(Get-ChildItem Cert:\CurrentUser\My, Cert:\CurrentUser\TrustedPeople | Where-Object Thumbprint -eq $thumb).Count)"
+            "after: $(Counts)"
         }
     }
 }
