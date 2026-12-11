@@ -166,6 +166,30 @@ public sealed class ElementEventsTests : IDisposable
     }
 
     [Fact]
+    public void ADecodedVideoOfAComponentReportsTheFullscreenItAskedFor()
+    {
+        var stage = new ElementEventsStage();
+        using var host = Open(stage, withVideo: true);
+        var clip = stage.Clip.Media;
+        var until = DateTime.UtcNow.AddSeconds(15);
+        while (clip.State.ReadyState < 4 && clip.State.Error == MediaErrorKind.None && DateTime.UtcNow < until)
+        {
+            host.Step(20);
+        }
+
+        Assert.SkipWhen(clip.State.ReadyState == 0, "no H.264 decoder on this machine");
+        Assert.True(clip.EnterFullscreen());
+        host.Step(0);
+        host.Step(0);
+        Assert.True(host.MainWindow.Fullscreen);
+        Assert.True(clip.State.Fullscreen);
+        Assert.True(clip.ExitFullscreen());
+        host.Step(0);
+        host.Step(0);
+        Assert.False(clip.State.Fullscreen);
+    }
+
+    [Fact]
     public void ThePlaybackSettingsComponentsWriteAreReadBack()
     {
         var stage = new ElementEventsStage();

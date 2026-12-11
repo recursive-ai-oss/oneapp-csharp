@@ -178,6 +178,10 @@ public sealed class AppWindowOptions
     /// <summary>Status bar icon colour on a phone or tablet; see <see cref="AppOptions.SystemBarStyle"/>.</summary>
     public SystemBarStyle SystemBarStyle { get; init; } = SystemBarStyle.Auto;
 
+    // The app id this window tells the window system, when it must differ from the app's: under KWin on Wayland keep-above is set for every
+    // window of an app id, so a window that floats alone (the picture-in-picture window) needs an id of its own.
+    internal string? PlatformAppId { get; init; }
+
     // The main window's settings from the app's options.
     internal AppWindowOptions With(AppOptions app) => new(this)
     {
@@ -251,5 +255,6 @@ public sealed class AppWindowOptions
         ZoomShortcuts = from.ZoomShortcuts;
         PrintShortcut = from.PrintShortcut;
         FindShortcut = from.FindShortcut;
+        PlatformAppId = from.PlatformAppId;
     }
 }

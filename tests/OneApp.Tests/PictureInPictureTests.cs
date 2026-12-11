@@ -191,4 +191,60 @@ public sealed class PictureInPictureTests : IDisposable
             File.WriteAllBytes(Path.Combine(dir, "pip-main.png"), host.MainWindow.CaptureRasterized().ToPng());
         }
     }
+
+    [Fact]
+    public void TheMenuEntryChosenAgainBringsTheVideoBackAndTheScriptRequestDoesNot()
+    {
+        List<string>? seen = null;
+        using var host = Open(p => seen = Listen(p));
+        var page = host.Page!;
+        var v = page.FindElement("v");
+        Assert.True(page.MediaHost!.SetPictureInPicture(v, true));
+        Assert.Equal("v", host.MainWindow.PictureInPictureElementId);
+
+        // requestPictureInPicture() on a video that floats changes nothing (Picture-in-Picture); the controls' menu entry is a toggle.
+        host.MainWindow.RequestPictureInPicture("v");
+        Assert.Equal(["enter"], seen);
+        Assert.True(page.MediaHost.SetPictureInPicture(v, true));
+        Assert.Null(host.MainWindow.PictureInPictureElementId);
+        Assert.Null(host.PictureInPictureWindow);
+        Assert.Equal(["enter", "leave"], seen);
+    }
+
+    [Fact]
+    public void TheCloseControlOfTheSmallWindowBringsTheVideoBack()
+    {
+        List<string>? seen = null;
+        using var host = Open(p => seen = Listen(p));
+        host.MainWindow.RequestPictureInPicture("v");
+        var pip = host.PictureInPictureWindow!;
+        host.Step(0);
+        var b = pip.BoundsOf("pip-close") ?? throw new InvalidOperationException("no close control");
+        var inj = host.Platform.Injector;
+        inj.PointerMove(pip.Window.Id, b.X + (b.W / 2), b.Y + (b.H / 2));
+        inj.PointerButton(pip.Window.Id, MouseButton.Left, true);
+        inj.PointerButton(pip.Window.Id, MouseButton.Left, false);
+        host.Step(25);
+        Assert.True(pip.IsClosed);
+        Assert.Null(host.PictureInPictureWindow);
+        Assert.Null(host.MainWindow.PictureInPictureElementId);
+        Assert.Equal(["enter", "leave"], seen);
+    }
+
+    [Fact]
+    public void ADragOfTheSmallWindowIsNotAClickOnThePicture()
+    {
+        using var host = Open();
+        var v = host.Page!.GetMedia(host.Page.FindElement("v"))!;
+        Assert.SkipWhen(v.Error == MediaErrorCode.SrcNotSupported, "no H.264 decoder on this machine");
+        host.MainWindow.RequestPictureInPicture("v");
+        var pip = host.PictureInPictureWindow!;
+        var inj = host.Platform.Injector;
+        inj.PointerMove(pip.Window.Id, 100, 90);
+        inj.PointerButton(pip.Window.Id, MouseButton.Left, true);
+        inj.PointerMove(pip.Window.Id, 120, 100);
+        inj.PointerButton(pip.Window.Id, MouseButton.Left, false);
+        host.Step(25);
+        Assert.True(v.Paused);
+    }
 }

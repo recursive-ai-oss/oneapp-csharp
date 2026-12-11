@@ -18,8 +18,17 @@ internal sealed class PictureInPicture(AppHost host)
     /// <summary>The address the small window's video element plays; no resource is behind it, the pictures are pushed in.</summary>
     internal const string MirrorUrl = "oneapp-pip:mirror";
 
-    private const string MirrorPage = "<html><head><title>Picture in picture</title></head><body style=\"margin:0;background:#000;overflow:hidden\">"
-        + "<video id=\"pip\" src=\"" + MirrorUrl + "\" muted style=\"display:block;width:100vw;height:100vh;object-fit:contain\"></video></body></html>";
+    // The close control shows while the pointer is over the window, as the small windows of browsers do. It is a page element so it works the same
+    // where the window system draws no title bar (the window is not decorated everywhere).
+    private const string MirrorPage = "<html><head><title>Picture in picture</title><style>"
+        + "#pip-close{position:absolute;top:6px;right:6px;width:28px;height:28px;border:0;border-radius:14px;padding:0;background:rgba(0,0,0,.6);color:#fff;"
+        + "font:18px/28px sans-serif;text-align:center;opacity:0;cursor:default}"
+        + "body:hover #pip-close{opacity:1}</style></head><body style=\"margin:0;background:#000;overflow:hidden\">"
+        + "<video id=\"pip\" src=\"" + MirrorUrl + "\" muted style=\"display:block;width:100vw;height:100vh;object-fit:contain\"></video>"
+        + "<button id=\"pip-close\" aria-label=\"Back to tab\" title=\"Back to tab\">\u00d7</button></body></html>";
+
+    // How far the pointer goes with the button down before the press is a drag of the window and no longer a click (CSS pixels).
+    private const double DragDistance = 4;
 
     private readonly Dictionary<AppWindow, bool> _offered = [];
     private readonly Dictionary<(PageScreen, int), (int W, int H, byte[] Rgba)> _last = [];
@@ -105,7 +114,9 @@ internal sealed class PictureInPicture(AppHost host)
                 MinHeight = 90,
                 KeepAbove = true,
                 IsMain = false,
-                Setup = p => p.Events.AddEventListener(p.DocumentTarget, "click", _ => TogglePlayback()),
+                // Keep-above under KWin on Wayland applies to every window of an app id; with its own id the main window does not float too.
+                PlatformAppId = host.Options.AppId + ".pip",
+                Setup = SetUpWindow,
             });
         }
         catch (PlatformException)
@@ -125,6 +136,68 @@ internal sealed class PictureInPicture(AppHost host)
         };
         Fire("enterpictureinpicture");
         return true;
+    }
+
+    private bool _pressed;
+    private bool _dragged;
+    private double _pressX;
+    private double _pressY;
+
+    // A press and a short click on the picture play or pause; a press that travels moves the window (xdg-shell's move request needs the press
+    // that is still down, so it starts once the pointer has left the click's slop); the close control brings the video back.
+    private void SetUpWindow(InteractivePage p)
+    {
+        p.Events.AddEventListener(p.DocumentTarget, "mousedown", e =>
+        {
+            if (e is MouseEvent { Button: 0 } m)
+            {
+                _pressed = true;
+                _dragged = false;
+                _pressX = m.ClientX;
+                _pressY = m.ClientY;
+            }
+        });
+        p.Events.AddEventListener(p.DocumentTarget, "mousemove", e =>
+        {
+            if (!_pressed || _dragged || e is not MouseEvent m)
+            {
+                return;
+            }
+
+            if ((m.Buttons & MouseButtons.Primary) == 0)
+            {
+                _pressed = false;
+                return;
+            }
+
+            if (Math.Abs(m.ClientX - _pressX) > DragDistance || Math.Abs(m.ClientY - _pressY) > DragDistance)
+            {
+                _dragged = true;
+                if (Window is { } w)
+                {
+                    w.Window.StartMove();
+                }
+            }
+        });
+        p.Events.AddEventListener(p.DocumentTarget, "mouseup", _ => _pressed = false);
+        p.Events.AddEventListener(p.DocumentTarget, "click", e =>
+        {
+            if (_dragged)
+            {
+                _dragged = false;
+                return;
+            }
+
+            var close = p.FindElement("pip-close");
+            if (!close.IsNull && e.Target == EventTarget.Of(close))
+            {
+                // Leaving closes the window this handler runs in, so it waits for the handler to return.
+                host.Post(() => Exit());
+                return;
+            }
+
+            TogglePlayback();
+        });
     }
 
     /// <summary>Closes the small window and tells the element.</summary>
