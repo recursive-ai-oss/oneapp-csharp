@@ -104,4 +104,27 @@ public sealed class DialogCommandsTests
         host.Step(0);
         Assert.Equal("full;full;", stage.Log);
     }
+
+    [Fact]
+    public void EscapeLeavesTheFullscreenAnElementAskedFor()
+    {
+        var stage = new DialogStage();
+        using var host = Open(stage);
+        Click(host, "full");
+        host.Step(0);
+        host.Step(0);
+        Assert.True(host.MainWindow.Fullscreen);
+        Escape(host);
+        host.Step(0);
+        host.Step(0);
+        Assert.False(host.MainWindow.Fullscreen);
+        Assert.Equal("full;full;", stage.Log);
+
+        // A window the program made fullscreen itself keeps its own way out: Escape does not end it.
+        host.MainWindow.Fullscreen = true;
+        host.Step(0);
+        Escape(host);
+        host.Step(0);
+        Assert.True(host.MainWindow.Fullscreen);
+    }
 }
