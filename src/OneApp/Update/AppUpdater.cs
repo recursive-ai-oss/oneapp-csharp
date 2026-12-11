@@ -172,7 +172,7 @@ public sealed class AppUpdater : IDisposable
     {
         if (OnePlatform.RunningOn.Android)
         {
-            // The signature and hash checks use System.Security.Cryptography, which has no backing library in an Android app (see AppNetwork).
+            // Checking a signature needs ECDSA, and the platform providers for Android cover hashing, random bytes and AES but not ECDSA; the class library's ECDSA has no backing library in an Android app and aborts it.
             var me = new UpdateException(UpdateError.ManagedElsewhere, $"Updates for this installation are managed by {_applier.ManagedBy}.");
             Fail(me);
             throw me;

@@ -135,6 +135,8 @@ public sealed class UnhandledExceptionTests : IDisposable
     [Fact]
     public void AnUnobservedTaskIsReportedAndDoesNotEndTheApp()
     {
+        // The event is process-wide, so a task another test dropped may arrive here too: only this test's own exception counts. The task is faulted
+        // before it is dropped (no pool thread has to get to it first), and the wait is bounded by time, not by a count of collections.
         var seen = new List<AppExceptionEventArgs>();
         using var host = Open();
         host.UnhandledException += (_, e) =>
@@ -145,29 +147,33 @@ public sealed class UnhandledExceptionTests : IDisposable
             }
         };
         Fail();
-        for (var i = 0; i < 20; i++)
+        AppExceptionEventArgs? mine = null;
+        var deadline = DateTime.UtcNow.AddSeconds(30);
+        while (mine is null && DateTime.UtcNow < deadline)
         {
             GC.Collect();
             GC.WaitForPendingFinalizers();
             lock (seen)
             {
-                if (seen.Count > 0)
-                {
-                    break;
-                }
+                mine = seen.Find(a => a.Exception.ToString().Contains("nobody awaited", StringComparison.Ordinal));
             }
 
-            Thread.Sleep(20);
+            if (mine is null)
+            {
+                Thread.Sleep(20);
+            }
         }
 
-        lock (seen)
+        Assert.NotNull(mine);
+        Assert.Equal(UnhandledExceptionSource.UnobservedTask, mine.Source);
+        Assert.True(mine.Continue);
+
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        static void Fail()
         {
-            var one = Assert.Single(seen);
-            Assert.Equal(UnhandledExceptionSource.UnobservedTask, one.Source);
-            Assert.True(one.Continue);
+            var source = new TaskCompletionSource();
+            source.SetException(new InvalidOperationException("nobody awaited"));
         }
-
-        static void Fail() => _ = Task.Run(() => throw new InvalidOperationException("nobody awaited"));
     }
 
     [Fact]

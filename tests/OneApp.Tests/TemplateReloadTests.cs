@@ -50,9 +50,15 @@ public sealed class TemplateReloadTests : IDisposable
         File.WriteAllText(Path.Combine(_root, "Directory.Build.props"), "<Project />");
         // The packages this checkout is pinned to may be previews that only a local feed or the machine's package cache has. That cache already holds every
         // package the test project restored, so the app restores from it and from nuget.org for anything else, whatever feed this run was set up with.
+        // A run on a machine whose package cache is empty names the folder that holds the previews in ONEAPP_TEST_RESTORE_SOURCES (paths separated by
+        // semicolons), and the app restores from there too.
+        var extra = string.Concat(
+            (Environment.GetEnvironmentVariable("ONEAPP_TEST_RESTORE_SOURCES") ?? "")
+                .Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select((path, i) => "<add key=\"extra" + i + "\" value=\"" + System.Security.SecurityElement.Escape(Path.GetFullPath(path)) + "\" />"));
         File.WriteAllText(
             Path.Combine(_root, "NuGet.Config"),
-            "<configuration><packageSources><clear /><add key=\"cache\" value=\"" + PackageCache() + "\" /><add key=\"nuget.org\" value=\"https://api.nuget.org/v3/index.json\" /></packageSources></configuration>");
+            "<configuration><packageSources><clear /><add key=\"cache\" value=\"" + PackageCache() + "\" />" + extra + "<add key=\"nuget.org\" value=\"https://api.nuget.org/v3/index.json\" /></packageSources></configuration>");
         return Path.Combine(app, "MyApp.csproj");
     }
 

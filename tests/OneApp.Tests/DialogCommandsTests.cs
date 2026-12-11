@@ -90,6 +90,66 @@ public sealed class DialogCommandsTests
         Assert.False(stage.Pop2.IsPopoverOpen);
     }
 
+    private static void Tab(AppHost host, bool shift = false)
+    {
+        var inj = host.Platform.Injector;
+        if (shift)
+        {
+            inj.Key(host.Window.Id, Key.LeftShift, true);
+        }
+
+        inj.Key(host.Window.Id, Key.Tab, true);
+        inj.Key(host.Window.Id, Key.Tab, false);
+        if (shift)
+        {
+            inj.Key(host.Window.Id, Key.LeftShift, false);
+        }
+
+        host.Step(0);
+    }
+
+    [Fact]
+    public void AModalKeepsTabInsideAndAClickBehindItDoesNothing()
+    {
+        var stage = new DialogStage();
+        using var host = Open(stage);
+        Click(host, "open");
+        Assert.Equal("name", Focused(host));
+
+        // Tab cycles through what the dialog holds and never reaches the page behind it, which is inert while the modal is open.
+        var seen = new HashSet<string?>();
+        for (var i = 0; i < 6; i++)
+        {
+            Tab(host);
+            seen.Add(Focused(host));
+        }
+
+        Assert.All(seen, id => Assert.Contains(id, new[] { "name", "done", null, "dlg" }));
+        Assert.Contains("name", seen);
+        Assert.Contains("done", seen);
+        Tab(host, shift: true);
+        Assert.Contains(Focused(host), new[] { "name", "done", null, "dlg" });
+
+        Click(host, "outside");
+        Assert.True(stage.Dlg.IsDialogOpen);
+        Assert.NotEqual("outside", Focused(host));
+    }
+
+    [Fact]
+    public void APopoverInvokerTogglesItAndEscapeHidesIt()
+    {
+        var stage = new DialogStage();
+        using var host = Open(stage);
+        Click(host, "invoker");
+        Assert.True(stage.Pop2.IsPopoverOpen);
+        Click(host, "invoker");
+        Assert.False(stage.Pop2.IsPopoverOpen);
+        Click(host, "invoker");
+        Assert.True(stage.Pop2.IsPopoverOpen);
+        Escape(host);
+        Assert.False(stage.Pop2.IsPopoverOpen);
+    }
+
     [Fact]
     public void RequestFullscreenTakesTheWindowAndTheElementHearsFullscreenchange()
     {

@@ -77,6 +77,32 @@ public static class Program
 
 #endif
 
+        void EncryptedPdf()
+        {
+            // A password-protected PDF is AES-256: saved with a password, opened again with it, and saved once more. On a phone the cipher comes from the
+            // platform, since the class library's has no backing library there.
+            try
+            {
+                var plain = host!.MainWindow.ExportPdfBytes();
+                using var source = OnePdf.PdfDocument.Open(plain);
+                using var locked = new MemoryStream();
+                source.Save(locked, new OnePdf.PdfSaveOptions
+                {
+                    Encryption = OnePdf.PdfEncryptionAction.Set,
+                    NewEncryption = new OnePdf.PdfEncryptionOptions { UserPassword = "open sesame", Cipher = OnePdf.PdfCipher.Aes256 },
+                });
+                var wrongPassword = !OnePdf.PdfDocument.TryOpen(locked.ToArray(), out _, out _, new OnePdf.PdfOpenOptions { Password = "wrong" });
+                using var reopened = OnePdf.PdfDocument.Open(locked.ToArray(), new OnePdf.PdfOpenOptions { Password = "open sesame" });
+                using var again = new MemoryStream();
+                reopened.Save(again);
+                Show("pdfenc", $"encrypted pdf: {locked.Length} bytes, wrong password refused: {wrongPassword}, reopened {reopened.PageCount} page(s), saved again {again.Length} bytes");
+            }
+            catch (Exception e) when (e is OnePdf.PdfException or NotSupportedException or InvalidOperationException)
+            {
+                Show("pdfenc", $"encrypted pdf: failed, {e.GetType().Name}: {e.Message}");
+            }
+        }
+
 #if CRYPTO_PROBE
         void Crypto()
         {
@@ -107,6 +133,7 @@ public static class Program
                     host!.Post(Crypto);
 #else
                     host!.Post(() => ExportPdf());
+                    host!.Post(EncryptedPdf);
 #endif
                 }
             },

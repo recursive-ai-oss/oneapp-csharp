@@ -7,13 +7,11 @@ using UiEvent = OneUI.Components.DomEvent;
 
 namespace OneApp.Components;
 
-// What HTML gives <details>, <dialog> and popovers beyond their markup: the engine draws them and keeps their state for selectors, and this
-// host does what a person's click or Escape does to them and raises the events the HTML Standard names (toggle, beforetoggle, cancel, close).
+// What HTML gives <details>, <dialog> and popovers beyond their markup. The engine draws them, and for dialogs and popovers it also does what a
+// person's click or Escape does and raises the events the HTML Standard names; this host passes the component model's commands to it and runs
+// <details>, whose toggle the page itself performs.
 internal sealed partial class ComponentHost
 {
-    // Elements that hide again on Escape, the most recently shown last (HTML, close watchers: a close request closes the newest first).
-    private readonly List<(MutableNode Element, bool Dialog)> _layers = [];
-
     // toggle is queued as a task in HTML, so it follows the change that caused it instead of running inside it.
     private readonly Queue<MutableNode> _pendingToggles = new();
 
@@ -23,10 +21,13 @@ internal sealed partial class ComponentHost
     // Dialog, popover and fullscreen commands from a commit run when it is settled, so a beforetoggle handler can still cancel what it is told of.
     private readonly Queue<Change> _commands = new();
 
-    // Dialogs that were just opened and still have to take focus, and what had focus before each one opened (HTML, dialog focusing steps).
+    // Modal dialogs and popovers are the engine's (InteractivePage.ShowModal, ShowPopover and the rest: focus steps, inertness, Escape, light
+    // dismissal, popovertarget, method=dialog). What stays here is a dialog opened with show(), which the engine has no call for, and the
+    // returnValue a component set as a property, which the engine learns only when a close gives it one.
     private readonly Queue<MutableNode> _dialogFocus = new();
     private readonly Dictionary<ulong, MutableNode> _previousFocus = [];
-    private readonly Dictionary<ulong, string> _returnValues = [];
+    private readonly Queue<MutableNode> _restoreFocus = new();
+    private readonly Dictionary<ulong, string> _returnOverrides = [];
     private readonly HashSet<ulong> _dialogTabindex = [];
 
     // The element a requestFullscreen asked for, and whether the window has gone fullscreen for it yet.
@@ -44,7 +45,7 @@ internal sealed partial class ComponentHost
 
         // Bubbling listeners on the window run after the components' own handlers, so a handler that cancels the event keeps the default action away.
         _page.Events.AddEventListener(EventTarget.Window, "click", OnBehaviorClick);
-        _page.Events.AddEventListener(EventTarget.Window, "keydown", OnBehaviorKey);
+        _page.Events.AddEventListener(EventTarget.Window, "close", OnDialogClosed, new EventListenerOptions { Capture = true });
     }
 
     // A change to the open attribute of a details element is a toggle (HTML, "details notification task steps").
@@ -102,8 +103,6 @@ internal sealed partial class ComponentHost
             return;
         }
 
-        _layers.RemoveAll(l => l.Element.IsStale);
-
         var node = _page.MutableNodeOf(e.Target.Node);
         for (var n = node; !n.IsNull && n.Kind == NodeKind.Element; n = n.Parent)
         {
@@ -114,63 +113,41 @@ internal sealed partial class ComponentHost
                 _detailsWatch.Add((n.Parent, n.Parent.HasAttribute("open")));
                 return;
             }
-
-            if (n.LocalName == "button" && !n.HasAttribute("disabled") && n.GetAttribute("popovertarget") is { Length: > 0 } target
-                && FindById(target) is { IsNull: false } popover && popover.HasAttribute("popover"))
-            {
-                var action = n.GetAttribute("popovertargetaction");
-                var open = IsShowing(popover);
-                if ((action is not "show" && open) || (action is not "hide" && !open))
-                {
-                    SetPopover(popover, !open);
-                }
-
-                return;
-            }
-        }
-
-        // Light dismiss (HTML, popover=auto): a click outside every open auto popover closes them, newest first.
-        for (var i = _layers.Count - 1; i >= 0; i--)
-        {
-            var (el, dialog) = _layers[i];
-            if (!dialog && el.GetAttribute("popover") is not "manual" && !IsInside(el, node) && !IsInvokerOf(node, el))
-            {
-                SetPopover(el, false);
-            }
         }
     }
 
-    private void OnBehaviorKey(OneRender.Interaction.DomEvent e)
+    // HTML, the dialog's close steps: a modal dialog gives focus back to the element that had it when it opened, wherever focus is by then. The engine
+    // does that only when focus is still inside the dialog, so a click on the page behind the modal (which takes focus away from the dialog) leaves
+    // nothing focused after Escape. The close event is the one point every way of closing passes through.
+    private void OnDialogClosed(OneRender.Interaction.DomEvent e)
     {
-        _layers.RemoveAll(l => l.Element.IsStale);
-        if (e.DefaultPrevented || e is not KeyboardEvent { Key: "Escape" } || _layers.Count == 0)
+        if (_page is null || !e.Target.IsElement)
         {
             return;
         }
 
-        // A close request goes to the newest layer that listens for one: manual popovers do not.
-        for (var i = _layers.Count - 1; i >= 0; i--)
+        var dialog = _page.MutableNodeOf(e.Target.Node);
+        if (_previousFocus.Remove(dialog.Key, out var previous) && !previous.IsStale)
         {
-            var (el, dialog) = _layers[i];
-            if (dialog)
-            {
-                // HTML, dialog close request: cancel is cancelable, and when it is cancelled the dialog stays.
-                if (RaiseOn(el, "cancel", cancelable: true))
-                {
-                    CloseDialog(el, null);
-                }
-
-                e.PreventDefault();
-                return;
-            }
-
-            if (el.GetAttribute("popover") is not "manual")
-            {
-                SetPopover(el, false);
-                e.PreventDefault();
-                return;
-            }
+            _restoreFocus.Enqueue(previous);
         }
+    }
+
+    // Delivers what the engine queued as tasks (toggle, close); true when that did something that needs another round of settling.
+    private bool DispatchEngineEvents()
+    {
+        if (_page is null)
+        {
+            return false;
+        }
+
+        var outcome = _page.DispatchQueuedEvents();
+        if (outcome != OneRender.Interaction.InputOutcome.None)
+        {
+            Changed?.Invoke();
+        }
+
+        return HasWork;
     }
 
     private static bool IsDetailsSummary(MutableNode summary)
@@ -217,73 +194,44 @@ internal sealed partial class ComponentHost
     /// <summary>Whether the popover is showing.</summary>
     internal bool IsPopoverShowing(MutableNode popover) => IsShowing(popover);
 
-    private bool IsShowing(MutableNode popover) => _layers.Exists(l => !l.Dialog && l.Element.Key == popover.Key);
+    private bool IsShowing(MutableNode popover) => _page is not null && !popover.IsNull && !popover.IsStale && _page.IsPopoverShowing(_page.NodeOf(popover));
 
-    private static bool IsInvokerOf(MutableNode node, MutableNode popover)
-    {
-        var id = popover.GetAttribute("id");
-        for (var n = node; !n.IsNull && n.Kind == NodeKind.Element; n = n.Parent)
-        {
-            if (id is { Length: > 0 } && n.GetAttribute("popovertarget") == id)
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    /// <summary>Shows or hides a popover as <c>showPopover()</c> and <c>hidePopover()</c> do; false when a <c>beforetoggle</c> handler cancelled showing it.</summary>
+    /// <summary>Shows or hides a popover as <c>showPopover()</c> and <c>hidePopover()</c> do; false when a <c>beforetoggle</c> handler cancelled showing it or the element cannot be one.</summary>
     internal bool SetPopover(MutableNode popover, bool show)
     {
-        if (_page is null || popover.IsNull || IsShowing(popover) == show)
+        if (_page is null || popover.IsNull || popover.IsStale)
+        {
+            return false;
+        }
+
+        var node = _page.NodeOf(popover);
+        if (_page.IsPopoverShowing(node) == show)
         {
             return true;
         }
 
-        // HTML: beforetoggle can cancel only the showing of a popover.
-        if (!RaiseOn(popover, "beforetoggle", cancelable: show) && show)
+        try
         {
+            _ = show ? _page.ShowPopover(node) : _page.HidePopover(node);
+        }
+        catch (Exception e) when (e is InvalidOperationException or ArgumentException)
+        {
+            // Not a popover, or not in the document: the DOM methods throw too, and this is a command, not a handler's call.
             return false;
         }
 
-        if (show)
-        {
-            // HTML, showPopover: showing an auto popover hides the other auto popovers that do not contain it.
-            if (popover.GetAttribute("popover") is not "manual")
-            {
-                foreach (var (other, dialog) in _layers.ToArray())
-                {
-                    if (!dialog && other.GetAttribute("popover") is not "manual" && !IsInside(other, popover))
-                    {
-                        SetPopover(other, false);
-                    }
-                }
-            }
-
-            _layers.Add((popover, false));
-        }
-        else
-        {
-            _layers.RemoveAll(l => l.Element.Key == popover.Key);
-        }
-
-        _page.SetPopoverOpen(_page.NodeOf(popover), show);
-        _pendingToggles.Enqueue(popover);
         Changed?.Invoke();
-        return true;
+        return !show || _page.IsPopoverShowing(node);
     }
 
     /// <summary>Whether a node is a dialog opened with <c>showModal()</c> and still open: it is in the top layer, so the accessibility tree reports it as modal.</summary>
-    internal bool IsModalDialog(Node node)
-    {
-        if (_page is null || node.IsNull)
-        {
-            return false;
-        }
+    internal bool IsModalDialog(Node node) => _page is not null && !node.IsNull && _page.IsModalElement(node);
 
-        var key = _page.MutableNodeOf(node).Key;
-        return _layers.Exists(l => l.Dialog && l.Element.Key == key && !l.Element.IsStale);
+    /// <summary>The dialog's <c>returnValue</c>: what the last close gave the engine, else what a component set.</summary>
+    private string ReturnValueOf(MutableNode dialog)
+    {
+        var fromEngine = _page is null ? "" : _page.GetReturnValue(_page.NodeOf(dialog));
+        return fromEngine.Length > 0 ? fromEngine : _returnOverrides.GetValueOrDefault(dialog.Key, "");
     }
 
     /// <summary>Opens a <c>dialog</c> as <c>show()</c> or <c>showModal()</c> does. A modal one answers Escape with <c>cancel</c> and then closes.</summary>
@@ -294,18 +242,29 @@ internal sealed partial class ComponentHost
             return false;
         }
 
-        dialog.SetAttribute("open", "");
         var previous = _page.FocusedMutableNode;
         if (!previous.IsNull && !previous.IsStale)
         {
             _previousFocus[dialog.Key] = previous;
         }
 
-        _dialogFocus.Enqueue(dialog);
         if (modal)
         {
-            _layers.Add((dialog, true));
-            _page.SetModal(_page.NodeOf(dialog), true);
+            try
+            {
+                _ = _page.ShowModal(_page.NodeOf(dialog));
+            }
+            catch (Exception e) when (e is InvalidOperationException or ArgumentException)
+            {
+                _previousFocus.Remove(dialog.Key);
+                return false;
+            }
+        }
+        else
+        {
+            // show(): no top layer and no inertness. The engine has no call for it, so the dialog focusing steps run here.
+            dialog.SetAttribute("open", "");
+            _dialogFocus.Enqueue(dialog);
         }
 
         Changed?.Invoke();
@@ -315,34 +274,19 @@ internal sealed partial class ComponentHost
     /// <summary>Closes an open <c>dialog</c> as <c>close()</c> does: the <c>open</c> attribute goes and <c>close</c> follows.</summary>
     internal bool CloseDialog(MutableNode dialog, string? returnValue)
     {
-        if (_page is null || dialog.IsNull || !dialog.HasAttribute("open"))
+        if (_page is null || dialog.IsNull || dialog.IsStale || !dialog.HasAttribute("open"))
         {
             return false;
         }
 
-        dialog.RemoveAttribute("open");
         if (_dialogTabindex.Remove(dialog.Key))
         {
             dialog.RemoveAttribute("tabindex");
         }
 
-        if (_layers.RemoveAll(l => l.Element.Key == dialog.Key) > 0)
-        {
-            _page.SetModal(_page.NodeOf(dialog), false);
-        }
-
-        if (returnValue is not null)
-        {
-            _returnValues[dialog.Key] = returnValue;
-        }
-
-        if (_previousFocus.Remove(dialog.Key, out var previous) && !previous.IsStale)
-        {
-            _focus.Enqueue(previous);
-        }
-
-        // HTML queues the close event as a task.
-        RaiseOn(dialog, "close", cancelable: false);
+        // close() without an argument keeps the returnValue, which a component may have set as a property.
+        returnValue ??= _returnOverrides.GetValueOrDefault(dialog.Key);
+        _ = _page.CloseDialog(_page.NodeOf(dialog), returnValue);
         Changed?.Invoke();
         return true;
     }

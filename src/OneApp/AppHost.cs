@@ -52,6 +52,8 @@ public sealed partial class AppHost : IDisposable
     private AppHost(AppOptions options, DBusConnection? bus, SingleInstance? single)
     {
         _options = options;
+        // A PDF saved on Android hashes and draws random bytes through the system's providers, not the class library's (see PlatformPdfCrypto).
+        Internal.PlatformPdfCrypto.InstallIfNeeded();
         VisitedLinks = new VisitedLinks(options.TrackVisitedLinks);
         VisitedLinks.Changed += () =>
         {

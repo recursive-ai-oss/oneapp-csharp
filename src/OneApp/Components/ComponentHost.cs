@@ -129,7 +129,7 @@ internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries, IEl
     }
 
     /// <summary>True when events or focus changes are waiting for <see cref="Settle"/>.</summary>
-    public bool HasWork => _commands.Count > 0 || _dialogFocus.Count > 0 || _held.Count > 0 || _focus.Count > 0 || _staleRoots.Count > 0 || HasBehaviorWork;
+    public bool HasWork => _commands.Count > 0 || _restoreFocus.Count > 0 || _dialogFocus.Count > 0 || _held.Count > 0 || _focus.Count > 0 || _staleRoots.Count > 0 || HasBehaviorWork;
 
     /// <summary>Connects a (new) page: registers the event listeners the components asked for so far.</summary>
     public void Attach(PageScreen screen, InteractivePage page)
@@ -254,7 +254,16 @@ internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries, IEl
                 {
                     FreeRemoved();
                 }
-                else
+                else if (_restoreFocus.Count > 0)
+                {
+                    var m = _restoreFocus.Dequeue();
+                    // The close event's handlers have run: focus goes back to the opener only if they left it nowhere.
+                    if (!m.IsStale && _screen is not null && _page is not null && (_page.FocusedMutableNode.IsNull || _page.FocusedMutableNode.IsStale || _page.FocusedMutableNode.Key == _body.Key))
+                    {
+                        _screen.FocusNode(m);
+                    }
+                }
+                else if (!DispatchEngineEvents())
                 {
                     break;
                 }
@@ -575,7 +584,7 @@ internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries, IEl
 
         if (c.Name == "returnValue" && node.Kind == NodeKind.Element && node.LocalName == "dialog")
         {
-            _returnValues[node.Key] = c.Value ?? "";
+            _returnOverrides[node.Key] = c.Value ?? "";
             return;
         }
 
