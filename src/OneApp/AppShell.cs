@@ -681,13 +681,42 @@ public sealed partial class AppShell : IDisposable
 
     private static List<string> Paths(FileChooserResult r) => r.Cancelled ? [] : [.. r.Paths];
 
+    // "image/*" and "video/*" when every pattern is an extension of one of those families (what an accept="image/*" input expands to); none otherwise.
+    private static List<string> MediaFamilies(IReadOnlyList<string> globs)
+    {
+        var families = new List<string>();
+        foreach (var glob in globs)
+        {
+            if (!glob.StartsWith("*.", StringComparison.Ordinal) || glob.Length < 3)
+            {
+                return [];
+            }
+
+            var type = OneApp.Rendering.MediaTypes.Of("x" + glob[1..]);
+            var family = type.StartsWith("image/", StringComparison.Ordinal) ? "image/*" : type.StartsWith("video/", StringComparison.Ordinal) ? "video/*" : null;
+            if (family is null)
+            {
+                return [];
+            }
+
+            if (!families.Contains(family))
+            {
+                families.Add(family);
+            }
+        }
+
+        return families;
+    }
+
     private FileChooserOptions Chooser(FileDialogOptions? o)
     {
         o ??= new FileDialogOptions();
         var filters = new List<FileFilter>();
         foreach (var (name, globs) in o.Filters)
         {
-            filters.Add(new FileFilter { Name = name, Globs = globs });
+            // A phone's photo picker takes image and video families, not a list of extensions, so a filter made only of those is given as the families.
+            var families = OnPhone ? MediaFamilies(globs) : [];
+            filters.Add(families.Count > 0 ? new FileFilter { Name = name, Globs = [], MimeTypes = families } : new FileFilter { Name = name, Globs = globs });
         }
 
         if (OnPhone && filters.Count > 1)

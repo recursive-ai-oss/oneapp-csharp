@@ -15,8 +15,11 @@ import XCTest
 //                           also skips the direct activation below)
 //   shot NAME               attach a screenshot of the whole screen to the test result as NAME, and write it to ONEAPP_DRIVE_SHOTS/oneapp-drive-NAME.png
 //   item NAME               tap the entry called NAME (a file name, extension dot and all) in a document picker's list
+//   nav A,B,C              taps each named element in turn when it shows up within a few seconds and skips it when it does not (a document
+//                           picker opens where it was last left, so a path of tabs and folders is only followed as far as it is still needed)
 //   alert PREFIX            tap the button of a system alert (SpringBoard's permission prompts) whose label starts with PREFIX (_ is a space)
 //   banner                  tap the notification banner SpringBoard shows
+//   bannerbutton LABEL     long-press the notification banner so it expands, then tap its action button called LABEL
 //   wait SECONDS
 // ONEAPP_DRIVE_APP is the app's bundle identifier. Every step is logged to the test output.
 final class DriveTests: XCTestCase {
@@ -84,8 +87,21 @@ final class DriveTests: XCTestCase {
                 // A picker's cell reads like VoiceOver: the extension's dot spoken as ", ".
                 let spoken = arg.replacingOccurrences(of: ".", with: ", ")
                 let cell = app.cells.matching(NSPredicate(format: "label BEGINSWITH %@ OR identifier BEGINSWITH %@", spoken, spoken)).firstMatch
-                XCTAssertTrue(cell.waitForExistence(timeout: 20), "no item named \(arg)")
+                if !cell.waitForExistence(timeout: 20) { print("drive: tree\n" + app.debugDescription) }
+                XCTAssertTrue(cell.exists, "no item named \(arg)")
                 cell.tap()
+            case "nav":
+                for name in arg.split(separator: ",") {
+                    let label = name.replacingOccurrences(of: "_", with: " ")
+                    // A tab or button by its label, else a list entry (a cell's label continues after the name: "pk, folder, 3 items").
+                    var el = element(app, label)
+                    if !el.waitForExistence(timeout: 4) {
+                        el = app.cells.matching(NSPredicate(format: "label BEGINSWITH %@ OR identifier BEGINSWITH %@", label, label)).firstMatch
+                        if !el.waitForExistence(timeout: 2) { continue }
+                    }
+                    el.tap()
+                    Thread.sleep(forTimeInterval: 1.5)
+                }
             case "alert":
                 let board = XCUIApplication(bundleIdentifier: "com.apple.springboard")
                 let prefix = arg.replacingOccurrences(of: "_", with: " ")
@@ -97,6 +113,16 @@ final class DriveTests: XCTestCase {
                 let banner = board.otherElements["Notification"].firstMatch
                 XCTAssertTrue(banner.waitForExistence(timeout: 10), "no notification banner")
                 banner.tap()
+            case "bannerbutton":
+                let board = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+                let banner = board.otherElements["Notification"].firstMatch
+                XCTAssertTrue(banner.waitForExistence(timeout: 10), "no notification banner")
+                banner.press(forDuration: 1.5)
+                let button = board.buttons[arg.replacingOccurrences(of: "_", with: " ")].firstMatch
+                if !button.waitForExistence(timeout: 5) { print("drive: tree\n" + board.debugDescription) }
+                XCTAssertTrue(button.exists, "no banner button \(arg)")
+                shot("banner-expanded")
+                button.tap()
             case "wait": Thread.sleep(forTimeInterval: Double(arg) ?? 1)
             default: XCTFail("unknown step \(step)")
             }
