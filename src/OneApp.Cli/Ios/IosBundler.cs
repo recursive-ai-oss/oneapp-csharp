@@ -47,7 +47,8 @@ internal static class IosBundler
         }
 
         var projectDir = Path.GetDirectoryName(project)!;
-        var p = await Installer.ReadProperties(project, [.. SigningConfig.ProjectProperties, "IosBundleId", "IosOrientation", "IosMinimumVersion"]).ConfigureAwait(false);
+        var p = await Installer.ReadProperties(project, [.. SigningConfig.ProjectProperties, "IosBundleId", "IosOrientation", "IosMinimumVersion", Declarations.PushProperty]).ConfigureAwait(false);
+        var push = Declarations.Push(p);
         var appId = p.GetValueOrDefault("IosBundleId") is { Length: > 0 } ib ? ib : Installer.RequireAppId(p, project);
         var name = p.GetValueOrDefault("OneAppName") is { Length: > 0 } n ? n : appId[(appId.LastIndexOf('.') + 1)..];
         var exe = p.GetValueOrDefault("AssemblyName") is { Length: > 0 } an ? an : Path.GetFileNameWithoutExtension(project);
@@ -64,6 +65,10 @@ internal static class IosBundler
         if (!simulator)
         {
             profile = await IosProfile.FindAsync(appId, signing.ProfileFile, signing.ProfilesFolder, udid, development: !distribution).ConfigureAwait(false);
+            if (push && profile?.ApsEnvironment is null)
+            {
+                throw new CliException("profile_without_push", $"OneAppPush is on, but the provisioning profile{(profile is null ? "" : " '" + profile.Name + "'")} has no Push Notifications capability. Enable Push Notifications for the App ID '{appId}' at developer.apple.com, regenerate the profile and build again.", 2);
+            }
         }
 
         var rid = simulator ? "iossimulator-arm64" : "ios-arm64";
@@ -82,7 +87,7 @@ internal static class IosBundler
             if (simulator)
             {
                 var entitlementsFile = Path.Combine(work, "simulator-entitlements.plist");
-                File.WriteAllText(entitlementsFile, SimulatorEntitlements(appId), new UTF8Encoding(false));
+                File.WriteAllText(entitlementsFile, SimulatorEntitlements(appId, push), new UTF8Encoding(false));
                 linkEntitlements = "<LinkerArg Include=\"-Wl,-sectcreate,__TEXT,__entitlements," + SecurityElement.Escape(entitlementsFile) + "\" />";
             }
 
@@ -136,7 +141,7 @@ internal static class IosBundler
                 hasIcon = iconFiles.Count > 0;
             }
 
-            File.WriteAllText(Path.Combine(bundle, "Info.plist"), InfoPlist(appId, name, exe, version, orientation, simulator, harness, sdkName, sdkOut.Trim(), minimum, hasIcon, Declarations.Schemes(p), Declarations.Usage(p)), new UTF8Encoding(false));
+            File.WriteAllText(Path.Combine(bundle, "Info.plist"), InfoPlist(appId, name, exe, version, orientation, simulator, harness, sdkName, sdkOut.Trim(), minimum, hasIcon, Declarations.Schemes(p), Declarations.Usage(p), push), new UTF8Encoding(false));
             File.WriteAllText(Path.Combine(bundle, "PkgInfo"), "APPL????", new UTF8Encoding(false));
 
             string signedWith;
@@ -151,7 +156,7 @@ internal static class IosBundler
                 var identity = await ChooseIdentityAsync(signing.Identity, profile!).ConfigureAwait(false);
                 File.Copy(profile!.File, Path.Combine(bundle, "embedded.mobileprovision"));
                 var entitlements = Path.Combine(work, "entitlements.plist");
-                File.WriteAllText(entitlements, profile.Entitlements(appId), new UTF8Encoding(false));
+                File.WriteAllText(entitlements, profile.Entitlements(appId, push), new UTF8Encoding(false));
                 await Tools.RunCheckedAsync("codesign_failed", "codesign", ["--force", "--sign", identity, "--entitlements", entitlements, "--timestamp=none", bundle]).ConfigureAwait(false);
                 signedWith = (distribution ? "distribution " : "development ") + identity;
             }
@@ -246,7 +251,7 @@ internal static class IosBundler
     }
 
     /// <summary>The entitlements linked into a simulator app: its bundle id as application identifier and as its one keychain access group.</summary>
-    internal static string SimulatorEntitlements(string bundleId)
+    internal static string SimulatorEntitlements(string bundleId, bool push = false)
     {
         var id = SecurityElement.Escape(bundleId);
         return "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
@@ -254,6 +259,7 @@ internal static class IosBundler
             + "<plist version=\"1.0\">\n<dict>\n"
             + $"  <key>application-identifier</key><string>{id}</string>\n"
             + $"  <key>keychain-access-groups</key><array><string>{id}</string></array>\n"
+            + (push ? "  <key>aps-environment</key><string>development</string>\n" : "")
             + "</dict>\n</plist>\n";
     }
 
@@ -367,7 +373,7 @@ internal static class IosBundler
     }
 
     /// <summary>The bundle's property list: identity, supported devices and orientations, the scene delegate OnePlatform registers, and for a development listener the local-network keys.</summary>
-    internal static string InfoPlist(string bundleId, string name, string exe, string version, string orientation, bool simulator, bool harness, string sdkName, string sdkVersion, string minimum, bool hasIcon, IReadOnlyList<string>? schemes = null, IReadOnlyDictionary<string, string>? usage = null)
+    internal static string InfoPlist(string bundleId, string name, string exe, string version, string orientation, bool simulator, bool harness, string sdkName, string sdkVersion, string minimum, bool hasIcon, IReadOnlyList<string>? schemes = null, IReadOnlyDictionary<string, string>? usage = null, bool push = false)
     {
         static string X(string s) => SecurityElement.Escape(s) ?? "";
         var v = BundleVersion(version);
@@ -413,6 +419,11 @@ internal static class IosBundler
         // Multitasking sizes on iPad (Split View, Slide Over) need every orientation and an app that may run in less than the full screen.
         Bool("UIRequiresFullScreen", orientation != "all");
         Bool("UIApplicationSupportsIndirectInputEvents", true);
+        if (push)
+        {
+            // A message with content-available wakes the app for its data only when the app declares this mode.
+            Strings("UIBackgroundModes", ["remote-notification"]);
+        }
         // An empty launch screen tells iOS the app draws the whole screen; without the key it runs letter-boxed.
         sb.Append("  <key>UILaunchScreen</key>\n  <dict/>\n");
         if (hasIcon)

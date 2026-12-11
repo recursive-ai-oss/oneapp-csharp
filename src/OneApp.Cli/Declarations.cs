@@ -21,6 +21,12 @@ internal static class Declarations
     /// <summary>The project properties the declarations come from; <see cref="Installer.ReadProperties"/> also reads the two item types.</summary>
     internal const string SchemesProperty = "OneAppUrlSchemes";
 
+    /// <summary>The project property that turns push notifications on (<c>OneAppPush</c> = true).</summary>
+    internal const string PushProperty = "OneAppPush";
+
+    /// <summary>True when the project asks for push: iOS gets the <c>aps-environment</c> entitlement and the <c>remote-notification</c> background mode, Android the receiver and its permissions.</summary>
+    internal static bool Push(IReadOnlyDictionary<string, string> p) => string.Equals(p.GetValueOrDefault(PushProperty)?.Trim(), "true", StringComparison.OrdinalIgnoreCase);
+
     /// <summary>The key under which <see cref="Installer.ReadProperties"/> returns the usage items, one <c>Kind=Description</c> per line.</summary>
     internal const string UsageKey = "OneAppPermissionUsage";
 

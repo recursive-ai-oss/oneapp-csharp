@@ -50,6 +50,10 @@ Filters are `*.ext` patterns; the "All files" entry a desktop shows is dropped o
 
 `samples/Pickers` has a button for each call and a file input; its log shows names, sizes, types and the first bytes read back.
 
+## Push notifications
+
+`AppShell.RegisterForPushAsync` registers the phone and gives a token for the app's server; `PushTokenChanged`, `PushReceived` and `PushOpened` deliver refreshes, messages that arrive while the app runs, and the notification the user tapped (also the one that started the app). Setting `<OneAppPush>true</OneAppPush>` in the project makes the packager add what each phone needs: on iOS the `aps-environment` entitlement and the `remote-notification` background mode, on Android the receiver and its permissions. Android token registration needs the optional Firebase adapter; the browser has none yet. See [push.md](push.md); `samples/Push` logs every event.
+
 ## Android
 
 The status bar's icon colour follows the page: `AppOptions.SystemBarStyle` is `Auto` by default (dark icons over a light colour at the top edge, light over a dark one, chosen again after each change to the page) and takes `LightContent` or `DarkContent` to fix it.
@@ -85,6 +89,7 @@ dotnet oneapp run . --android                           # the same, then start i
 | `OneAppAndroidTargetSdk` | Default 34. From 35 the system draws windows edge to edge; the host still lays the page out inside the safe area (see Safe area). Google Play asks for 35 or more. |
 | `OneAppAndroidPermissions` | `;`-separated permissions the app asks for. Nothing else is requested; Debug builds add `INTERNET` for the harness. |
 | `OneAppAndroidOrientation` | An `android:screenOrientation` value (default `unspecified`). |
+| `OneAppPush` | `true` adds the push receiver, the `com.google.android.c2dm.permission.RECEIVE` and `POST_NOTIFICATIONS` permissions and the package visibility entry for Google Play services. |
 | `OneAppMain` | The entry method for Android and iOS, `Namespace.Program.Main` (default `Program.Main`). `OneAppAndroidMain` still names the Android entry alone and wins there when set. |
 
 ### Signing

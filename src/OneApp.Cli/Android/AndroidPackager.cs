@@ -30,6 +30,7 @@ internal static class AndroidPackager
 
     /// <summary>The activity class the platform package ships (OnePlatform.MobileHosting.AndroidActivityClass), and the configuration changes it handles itself.</summary>
     internal const string ActivityClass = "dev.oneplatform.OnePlatformActivity";
+    internal const string PushReceiverClass = "dev.oneplatform.OnePlatformPushReceiver";
 
     private const string ConfigChanges = "orientation|screenSize|smallestScreenSize|screenLayout|density|keyboard|keyboardHidden|navigation|uiMode|fontScale|locale|layoutDirection|colorMode";
 
@@ -40,7 +41,7 @@ internal static class AndroidPackager
     internal const int DefaultTargetSdk = 34;
 
     internal static readonly string[] ProjectProperties =
-        ["OneAppAndroidTargetSdk", "OneAppAndroidPermissions", "OneAppAndroidOrientation", "OneAppAndroidIconBackground", "OneAppAndroidVersionCode", "OneAppAndroidMain", "OneAppMain", "OneAppAndroidInternet", .. AndroidSigning.ProjectProperties];
+        ["OneAppAndroidTargetSdk", "OneAppAndroidPermissions", "OneAppAndroidOrientation", "OneAppAndroidIconBackground", "OneAppAndroidVersionCode", "OneAppAndroidMain", "OneAppMain", "OneAppAndroidInternet", Declarations.PushProperty, .. AndroidSigning.ProjectProperties];
 
     private const string RestoreTargets = """
         <Project>
@@ -100,7 +101,7 @@ internal static class AndroidPackager
         var manifest = Path.Combine(work, "AndroidManifest.xml");
         var internet = debuggable || string.Equals(p.GetValueOrDefault("OneAppAndroidInternet"), "true", StringComparison.OrdinalIgnoreCase);
         var permissions = (p.GetValueOrDefault("OneAppAndroidPermissions") ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        await File.WriteAllTextAsync(manifest, Manifest(package, label, library, debuggable, internet, [.. permissions, .. Declarations.AndroidPermissions(Declarations.Usage(p))], p.GetValueOrDefault("OneAppAndroidOrientation") is { Length: > 0 } o ? o : "unspecified", icon is not null, Declarations.Schemes(p))).ConfigureAwait(false);
+        await File.WriteAllTextAsync(manifest, Manifest(package, label, library, debuggable, internet, [.. permissions, .. Declarations.AndroidPermissions(Declarations.Usage(p))], p.GetValueOrDefault("OneAppAndroidOrientation") is { Length: > 0 } o ? o : "unspecified", icon is not null, Declarations.Schemes(p), Declarations.Push(p))).ConfigureAwait(false);
 
         var res = Path.Combine(work, "res");
         string? resources = null;
@@ -283,7 +284,7 @@ internal static class AndroidPackager
     }
 
     /// <summary>The manifest text: one launcher activity, the platform's activity class (a NativeActivity), loading the app's library.</summary>
-    internal static string Manifest(string package, string label, string library, bool debuggable, bool internet, string[] permissions, string orientation, bool icon, IReadOnlyList<string>? schemes = null)
+    internal static string Manifest(string package, string label, string library, bool debuggable, bool internet, string[] permissions, string orientation, bool icon, IReadOnlyList<string>? schemes = null, bool push = false)
     {
         static string X(string s) => SecurityElement.Escape(s) ?? "";
         var sb = new StringBuilder();
@@ -292,6 +293,17 @@ internal static class AndroidPackager
         // A phone needs no touch screen declared as required: a tablet, a TV or a desktop-class device with a mouse can run the app too.
         sb.Append("  <uses-feature android:name='android.hardware.touchscreen' android:required='false'/>\n");
         var all = new List<string>(permissions.Distinct(StringComparer.Ordinal));
+        if (push)
+        {
+            // The receiver takes what Google Play services delivers; the shade notification it shows when the app is away needs the notification permission.
+            foreach (var perm in new[] { "com.google.android.c2dm.permission.RECEIVE", "android.permission.POST_NOTIFICATIONS" })
+            {
+                if (!all.Contains(perm, StringComparer.Ordinal))
+                {
+                    all.Add(perm);
+                }
+            }
+        }
         if (internet && !all.Contains("android.permission.INTERNET", StringComparer.Ordinal))
         {
             // Development builds listen on a loopback socket for the tools; a socket needs the permission even without a network.
@@ -318,7 +330,22 @@ internal static class AndroidPackager
         sb.Append($"      <meta-data android:name='android.app.lib_name' android:value='{X(library)}'/>\n");
         sb.Append("      <intent-filter><action android:name='android.intent.action.MAIN'/><category android:name='android.intent.category.LAUNCHER'/></intent-filter>\n");
         sb.Append(Declarations.AndroidIntentFilters(schemes ?? []));
-        sb.Append("    </activity>\n  </application>\n</manifest>\n");
+        sb.Append("    </activity>\n");
+        if (push)
+        {
+            sb.Append($"    <receiver android:name='{PushReceiverClass}' android:exported='true' android:permission='com.google.android.c2dm.permission.SEND'>\n");
+            sb.Append("      <intent-filter>\n        <action android:name='com.google.android.c2dm.intent.RECEIVE'/>\n        <action android:name='com.google.android.c2dm.intent.REGISTRATION'/>\n");
+            sb.Append($"        <category android:name='{X(package)}'/>\n      </intent-filter>\n    </receiver>\n");
+        }
+
+        sb.Append("  </application>\n");
+        if (push)
+        {
+            // Package visibility (Android 11 and later): the app must be allowed to see Google Play services to register through it.
+            sb.Append("  <queries><package android:name='com.google.android.gms'/></queries>\n");
+        }
+
+        sb.Append("</manifest>\n");
         return sb.ToString();
     }
 

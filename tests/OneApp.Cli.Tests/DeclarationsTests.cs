@@ -101,6 +101,31 @@ public sealed class DeclarationsTests : IDisposable
     }
 
     [Fact]
+    public void PushAddsTheReceiverPermissionsEntitlementAndBackgroundMode()
+    {
+        var on = new Dictionary<string, string> { ["OneAppPush"] = "true" };
+        Assert.True(Declarations.Push(on));
+        Assert.False(Declarations.Push(new Dictionary<string, string>()));
+
+        var manifest = AndroidPackager.Manifest("org.example.demo", "Demo", "Demo", false, false, [], "unspecified", false, null, push: true);
+        var doc = XDocument.Parse(manifest);
+        XNamespace android = "http://schemas.android.com/apk/res/android";
+        Assert.Single(doc.Descendants("uses-permission"), e => (string?)e.Attribute(android + "name") == "com.google.android.c2dm.permission.RECEIVE");
+        var receiver = Assert.Single(doc.Descendants("receiver"));
+        Assert.Equal("dev.oneplatform.OnePlatformPushReceiver", (string?)receiver.Attribute(android + "name"));
+        Assert.Equal("com.google.android.c2dm.permission.SEND", (string?)receiver.Attribute(android + "permission"));
+        Assert.Equal("org.example.demo", (string?)receiver.Descendants("category").Single().Attribute(android + "name"));
+        Assert.Single(doc.Descendants("queries"));
+        Assert.DoesNotContain("receiver", AndroidPackager.Manifest("org.example.demo", "Demo", "Demo", false, false, [], "unspecified", false), StringComparison.Ordinal);
+
+        var plist = Ios.IosBundler.InfoPlist("org.example.Demo", "Demo", "demo", "1.0", "all", true, false, "iphonesimulator", "27.1", "15.0", false, push: true);
+        Assert.Contains("remote-notification", plist, StringComparison.Ordinal);
+        Assert.DoesNotContain("UIBackgroundModes", Ios.IosBundler.InfoPlist("org.example.Demo", "Demo", "demo", "1.0", "all", true, false, "iphonesimulator", "27.1", "15.0", false), StringComparison.Ordinal);
+        Assert.Contains("<key>aps-environment</key><string>development</string>", Ios.IosBundler.SimulatorEntitlements("org.example.Demo", push: true), StringComparison.Ordinal);
+        Assert.DoesNotContain("aps-environment", Ios.IosBundler.SimulatorEntitlements("org.example.Demo"), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void TheMsixManifestRegistersTheProtocols()
     {
         var m = new MsixManifest("org.example.Demo", "CN=Example Test", "1.0.0.0", "x64", "Demo", "Example", "Demo", "demo.exe", "Assets/Logo.png", ["myapp", "other"]);

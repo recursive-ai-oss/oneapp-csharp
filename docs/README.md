@@ -24,7 +24,7 @@ Start with [prerequisites](prerequisites.md) (what to install; `oneapp doctor` c
 - [platforms.md](platforms.md): what runs where
 - [browser.md](browser.md): the same components as custom elements; `dotnet new oneapp --browser`
 - [mobile.md](mobile.md): Android and iOS
-- [push.md](push.md): sending push notifications from a server
+- [push.md](push.md): push notifications, receiving in the app and sending from a server
 
 **Ship it**
 

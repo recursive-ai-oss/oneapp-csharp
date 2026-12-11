@@ -1,0 +1,6 @@
+#page { font: 15px/1.4 sans-serif; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+h1 { font-size: 20px; margin: 0; }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+button { padding: 10px 12px; font-size: 15px; }
+label { width: 64px; }
+#log { background: #f4f4f5; padding: 8px; margin: 0; white-space: pre-wrap; font: 12px/1.35 monospace; min-height: 200px; }

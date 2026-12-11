@@ -59,6 +59,16 @@ public sealed class IosTests
     }
 
     [Fact]
+    public void PushEntitlementFollowsTheProfile()
+    {
+        var p = IosProfile.Parse("x.mobileprovision", Profile("com.example.*", true));
+        Assert.DoesNotContain("aps-environment", p.Entitlements("com.example.notes"), StringComparison.Ordinal);
+        Assert.Contains("<key>aps-environment</key><string>development</string>", p.Entitlements("com.example.notes", push: true), StringComparison.Ordinal);
+        Assert.Contains("<key>aps-environment</key><string>production</string>", (p with { GetTaskAllow = false }).Entitlements("com.example.notes", push: true), StringComparison.Ordinal);
+        Assert.Contains("<string>production</string>", (p with { ApsEnvironment = "production" }).Entitlements("com.example.notes", push: true), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void ABundleVersionKeepsUpToThreeNumbers()
     {
         Assert.Equal("1.2.3", IosBundler.BundleVersion("1.2.3-beta.4"));

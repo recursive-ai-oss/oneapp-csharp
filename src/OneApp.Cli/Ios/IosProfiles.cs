@@ -13,7 +13,8 @@ namespace OneApp.Cli.Ios;
 /// <param name="AllDevices">True for an enterprise profile that is not limited to listed devices.</param>
 /// <param name="GetTaskAllow">True for a development profile (a debugger may attach).</param>
 /// <param name="CertificateSha1">SHA-1 thumbprint of every certificate the profile lists, upper-case hex; the identity to sign with is one of them.</param>
-internal sealed record IosProfile(string File, string Name, string Team, string AppIdPattern, DateTimeOffset Expires, IReadOnlySet<string> Devices, bool AllDevices, bool GetTaskAllow, IReadOnlySet<string> CertificateSha1)
+/// <param name="ApsEnvironment">The push environment the profile allows (<c>development</c> or <c>production</c>), or null when the profile has no Push Notifications capability.</param>
+internal sealed record IosProfile(string File, string Name, string Team, string AppIdPattern, DateTimeOffset Expires, IReadOnlySet<string> Devices, bool AllDevices, bool GetTaskAllow, IReadOnlySet<string> CertificateSha1, string? ApsEnvironment = null)
 {
     private static readonly string[] SearchFolders =
     [
@@ -28,13 +29,16 @@ internal sealed record IosProfile(string File, string Name, string Team, string 
             : AppIdPattern == "*" || AppIdPattern == bundleId;
 
     /// <summary>The entitlements to sign with: the profile's application identifier made explicit for the bundle, its team and its debugger flag.</summary>
-    public string Entitlements(string bundleId) =>
+    /// <param name="bundleId">The app's bundle identifier.</param>
+    /// <param name="push">True adds <c>aps-environment</c>, the capability the system checks before it hands the app a push token.</param>
+    public string Entitlements(string bundleId, bool push = false) =>
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
         + "<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n"
         + "<plist version=\"1.0\">\n<dict>\n"
         + $"  <key>application-identifier</key><string>{System.Security.SecurityElement.Escape(Team + "." + bundleId)}</string>\n"
         + $"  <key>com.apple.developer.team-identifier</key><string>{System.Security.SecurityElement.Escape(Team)}</string>\n"
         + $"  <key>get-task-allow</key><{(GetTaskAllow ? "true" : "false")}/>\n"
+        + (push ? $"  <key>aps-environment</key><string>{System.Security.SecurityElement.Escape(ApsEnvironment ?? (GetTaskAllow ? "development" : "production"))}</string>\n" : "")
         + "</dict>\n</plist>\n";
 
     /// <summary>Reads a profile with <c>security cms -D</c> (the file is a signed envelope around a property list).</summary>
@@ -77,7 +81,8 @@ internal sealed record IosProfile(string File, string Name, string Team, string 
             file, Str("Name"), team, pattern, expires, devices,
             d.TryGetValue("ProvisionsAllDevices", out var all) && all.Name == "true",
             ents.TryGetValue("get-task-allow", out var gta) && gta.Name == "true",
-            certs);
+            certs,
+            ents.TryGetValue("aps-environment", out var aps) && aps.Name == "string" ? aps.Value : null);
     }
 
     private static Dictionary<string, XElement> Dict(XElement dict)

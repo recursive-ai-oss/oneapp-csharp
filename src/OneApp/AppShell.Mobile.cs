@@ -25,6 +25,7 @@ public sealed partial class AppShell
         try
         {
             _ = Mobile;
+            OpenPushIfConfigured();
         }
         catch (PlatformException e)
         {

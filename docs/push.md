@@ -1,5 +1,49 @@
-# Sending push notifications
+# Push notifications
 
+Two halves: the app on the phone registers and receives (`AppShell`, in `RecursiveAI.OneApp`), and the app's server sends (`RecursiveAI.OneApp.Push`, below).
+
+## Receiving in the app
+
+```csharp
+var host = AppHost.Create(new AppOptions(page)
+{
+    Push = new PushConfiguration { SenderId = "123456789012" },   // Android only; iOS ignores it
+});
+host.Shell.PushTokenChanged += t => Upload(t.Provider, t.Value);   // the first token and every refresh
+host.Shell.PushReceived += m => Show(m.Title, m.Body, m.Data);    // a message while the app runs
+host.Shell.PushOpened += m => Route(m.Data);                      // the user tapped a push notification, also the one that started the app
+var token = await host.Shell.RegisterForPushAsync();              // asks for the notification permission the first time
+```
+
+- `AppShell.PushSupported` is true on Android and iOS. Everywhere else, and when the app runs on stand-ins (headless), `RegisterForPushAsync` throws `ShellUnavailableException`.
+- Events are raised on the UI thread, like every shell callback. `RegisterForPushAsync` and `UnregisterFromPushAsync` resume on it too. `AppShell.PushToken` holds the current token.
+- Set `AppOptions.Push` (even to an empty `PushConfiguration`) to open the push service when the app starts, and subscribe before the first window opens: a tap that launched the app is delivered as soon as the service is open. Without it the service opens at the first `RegisterForPushAsync`.
+- `PushMessage` is the same on both phones: `Title`, `Body`, `Data` (the app's own keys), `Badge` and `Sound` (iOS), `CollapseKey`, `MessageId`, `IsSilent`, `RawJson`. Which event fires when, and the failures `RegisterForPushAsync` throws (`NotificationPermissionException`, `PushException` with `Failure`), are in the OnePlatform documentation of `PushService`, which this wraps.
+- The token is what the server gives `RecursiveAI.OneApp.Push`: `PushProvider.Apns` for `ApnsClient`, `PushProvider.Fcm` for `FcmClient`.
+
+### What the project declares
+
+One property does the packaging work for both phones:
+
+```xml
+<OneAppPush>true</OneAppPush>
+```
+
+- **iOS:** `oneapp package`/`install` for a device adds the `aps-environment` entitlement (the provisioning profile's own value, else `development` for a development profile and `production` otherwise) and `remote-notification` to `UIBackgroundModes`, so a message with `content-available` can wake the app. The profile must have the Push Notifications capability (enable it on the App ID); without it the build stops with `profile_without_push` and says what to enable. A simulator build carries `aps-environment` = `development` in the executable, which is what makes the simulator issue a real sandbox token.
+- **Android:** the manifest gets the receiver (`dev.oneplatform.OnePlatformPushReceiver`, which the platform's dex carries), the `com.google.android.c2dm.permission.RECEIVE` and `POST_NOTIFICATIONS` permissions, and the package visibility entry for Google Play services.
+
+### Android: with and without Firebase
+
+Google Play services no longer answers the plain registration intent (`DEPRECATED_ENDPOINT`), and Google documents the current token route only as Firebase's own client library. So there are two states:
+
+- **Without the Firebase adapter** (today): the receiving side works for messages Play services broadcasts, but `RegisterForPushAsync` throws `PushException` with `PushFailure.NotAvailable` and `Code` `DEPRECATED_ENDPOINT`.
+- **With the optional Firebase adapter** (an Android-only add-on that feeds Firebase's token and message callbacks to the receiver's `deliverToken` and `deliverMessage`): the same `PushTokenChanged`, `PushReceived` and `PushOpened` events fire; nothing in the app's code changes.
+
+### Browser
+
+Not available in the browser build yet. Web Push needs a service worker, a VAPID key pair and a subscription endpoint on the app's server, which is a separate feature; until then `AppShell` has no push in `browser-wasm` and a browser app uses the page's own `Notification` and `PushManager` APIs.
+
+## Sending
 `RecursiveAI.OneApp.Push` is the sending side of push: the code an app's server runs to reach a phone. It talks to Apple's provider API (APNs) and to Firebase Cloud Messaging (FCM, HTTP v1) behind one interface. It needs no OneApp host and runs anywhere .NET 10 runs; it uses only the .NET base library, so it is NativeAOT- and trim-clean. It does not register a device or show a notification on one; that is the app's side.
 
 ```csharp
