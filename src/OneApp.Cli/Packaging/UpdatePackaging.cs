@@ -163,6 +163,8 @@ internal static class UpdatePackaging
                 }
 
                 var bundle = Directory.EnumerateDirectories(work, "*.app").FirstOrDefault() ?? throw new CliException("package_failed", "The bundle was not built.", 1);
+                // ditto stores extended attributes as AppleDouble entries. They must stay: codesign keeps the signatures of the bundle's non-Mach-O files
+                // (the managed assemblies) in them, and the updater extracts the archive with ditto too.
                 var ditto = await Installer.RunAsync("/usr/bin/ditto", ["-c", "-k", "--keepParent", bundle, file]).ConfigureAwait(false);
                 if (code != 0 || ditto != 0)
                 {

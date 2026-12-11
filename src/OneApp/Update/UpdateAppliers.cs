@@ -191,9 +191,58 @@ internal sealed class AppImageApplier(string imagePath, Action<string, string[]>
     }
 }
 
-/// <summary>Unpacks a zip into a folder, refusing entries that would land outside it, and restores the unix permission bits the archive carries.</summary>
+/// <summary>
+/// Unpacks a zip into a folder, refusing entries that would land outside it, and restores the unix permission bits and symbolic links the archive carries.
+/// Archives made by macOS's own tools carry extended attributes as AppleDouble entries (<c>__MACOSX/</c> and <c>._name</c> files). They are metadata for the
+/// tool that extracts them, never files of the bundle, so they are skipped here; a macOS bundle is extracted with the system's <c>ditto</c> instead
+/// (<see cref="ExtractBundle"/>), which restores them, and the code signatures of a bundle's non-Mach-O files live in them.
+/// </summary>
 internal static class UpdateZip
 {
+    /// <summary>Unpacks an app bundle's archive. On macOS the system's <c>ditto</c> does it, so extended attributes (a bundle's signatures) come back as the platform restores them; elsewhere, and in tests, <see cref="Extract"/>.</summary>
+    internal static void ExtractBundle(string zip, string destination)
+    {
+        if (!OperatingSystem.IsMacOS() || !File.Exists("/usr/bin/ditto"))
+        {
+            Extract(zip, destination);
+            return;
+        }
+
+        // ditto would trust the archive's paths, so they are checked first, exactly as for Extract.
+        CheckEntries(zip, destination);
+        Directory.CreateDirectory(destination);
+        var psi = new ProcessStartInfo("/usr/bin/ditto") { UseShellExecute = false, RedirectStandardError = true };
+        psi.ArgumentList.Add("-x");
+        psi.ArgumentList.Add("-k");
+        psi.ArgumentList.Add(zip);
+        psi.ArgumentList.Add(destination);
+        using var p = Process.Start(psi) ?? throw new UpdateException(UpdateError.InstallRefused, "ditto could not be started; nothing was changed.");
+        var err = p.StandardError.ReadToEndAsync();
+        if (!p.WaitForExit(600_000))
+        {
+            p.Kill(entireProcessTree: true);
+            throw new UpdateException(UpdateError.InstallRefused, "Unpacking the update took too long; nothing was changed.");
+        }
+
+        if (p.ExitCode != 0)
+        {
+            throw new UpdateException(UpdateError.InstallRefused, "Unpacking the update failed (" + err.GetAwaiter().GetResult().Trim() + "); nothing was changed.");
+        }
+    }
+
+    private static void CheckEntries(string zip, string destination)
+    {
+        var root = Path.GetFullPath(destination) + Path.DirectorySeparatorChar;
+        using var archive = ZipFile.OpenRead(zip);
+        foreach (var entry in archive.Entries)
+        {
+            if (!Path.GetFullPath(Path.Combine(destination, entry.FullName)).StartsWith(root, StringComparison.Ordinal))
+            {
+                throw new InvalidDataException($"The archive entry '{entry.FullName}' points outside the folder.");
+            }
+        }
+    }
+
     internal static void Extract(string zip, string destination)
     {
         var root = Path.GetFullPath(destination) + Path.DirectorySeparatorChar;
@@ -209,17 +258,51 @@ internal static class UpdateZip
 
             if (entry.FullName.EndsWith('/') || entry.FullName.EndsWith('\\'))
             {
-                Directory.CreateDirectory(target);
+                if (!IsMacMetadataFolder(entry.FullName))
+                {
+                    Directory.CreateDirectory(target);
+                }
+
+                continue;
+            }
+
+            if (IsMacMetadataFolder(entry.FullName) || IsAppleDouble(entry))
+            {
                 continue;
             }
 
             Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            if (!OperatingSystem.IsWindows() && ((entry.ExternalAttributes >> 16) & 0xF000) == 0xA000 && entry.Length <= 4096)
+            {
+                // A symbolic link is stored as a file holding its target; frameworks inside a bundle rely on them.
+                using var reader = new StreamReader(entry.Open());
+                var linkTarget = reader.ReadToEnd();
+                File.Delete(target);
+                File.CreateSymbolicLink(target, linkTarget);
+                continue;
+            }
+
             entry.ExtractToFile(target, overwrite: true);
             if (!OperatingSystem.IsWindows() && (entry.ExternalAttributes >> 16) is var mode and not 0)
             {
                 File.SetUnixFileMode(target, (UnixFileMode)(mode & 0x1FF));
             }
         }
+    }
+
+    private static bool IsMacMetadataFolder(string name) => name.StartsWith("__MACOSX/", StringComparison.Ordinal);
+
+    /// <summary>A <c>._name</c> file that holds an AppleDouble header (magic 0x00051607). A real file that happens to start with <c>._</c> is kept.</summary>
+    private static bool IsAppleDouble(ZipArchiveEntry entry)
+    {
+        if (!entry.Name.StartsWith("._", StringComparison.Ordinal) || entry.Length < 4)
+        {
+            return false;
+        }
+
+        Span<byte> head = stackalloc byte[4];
+        using var s = entry.Open();
+        return s.ReadAtLeast(head, 4, throwOnEndOfStream: false) == 4 && head[0] == 0x00 && head[1] == 0x05 && head[2] == 0x16 && head[3] == 0x07;
     }
 }
 
@@ -542,7 +625,7 @@ internal sealed class MacApplier(string bundle, Action<string, string[]> relaunc
                 Directory.Delete(staging, recursive: true);
             }
 
-            UpdateZip.Extract(file, staging);
+            UpdateZip.ExtractBundle(file, staging);
             var fresh = Directory.EnumerateDirectories(staging, "*.app").FirstOrDefault()
                 ?? throw new UpdateException(UpdateError.InstallRefused, "The update has no .app bundle; nothing was changed.");
             var current = TeamOf(run("/usr/bin/codesign", ["-dv", "--verbose=2", bundle]));

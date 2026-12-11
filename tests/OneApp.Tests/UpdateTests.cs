@@ -310,6 +310,34 @@ public sealed class UpdateTests : IDisposable
     }
 
     [Fact]
+    public void ZipExtractionSkipsAppleDoubleMetadataButKeepsOrdinaryFiles()
+    {
+        var zip = Path.Combine(_dir, "ditto.zip");
+        byte[] appleDouble = [0x00, 0x05, 0x16, 0x07, 0, 2, 0, 0, 1, 2, 3];
+        using (var z = ZipFile.Open(zip, ZipArchiveMode.Create))
+        {
+            foreach (var (name, bytes) in new (string, byte[])[]
+            {
+                ("My.app/Contents/MacOS/app", "bin"u8.ToArray()),
+                ("__MACOSX/My.app/Contents/MacOS/._app", appleDouble),
+                ("My.app/Contents/MacOS/._app", appleDouble),
+                ("My.app/Contents/Resources/._notes", "plain text"u8.ToArray()),
+            })
+            {
+                using var s = z.CreateEntry(name).Open();
+                s.Write(bytes);
+            }
+        }
+
+        var output = Path.Combine(_dir, "ditto-out");
+        UpdateZip.Extract(zip, output);
+        Assert.Equal("bin", File.ReadAllText(Path.Combine(output, "My.app/Contents/MacOS/app")));
+        Assert.False(File.Exists(Path.Combine(output, "My.app/Contents/MacOS/._app")));
+        Assert.False(Directory.Exists(Path.Combine(output, "__MACOSX")));
+        Assert.Equal("plain text", File.ReadAllText(Path.Combine(output, "My.app/Contents/Resources/._notes")));
+    }
+
+    [Fact]
     public async Task MacBundleOfAnotherTeamIsRefusedAndTheRunningOneUntouched()
     {
         var bundle = Folder("My.app", ("Contents/MacOS/app", "old"));
