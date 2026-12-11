@@ -3,9 +3,10 @@
   <button id="menu" on:click="ShowMenu">Menu</button>
   <button id="other" on:click="ShowOther">Other</button>
   <button id="full" on:click="Full">Full</button>
+  <button id="plain" on:click="OpenPlain">Plain</button>
   <button id="outside">Outside</button>
   <button id="invoker" popovertarget="pop2">Invoker</button>
-  <dialog id="dlg" ref="{Dlg}" on:cancel="Cancelled" on:close="Closed" style="padding:12px;border:1px solid #444">
+  <dialog id="dlg" ref="{Dlg}" on:cancel="Cancelled" on:close="Closed" on:beforetoggle="DlgBefore" on:toggle="DlgToggled" style="padding:12px;border:1px solid #444">
     <input id="name" aria-label="Name" />
     <button id="done" on:click="Done">Done</button>
   </dialog>
@@ -13,4 +14,5 @@
   <div id="pop2" ref="{Pop2}" popover style="padding:8px;border:1px solid #888;background:#fff">Other body</div>
   <section id="stage" ref="{Stage}" on:fullscreenchange="FullChanged">Stage</section>
   <p id="log">{Log}</p>
+  <p id="dlglog">{DlgLog}</p>
 </main>

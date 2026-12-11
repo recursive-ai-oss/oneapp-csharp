@@ -1,0 +1,26 @@
+<main id="page">
+  <h1>Pickers</h1>
+  <div class="row">
+    <button id="open-one" type="button" on:click="{OpenOne()}">Open one</button>
+    <button id="open-many" type="button" on:click="{OpenMany()}">Open several</button>
+    <button id="open-paths" type="button" on:click="{OpenPaths()}">Open (paths)</button>
+  </div>
+  <div class="row">
+    <button id="save" type="button" on:click="{Save()}">Save</button>
+    <button id="folder" type="button" on:click="{Folder()}">Folder</button>
+    <button id="notify" type="button" on:click="{Notify()}">Notify</button>
+  </div>
+  <div class="row">
+    <label for="in-one">One</label>
+    <input id="in-one" type="file" on:change="{ChangedOne()}">
+  </div>
+  <div class="row">
+    <label for="in-many">Several</label>
+    <input id="in-many" type="file" multiple on:change="{ChangedMany()}">
+  </div>
+  <div class="row">
+    <label for="in-img">Images</label>
+    <input id="in-img" type="file" accept="image/*" on:change="{ChangedImage()}">
+  </div>
+  <pre id="log">{Log}</pre>
+</main>

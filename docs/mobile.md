@@ -34,6 +34,22 @@ The launcher icon (`OneAppIcon`) should be a square PNG of at least 432 px; the 
 
 When a text field takes focus the host asks the platform to show the keyboard; the page lays out in the part of the window above it and the focused field is scrolled into view. The keyboard's layout and action key follow the field's `inputmode`, `type` and `enterkeyhint`.
 
+## Files and notifications
+
+The system's own pickers and local notifications work on Android and iOS through the same calls a desktop app makes. The picker is the system's sheet (the document picker on Android, `UIDocumentPickerViewController` and the photo picker on iOS), and what it returns is a document that may have no path, so a phone has two ways to use a picked file:
+
+| Want | Use | On a phone |
+|---|---|---|
+| Read or write the picked file in place | `Shell.PickFilesAsync`, `PickSaveFileAsync`, `PickFolderAsync`, which give `AppFile` items with `OpenRead()`, `OpenWrite()`, `List()`, `Name`, `Length`, `MimeType` | the document itself, no copy; dispose the item when done. Works the same on a desktop, where `Path` is set |
+| A path | `Shell.OpenFilesAsync` | a copy in the app's cache folder (`oneapp-picked/…`, removed after a day); `OpenFolderAsync` and `SaveFileAsync` throw `ShellUnavailableException` that names the stream call, since a folder or a save target has no path to hand out |
+| A page's `<input type=file>` | the page's own control, then `AppWindow.GetInputFiles(id)` | opens the same picker; `accept` becomes the picker's types (an `image/*` input opens the photo picker on iOS), `multiple` allows several, and `webkitdirectory` asks for a folder whose files all fill the input (copies, the folder's layout kept) |
+
+Filters are `*.ext` patterns; the "All files" entry a desktop shows is dropped on a phone, which has no filter menu.
+
+`Shell.NotifyAsync` posts a notification with a title, a body, a tap (`Clicked`) and `Buttons`; `NotificationActivated` and the callbacks run on the UI thread, also for a tap that started the app. The first call asks the person for permission (Android 13 and later, iOS); a refusal throws `NotificationPermissionException` (`Status` says denied or not yet asked). `CloseNotificationAsync(id)` removes one. Declare `<OneAppPermissionUsage Include="Notifications" />` in the project: it adds Android's `POST_NOTIFICATIONS` permission to the manifest, without which the system never shows the prompt.
+
+`samples/Pickers` has a button for each call and a file input; its log shows names, sizes, types and the first bytes read back.
+
 ## Android
 
 The status bar's icon colour follows the page: `AppOptions.SystemBarStyle` is `Auto` by default (dark icons over a light colour at the top edge, light over a dark one, chosen again after each change to the page) and takes `LightContent` or `DarkContent` to fix it.

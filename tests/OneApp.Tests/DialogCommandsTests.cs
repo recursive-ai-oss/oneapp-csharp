@@ -187,4 +187,26 @@ public sealed class DialogCommandsTests
         host.Step(0);
         Assert.True(host.MainWindow.Fullscreen);
     }
+
+    [Fact]
+    public void ShowOnADialogRaisesBeforetoggleThenToggleAndCloseThenRaisesClose()
+    {
+        var stage = new DialogStage();
+        using var host = Open(stage);
+        Click(host, "plain");
+        Assert.True(stage.Dlg.IsDialogOpen);
+        host.Step(0);
+        Assert.Equal("beforetoggle;toggle;", stage.DlgLog);
+        Assert.Equal("name", Focused(host));
+
+        // A non-modal dialog leaves the page behind it usable.
+        Click(host, "menu");
+        Assert.True(stage.Pop.IsPopoverOpen);
+
+        stage.Dlg.Close("x");
+        host.Step(0);
+        host.Step(0);
+        Assert.Equal("beforetoggle;toggle;beforetoggle;toggle;", stage.DlgLog);
+        Assert.Equal("close:x;", stage.Log.Replace("before;toggle;", ""));
+    }
 }

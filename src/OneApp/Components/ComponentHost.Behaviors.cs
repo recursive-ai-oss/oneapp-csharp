@@ -21,14 +21,12 @@ internal sealed partial class ComponentHost
     // Dialog, popover and fullscreen commands from a commit run when it is settled, so a beforetoggle handler can still cancel what it is told of.
     private readonly Queue<Change> _commands = new();
 
-    // Modal dialogs and popovers are the engine's (InteractivePage.ShowModal, ShowPopover and the rest: focus steps, inertness, Escape, light
-    // dismissal, popovertarget, method=dialog). What stays here is a dialog opened with show(), which the engine has no call for, and the
-    // returnValue a component set as a property, which the engine learns only when a close gives it one.
-    private readonly Queue<MutableNode> _dialogFocus = new();
+    // Dialogs and popovers are the engine's (InteractivePage.ShowModal, ShowDialog, ShowPopover and the rest: beforetoggle and toggle, focus steps,
+    // inertness, Escape, light dismissal, popovertarget, method=dialog). What stays here is the returnValue a component set as a property, which the
+    // engine learns only when a close gives it one.
     private readonly Dictionary<ulong, MutableNode> _previousFocus = [];
     private readonly Queue<MutableNode> _restoreFocus = new();
     private readonly Dictionary<ulong, string> _returnOverrides = [];
-    private readonly HashSet<ulong> _dialogTabindex = [];
 
     // The element a requestFullscreen asked for, and whether the window has gone fullscreen for it yet.
     private MutableNode _fullscreenNode;
@@ -248,26 +246,25 @@ internal sealed partial class ComponentHost
             _previousFocus[dialog.Key] = previous;
         }
 
-        if (modal)
+        try
         {
-            try
-            {
-                _ = _page.ShowModal(_page.NodeOf(dialog));
-            }
-            catch (Exception e) when (e is InvalidOperationException or ArgumentException)
-            {
-                _previousFocus.Remove(dialog.Key);
-                return false;
-            }
+            // show() and showModal() both raise beforetoggle (cancelable) and then toggle, and run the dialog focusing steps (HTML, the dialog steps).
+            _ = modal ? _page.ShowModal(_page.NodeOf(dialog)) : _page.ShowDialog(_page.NodeOf(dialog));
         }
-        else
+        catch (Exception e) when (e is InvalidOperationException or ArgumentException)
         {
-            // show(): no top layer and no inertness. The engine has no call for it, so the dialog focusing steps run here.
-            dialog.SetAttribute("open", "");
-            _dialogFocus.Enqueue(dialog);
+            _previousFocus.Remove(dialog.Key);
+            return false;
         }
 
         Changed?.Invoke();
+        if (!dialog.HasAttribute("open"))
+        {
+            // A beforetoggle handler cancelled it.
+            _previousFocus.Remove(dialog.Key);
+            return false;
+        }
+
         return true;
     }
 
@@ -277,11 +274,6 @@ internal sealed partial class ComponentHost
         if (_page is null || dialog.IsNull || dialog.IsStale || !dialog.HasAttribute("open"))
         {
             return false;
-        }
-
-        if (_dialogTabindex.Remove(dialog.Key))
-        {
-            dialog.RemoveAttribute("tabindex");
         }
 
         // close() without an argument keeps the returnValue, which a component may have set as a property.
@@ -333,59 +325,6 @@ internal sealed partial class ComponentHost
 
                 break;
         }
-    }
-
-    // HTML, dialog focusing steps: the first element marked autofocus, else the first one the Tab key would reach, inside the dialog.
-    private void FocusInsideDialog(MutableNode dialog)
-    {
-        if (_page is null || dialog.IsStale || !dialog.HasAttribute("open"))
-        {
-            return;
-        }
-
-        var stack = new Stack<MutableNode>();
-        stack.Push(dialog);
-        while (stack.Count > 0)
-        {
-            var n = stack.Pop();
-            if (n.Kind == NodeKind.Element && !n.Equals(dialog) && n.HasAttribute("autofocus"))
-            {
-                _screen?.FocusNode(n);
-                return;
-            }
-
-            // Pushed in reverse so the first child is looked at first.
-            var children = new List<MutableNode>();
-            for (var ch = n.FirstChild; !ch.IsNull; ch = ch.NextSibling)
-            {
-                children.Add(ch);
-            }
-
-            for (var i = children.Count - 1; i >= 0; i--)
-            {
-                stack.Push(children[i]);
-            }
-        }
-
-        foreach (var n in _page.GetTabOrder())
-        {
-            var m = _page.MutableNodeOf(n);
-            if (!m.Equals(dialog) && IsInside(dialog, m))
-            {
-                _screen?.FocusNode(m);
-                return;
-            }
-        }
-
-        // Nothing inside takes focus: the dialog itself does, with a focus ring (HTML, dialog focusing steps). It is not focusable by default, so it gets
-        // tabindex -1 for as long as it is open.
-        if (!dialog.HasAttribute("tabindex"))
-        {
-            dialog.SetAttribute("tabindex", "-1");
-            _dialogTabindex.Add(dialog.Key);
-        }
-
-        _screen?.FocusNode(dialog, focusVisible: true);
     }
 
     private void RequestElementFullscreen(MutableNode element)

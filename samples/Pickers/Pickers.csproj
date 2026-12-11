@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>PickersSample</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <PublishAot>true</PublishAot>
+    <IsAotCompatible>true</IsAotCompatible>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <!-- What `oneapp run`, `oneapp install` and `oneapp package` need for the launcher entry and the bundle. -->
+    <OneAppId>dev.recursiveai.oneapp.pickers</OneAppId>
+    <OneAppName>OneApp Pickers</OneAppName>
+    <OneAppVersion>0.1.0</OneAppVersion>
+    <OneAppIcon>../../assets/icon.png</OneAppIcon>
+    <!-- Android and iOS call this method. -->
+    <OneAppMain>PickersSample.Program.Main</OneAppMain>
+    <IosOrientation>portrait</IosOrientation>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Android 13 and later show the notification prompt only for an app that declares the permission. -->
+    <OneAppPermissionUsage Include="Notifications" />
+    <ProjectReference Include="../../src/OneApp/OneApp.csproj" />
+    <ProjectReference Condition="'$(OneAppSiblingSources)' == 'true'" Include="../../../oneui-csharp/src/OneUI/OneUI.csproj" />
+    <PackageReference Include="RecursiveAI.OneUI" Condition="'$(OneAppSiblingSources)' != 'true'" />
+    <ProjectReference Condition="'$(OneAppSiblingSources)' == 'true'" Include="../../../oneui-csharp/src/OneUI.Generators/OneUI.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+  <Import Condition="'$(OneAppSiblingSources)' == 'true'" Project="../../../oneui-csharp/src/OneUI/build/RecursiveAI.OneUI.targets" />
+
+</Project>

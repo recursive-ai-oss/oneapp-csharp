@@ -17,9 +17,8 @@ public sealed partial class AppWindow
 
         public bool RequestFiles(FileChooserRequest request)
         {
-            if (window.IsClosed || window._screen.Interactive is not { } page || AppShell.OnPhone)
+            if (window.IsClosed || window._screen.Interactive is not { } page)
             {
-                // A phone has no desktop chooser; the page reports the request as unavailable.
                 return false;
             }
 
@@ -124,12 +123,15 @@ public sealed partial class AppWindow
             IReadOnlyList<string> paths;
             try
             {
-                paths = await window._host.Shell.OpenFilesAsync(new FileDialogOptions
-                {
-                    Multiple = request.Multiple,
-                    Filters = FiltersOf(request.Accept),
-                    Parent = window,
-                }).ConfigureAwait(true);
+                // A phone's picker shows photos and documents; webkitdirectory asks for a folder, whose files all fill the input.
+                paths = AppShell.OnPhone && page.GetAttribute(request.Input, "webkitdirectory") is not null
+                    ? await window._host.Shell.PhonePickFolderFilesAsync(CancellationToken.None).ConfigureAwait(true)
+                    : await window._host.Shell.OpenFilesAsync(new FileDialogOptions
+                    {
+                        Multiple = request.Multiple,
+                        Filters = FiltersOf(request.Accept),
+                        Parent = window,
+                    }).ConfigureAwait(true);
             }
             catch (Exception e) when (e is ShellUnavailableException or OperationCanceledException or PlatformException)
             {

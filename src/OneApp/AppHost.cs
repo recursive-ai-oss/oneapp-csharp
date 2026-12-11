@@ -160,6 +160,12 @@ public sealed partial class AppHost : IDisposable
                 _a11y = Accessibility.AtspiBridge.Start(this, options.Accessibility, options.DisplayName ?? options.Title, options.SessionBusAddress);
                 _a11y.StatusChanged += s => AccessibilityStatusChanged?.Invoke(s);
             }
+
+            // A notification the user tapped while the app was not running reaches the app once its phone services are open, so they open with the host.
+            if (RunningOn.Phone && options.DesktopServices != DesktopServicesMode.Simulated)
+            {
+                Post(Shell.OpenPhoneServices);
+            }
         }
         catch
         {

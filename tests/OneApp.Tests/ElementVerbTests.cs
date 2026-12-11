@@ -34,5 +34,22 @@ public sealed class ElementVerbTests
             return 0;
         });
     }
+
+    [Fact]
+    public void ThePopoverInvokerReportsExpandedWhileItsPopoverShows()
+    {
+        var stage = new DialogStage();
+        using var host = AppHost.Create(new AppOptions(stage) { Backend = PlatformBackendKind.Headless, UseGpu = false, Width = 400, Height = 300, Harness = "unix:auto" });
+        host.Step(0);
+        HarnessTests.Drive(host, null, async s =>
+        {
+            Assert.False((await s.Call("a11y", """{"selector":"#invoker"}""")).Json.GetProperty("expanded").GetBoolean());
+            Assert.False((await s.Call("click", """{"selector":"#invoker"}""")).IsError);
+            Assert.True((await s.Call("a11y", """{"selector":"#invoker"}""")).Json.GetProperty("expanded").GetBoolean());
+            Assert.False((await s.Call("click", """{"selector":"#invoker"}""")).IsError);
+            Assert.False((await s.Call("a11y", """{"selector":"#invoker"}""")).Json.GetProperty("expanded").GetBoolean());
+            return 0;
+        });
+    }
 }
 #endif
