@@ -780,7 +780,7 @@ internal sealed partial class PageScreen
     /// Sends a key. True when a page element has focus (so the key is the page's). <paramref name="composing"/> is true while an input method
     /// owns the key (UI Events <c>isComposing</c>): listeners see it as a composing key and the page does not act on it. A key that types a character
     /// is not composing: the character reaches the field as text, not through the key (<paramref name="typesText"/>: the page sees the key, and the
-    /// key does not edit the field itself).
+    /// key does not edit the field itself, and a listener that cancels the key also cancels that text).
     /// </summary>
     internal bool Key(string key, string? code, bool down, KeyModifiers modifiers, bool composing = false, bool typesText = false)
     {
@@ -800,46 +800,9 @@ internal sealed partial class PageScreen
         // With wrapping off, Shift+Tab on the first stop must leave the page as Tab on the last does. OneRender's page hands focus straight back at the
         // last stop in that case (it assumes a host with no controls of its own), so note the case here and clear focus after the key has run.
         var leavesAtStart = down && !_options.WrapTabNavigation && key == "Tab" && modifiers == KeyModifiers.Shift && hadFocus && IsFirstTabStop(p, p.FocusedElement);
-        // OneRender edits a field from a plain key unless the key is composing, but a key whose character arrives as text must not edit twice. A listener that
-        // runs after the page's own cancels the default action only when the page did not, so the page sees an ordinary, uncancelled keydown.
-        KeyInsertedText = false;
-        var guarded = false;
-        EventListener? guard = null;
-        if (typesText && down && !composing)
-        {
-            guard = e =>
-            {
-                if (!e.DefaultPrevented)
-                {
-                    e.PreventDefault();
-                    guarded = true;
-                }
-            };
-            p.Events.AddEventListener(EventTarget.Window, "keydown", guard, new EventListenerOptions { NonPassive = true });
-        }
-
-        InputOutcome outcome;
-        try
-        {
-            outcome = p.HandleKey(new KeyInput { Down = down, Key = key, Code = code, Modifiers = modifiers, IsComposing = composing, Time = _now });
-        }
-        finally
-        {
-            if (guard is not null)
-            {
-                p.Events.RemoveEventListener(EventTarget.Window, "keydown", guard);
-            }
-        }
-
-        if (guarded)
-        {
-            outcome &= ~InputOutcome.DefaultPrevented;
-        }
-        else if (guard is not null && (outcome & (InputOutcome.DefaultPrevented | InputOutcome.EditChanged)) == InputOutcome.EditChanged)
-        {
-            // A listener stopped the event before the guard saw it, and the key edited the field: the text that follows must not type a second copy.
-            KeyInsertedText = true;
-        }
+        // A key whose character arrives as text next is dispatched as it happened: keydown and keypress with isComposing false, which a listener may
+        // cancel (a cancelled key also cancels the text that follows, UI Events). OneRender leaves the typing to that text, so the key edits nothing itself.
+        var outcome = p.HandleKey(new KeyInput { Down = down, Key = key, Code = code, Modifiers = modifiers, IsComposing = composing, TextFollows = typesText && down, Time = _now });
 
         if (leavesAtStart && (outcome & InputOutcome.DefaultPrevented) == 0)
         {

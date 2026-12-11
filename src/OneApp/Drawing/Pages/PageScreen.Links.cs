@@ -26,9 +26,6 @@ internal sealed partial class PageScreen
     /// <summary>True when the last <see cref="Key"/> call ended with a listener cancelling the key (its default action did not run).</summary>
     internal bool LastKeyPrevented { get; private set; }
 
-    /// <summary>True when the last <see cref="Key"/> call typed its own character into a field although the host sends that character as text too.</summary>
-    internal bool KeyInsertedText { get; private set; }
-
     // A click that reaches the window unprevented on a link (or inside one): remember it, and follow it once the click has finished dispatching, so a
     // link that scrolls or opens does not do so in the middle of the event.
     private void WatchLinks(InteractivePage page)
