@@ -83,6 +83,22 @@ A Debug build or `--debug-key` is signed with a per-user key made on first use n
 
 The back gesture closes an open dialog, menu or list box and otherwise leaves the app (above). The soft keyboard shows when a text field takes focus, with the layout and action key the field's `inputmode`, `type` and `enterkeyhint` ask for (`email`, `tel`, `url`, `numeric`/`decimal`, `password`; `done`, `go`, `next`, `search`, `send`). The window is not resized (`adjustNothing`); the page lays out above the keyboard and the field stays in view. The system bars are shown, and the page gets the part they cover as the custom properties `--safe-area-inset-top`, `-right`, `-bottom` and `-left` (CSS pixels, on the root element), for `padding: calc(16px + var(--safe-area-inset-top, 0px))` and the like. Shell services a phone does not have (tray, global hotkeys, file portals, screenshots, notifications) fail with `ShellUnavailableException`; `AppShell.OnPhone` says so up front.
 
+## Network and cryptography on Android
+
+An Android app is a NativeAOT library on the Linux runtime with Android's C library, which has no OpenSSL. The class library binds `System.Security.Cryptography` (hashes, `RandomNumberGenerator`, X.509) and TLS (`SslStream`, so `https:` through `HttpClient`) to OpenSSL on every Linux-family system, and with no library to load the first call does not throw: it **aborts the process** (`SIGABRT`, no managed exception, nothing in the app's own log). Checked on an API 35 emulator: an `https:` request through a plain `HttpClient`, `SHA256.HashData` and `RandomNumberGenerator.GetBytes` each end the app. Plain `http:` through `HttpClient` works, and so do `Guid.NewGuid()` (the system's random source), `Random`, and `CryptographicOperations.FixedTimeEquals`. iOS uses Apple's own libraries, and none of this applies there.
+
+What OneApp does about it:
+
+- Pictures, CSS `url(...)` and frames named by an `https:` address are shown as missing on Android, as a failed fetch is (`http:` pictures load). There is no scripting (`fetch`, `XMLHttpRequest` and WebSockets are not offered to pages), and a network `<video>` or `<audio>` source ends in the element's `network` error as everywhere.
+- `AppOptions.SingleInstance` and hot reload do nothing on a phone (both hash with `SHA256`); the system keeps one copy of an app.
+- The harness token comes from `Guid.NewGuid()`.
+
+What your app should do:
+
+- Make requests with `AppNetwork.CreateClient()` (or `AppNetwork.CreateHandler()` under your own `HttpClient`) instead of `new HttpClient()`. Everywhere `AppNetwork.SecureConnections` is true it is the ordinary client; on Android an `https:` request, and a redirect to one, throws an `HttpRequestException` at once, so the app can show "no connection" instead of disappearing. Check `SecureConnections` to choose another route, such as a service of yours that answers over `http:` on a network you control.
+- Do not call `SHA256`, `MD5`, `HMACSHA256`, `RandomNumberGenerator`, `X509Certificate2` or `System.Security.Cryptography.Aes` on Android. Use `Guid.NewGuid()` for an unguessable value, and a managed hash of your own where you need a digest. Secrets belong in `AppHost.Shell.SetSecretAsync` (the Android Keystore).
+- `https:` itself waits on a platform route (the system's own HTTP stack, reached through the platform package); until then it fails as above.
+
 ## iOS and iPadOS
 
 An app built for `ios-arm64` (devices) or `iossimulator-arm64` (the Simulator) is a NativeAOT executable inside an app bundle. UIKit owns the main thread; the app's own `Main` runs on a thread of its own once the window exists, so the program needs a class `Program` with `static int Main(string[] args)` (top-level statements cannot be called). If `Program` is in a namespace, name the entry with `<OneAppMain>Namespace.Program.Main</OneAppMain>` (as the template does). Nothing but our code, the one* libraries, the runtime and Apple's frameworks ships. Building needs a Mac with Xcode; no .NET workload is installed (OnePlatform's build file adds the two identifiers to the compiler pack's list and writes the program entry; the compiler and runtime packs are ordinary packages).

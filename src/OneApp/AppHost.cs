@@ -217,8 +217,10 @@ public sealed partial class AppHost : IDisposable
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(arguments);
         WaitForPredecessor();
-        if (!options.SingleInstance)
+        if (!options.SingleInstance || OnePlatform.RunningOn.Phone)
         {
+            // A phone runs one copy of an app by itself (the system hands a second launch to the running activity). The desktop mechanisms below hash
+            // the app id with System.Security.Cryptography, which has no backing library in an Android app and aborts the process.
             return WithLaunch(new AppHost(options, null, null), arguments);
         }
 

@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>NetworkSample</RootNamespace>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <PublishAot>true</PublishAot>
+    <IsAotCompatible>true</IsAotCompatible>
+    <IsPackable>false</IsPackable>
+    <!-- Page.html is a plain HTML page embedded as a resource, not a markup component. -->
+    <OneUIMarkupGlob>false</OneUIMarkupGlob>
+    <OneAppId>dev.recursiveai.oneapp.network</OneAppId>
+    <OneAppName>OneApp Network</OneAppName>
+    <OneAppVersion>0.1.0</OneAppVersion>
+    <OneAppAndroidPermissions>android.permission.INTERNET</OneAppAndroidPermissions>
+    <OneAppMain>NetworkSample.Program.Main</OneAppMain>
+    <!-- Debug builds listen for the harness; the sample is also built with it in Release to be driven on a phone. -->
+    <OneAppHarness>true</OneAppHarness>
+    <DefineConstants Condition="'$(RawHttpClient)' == 'true'">$(DefineConstants);RAW_HTTPCLIENT</DefineConstants>
+    <DefineConstants Condition="'$(PdfOnly)' == 'true'">$(DefineConstants);PDF_ONLY</DefineConstants>
+    <DefineConstants Condition="'$(CryptoProbe)' == 'true'">$(DefineConstants);CRYPTO_PROBE</DefineConstants>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/OneApp/OneApp.csproj" />
+    <EmbeddedResource Include="Page.html" LogicalName="Page.html" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,119 @@
+using OneApp;
+using OneRender.Interaction;
+
+namespace NetworkSample;
+
+/// <summary>
+/// A page with a picture from an https address and two requests made from C#, one over https and one over http, each shown on the page.
+/// It is what an app does first on a phone: this shows that none of it can bring the process down.
+/// </summary>
+public static class Program
+{
+    private const string Secure = "https://www.gstatic.com/generate_204";
+    private const string Plain = "http://connectivitycheck.gstatic.com/generate_204";
+
+    /// <summary>Runs the window until it closes. The same method is the entry on Android and iOS.</summary>
+    public static int Main(string[] args)
+    {
+        AppHost? host = null;
+        InteractivePage? current = null;
+
+        void Show(string id, string text)
+        {
+            // The page is made again when the window changes size: look the element up each time.
+            host!.Post(() =>
+            {
+                if (current is not null)
+                {
+                    current.SetTextContent(current.FindElement(id), text);
+                }
+            });
+        }
+
+#if !PDF_ONLY
+        async Task Request(string id, string label, string url)
+        {
+            try
+            {
+#if RAW_HTTPCLIENT
+                using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(20) };
+#else
+                using var client = AppNetwork.CreateClient(TimeSpan.FromSeconds(20));
+#endif
+                using var response = await client.GetAsync(url).ConfigureAwait(false);
+                Show(id, $"{label} request: {(int)response.StatusCode}");
+            }
+            catch (Exception e) when (e is HttpRequestException or TaskCanceledException or OperationCanceledException)
+            {
+                Show(id, $"{label} request: failed, {e.GetType().Name}: {e.Message}");
+            }
+        }
+
+#endif
+
+#if !CRYPTO_PROBE
+        void ExportPdf()
+        {
+            // PDF export embeds fonts, which names each subset by a hash: the call must come back with a file or a typed error on a phone.
+            try
+            {
+                var bytes = host!.MainWindow.ExportPdfBytes();
+                Show("pdf", $"pdf export: {bytes.Length} bytes");
+            }
+            catch (Exception e) when (e is PlatformNotSupportedException or InvalidOperationException)
+            {
+                Show("pdf", $"pdf export: failed, {e.GetType().Name}: {e.Message}");
+            }
+        }
+
+#endif
+
+#if CRYPTO_PROBE
+        void Crypto()
+        {
+            // What a developer might reach for first. Each is a separate line so the last one shown names the call that aborted.
+            Show("pdf", "sha256: " + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData([1, 2, 3]))[..8]);
+            Show("https", "random: " + Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(4)));
+        }
+#endif
+
+        var started = false;
+        host = AppHost.Create(new AppOptions(Load())
+        {
+            Title = "Network",
+            AppId = "dev.recursiveai.oneapp.network",
+            Width = 420,
+            Height = 800,
+            Setup = page =>
+            {
+                current = page;
+                if (!started)
+                {
+                    started = true;
+#if !PDF_ONLY
+                    _ = Task.Run(() => Request("https", "https", Secure));
+                    _ = Task.Run(() => Request("http", "http", Plain));
+#endif
+#if CRYPTO_PROBE
+                    host!.Post(Crypto);
+#else
+                    host!.Post(() => ExportPdf());
+#endif
+                }
+            },
+        });
+        using (host)
+        {
+            host.Run();
+        }
+
+        return 0;
+    }
+
+    private static string Load()
+    {
+        using var stream = typeof(Program).Assembly.GetManifestResourceStream("Page.html")!;
+        using var reader = new StreamReader(stream);
+        return reader.ReadToEnd();
+    }
+}

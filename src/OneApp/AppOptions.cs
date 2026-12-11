@@ -382,7 +382,8 @@ public sealed class AppOptions
 
     /// <summary>
     /// Allows one running copy of the app per login session (needs <see cref="AppId"/> to be a valid bus name). Start it with
-    /// <see cref="AppHost.CreateOrActivate"/>: a second launch hands its arguments to the first and gets no host.
+    /// <see cref="AppHost.CreateOrActivate"/>: a second launch hands its arguments to the first and gets no host. Ignored on a phone, where the system
+    /// already keeps one copy of an app.
     /// </summary>
     public bool SingleInstance { get; init; }
 
