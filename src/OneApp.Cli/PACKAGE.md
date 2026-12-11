@@ -1,6 +1,6 @@
 # RecursiveAI.OneApp.Cli
 
-The `oneapp` command line tool, installed with `dotnet tool install --global RecursiveAI.OneApp.Cli`. It launches OneApp apps, drives them, and packages them. Output is JSON.
+The `oneapp` command-line tool for apps built on RecursiveAI.OneApp: run an app, drive it the way a person does (query, click, type, capture) and package it for Linux, macOS, Windows, Android and iOS. Install it with `dotnet tool install --global RecursiveAI.OneApp.Cli`; output is JSON.
 
 ```
 oneapp run <project|dir> [--headless] [--detach]      start a Debug build with its development listener on

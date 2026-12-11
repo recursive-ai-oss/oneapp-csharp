@@ -1,6 +1,6 @@
 # RecursiveAI.OneApp.Pdf
 
-Shows PDF documents in a OneApp window's `iframe`, `object` and `embed` elements. Without it such an element stays an empty box; with it the element shows the document's pages one under the other, scrollable, at the element's width.
+Shows PDF documents in a OneApp window's `iframe`, `object` and `embed` elements, drawn by OneImage's PDF renderer. Without it such an element stays an empty box; with it the element shows the document's pages one under the other, scrollable, at the element's width.
 
 ```csharp
 using OneApp;

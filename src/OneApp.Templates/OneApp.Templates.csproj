@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <Description>The dotnet new template for a OneApp desktop app: a markup component using the kit, the app host, an app id and icon, and the oneapp tool as a local tool. Install with dotnet new install, then dotnet new oneapp -n MyApp.</Description>
+    <Description>The dotnet new template for an app built on RecursiveAI.OneApp: a window with one kit-based component, ready to run. Install with dotnet new install, then dotnet new oneapp -n MyApp.</Description>
     <PackageTags>dotnet-new;templates;desktop;app;ui</PackageTags>
     <PackageType>Template</PackageType>
     <TargetFramework>net10.0</TargetFramework>

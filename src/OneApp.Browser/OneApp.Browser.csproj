@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <Description>Runs OneUI components in the browser on browser-wasm: each top-level component becomes a custom element, and a small JavaScript module applies the component model's change sets to the real DOM and sends DOM events back.</Description>
+    <Description>Runs OneUI components in the browser as WebAssembly: each top-level component becomes a custom element, and a small JavaScript module applies the component model's changes to the real DOM and sends DOM events back.</Description>
     <PackageTags>browser;wasm;webassembly;custom-elements;components;nativeaot;trimmable</PackageTags>
     <RootNamespace>OneApp.Browser</RootNamespace>
     <AssemblyName>OneApp.Browser</AssemblyName>

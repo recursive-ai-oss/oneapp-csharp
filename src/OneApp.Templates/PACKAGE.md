@@ -1,6 +1,6 @@
 # RecursiveAI.OneApp.Templates
 
-The `dotnet new` template for a OneApp desktop app.
+The `dotnet new` template for an app built on RecursiveAI.OneApp: a window with one kit-based component, ready to run.
 
 ```
 dotnet new install RecursiveAI.OneApp.Templates

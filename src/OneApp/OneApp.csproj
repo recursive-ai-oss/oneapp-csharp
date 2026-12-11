@@ -1,8 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <Description>Desktop app framework for .NET with an HTML and CSS UI: markup components or HTML pages laid out and painted by OneRender, drawn on the GPU in a native window, redrawn only when something changes. Multiple windows, menus, tray, notifications, dialogs, accessibility bridges and a local harness for driving apps in tests.</Description>
-    <PackageTags>desktop;app;gui;html;css;components;gpu;vulkan;metal;wayland;macos;linux;nativeaot;trimmable</PackageTags>
+    <Description>Desktop and phone apps in .NET with HTML and CSS components and C# behind them, drawn natively without Chromium or a system webview, and runnable in the browser as WebAssembly.</Description>
+    <PackageTags>electron;tauri;avalonia;maui;desktop;app;gui;html;css;components;gpu;vulkan;metal;wayland;macos;linux;nativeaot;trimmable</PackageTags>
     <RootNamespace>OneApp</RootNamespace>
     <ImplicitUsings>enable</ImplicitUsings>
     <!-- Every backend gets its shader form: SPIR-V (Vulkan), MSL (Metal), WGSL (browser). -->

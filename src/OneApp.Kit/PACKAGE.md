@@ -1,6 +1,6 @@
 # RecursiveAI.OneApp.Kit
 
-Ready-made components for OneApp and OneUI apps, written as OneUI markup components: button, input, textarea, label, checkbox, switch, card, badge, separator, avatar, tabs, dialog, alert dialog, popover, dropdown menu, tooltip, toast, select, table, scroll area, calendar and date picker. The look follows the rendered output and published design tokens of [shadcn/ui](https://ui.shadcn.com) (its theming variables, radius, spacing and typography, light and dark). The kit is an independent implementation and is not affiliated with or endorsed by shadcn/ui.
+A component kit for OneApp and OneUI apps, styled after shadcn/ui, written as OneUI markup components that run natively and in the browser: button, input, textarea, label, checkbox, switch, card, badge, separator, avatar, tabs, dialog, alert dialog, popover, dropdown menu, tooltip, toast, select, table, scroll area, calendar and date picker. The look follows the rendered output and published design tokens of [shadcn/ui](https://ui.shadcn.com) (its theming variables, radius, spacing and typography, light and dark). The kit is an independent implementation and is not affiliated with or endorsed by shadcn/ui.
 
 The package depends only on RecursiveAI.OneUI, so the same components run in a native OneApp window and in the browser through RecursiveAI.OneApp.Browser. Apps theme the kit by overriding its CSS custom properties.
 
