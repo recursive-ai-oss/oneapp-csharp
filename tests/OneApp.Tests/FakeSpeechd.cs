@@ -11,7 +11,8 @@ namespace OneApp.Tests;
 /// </summary>
 internal sealed class FakeSpeechd : IDisposable
 {
-    private readonly string _folder = Path.Combine(Path.GetTempPath(), "speechd-fake-" + Guid.NewGuid().ToString("N")[..8]);
+    // A socket path holds at most 108 bytes, which a long temporary folder would exceed.
+    private readonly string _folder = Path.Combine("/tmp", "speechd-fake-" + Guid.NewGuid().ToString("N")[..8]);
     private readonly Socket _listener = new(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
     private readonly object _lock = new();
     private readonly List<int> _held = [];
