@@ -700,7 +700,7 @@ public sealed partial class AppWindow
                     // listeners and the text for the field, and the key does not type a second copy.
                     _heldKey = null;
                     // The key that types text is an ordinary key: UI Events sets isComposing only while an input method composes.
-                    if (KeyEvent(key, composing: false, typesText: true) || _screen.KeyInsertedText)
+                    if (KeyEvent(key, composing: false, typesText: true))
                     {
                         break;
                     }

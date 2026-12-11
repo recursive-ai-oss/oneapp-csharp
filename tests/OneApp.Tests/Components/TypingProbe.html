@@ -1,0 +1,9 @@
+<div id="root">
+  <input id="plain" type="text" on:keydown="OnKey" />
+  <input id="stop" type="text" on:keydown="OnStop" />
+  <input id="cancel" type="text" on:keydown="OnCancel" />
+  <input id="cancelpress" type="text" on:keypress="OnCancelPress" />
+  <textarea id="area" on:keydown="OnKey"></textarea>
+  <div id="rich" contenteditable="true" on:keydown="OnKey">x</div>
+  <div id="rich-stop" contenteditable="true" on:keydown="OnStop">x</div>
+</div>

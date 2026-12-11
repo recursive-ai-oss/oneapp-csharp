@@ -2,6 +2,10 @@
   <h1>Verify</h1>
   <label for="name">Name</label>
   <input id="name" type="text" value="" on:compositionstart='{Log("name", e)}' on:compositionupdate='{Log("name", e)}' on:compositionend='{Log("name", e)}' on:input='{Log("name", e)}' on:beforeinput='{Log("name", e)}' on:keydown='{Log("name", e)}' on:keyup='{Log("name", e)}'>
+  <label for="stopper">Stops keydown</label>
+  <input id="stopper" type="text" on:keydown="StopKey" on:input='{Log("stopper", e)}'>
+  <label for="canceller">Cancels keydown</label>
+  <input id="canceller" type="text" on:keydown="CancelKey" on:input='{Log("canceller", e)}'>
   <label for="area">Area</label>
   <textarea id="area" rows="2" on:compositionstart='{Log("area", e)}' on:compositionupdate='{Log("area", e)}' on:compositionend='{Log("area", e)}' on:input='{Log("area", e)}' on:beforeinput='{Log("area", e)}' on:keydown='{Log("area", e)}' on:keyup='{Log("area", e)}'></textarea>
   <label for="secret">Password</label>
