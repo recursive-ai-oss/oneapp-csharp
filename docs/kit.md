@@ -180,7 +180,7 @@ Not in the kit's Calendar yet: the month and year drop-downs of shadcn/ui's `cap
 
 ## Data
 
-`Table` and `ScrollArea` are the data components. They add no data-grid behavior (sorting, paging, virtual rows, column resizing); the app owns the data and says which rows are selected.
+`Table` and `ScrollArea` are the plain data components. They add no data-grid behavior; the app owns the data and says which rows are selected. For data too long to build in full, with sorting and selection, see [Long lists and tables](#long-lists-and-tables).
 
 ```html
 <Table>
@@ -215,6 +215,136 @@ Not in the kit's Calendar yet: the month and year drop-downs of shadcn/ui's `cap
 
 The table container (`overflow-x: auto`) scrolls a table that is wider than its space; as in shadcn/ui, cells do not wrap.
 
+## Long lists and tables
+
+`VirtualList` shows any number of rows and builds only the ones on screen, a few more on each side, and a row that has focus inside it. A hundred thousand rows cost what thirty do: the
+scroll bar is the true size, the rows are placed by arithmetic, and a row's component is created when it comes into view and disposed when it leaves. `DataTable` is the same list with a heading
+row and cells in columns. Both behave the same natively and in `browser-wasm`.
+
+The data lives in a `VirtualListModel` (a count, the selection, the row the keys are on) or a `VirtualListModel<T>` over an `IReadOnlyList<T>`, which follows an `ObservableCollection<T>` by itself. The list
+creates each row's content with `ItemTemplate`, a function from the row index to a component. This is the whole example, and the test mounts it:
+
+```html
+<VirtualList Model="{Contacts}" ItemTemplate="{Row}" RowHeight="40" Height="12rem" AriaLabel="Contacts" />
+```
+
+```csharp
+using System.Collections.ObjectModel;
+using OneUI.Components;
+
+namespace OneApp.Kit.Tests;
+
+public partial class ContactsHost
+{
+    public ContactsHost()
+    {
+        People = new ObservableCollection<Contact>(Enumerable.Range(0, 100_000).Select(i => new Contact(i, $"Contact {i}", $"contact{i}@example.com")));
+        Contacts = new VirtualListModel<Contact>(People);
+        Contacts.KeyBy(c => c.Id);
+        Contacts.Selection = ListSelection.Many;
+        Row = Contacts.Template(c => new ContactRow { Contact = c });
+    }
+
+    public ObservableCollection<Contact> People { get; }
+
+    public VirtualListModel<Contact> Contacts { get; }
+
+    public Func<int, Component> Row { get; }
+}
+```
+
+with the row a markup component of its own:
+
+```html
+<div class="contact"><span class="name">{Contact.Name}</span><span class="email">{Contact.Email}</span></div>
+```
+
+| `VirtualList` | | |
+|---|---|---|
+| `Model` | `VirtualListModel` | Required. |
+| `ItemTemplate` | `Func<int, Component>` | Required. `model.Template(item => new Row { Item = item })` builds it from a function of an item. |
+| `RowHeight`, `Variable` | pixels, bool | A fixed height (default 36), or with `Variable` the height assumed for a row until it is built and measured. The scroll bar settles as rows are met; the rows on screen stay where they are when a row above them turns out taller or shorter. |
+| `Overscan` | rows (6) | Rows built beyond each edge of the view. |
+| `Height`, `Width` | CSS lengths | The list needs a height: 24 rem unless set, or `100%` in a box that has one. At most 400 rows are ever built, so a list with no height does not build its whole data. |
+| `Bordered`, `AriaLabel` | | As `ScrollArea`. |
+| `Highlight` | bool | Tint the row under the pointer when the list is not selectable (selectable lists always do). |
+
+**The model.** `Count`; `Key` (a function from a row index to its identity, or null to use the index); `Selection` (`None`, `One`, `Many`); `Select`, `Toggle`, `SelectRange`, `SelectAll`, `ClearSelection`,
+`IsSelected`, `SelectedKeys`; `ActiveIndex` and `SetActive`; `ScrollToIndex(index, alignment)`, which works before the row exists (rows are placed by arithmetic) and before the list is shown;
+`FirstVisible`, `LastVisible` and `RenderedCount`; and the events `Changed`, `SelectionChanged` and `Activated` (Enter or double click). When data changes behind the model's back, say so:
+`Inserted(index, count)`, `Removed(index, count)`, `Replaced(index, count)`, `Reset(count)` or `Invalidate()`; an `ObservableCollection<T>` says it itself.
+
+**Rows are identified by `Key`.** With `model.KeyBy(item => item.Id)` a row keeps its component, its selection and its place on screen when rows are inserted or removed above it. With no key, the index is the identity,
+and rows after a change are built again. Rows inserted or removed above the first visible row of a list that is scrolled away from the top do not move what is on screen; at the top, new rows show at the top.
+
+**State lives in the model.** A row's component is disposed when it scrolls out of the built range, so keep what must last (the selection, the row the keys are on, the data) in the model or the app, not in the row. A row with focus inside it
+(a text field in a cell, a button) is kept built while it has the focus.
+
+**Keyboard and selection.** With `Selection` set, the list is a `listbox` of `option`s and takes the focus itself; the row the keys are on is named by `aria-activedescendant`, drawn with `--accent`, and with a 2 px `--ring` inset when focus is by keyboard. Up and Down move it, Page Up and Page Down by a page,
+Home and End to the ends, and it scrolls into view across the edge of the built rows. In `One` mode the selection follows the keys; in `Many` mode Space toggles, Shift with a key or a click extends from the anchor row, Ctrl or Cmd with a click toggles and Ctrl+A selects every row. Enter selects and raises `Activated`.
+Without selection the list is a `list` of `listitem`s and the same keys scroll it. Every row carries `aria-posinset` and `aria-setsize` (a grid's rows `aria-rowindex`, and the grid `aria-rowcount`), so assistive technology announces the true length.
+
+### DataTable
+
+```html
+<DataTable Model="{Orders}" Columns="{Columns}" Height="14rem" AriaLabel="Orders" OnSort="{Sorted}" />
+```
+
+```csharp
+using OneUI.Components;
+
+namespace OneApp.Kit.Tests;
+
+public sealed record Order(int Number, string Customer, decimal Amount);
+
+public partial class OrdersHost
+{
+    private readonly List<Order> _orders = Enumerable.Range(1, 50_000).Select(i => new Order(i, $"Customer {i % 97}", i * 1.5m)).ToList();
+
+    public OrdersHost()
+    {
+        Orders = new VirtualListModel<Order>(_orders) { Selection = ListSelection.One };
+        Columns =
+        [
+            new DataColumn("Order", i => "#" + _orders[i].Number) { Width = "6rem", Sortable = true },
+            new DataColumn("Customer", i => _orders[i].Customer) { Sortable = true },
+            new DataColumn("Amount", i => "$" + _orders[i].Amount.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)) { Width = "8rem", Align = CellAlign.End },
+        ];
+    }
+
+    public VirtualListModel<Order> Orders { get; }
+
+    public IReadOnlyList<DataColumn> Columns { get; }
+
+    public string? SortedBy { get; private set; }
+
+    private void Sorted(DataColumn column, ColumnSort direction)
+    {
+        SortedBy = column.Id + " " + direction;
+        _orders.Sort((a, b) => (column.Id == "Order" ? a.Number.CompareTo(b.Number) : string.CompareOrdinal(a.Customer, b.Customer)) * (direction == ColumnSort.Ascending ? 1 : -1));
+        Orders.Invalidate();
+    }
+}
+```
+
+| `DataTable` | | |
+|---|---|---|
+| `Model` | `VirtualListModel` | Required. `Selection` makes rows selectable as in a list. |
+| `Columns` | `IReadOnlyList<DataColumn>` | Required. `new DataColumn(header, i => text)` with `Id`, `Width` (a CSS grid track: `8rem`, `20%`, `2fr`; default `1fr`), `Align`, `Sortable`, and `Cell` (`i => component`) for a cell that holds a badge, a button or a menu. |
+| `RowHeight` | pixels (37) | A data row with its rule, as shadcn/ui's table row is. All rows have one height. |
+| `Height`, `Width`, `Bordered`, `AriaLabel`, `MinWidth` | | `Bordered` is true by default, as shadcn/ui's data table is; below `MinWidth` the table scrolls sideways with its heading. |
+| `SortColumn`, `SortDirection`, `OnSort` | | A sortable heading is a ghost button with the arrow icon. Pressing it raises `OnSort(column, direction)` (ascending first, then flipping) and shows the arrow at once; the app orders its data and calls `model.Invalidate()`. Pass `SortColumn` and `SortDirection` to show a sort the app chose. The sorted heading has `aria-sort`. |
+
+The heading is a row of the same grid tracks as the data rows, 41 px with its rule, above the scrolling rows; its right padding is the scroll bar's width, so the columns line up, and it follows sideways scrolling.
+The table is a `grid` with `role="row"` rows, `columnheader` headings and `gridcell` cells.
+
+### Differences from shadcn/ui
+
+- Rows are one height in `DataTable` and cells do not wrap (shadcn/ui's wrap by default). `VirtualList` rows can be of any height with `Variable`.
+- The heading sits above the scrolling box instead of being `position: sticky` inside it: with OneRender 1.8.0-preview.26 a sticky box is not painted once scrolling has taken it a screen or more from its place in the flow, and the same layout must work in the browser.
+- Cells are a CSS grid of divs with ARIA roles, not a `table`: an element tree of a hundred thousand `tr`s is what this component avoids, and the scrolling rows are positioned boxes.
+- No column resizing, no pagination and no checkbox column yet.
+
 ## Differences from shadcn/ui
 
 - The date picker's panel opens with focus on the chosen day (or today), as the WAI-ARIA date picker dialog asks; ui.shadcn.com's opens with focus on its previous-month button. The calendar is built from `div`s with grid roles, not a `table`, and has no month and year drop-down caption yet.
@@ -236,4 +366,4 @@ The table container (`overflow-x: auto`) scrolls a table that is wider than its 
 - In the comparison the text of rows that hold an icon `Button` sits within 1 px of where it is in shadcn/ui (the boxes are equal); every other table capture is pixel-identical in both themes.
 - Row hover and selection change colour at once; shadcn/ui eases the background over 150 ms.
 - A `TableRow` is not interactive: it has no click or keyboard handler and takes no focus. Put a `Button`, `Checkbox` or link in a cell for that. `aria-selected` on a row only means something to assistive technology in a selectable grid, so set `Selected` only in tables that select.
-- There are no sortable headings, no pagination, no row virtualisation and no column resizing; the data-table recipe on the shadcn/ui site is built from these parts and the app's own state.
+- `Table` has no sortable headings, no pagination, no row virtualisation and no column resizing; sorting and virtual rows are `DataTable`'s, and the rest is the app's own state.
