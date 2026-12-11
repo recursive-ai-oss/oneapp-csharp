@@ -24,9 +24,9 @@ public static class AppNetwork
 
     /// <summary>
     /// True when this process can make <c>https:</c> connections: on Windows, macOS, Linux and iOS always; on Android only when the platform package
-    /// provides a TLS route (none does yet, so false there). Fixed for the life of the process; safe to read from any thread.
+    /// provides a TLS route: the package's activity class with its network hooks, which any app started the usual way has. A false answer on Android means the app runs on an activity class without them. Safe to read from any thread.
     /// </summary>
-    public static bool SecureConnections { get; } = !OnePlatform.RunningOn.Android;
+    public static bool SecureConnections => OnePlatform.Network.PlatformHttp.IsAvailable;
 
     /// <summary>
     /// A message handler for <see cref="HttpClient"/> that is safe on every platform: where <see cref="SecureConnections"/> is false it refuses
@@ -37,7 +37,7 @@ public static class AppNetwork
     public static HttpMessageHandler CreateHandler() => HandlerFor(SecureConnections);
 
     // The switch is a parameter so tests can run the guarded handler on a desktop.
-    internal static HttpMessageHandler HandlerFor(bool secureConnections) => secureConnections ? new SocketsHttpHandler() : new GuardedHandler();
+    internal static HttpMessageHandler HandlerFor(bool secureConnections) => secureConnections ? OnePlatform.Network.PlatformHttp.CreateHandler() : new GuardedHandler();
 
     /// <summary>A new <see cref="HttpClient"/> over <see cref="CreateHandler"/>.</summary>
     /// <param name="timeout">How long a request may take in all; null keeps <see cref="HttpClient"/>'s 100 seconds.</param>
@@ -61,7 +61,7 @@ public static class AppNetwork
 
     /// <summary>Why a secure address cannot be reached here, for the exception and the page's diagnostics.</summary>
     internal const string NoTlsMessage =
-        "https is not available on this system: Android has no TLS route for a NativeAOT app yet. Use an http address, or a service the platform fetches for the app.";
+        "https is not available on this system: the app's Android activity class lacks the network hooks that give a NativeAOT app a TLS route. Use an http address, or build the app with the package's activity class.";
 
     /// <summary>
     /// <see cref="SocketsHttpHandler"/> without the part that needs TLS. Redirects are followed here, so a redirect to https is refused like a request to it.

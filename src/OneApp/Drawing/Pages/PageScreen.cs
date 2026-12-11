@@ -436,6 +436,8 @@ internal sealed partial class PageScreen
     private void Apply(InputOutcome outcome)
     {
         var page = Interactive!;
+        // The toggle and close events a dialog or popover change queued while the input was handled run now, as a browser's tasks would.
+        outcome |= page.DispatchQueuedEvents();
         // Edits made to the document (the components', or a host's through MutableDocument, from a listener, a timer or a posted action) show now,
         // with the focus and hover changes they cause.
         outcome |= page.Flush();

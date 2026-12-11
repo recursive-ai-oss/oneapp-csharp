@@ -133,10 +133,10 @@ internal sealed partial class ComponentHost
             connected,
             isDialog,
             isDialog && n.HasAttribute("open"),
-            isDialog && _layers.Exists(l => l.Dialog && l.Element.Key == n.Key),
+            isDialog && _page is not null && _page.IsModalElement(_page.NodeOf(n)),
             popover is null ? null : popover.ToLowerInvariant() is "manual" or "hint" ? popover.ToLowerInvariant() : "auto",
             popover is not null && IsShowing(n),
-            isDialog ? _returnValues.GetValueOrDefault(n.Key, "") : "",
+            isDialog ? ReturnValueOf(n) : "",
             _fullscreenActive && _fullscreenNode.Key == n.Key);
     }
 

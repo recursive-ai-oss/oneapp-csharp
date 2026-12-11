@@ -8,7 +8,7 @@ internal sealed partial class Verbs
     private Verb AppearanceVerb => new("appearance",
         "Reads, and with arguments changes, the appearance the app sees. Changes go through the platform's appearance override, so nothing on the machine changes: "
         + "'colorScheme' (light|dark), 'reducedMotion', 'reducedTransparency', 'forcedColors' (booleans), 'contrast' (none|more|less|custom), 'textScale' (number, 1 = normal), "
-        + "'pointer' (fine|coarse|none, sets pointer and any-pointer), 'hover' (boolean, sets hover and any-hover), 'accentColor' (#rrggbb, the AccentColor system colour; empty clears it), 'reset' (true: follow the system again). "
+        + "'pointer' (fine|coarse|none, sets pointer and any-pointer), 'hover' (boolean, sets hover and any-hover), 'anyPointer' (none|fine|coarse|both) and 'anyHover' (boolean), which are applied after those two and set any-pointer and any-hover alone (a desktop with a touchscreen: pointer fine, anyPointer both), 'accentColor' (#rrggbb, the AccentColor system colour; empty clears it), 'reset' (true: follow the system again). "
         + "'appColorScheme' (system|light|dark) sets the app's own choice, as AppHost.ColorScheme does; 'windowColorScheme' sets the addressed window's. "
         + "Returns {system, window, media, textZoom, source}: the system's values (with any override), what the window shows after the app's and window's choices, "
         + "and the media features the page answers its @media rules with right now.",
@@ -21,6 +21,8 @@ internal sealed partial class Verbs
             Prop("textScale", "number", "The system's text scale; 1 is normal."),
             OneOf("pointer", "The primary pointer: fine (mouse), coarse (finger), none.", "fine", "coarse", "none"),
             Prop("hover", "boolean", "Whether the primary pointer can hover."),
+            OneOf("anyPointer", "What any attached pointing device is, apart from the primary one: none, fine, coarse or both.", "none", "fine", "coarse", "both"),
+            Prop("anyHover", "boolean", "Whether any attached pointing device can hover."),
             Prop("accentColor", "string", "The system's accent colour as #rrggbb; an empty string clears it."),
             Prop("reset", "boolean", "True to drop every override and follow the system."),
             OneOf("appColorScheme", "The app's own colour scheme choice.", "system", "light", "dark"),
@@ -89,6 +91,19 @@ internal sealed partial class Verbs
             if (a.Bool("hover") is { } hover)
             {
                 next = next with { Hover = hover, AnyHover = hover };
+                edited = true;
+            }
+
+            if (a.Choice("anyPointer", "none", "fine", "coarse", "both") is { } anyPointer)
+            {
+                var any = anyPointer switch { "coarse" => PointerPrecision.Coarse, "fine" => PointerPrecision.Fine, "both" => PointerPrecision.Fine | PointerPrecision.Coarse, _ => PointerPrecision.None };
+                next = next with { AnyPointer = any };
+                edited = true;
+            }
+
+            if (a.Bool("anyHover") is { } anyHover)
+            {
+                next = next with { AnyHover = anyHover };
                 edited = true;
             }
 
@@ -184,6 +199,15 @@ internal sealed partial class Verbs
         return o.Finish();
     }
 
+    // The verb's own words, which 'anyPointer' accepts back: a device set with both kinds is "both".
+    private static string PointerNames(PointerPrecision p) => p switch
+    {
+        PointerPrecision.None => "none",
+        PointerPrecision.Coarse => "coarse",
+        PointerPrecision.Fine => "fine",
+        _ => "both",
+    };
+
     private static string Word(ColorSchemePreference p) => p.ToString().ToLowerInvariant();
 
     private static void WriteAppearance(System.Text.Json.Utf8JsonWriter w, SystemAppearance a)
@@ -197,7 +221,7 @@ internal sealed partial class Verbs
         w.WriteString("accentColor", a.AccentColor?.ToHex());
         w.WriteNumber("textScale", a.TextScale);
         w.WriteString("pointer", a.PrimaryPointer.ToString().ToLowerInvariant());
-        w.WriteString("anyPointer", a.AnyPointer.ToString().ToLowerInvariant());
+        w.WriteString("anyPointer", PointerNames(a.AnyPointer));
         w.WriteBoolean("hover", a.Hover);
         w.WriteBoolean("anyHover", a.AnyHover);
         w.WriteEndObject();

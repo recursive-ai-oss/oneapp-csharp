@@ -89,15 +89,15 @@ An Android app is a NativeAOT library on the Linux runtime with Android's C libr
 
 What OneApp does about it:
 
-- Pictures, CSS `url(...)` and frames named by an `https:` address are shown as missing on Android, as a failed fetch is (`http:` pictures load). There is no scripting (`fetch`, `XMLHttpRequest` and WebSockets are not offered to pages), and a network `<video>` or `<audio>` source ends in the element's `network` error as everywhere.
-- `AppOptions.SingleInstance` and hot reload do nothing on a phone (both hash with `SHA256`); the system keeps one copy of an app.
+- `https:` goes through the system's own HTTP stack (`OnePlatform.Network.PlatformHttp`, `HttpURLConnection` on the app's activity class), so pictures, CSS `url(...)`, frames, documents and `AppNetwork` clients reach `https:` servers, with the system's certificate checks. Only if the app runs on an activity class built without the network hooks (`AppNetwork.SecureConnections` is false) are those shown as missing, as a failed fetch is. `http:` always loads. There is no scripting (`fetch`, `XMLHttpRequest` and WebSockets are not offered to pages), and a network `<video>` or `<audio>` source ends in the element's `network` error as everywhere.
+- `AppOptions.SingleInstance` and hot reload do nothing on a phone; the system keeps one copy of an app, and a phone has no source tree to reload.
+- PDFs the app saves (a window's PDF export) take their hashes and random bytes from the platform (`OnePlatform.Security.PlatformCrypto`) through OnePdf's `PdfCryptoProvider`, which OneApp sets when the app starts, so a document with embedded fonts saves. AES (encrypting or opening an encrypted PDF) and signing with certificates are not available there yet and fail with OnePdf's `PdfCryptoUnavailableException`.
 - The harness token comes from `Guid.NewGuid()`.
 
 What your app should do:
 
-- Make requests with `AppNetwork.CreateClient()` (or `AppNetwork.CreateHandler()` under your own `HttpClient`) instead of `new HttpClient()`. Everywhere `AppNetwork.SecureConnections` is true it is the ordinary client; on Android an `https:` request, and a redirect to one, throws an `HttpRequestException` at once, so the app can show "no connection" instead of disappearing. Check `SecureConnections` to choose another route, such as a service of yours that answers over `http:` on a network you control.
-- Do not call `SHA256`, `MD5`, `HMACSHA256`, `RandomNumberGenerator`, `X509Certificate2` or `System.Security.Cryptography.Aes` on Android. Use `Guid.NewGuid()` for an unguessable value, and a managed hash of your own where you need a digest. Secrets belong in `AppHost.Shell.SetSecretAsync` (the Android Keystore).
-- `https:` itself waits on a platform route (the system's own HTTP stack, reached through the platform package); until then it fails as above.
+- Make requests with `AppNetwork.CreateClient()` (or `AppNetwork.CreateHandler()` under your own `HttpClient`) instead of `new HttpClient()`. Where `AppNetwork.SecureConnections` is true (everywhere, on Android too when the app runs on the package's activity class) it is the ordinary client, with the platform's HTTP stack on Android; where it is false an `https:` request, and a redirect to one, throws an `HttpRequestException` at once, so the app can show "no connection" instead of disappearing. The app's manifest needs the `INTERNET` permission.
+- Do not call `SHA256`, `MD5`, `HMACSHA256`, `RandomNumberGenerator`, `X509Certificate2` or `System.Security.Cryptography.Aes` on Android. Use `OnePlatform.Security.PlatformCrypto` (hashes, HMAC, random bytes), which uses the system's providers there and the class library elsewhere. Secrets belong in `AppHost.Shell.SetSecretAsync` (the Android Keystore).
 
 ## iOS and iPadOS
 
