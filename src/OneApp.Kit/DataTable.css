@@ -1,0 +1,13 @@
+.table { position: relative; box-sizing: border-box; max-width: 100%; color: var(--foreground); font-family: var(--font-sans); font-size: 14px; line-height: 20px; }
+.table.bordered { border: 1px solid var(--border); border-radius: var(--radius-md); overflow: hidden; }
+
+/* The heading is a row of the same grid tracks as the data rows, 40 px high with the 1 px rule under it. */
+.heading { box-sizing: border-box; display: grid; height: 41px; border-bottom: 1px solid var(--border); background-color: var(--background); }
+.head { box-sizing: border-box; display: flex; align-items: center; min-width: 0; padding: 0 8px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.head.align-end { justify-content: flex-end; }
+.head.align-center { justify-content: center; }
+.head.has-sort { padding: 0; }
+.sort { box-sizing: border-box; display: inline-flex; align-items: center; gap: 8px; height: 32px; margin: 0; padding: 0 8px; border: 0; border-radius: var(--radius-md); background-color: transparent; color: var(--foreground); font-family: inherit; font-size: 14px; font-weight: 500; line-height: 20px; white-space: nowrap; }
+.sort:hover { background-color: var(--accent); color: var(--accent-foreground); }
+.sort:focus-visible { outline: none; border-color: var(--ring); box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent); }
+.arrow { flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; opacity: 0.5; }

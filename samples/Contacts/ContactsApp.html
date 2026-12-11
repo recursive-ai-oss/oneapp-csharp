@@ -1,0 +1,27 @@
+<Theme Dark="{Dark}">
+  <div class="shell" id="app">
+    <header class="bar">
+      <h1 id="title">{Title}</h1>
+      <div class="actions">
+        <button id="mode-list" type="button" class="tab" class:on='{Mode == "list"}' on:click="ShowList">List</button>
+        <button id="mode-variable" type="button" class="tab" class:on='{Mode == "variable"}' on:click="ShowVariable">Variable</button>
+        <button id="mode-table" type="button" class="tab" class:on='{Mode == "table"}' on:click="ShowTable">Table</button>
+        <button id="mode-plain" type="button" class="tab" class:on='{Mode == "plain"}' on:click="ShowPlain">Plain</button>
+        <button id="go-middle" type="button" class="tab" on:click="GoMiddle">Middle</button>
+        <button id="go-end" type="button" class="tab" on:click="GoEnd">End</button>
+        <button id="insert-above" type="button" class="tab" on:click="InsertAbove">Insert 5</button>
+        <button id="remove-first" type="button" class="tab" on:click="Remove">Remove first</button>
+        <button id="toggle-dark" type="button" class="tab" on:click="ToggleDark">Theme</button>
+      </div>
+    </header>
+    <main class="body">
+      <template if='{Mode == "table"}'><DataTable Model="{Table}" Columns="{Columns}" Height="100%" AriaLabel="People" OnSort="{Sorted}" /></template>
+      <template else-if='{Mode == "plain"}'>
+        <div class="plain" id="plain">
+          <template each="{PlainPeople}" item="p" key="{p.Id}"><ContactRow Person="{p}" /></template>
+        </div>
+      </template>
+      <template else><VirtualList Model="{List}" ItemTemplate="{CurrentRow}" RowHeight="52" Variable="{Variable}" Height="100%" Bordered="true" AriaLabel="Contacts" /></template>
+    </main>
+  </div>
+</Theme>

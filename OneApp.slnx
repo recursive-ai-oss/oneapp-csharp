@@ -33,6 +33,7 @@
     <Project Path="samples/Network/Network.csproj" />
     <Project Path="samples/SignIn/SignIn.csproj" />
     <Project Path="samples/Native/Native.csproj" />
+    <Project Path="samples/Contacts/Contacts.csproj" />
     <Project Path="samples/Relay/Relay.csproj" />
     <Project Path="samples/Relay.Browser/Relay.Browser.csproj" />
     <Project Path="samples/Phone/Phone.csproj" />

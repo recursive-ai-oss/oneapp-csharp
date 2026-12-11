@@ -1,0 +1,14 @@
+<div class="table" data-slot="data-table" class:bordered="{Bordered}" style:width="{Width}" style:height="{Height}">
+  <VirtualList Model="{Model}" Kind="{VirtualListKind.Grid}" ItemTemplate="{RowTemplate}" RowHeight="{RowHeight}" Height="100%" AriaLabel="{AriaLabel}" HeaderHeight="{HeaderHeight}" MinWidth="{MinWidth}" Highlight="true">
+    <template slot="header">
+      <div class="heading" role="row" aria-rowindex="1" style:grid-template-columns="{GridTemplate}">
+        <template each="{Headings}" item="h" key="{h.Column.Id}">
+          <div class="head" role="columnheader" aria-sort="{h.AriaSort}" class:align-end="{h.Column.Align == CellAlign.End}" class:align-center="{h.Column.Align == CellAlign.Center}" class:has-sort="{h.Column.Sortable}">
+            <template if="{h.Column.Sortable}"><button class="sort" type="button" on:click="{HeadingClicked(h.Column)}">{h.Column.Header}<svg class="arrow" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><template if="{h.Sort == ColumnSort.Ascending}"><path d="m5 12 7-7 7 7" /><path d="M12 19V5" /></template><template else-if="{h.Sort == ColumnSort.Descending}"><path d="M12 5v14" /><path d="m19 12-7 7-7-7" /></template><template else><path d="m21 16-4 4-4-4" /><path d="M17 20V4" /><path d="m3 8 4-4 4 4" /><path d="M7 4v16" /></template></svg></button></template>
+            <template else>{h.Column.Header}</template>
+          </div>
+        </template>
+      </div>
+    </template>
+  </VirtualList>
+</div>

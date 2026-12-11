@@ -1,0 +1,4 @@
+<div class="row" ref="{Box}" id="{Id}" role="{Role}" data-slot="virtual-list-row" data-index="{View.Index}" data-state='{View.Selected ? "selected" : null}'
+  aria-posinset='{Grid ? null : (View.Index + 1).ToString()}' aria-setsize='{Grid ? null : SetSize.ToString()}' aria-rowindex='{Grid ? (View.Index + 1 + HeaderRows).ToString() : null}' aria-selected='{Selectable ? (View.Selected ? "true" : "false") : null}'
+  class:selected="{View.Selected}" class:active="{View.Active}" class:selectable="{Selectable}" class:hoverable="{Hoverable}" style:top="{Top}" style:height="{HeightPx}"
+  on:click="Clicked" on:dblclick="DoubleClicked" on:focusin="FocusedIn" on:focusout="FocusedOut"><RowContent Content="{View.Content}" /></div>
