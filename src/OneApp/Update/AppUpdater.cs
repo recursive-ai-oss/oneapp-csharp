@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Security.Cryptography;
+using OnePlatform.Security;
 
 namespace OneApp.Update;
 
@@ -170,14 +171,6 @@ public sealed class AppUpdater : IDisposable
     /// <exception cref="UpdateException">Network, BadManifest, BadSignature, NoPublicKey, WrongApp, Downgrade (the manifest is older than the running version), BelowMinimum, NoFileForThisSystem or WrongState.</exception>
     public async Task<UpdateInfo?> CheckAsync(CancellationToken cancellationToken = default)
     {
-        if (OnePlatform.RunningOn.Android)
-        {
-            // Checking a signature needs ECDSA, and the platform providers for Android cover hashing, random bytes and AES but not ECDSA; the class library's ECDSA has no backing library in an Android app and aborts it.
-            var me = new UpdateException(UpdateError.ManagedElsewhere, $"Updates for this installation are managed by {_applier.ManagedBy}.");
-            Fail(me);
-            throw me;
-        }
-
         Begin(UpdateState.Checking, UpdateState.Idle, UpdateState.UpToDate, UpdateState.Available, UpdateState.Failed, UpdateState.Ready);
         try
         {
@@ -317,7 +310,16 @@ public sealed class AppUpdater : IDisposable
             string actual;
             await using (var check = new FileStream(part, FileMode.Open, FileAccess.Read, FileShare.Read))
             {
-                actual = Convert.ToHexStringLower(await SHA256.HashDataAsync(check, cancellationToken).ConfigureAwait(false));
+                // The platform layer's hash: the runtime's cryptography ends an Android app's process.
+                using var hash = PlatformCrypto.CreateHash(PlatformHashAlgorithm.Sha256);
+                var buffer = new byte[81920];
+                int read;
+                while ((read = await check.ReadAsync(buffer, cancellationToken).ConfigureAwait(false)) > 0)
+                {
+                    hash.Append(buffer.AsSpan(0, read));
+                }
+
+                actual = Convert.ToHexStringLower(hash.Finish());
             }
 
             if (length != file.Size || actual != file.Sha256)

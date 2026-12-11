@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using OnePlatform.Security;
 
 namespace OneApp.Update;
 
@@ -178,9 +179,8 @@ public static class UpdateManifest
         bool valid;
         try
         {
-            using var key = ECDsa.Create();
-            key.ImportSubjectPublicKeyInfo(Convert.FromBase64String(publicKey.Trim()), out _);
-            valid = signature.Length == 64 && key.VerifyData(payload, signature, HashAlgorithmName.SHA256, DSASignatureFormat.IeeeP1363FixedFieldConcatenation);
+            // Through the platform layer: it uses the runtime's ECDSA where there is one and the system's java.security on Android, where the runtime's classes end the process.
+            valid = signature.Length == 64 && PlatformCrypto.EcdsaP256Verify(Convert.FromBase64String(publicKey.Trim()), payload, signature, PlatformHashAlgorithm.Sha256, PlatformEcdsaSignatureFormat.Ieee);
         }
         catch (Exception e) when (e is CryptographicException or FormatException)
         {

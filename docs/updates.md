@@ -52,7 +52,7 @@ await updater.ApplyAsync();                  // installs, arranges the restart, 
 | Windows MSIX | `Add-AppxPackage -ForceApplicationShutdown`, then the new version is started from its package family | Windows refuses an unsigned package or an untrusted certificate; the old version stays installed |
 | macOS | the archive is unpacked beside the bundle; when the running bundle is signed with a Developer ID, the new one must verify and carry the same Team ID; then the bundle is renamed over, the app quits and `open -n` starts it | a different team or a bad signature is `InstallRefused` and nothing changes |
 | deb, a plain folder | `ManagedElsewhere`: updates come from apt (`sudo apt install ./newer.deb`) or whatever installed it; `CheckAsync` still works so the app can say so | |
-| iOS, Android | `ManagedElsewhere`: the store or your own channel | |
+| iOS, Android | `ManagedElsewhere` for applying: the store or your own channel. `CheckAsync` still works on both (Android checks the signature through the system's java.security), so the app can show that a newer version exists | |
 | Browser | the page is the host's: replace the folder (see [browser.md](browser.md)) and reload | |
 
 `updater.Kind` and `updater.ManagedBy` say which row applies.
