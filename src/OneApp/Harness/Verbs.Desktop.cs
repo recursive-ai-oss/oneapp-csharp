@@ -419,10 +419,7 @@ internal sealed partial class Verbs
                     w.WriteString("key", key);
                 }
 
-                if (i.Checked == true)
-                {
-                    w.WriteBoolean("checked", true);
-                }
+                w.WriteBoolean("checked", i.Checked == true);
 
                 if (i.Children.Count > 0)
                 {

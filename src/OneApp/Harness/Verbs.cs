@@ -112,6 +112,17 @@ internal sealed partial class Verbs
         }
     }
 
+    // CSSOM View: bringing an element into view is a real scroll of its containers, so the window shows it as it does after a wheel step.
+    // The page's own call only moves the scroll positions; the retained display list is patched here, and the next frame draws it.
+    private void ScrollIntoViewShown(Node el)
+    {
+        if (Page.ScrollIntoView(el))
+        {
+            W.Screen.NoteScrolled();
+            W.Screen.Sync();
+        }
+    }
+
     // Runs the loop long enough for queued input to reach the page and for the resulting restyle to be drawn.
     private void Settle()
     {

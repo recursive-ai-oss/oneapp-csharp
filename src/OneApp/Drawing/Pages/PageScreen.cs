@@ -259,6 +259,16 @@ internal sealed partial class PageScreen
         }
     }
 
+    /// <summary>
+    /// Records that a scroll position moved outside input handling (a harness or component scroll-into-view), so the retained display list is patched
+    /// and the next frame shows it. The next <see cref="Apply"/> (input, <see cref="Sync"/>) folds it in.
+    /// </summary>
+    internal void NoteScrolled()
+    {
+        Quiet(InputOutcome.Scrolled);
+        _changed = true;
+    }
+
     internal double Now => _now;
 
     /// <summary>Makes sure the page exists at this size: creates it the first time and resizes it in place after that.</summary>

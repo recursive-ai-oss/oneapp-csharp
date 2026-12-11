@@ -4,6 +4,9 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+- Scrolling an element into view is a real scroll that is drawn: the harness verbs that bring their target into view (`click`, `type`, `capture` with a selector, drags and selections) and a component's `ScrollIntoView`, `ScrollTo` and `ScrollBy` now patch the retained display list, so the window and a `raster` capture show the scrolled page as they do after a wheel step. Before, the layout moved but the window and captures kept showing the top.
+- Canvas 2D `fillText` draws glyphs built of `COLR` layers (the layered colour emoji of Windows' own emoji font) layer by layer in their palette colours, with the text colour for a layer that names none; they were drawn as their plain outline. `COLR` version 1 paint graphs are still not drawn on a canvas. See `docs/canvas.md`.
+- Harness `menu_bar`: every tray item states `checked` (true or false), as menu bar items do, where only a checked one did.
 - Development trace: `AppOptions.Trace` (or the `ONEAPP_TRACE` environment variable) set to `input`, `autofill` or `all` writes one line per event to standard error, which is logcat on Android: the input events a window takes with the window's focus, and the form described to the system's autofill, the fills and how the session ended. Typed and filled text is never written. See `docs/autofill.md`.
 - `tools/android-autofill` walks the sign-in sample the way a person does (pick the suggestion, type one more character, tap Sign in, accept the save offer), repeats it with `RUNS`, waits for a fresh emulator to settle, and reads the system's offer from a correct UI dump.
 - Windows keeps the app's loop running while a window is moved or sized or its system menu is open (OnePlatform `ModalLoopTick`): the harness answers, timers fire and the page redraws as the edge is dragged. A lone Alt tap no longer opens the keyboard menu loop. Needs OnePlatform 1.6.0-preview.16.

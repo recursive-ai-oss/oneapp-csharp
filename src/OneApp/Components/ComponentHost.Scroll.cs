@@ -38,6 +38,7 @@ internal sealed partial class ComponentHost
                         }
                     }
 
+                    _screen?.NoteScrolled();
                     break;
                 }
 
@@ -55,6 +56,7 @@ internal sealed partial class ComponentHost
                         page.ScrollElementTo(n, x is null ? left : by ? left + x.Value : x.Value, y is null ? top : by ? top + y.Value : y.Value);
                     }
 
+                    _screen?.NoteScrolled();
                     break;
                 }
         }

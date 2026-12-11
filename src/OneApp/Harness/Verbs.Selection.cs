@@ -60,7 +60,7 @@ internal sealed partial class Verbs
             }
 
             var el = Find(selector, index, out _);
-            Page.ScrollIntoView(el);
+            ScrollIntoViewShown(el);
             var box = BoxOf(el) ?? throw new HarnessException("not_visible", $"'{selector}' has no box on the page (display:none, or not laid out).");
             return (left ? box.X + 2 : box.X + box.Width - 2, box.Y + (box.Height / 2), el);
         }

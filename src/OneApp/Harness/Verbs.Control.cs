@@ -35,7 +35,7 @@ internal sealed partial class Verbs
             if (selector is not null)
             {
                 var el = Find(selector, index, out _);
-                Page.ScrollIntoView(el);
+                ScrollIntoViewShown(el);
                 if (BoxOf(el) is not { } box)
                 {
                     throw new HarnessException("not_visible", $"'{selector}' has no box on the page to clip to.");
