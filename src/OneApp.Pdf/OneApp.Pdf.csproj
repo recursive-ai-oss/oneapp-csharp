@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <Description>Shows PDF documents in OneApp's iframe, object and embed elements: each page is drawn by OneImage's PDF renderer and the pages scroll inside the element. Opt-in, so apps that show no PDFs do not carry the PDF engine.</Description>
+    <PackageTags>pdf;viewer;embed;desktop;nativeaot;trimmable</PackageTags>
+    <RootNamespace>OneApp.Pdf</RootNamespace>
+    <AssemblyName>OneApp.Pdf</AssemblyName>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <!-- Not published yet, so there is no earlier version to compare against; turn validation on with the first release. -->
+    <EnablePackageValidation>false</EnablePackageValidation>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../OneApp/OneApp.csproj" />
+    <PackageReference Include="RecursiveAI.OneImage" />
+    <PackageReference Include="RecursiveAI.OneImage.Pdf" />
+    <PackageReference Include="RecursiveAI.OnePdf" />
+    <PackageReference Include="RecursiveAI.OnePdf.Fonts" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="OneApp.Tests" />
+  </ItemGroup>
+
+</Project>

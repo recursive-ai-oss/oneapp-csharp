@@ -58,6 +58,7 @@ public sealed class AppOptions
         ImageSource = other.ImageSource;
         StylesheetBytes = other.StylesheetBytes;
         Documents = other.Documents;
+        DocumentConverters = other.DocumentConverters;
         Scrollbars = other.Scrollbars;
         TouchScrollbars = other.TouchScrollbars;
         WrapTabNavigation = other.WrapTabNavigation;
@@ -185,6 +186,12 @@ public sealed class AppOptions
     /// app's to make; answer <see cref="DocumentAnswer.Allow"/> for an address to fetch it in the background (the frame shows once it arrives; layout does not wait). A hook that throws refuses the document.
     /// </summary>
     public Func<DocumentRequest, DocumentAnswer>? Documents { get; init; }
+
+    /// <summary>
+    /// Shows documents that are not HTML in those elements: a converter turns the bytes of a document (a PDF, say, with <c>RecursiveAI.OneApp.Pdf</c>) into HTML.
+    /// The address still has to pass <see cref="Documents"/>. Default none: such an address shows an empty box.
+    /// </summary>
+    public IReadOnlyList<IDocumentConverter>? DocumentConverters { get; init; }
 
     /// <summary>
     /// Supplies images and <c>canvas</c> bitmaps the page's own images (<c>data:</c> URLs and the ones the app registers) do not have, for

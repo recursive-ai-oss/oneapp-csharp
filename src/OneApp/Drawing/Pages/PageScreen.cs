@@ -39,6 +39,9 @@ internal sealed class PageOptions
     /// <summary>The app's rule for the documents <c>iframe</c>, <c>object</c> and <c>embed</c> ask for; null is the built-in rule.</summary>
     public Func<DocumentRequest, DocumentAnswer>? Documents { get; init; }
 
+    /// <summary>Turns documents that are not HTML into HTML for those elements; null for none.</summary>
+    public IReadOnlyList<IDocumentConverter>? DocumentConverters { get; init; }
+
     /// <summary>Returns the bytes of a linked or imported style sheet for an absolute address, or null when there is none. Null means no sheet can be loaded.</summary>
     public Func<string, byte[]?>? StylesheetBytes { get; init; }
 

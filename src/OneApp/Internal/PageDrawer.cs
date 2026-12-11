@@ -77,7 +77,7 @@ internal sealed class PageDrawer : IDisposable
     /// <summary>Frames drawn on the GPU so far.</summary>
     public int GpuFrames => _frame - 1;
 
-    public PageScreen CreateScreen(string html, Action<InteractivePage>? setup, ScrollbarMode scrollbars = ScrollbarMode.Classic, StylesheetSource? sheets = null, IImageSource? imageSource = null, bool wrapTab = true, Func<DocumentRequest, DocumentAnswer>? documents = null) =>
+    public PageScreen CreateScreen(string html, Action<InteractivePage>? setup, ScrollbarMode scrollbars = ScrollbarMode.Classic, StylesheetSource? sheets = null, IImageSource? imageSource = null, bool wrapTab = true, Func<DocumentRequest, DocumentAnswer>? documents = null, IReadOnlyList<IDocumentConverter>? converters = null) =>
         PageScreen.FromHtml(html, new PageOptions(Fonts)
         {
             Images = Images,
@@ -86,12 +86,13 @@ internal sealed class PageDrawer : IDisposable
             BaseUrl = sheets?.BaseUrl,
             StylesheetBytes = sheets?.Bytes,
             Documents = documents,
+            DocumentConverters = converters,
             Media = Media,
             ImageSource = imageSource,
             Setup = setup is null ? null : s => setup(s.Interactive!),
         });
 
-    public PageScreen CreateScreen(OneApp.Components.ComponentHost components, Action<InteractivePage>? setup, ScrollbarMode scrollbars = ScrollbarMode.Classic, StylesheetSource? sheets = null, IImageSource? imageSource = null, bool wrapTab = true, Func<DocumentRequest, DocumentAnswer>? documents = null) =>
+    public PageScreen CreateScreen(OneApp.Components.ComponentHost components, Action<InteractivePage>? setup, ScrollbarMode scrollbars = ScrollbarMode.Classic, StylesheetSource? sheets = null, IImageSource? imageSource = null, bool wrapTab = true, Func<DocumentRequest, DocumentAnswer>? documents = null, IReadOnlyList<IDocumentConverter>? converters = null) =>
         PageScreen.FromComponents(components, new PageOptions(Fonts)
         {
             Images = Images,
@@ -100,6 +101,7 @@ internal sealed class PageDrawer : IDisposable
             BaseUrl = sheets?.BaseUrl,
             StylesheetBytes = sheets?.Bytes,
             Documents = documents,
+            DocumentConverters = converters,
             Media = Media,
             ImageSource = imageSource,
             Setup = setup is null ? null : s => setup(s.Interactive!),
