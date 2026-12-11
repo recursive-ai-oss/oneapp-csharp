@@ -97,7 +97,7 @@ internal static class IosBundler
             // Extra MSBuild arguments for the publish, for building against a preview or a local package source.
             if (Environment.GetEnvironmentVariable("ONEAPP_PUBLISH_ARGS") is { Length: > 0 } extra)
             {
-                publish.AddRange(extra.Split(' ', StringSplitOptions.RemoveEmptyEntries));
+                publish.AddRange(SplitArguments(extra));
             }
 
             var code = await Installer.RunAsync(DotnetHost.Path(), publish).ConfigureAwait(false);
@@ -279,6 +279,43 @@ internal static class IosBundler
         }
     }
 
+
+    /// <summary>Splits an argument line on spaces; a part in double quotes keeps its spaces, so a path such as "Application Support" stays one argument.</summary>
+    internal static List<string> SplitArguments(string line)
+    {
+        var parts = new List<string>();
+        var current = new StringBuilder();
+        var quoted = false;
+        var any = false;
+        foreach (var c in line)
+        {
+            if (c == '"')
+            {
+                quoted = !quoted;
+                any = true;
+            }
+            else if (c == ' ' && !quoted)
+            {
+                if (any || current.Length > 0)
+                {
+                    parts.Add(current.ToString());
+                    current.Clear();
+                    any = false;
+                }
+            }
+            else
+            {
+                current.Append(c);
+            }
+        }
+
+        if (any || current.Length > 0)
+        {
+            parts.Add(current.ToString());
+        }
+
+        return parts;
+    }
     private static string SafeFileName(string name)
     {
         var sb = new StringBuilder();

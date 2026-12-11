@@ -96,6 +96,108 @@ public sealed class ModalWiringTests
         Assert.Equal("open", host.Page.FocusedElement.Id);
     }
 
+    // Records the focus events the opener and the dialog's input see, in the order they arrive.
+    private static List<string> WatchFocus(AppHost host)
+    {
+        var seen = new List<string>();
+        foreach (var id in new[] { "open", "name", "ok", "cancel" })
+        {
+            var target = OneRender.Interaction.EventTarget.Of(host.Page!.FindElement(id));
+            foreach (var type in new[] { "blur", "focus", "focusout", "focusin" })
+            {
+                host.Page.Events.AddEventListener(target, type, _ => seen.Add(type + ":" + id));
+            }
+        }
+
+        return seen;
+    }
+
+    [Fact]
+    public void ASubmittedDialogFormClosesItAndFocusReturnsToTheOpenerInChromesOrder()
+    {
+        var stage = new FormDialogStage();
+        using var host = Open(stage);
+        Click(host, "open");
+        Assert.Equal("name", host.Page!.FocusedElement.Id);
+        host.CaptureRasterized().SavePng(Captures("form-dialog-open.png"));
+        var seen = WatchFocus(host);
+        Click(host, "ok");
+        Assert.Null(host.Page.GetAttribute(host.Page.FindElement("dlg"), "open"));
+        Assert.Equal("open", host.Page.FocusedElement.Id);
+        Assert.Equal("close:saved;", stage.Log);
+        // Chrome fires blur and focus first and the bubbling pair after them when a form closes the dialog (focusout and focusin come last).
+        Assert.Equal("blur:ok,focus:open,focusout:ok,focusin:open", string.Join(",", seen.TakeLast(4)));
+        host.CaptureRasterized().SavePng(Captures("form-dialog-closed.png"));
+    }
+
+    [Fact]
+    public void EnterInTheDialogsInputSubmitsItAndClosingByScriptOrEscapeKeepsTheStandardOrder()
+    {
+        var stage = new FormDialogStage();
+        using var host = Open(stage);
+        Click(host, "open");
+        var seen = WatchFocus(host);
+        Press(host, Key.Enter);
+        Assert.Equal("open", host.Page!.FocusedElement.Id);
+        Assert.Equal("blur:name,focus:open,focusout:name,focusin:open", string.Join(",", seen));
+
+        // close() from script (here a button in the dialog) and Escape: blur, focusout, focus, focusin.
+        Click(host, "open");
+        seen.Clear();
+        Click(host, "cancel");
+        Assert.Equal("open", host.Page.FocusedElement.Id);
+        Assert.Contains("close:scripted;", stage.Log);
+        Assert.Equal("blur:cancel,focusout:cancel,focus:open,focusin:open", string.Join(",", seen.TakeLast(4)));
+
+        Click(host, "open");
+        seen.Clear();
+        Press(host, Key.Escape);
+        Assert.Equal("open", host.Page.FocusedElement.Id);
+        Assert.Equal("blur:name,focusout:name,focus:open,focusin:open", string.Join(",", seen));
+    }
+
+    [Fact]
+    public void TheKitDialogTrapsTabAndGivesFocusBackToItsTriggerOnTheEngine()
+    {
+        var stage = new KitDialogStage();
+        using var host = Open(stage, 500, 400);
+        Click(host, "trigger");
+        Assert.True(stage.DialogOpen);
+        host.Step(0);
+        var inside = new[] { "first", "cancel", "save" };
+        Assert.Contains(host.Page!.FocusedElement.Id, inside.Concat(["", null!]));
+        host.CaptureRasterized().SavePng(Captures("kit-dialog-open.png"));
+
+        // Tab walks the dialog's controls and wraps at the end: the page's buttons before and after never get focus.
+        var visited = new HashSet<string?>();
+        for (var i = 0; i < 8; i++)
+        {
+            Press(host, Key.Tab);
+            visited.Add(host.Page.FocusedElement.Id);
+        }
+
+        Assert.DoesNotContain("before", visited);
+        Assert.DoesNotContain("after", visited);
+        Assert.Contains("save", visited);
+        for (var i = 0; i < 8; i++)
+        {
+            Press(host, Key.Tab);
+            Press(host, Key.Tab);
+            Assert.NotEqual("after", host.Page.FocusedElement.Id);
+        }
+
+        Press(host, Key.Escape);
+        Assert.False(stage.DialogOpen);
+        Assert.Equal("trigger", host.Page.FocusedElement.Id);
+        host.CaptureRasterized().SavePng(Captures("kit-dialog-closed.png"));
+
+        // Closed with a button inside: focus goes back to the trigger as well.
+        Click(host, "trigger");
+        Click(host, "save");
+        Assert.False(stage.DialogOpen);
+        Assert.Equal("trigger", host.Page.FocusedElement.Id);
+    }
+
     [Fact]
     public void ASubmittedFormReachesTheHostWithItsEntriesAfterFormdata()
     {

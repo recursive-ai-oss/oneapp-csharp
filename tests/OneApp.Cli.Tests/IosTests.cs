@@ -21,6 +21,13 @@ public sealed class IosTests
         """;
 
     [Fact]
+    public void ExtraPublishArgumentsKeepAQuotedPathWithSpacesInOnePiece()
+    {
+        Assert.Equal(["-p:A=1", "-p:Feed=/Users/me/Library/Application Support/feed", "-p:B=2"], IosBundler.SplitArguments("-p:A=1  -p:Feed=\"/Users/me/Library/Application Support/feed\" -p:B=2"));
+        Assert.Empty(IosBundler.SplitArguments("   "));
+    }
+
+    [Fact]
     public void AWildcardProfileCoversAppsUnderItsPrefixOnly()
     {
         var p = IosProfile.Parse("x.mobileprovision", Profile("com.example.*", true));

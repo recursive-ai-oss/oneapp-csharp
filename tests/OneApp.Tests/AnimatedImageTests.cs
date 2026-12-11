@@ -88,9 +88,9 @@ public sealed class AnimatedImageTests
         public double Ms = 1000;
     }
 
-    private static AppHost Open(byte[] gif, Clock clock)
+    private static AppHost Open(byte[] gif, Clock clock, string mime = "image/gif")
     {
-        var html = "<body style='margin:0;background:#fff'><img id=g width=32 height=32 style='display:block' src=\"data:image/gif;base64," + Convert.ToBase64String(gif) + "\"></body>";
+        var html = "<body style='margin:0;background:#fff'><img id=g width=32 height=32 style='display:block' src=\"data:" + mime + ";base64," + Convert.ToBase64String(gif) + "\"></body>";
         var host = AppHost.Create(new AppOptions(html) { Backend = PlatformBackendKind.Headless, UseGpu = false, Width = 64, Height = 64 });
         host.TimeSource = () => clock.Ms;
         host.Step(0);
@@ -135,12 +135,55 @@ public sealed class AnimatedImageTests
     }
 
     [Fact]
+    public void AnApngPlaysLikeAGif()
+    {
+        // The same three frames, written as an animated PNG by the image library.
+        var path = Path.Combine(Path.GetTempPath(), "oneapp-apng-" + Guid.NewGuid().ToString("N") + ".png");
+        byte[] apng;
+        try
+        {
+            OneImage.Image.Load(Gif(8, 1, (0, 10), (1, 10), (2, 10)), null, TestContext.Current.CancellationToken).Save(path, null, TestContext.Current.CancellationToken);
+            apng = File.ReadAllBytes(path);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+
+        Assert.Contains("acTL", Encoding.Latin1.GetString(apng));
+        Assert.Equal(3, OneImage.Image.Load(apng, null, TestContext.Current.CancellationToken).FrameCount);
+        var clock = new Clock();
+        using var host = Open(apng, clock, "image/png");
+        Assert.Equal((255, 0, 0), Colour(host));
+        Run(host, clock, 150);
+        Assert.Equal((0, 200, 0), Colour(host));
+        Run(host, clock, 100);
+        Assert.Equal((0, 0, 255), Colour(host));
+        Run(host, clock, 1500);
+        Assert.Equal((0, 0, 255), Colour(host));
+        Assert.True(double.IsPositiveInfinity(host.MainWindow.NextWake(clock.Ms)), "a finished picture lets the loop sleep");
+    }
+
+    [Fact]
     public void ThePictureWakesTheLoopOnlyWhenAFrameIsDue()
     {
         var clock = new Clock();
         using var host = Open(Gif(8, 0, (0, 50), (1, 50)), clock);
         var wake = host.MainWindow.NextWake(clock.Ms);
         Assert.InRange(wake - clock.Ms, 400, 600);
+    }
+
+    [Fact]
+    public void APictureScrolledOutOfViewDoesNotWakeTheLoopUntilItComesBack()
+    {
+        var clock = new Clock();
+        var gif = Convert.ToBase64String(Gif(8, 0, (0, 10), (1, 10), (2, 10)));
+        var html = "<body style='margin:0;background:#fff'><div style='height:2000px'></div><img width=32 height=32 style='display:block' src=\"data:image/gif;base64," + gif + "\"></body>";
+        using var host = AppHost.Create(new AppOptions(html) { Backend = PlatformBackendKind.Headless, UseGpu = false, Width = 64, Height = 64 });
+        host.TimeSource = () => clock.Ms;
+        host.Step(0);
+        host.Step(0);
+        Assert.True(double.IsPositiveInfinity(host.MainWindow.NextWake(clock.Ms)), "a picture far below the window leaves the loop asleep");
     }
 
     [Fact]

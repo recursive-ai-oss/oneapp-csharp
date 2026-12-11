@@ -1,0 +1,11 @@
+<main style="margin:0;padding:8px;font:14px sans-serif">
+  <button id="open" on:click="OpenModal">Open</button>
+  <dialog id="dlg" ref="{Dlg}" on:close="Closed" style="padding:12px;border:1px solid #444">
+    <form id="f" method="dialog">
+      <input id="name" name="name" aria-label="Name" />
+      <button id="ok" value="saved">Save</button>
+      <button id="cancel" type="button" on:click="CloseScripted">Close</button>
+    </form>
+  </dialog>
+  <p id="log">{Log}</p>
+</main>

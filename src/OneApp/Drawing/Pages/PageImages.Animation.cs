@@ -4,7 +4,7 @@ using OneRender.Painting;
 
 namespace OneApp.Rendering;
 
-// Animated pictures (GIF, animated WebP). Every frame has a handle of its own in the set, so showing another frame is an ordinary change of the
+// Animated pictures (GIF, animated WebP, APNG). Every frame has a handle of its own in the set, so showing another frame is an ordinary change of the
 // display list: the page paints again, nothing is laid out. Only the frames some window is showing live in the atlas; the others are decoded from
 // the composited frames the file kept when they are needed and leave the atlas again, so a long loop never grows the textures.
 internal sealed partial class PageImages
@@ -26,6 +26,8 @@ internal sealed partial class PageImages
         return view;
     }
 
+    private static ReadOnlySpan<byte> PngSignature => [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
+
     private static bool MightAnimate(ReadOnlySpan<byte> data)
     {
         if (data.StartsWith("GIF8"u8))
@@ -33,8 +35,37 @@ internal sealed partial class PageImages
             return true;
         }
 
+        if (data.StartsWith(PngSignature))
+        {
+            return HasAnimationControl(data);
+        }
+
         // WebP: RIFF....WEBP, and an animation has an ANIM chunk in the first chunks.
         return data.Length > 16 && data.StartsWith("RIFF"u8) && data[8..12].SequenceEqual("WEBP"u8) && data[..Math.Min(data.Length, 128)].IndexOf("ANIM"u8) >= 0;
+    }
+
+    // APNG: an acTL chunk comes before the first IDAT. The chunks are walked with their lengths checked; a file that lies about one is not animated.
+    private static bool HasAnimationControl(ReadOnlySpan<byte> data)
+    {
+        var at = 8;
+        while (data.Length - at >= 12)
+        {
+            var length = (uint)((data[at] << 24) | (data[at + 1] << 16) | (data[at + 2] << 8) | data[at + 3]);
+            var type = data.Slice(at + 4, 4);
+            if (type.SequenceEqual("acTL"u8))
+            {
+                return true;
+            }
+
+            if (type.SequenceEqual("IDAT"u8) || length > (uint)(data.Length - at - 12))
+            {
+                return false;
+            }
+
+            at += 12 + (int)length;
+        }
+
+        return false;
     }
 
     private void TryAnimate(int handle, ReadOnlyMemory<byte> data)
