@@ -19,7 +19,7 @@ internal interface IUpdateApplier
     string? ManagedBy { get; }
 
     /// <summary>Installs <paramref name="file"/> (already verified) and arranges the restart; calls <paramref name="exit"/> last. Throws and leaves the old version when it cannot.</summary>
-    Task ApplyAsync(string file, Action exit, CancellationToken cancellationToken);
+    Task ApplyAsync(string file, string version, Action exit, CancellationToken cancellationToken);
 }
 
 /// <summary>Picks the applier for the running process.</summary>
@@ -49,7 +49,7 @@ internal static class UpdateAppliers
                 return new MsixApplier(exe, UpdateProcesses.StartDetached);
             }
 
-            return new WindowsFolderApplier(Path.GetDirectoryName(exe) ?? "", Path.GetFileName(exe), UpdateProcesses.StartDetached);
+            return new WindowsFolderApplier(Path.GetDirectoryName(exe) ?? "", Path.GetFileName(exe), AppContext.GetData("OneApp.Update.AppId") as string ?? "", UpdateProcesses.StartDetached);
         }
 
         if (OperatingSystem.IsMacOS())
@@ -138,7 +138,7 @@ internal sealed class ManagedApplier(string by) : IUpdateApplier
 
     public string? ManagedBy => by;
 
-    public Task ApplyAsync(string file, Action exit, CancellationToken cancellationToken) =>
+    public Task ApplyAsync(string file, string version, Action exit, CancellationToken cancellationToken) =>
         throw new UpdateException(UpdateError.ManagedElsewhere, $"Updates for this installation are managed by {by}.");
 }
 
@@ -153,7 +153,7 @@ internal sealed class AppImageApplier(string imagePath, Action<string, string[]>
 
     public string? ManagedBy => null;
 
-    public Task ApplyAsync(string file, Action exit, CancellationToken cancellationToken)
+    public Task ApplyAsync(string file, string version, Action exit, CancellationToken cancellationToken)
     {
         var temp = imagePath + ".update-" + Environment.ProcessId.ToString(CultureInfo.InvariantCulture);
         try
@@ -227,7 +227,7 @@ internal static class UpdateZip
 /// A per-user Windows install folder. The running program cannot be replaced under itself, so a copy of the current folder runs in a helper mode
 /// (<see cref="UpdateHelper"/>) that waits for this process to end, swaps the folders, and starts the new program.
 /// </summary>
-internal sealed class WindowsFolderApplier(string installDir, string exeName, Action<string, string[]> start) : IUpdateApplier
+internal sealed class WindowsFolderApplier(string installDir, string exeName, string appId, Action<string, string[]> start) : IUpdateApplier
 {
     public InstallKind Kind => InstallKind.WindowsFolder;
 
@@ -237,7 +237,7 @@ internal sealed class WindowsFolderApplier(string installDir, string exeName, Ac
 
     public string? ManagedBy => null;
 
-    public Task ApplyAsync(string file, Action exit, CancellationToken cancellationToken)
+    public Task ApplyAsync(string file, string version, Action exit, CancellationToken cancellationToken)
     {
         var dir = installDir.TrimEnd('\\', '/');
         var staging = dir + ".update";
@@ -257,7 +257,7 @@ internal sealed class WindowsFolderApplier(string installDir, string exeName, Ac
 
             cancellationToken.ThrowIfCancellationRequested();
             UpdateHelper.CopyTree(dir, helper);
-            start(Path.Combine(helper, exeName), [UpdateHelper.Flag, Environment.ProcessId.ToString(CultureInfo.InvariantCulture), dir, staging, dir + ".old", exeName]);
+            start(Path.Combine(helper, exeName), [UpdateHelper.Flag, Environment.ProcessId.ToString(CultureInfo.InvariantCulture), dir, staging, dir + ".old", exeName, version, appId]);
         }
         catch
         {
@@ -299,7 +299,7 @@ internal static class UpdateHelper
     internal static bool TryRun(string[] args)
     {
         // args are the process's command line, the program's own name first.
-        return args.Length == 7 && args[1] == Flag && RunSwap(args[2..]);
+        return args.Length == 9 && args[1] == Flag && RunSwap(args[2..]);
     }
 
     /// <summary>Runs the helper and ends the process when this launch is one; otherwise does nothing.</summary>
@@ -314,8 +314,28 @@ internal static class UpdateHelper
     private static bool RunSwap(string[] a)
     {
         _ = int.TryParse(a[0], NumberStyles.None, CultureInfo.InvariantCulture, out var pid);
-        Swap(pid, a[1], a[2], a[3], a[4], a[1] + Path.DirectorySeparatorChar + a[4], TimeSpan.FromSeconds(60), (exe, _) => UpdateProcesses.StartDetached(exe, []));
+        var swapped = Swap(pid, a[1], a[2], a[3], a[4], a[1] + Path.DirectorySeparatorChar + a[4], TimeSpan.FromSeconds(60), (exe, _) => UpdateProcesses.StartDetached(exe, []));
+        if (swapped && OperatingSystem.IsWindows())
+        {
+            RecordVersion(a[6], a[5]);
+        }
+
         return true;
+    }
+
+    /// <summary>Updates the version Apps and features lists for a per-user install, when the install wrote that entry.</summary>
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    private static void RecordVersion(string appId, string version)
+    {
+        try
+        {
+            using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Uninstall\" + appId, writable: true);
+            key?.SetValue("DisplayVersion", version);
+        }
+        catch (Exception e) when (e is UnauthorizedAccessException or System.Security.SecurityException or IOException)
+        {
+            // The list shows the old number until the next install; the update itself is done.
+        }
     }
 
     /// <summary>
@@ -455,7 +475,7 @@ internal sealed class MsixApplier(string exePath, Action<string, string[]> start
         return parts.Length >= 4 && publisher is { Length: > 0 } ? parts[0] + "_" + publisher : null;
     }
 
-    public Task ApplyAsync(string file, Action exit, CancellationToken cancellationToken)
+    public Task ApplyAsync(string file, string version, Action exit, CancellationToken cancellationToken)
     {
         var family = FamilyName(exePath) ?? throw new UpdateException(UpdateError.ApplyFailed, "The package's identity cannot be read from its install folder.");
         // The system closes this app while it installs; PowerShell then starts the new version, so it must outlive us.
@@ -503,7 +523,7 @@ internal sealed class MacApplier(string bundle, Action<string, string[]> relaunc
         return null;
     }
 
-    public Task ApplyAsync(string file, Action exit, CancellationToken cancellationToken)
+    public Task ApplyAsync(string file, string version, Action exit, CancellationToken cancellationToken)
     {
         var parent = Path.GetDirectoryName(bundle)!;
         var staging = Path.Combine(parent, "." + Path.GetFileName(bundle) + ".update");

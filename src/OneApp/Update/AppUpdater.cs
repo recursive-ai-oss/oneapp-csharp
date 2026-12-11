@@ -377,7 +377,7 @@ public sealed class AppUpdater : IDisposable
         Begin(UpdateState.Applying, UpdateState.Ready);
         try
         {
-            await _applier.ApplyAsync(file, _o.Exit ?? (() => Environment.Exit(0)), cancellationToken).ConfigureAwait(false);
+            await _applier.ApplyAsync(file, _release!.Version, _o.Exit ?? (() => Environment.Exit(0)), cancellationToken).ConfigureAwait(false);
         }
         catch (UpdateException e)
         {

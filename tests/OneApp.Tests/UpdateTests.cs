@@ -68,7 +68,7 @@ public sealed class UpdateTests : IDisposable
 
         public string? ManagedBy => null;
 
-        public Task ApplyAsync(string file, Action exit, CancellationToken cancellationToken)
+        public Task ApplyAsync(string file, string version, Action exit, CancellationToken cancellationToken)
         {
             Applied = File.ReadAllText(file);
             exit();
@@ -233,7 +233,7 @@ public sealed class UpdateTests : IDisposable
         File.WriteAllText(update, "new");
         string? launched = null;
         var exited = false;
-        await new AppImageApplier(image, (script, args) => launched = args[0]).ApplyAsync(update, () => exited = true, Ct);
+        await new AppImageApplier(image, (script, args) => launched = args[0]).ApplyAsync(update, "2.0.0", () => exited = true, Ct);
         Assert.Equal("new", File.ReadAllText(image));
         Assert.Equal(image, launched);
         Assert.True(exited);
@@ -246,7 +246,7 @@ public sealed class UpdateTests : IDisposable
     {
         var image = Path.Combine(_dir, "App.AppImage");
         File.WriteAllText(image, "old");
-        await Assert.ThrowsAsync<FileNotFoundException>(() => new AppImageApplier(image, (_, _) => { }).ApplyAsync(Path.Combine(_dir, "missing"), () => { }, Ct));
+        await Assert.ThrowsAsync<FileNotFoundException>(() => new AppImageApplier(image, (_, _) => { }).ApplyAsync(Path.Combine(_dir, "missing"), "2.0.0", () => { }, Ct));
         Assert.Equal("old", File.ReadAllText(image));
         Assert.Single(Directory.GetFiles(_dir, "App*"));
     }
@@ -291,7 +291,7 @@ public sealed class UpdateTests : IDisposable
     public void HelperModeIsRecognisedOnlyForItsExactArguments()
     {
         Assert.False(UpdateHelper.TryRun(["app"]));
-        Assert.False(UpdateHelper.TryRun(["app", "--other", "1", "a", "b", "c", "d"]));
+        Assert.False(UpdateHelper.TryRun(["app", "--other", "1", "a", "b", "c", "d", "e", "f"]));
         Assert.False(UpdateHelper.TryRun(["app", UpdateHelper.Flag, "1"]));
     }
 
@@ -322,13 +322,13 @@ public sealed class UpdateTests : IDisposable
 
         string? Fake(string tool, string[] a) => a[0] == "-dv" ? (a[^1] == bundle ? "TeamIdentifier=AAAA\n" : "TeamIdentifier=BBBB\n") + "\nexit=0" : "\nexit=0";
         var applier = new MacApplier(bundle, (_, _) => throw new InvalidOperationException("must not relaunch"), Fake);
-        Assert.Equal(UpdateError.InstallRefused, (await Assert.ThrowsAsync<UpdateException>(() => applier.ApplyAsync(zip, () => { }, Ct))).Error);
+        Assert.Equal(UpdateError.InstallRefused, (await Assert.ThrowsAsync<UpdateException>(() => applier.ApplyAsync(zip, "2.0.0", () => { }, Ct))).Error);
         Assert.Equal("old", File.ReadAllText(Path.Combine(bundle, "Contents/MacOS/app")));
 
         // The same team installs.
         string? Same(string tool, string[] a) => a[0] == "-dv" ? "TeamIdentifier=AAAA\n\nexit=0" : "\nexit=0";
         string[]? relaunched = null;
-        await new MacApplier(bundle, (_, a) => relaunched = a, Same).ApplyAsync(zip, () => { }, Ct);
+        await new MacApplier(bundle, (_, a) => relaunched = a, Same).ApplyAsync(zip, "2.0.0", () => { }, Ct);
         Assert.Equal("new", File.ReadAllText(Path.Combine(bundle, "Contents/MacOS/app")));
         Assert.Equal(bundle, relaunched![0]);
     }
