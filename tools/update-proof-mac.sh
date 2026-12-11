@@ -67,5 +67,6 @@ newpid=$(grep " 2.0.0$" "$startlog" | tail -1 | cut -d' ' -f1)
 echo "new process $newpid: $(ps -p "$newpid" -o command= | cut -c1-200)"
 plutil -p "$bundle/Contents/Info.plist" | grep -E "CFBundleShortVersionString"
 codesign --verify --deep --strict "$bundle" && echo "installed bundle verifies"
+sleep 3
 echo "leftovers beside the bundle: $(ls -A "$W/apps" | tr '\n' ' ')"
 echo PASS
