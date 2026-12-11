@@ -61,7 +61,7 @@ public sealed class HarnessTests : IDisposable
     }
 
     // The app's loop runs here, on the test thread, while the client talks from another task.
-    internal static T Drive<T>(AppHost host, string? token, Func<Session, Task<T>> script)
+    internal static T Drive<T>(AppHost host, string? token, Func<Session, Task<T>> script, Action<AppHost>? turn = null)
     {
         var task = Task.Run(async () =>
         {
@@ -71,7 +71,16 @@ public sealed class HarnessTests : IDisposable
         var clock = System.Diagnostics.Stopwatch.StartNew();
         while (!task.IsCompleted)
         {
-            host.Step(5);
+            if (turn is null)
+            {
+                host.Step(5);
+            }
+            else
+            {
+                turn(host);
+                Thread.Sleep(2);
+            }
+
             Assert.True(clock.Elapsed < TimeSpan.FromSeconds(60), "the script did not finish");
         }
 

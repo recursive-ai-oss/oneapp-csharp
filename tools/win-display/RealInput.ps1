@@ -112,6 +112,11 @@ public static class RealInput
 
     static void Mouse(uint flags, int data = 0) { var i = new INPUT { type = 0 }; i.mi.flags = flags; i.mi.data = (uint)data; Send(i); }
 
+    /// <summary>Left button down at a screen point, a move to another screen point (in steps, so the system's size and move loops follow), and the release.</summary>
+    public static void MouseDownAt(int x, int y) { SetCursorPos(x, y); System.Threading.Thread.Sleep(80); Mouse(2); System.Threading.Thread.Sleep(80); }
+    public static void MoveTo(int x, int y) { SetCursorPos(x, y); System.Threading.Thread.Sleep(30); }
+    public static void MouseUp() { Mouse(4); System.Threading.Thread.Sleep(100); }
+
     public static string ClientToScreenPoint(IntPtr h, int x, int y)
     {
         var p = new POINT { X = x, Y = y }; ClientToScreen(h, ref p); return p.X + "," + p.Y;

@@ -162,6 +162,25 @@ public sealed class EventSetTests
     }
 
     [Fact]
+    public void APlainTypedLetterIsNotComposing()
+    {
+        // UI Events: isComposing is true only while an input method composes. A key that types its letter without one is an ordinary key, and the
+        // letter reaches the field once.
+        var probe = new EventProbe();
+        using var host = Open(probe);
+        host.Step(0);
+        Click(host, "field");
+        var inj = host.Platform.Injector;
+        inj.Key(host.Window.Id, Key.A, true);
+        inj.Text(host.Window.Id, "a");
+        inj.Key(host.Window.Id, Key.A, false);
+        host.Step(0);
+        Assert.Equal("a", Value(host));
+        Assert.Contains(probe.Log, l => l.StartsWith("keydown:a:composing=False", StringComparison.Ordinal));
+        Assert.DoesNotContain(probe.Log, l => l.Contains("composing=True", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void KeysPressedDuringACompositionReportComposing()
     {
         var probe = new EventProbe();
