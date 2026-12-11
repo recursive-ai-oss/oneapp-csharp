@@ -272,4 +272,116 @@ public sealed class AppearanceTests
         Change(host, a => a with { ColorScheme = ColorScheme.Dark });
         Assert.False(host.MainWindow.Screen.TopEdgeIsLight());
     }
+
+    // Chrome on a phone shows no resize handle, and neither does the engine when the primary pointer is not fine; a touchscreen beside a mouse keeps it.
+    private const string Grips = """
+        <body style="margin:0;font:14px sans-serif">
+        <textarea id="plain" style="display:block;width:150px;height:60px;margin:10px"></textarea>
+        <textarea id="author" style="display:block;width:150px;height:60px;margin:10px;resize:both"></textarea>
+        </body>
+        """;
+
+    private static string CursorAtHandle(AppHost host, string id)
+    {
+        var (x, y, w, h) = host.BoundsOf(id)!.Value;
+        host.Platform.Injector.PointerMove(host.Window.Id, x + w - 4, y + h - 4);
+        host.Step(0);
+        return CursorMapping.Keyword(host.MainWindow.Window.Cursor);
+    }
+
+    private static string Captures(string name)
+    {
+        var dir = Path.Combine(Environment.GetEnvironmentVariable("ONEAPP_TEST_CAPTURES") ?? Path.GetTempPath(), "textarea-grip");
+        Directory.CreateDirectory(dir);
+        return Path.Combine(dir, name);
+    }
+
+    // Whether the grip's strokes (mid grey) are drawn in the bottom-right corner of a box, inside its border.
+    private static bool GripDrawn(CapturedFrame f, (float X, float Y, float W, float H) bounds)
+    {
+        var box = ((int)bounds.X, (int)bounds.Y, (int)bounds.W, (int)bounds.H);
+        for (var y = box.Item2 + box.Item4 - 12; y < box.Item2 + box.Item4 - 3; y++)
+        {
+            for (var x = box.Item1 + box.Item3 - 12; x < box.Item1 + box.Item3 - 3; x++)
+            {
+                var i = (y * f.Width + x) * 4;
+                if (f.Rgba[i] < 150 && f.Rgba[i + 1] < 150 && f.Rgba[i + 2] < 150)
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    [Fact]
+    public void ATouchFirstHostDrawsNoTextareaResizeGripAndADesktopWithATouchscreenKeepsIt()
+    {
+        using var host = Open(new AppOptions(Grips) { Backend = PlatformBackendKind.Headless, UseGpu = false, Width = 400, Height = 300 });
+        host.Step(0);
+        var plain = host.BoundsOf("plain")!.Value;
+        var author = host.BoundsOf("author")!.Value;
+        var fine = host.CaptureRasterized();
+        fine.SavePng(Captures("fine-pointer.png"));
+        Assert.True(GripDrawn(fine, plain));
+        Assert.True(GripDrawn(fine, author));
+        Assert.Equal("se-resize", CursorAtHandle(host, "author"));
+        Assert.Equal("se-resize", CursorAtHandle(host, "plain"));
+
+        Change(host, a => a with { PrimaryPointer = PointerPrecision.Coarse, AnyPointer = PointerPrecision.Coarse, Hover = false, AnyHover = false });
+        var touch = host.CaptureRasterized();
+        touch.SavePng(Captures("touch-first.png"));
+        Assert.False(GripDrawn(touch, plain));
+
+        // A desktop with a touchscreen: the primary pointer stays fine, so the grip stays.
+        Change(host, a => a with { PrimaryPointer = PointerPrecision.Fine, AnyPointer = PointerPrecision.Fine | PointerPrecision.Coarse, Hover = true, AnyHover = true });
+        Assert.True(GripDrawn(host.CaptureRasterized(), plain));
+    }
+
+    private const string FindPage = """
+        <meta name="color-scheme" content="light dark">
+        <body style="margin:0;font:28px/40px sans-serif"><p style="margin:0;padding:8px">alpha beta alpha gamma alpha</p></body>
+        """;
+
+    // Every colour a capture holds.
+    private static HashSet<uint> Palette(CapturedFrame f)
+    {
+        var set = new HashSet<uint>();
+        for (var i = 0; i + 3 < f.Rgba.Length; i += 4)
+        {
+            set.Add(((uint)f.Rgba[i] << 16) | ((uint)f.Rgba[i + 1] << 8) | f.Rgba[i + 2]);
+        }
+
+        return set;
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public void FindHighlightsAreChromesYellowAndOrangeWithBlackText(bool dark, bool forced)
+    {
+        // Chrome's find paints other matches rgb(255, 255, 0) and the active one rgb(255, 150, 50), text black, in light and dark schemes alike.
+        using var host = Open(new AppOptions(FindPage) { Backend = PlatformBackendKind.Headless, UseGpu = false, Width = 900, Height = 80 });
+        host.Step(0);
+        if (dark || forced)
+        {
+            Change(host, a => a with { ColorScheme = dark ? ColorScheme.Dark : ColorScheme.Light, ForcedColors = forced });
+        }
+
+        host.MainWindow.OpenFind("alpha");
+        host.Step(0);
+        Assert.Equal(3, host.MainWindow.FindCount);
+        var frame = host.CaptureRasterized();
+        frame.SavePng(Captures("find-" + (forced ? "forced" : dark ? "dark" : "light") + ".png"));
+        var colours = Palette(frame);
+        Assert.Contains(0xFFFF00u, colours);
+
+        // Under forced colours Chrome paints the active match yellow like the rest; the engine still paints it orange (reported to OneRender).
+        if (!forced)
+        {
+            Assert.Contains(0xFF9632u, colours);
+        }
+    }
 }
