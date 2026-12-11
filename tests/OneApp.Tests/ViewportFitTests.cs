@@ -79,6 +79,45 @@ public sealed class ViewportFitTests
         Assert.Equal(((byte)16, (byte)32, (byte)48), Pixel(frame, 3, 100));
     }
 
+    private const string EnvPage = "<html><head><meta name=\"viewport\" content=\"viewport-fit={0}\"></head><body style=\"margin:0\">"
+        + "<div id=\"pad\" style=\"padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px)\"><span id=\"t\">hello</span></div></body></html>";
+
+    private static AppHost OpenEnv(string fit)
+    {
+        var host = AppHost.Create(new AppOptions(EnvPage.Replace("{0}", fit, StringComparison.Ordinal)) { Backend = PlatformBackendKind.Headless, UseGpu = false, Width = 400, Height = 300 });
+        host.Step(0);
+        return host;
+    }
+
+    [Fact]
+    public void ACoverPageReadsTheInsetsThroughEnvAndFollowsTheirChanges()
+    {
+        using var host = OpenEnv("cover");
+        var inj = host.Platform.Injector;
+        var id = host.Window.Id;
+        Assert.Equal(0f, host.BoundsOf("t")!.Value.Y, 0.5f);
+        inj.SafeAreaChanged(id, new EdgeInsets(10, 24, 6, 32));
+        host.Step(0);
+        var (x, y) = (host.BoundsOf("t")!.Value.X, host.BoundsOf("t")!.Value.Y);
+        Assert.Equal((10f, 24f), (x, y));
+        inj.SafeAreaChanged(id, new EdgeInsets(0, 40, 0, 0)); // rotation or a taller cut-out
+        host.Step(0);
+        Assert.Equal((0f, 40f), (host.BoundsOf("t")!.Value.X, host.BoundsOf("t")!.Value.Y));
+        inj.SafeAreaChanged(id, new EdgeInsets(0, 0, 0, 0));
+        host.Step(0);
+        Assert.Equal(0f, host.BoundsOf("t")!.Value.Y, 0.5f);
+    }
+
+    [Fact]
+    public void AnAutoPageSeesZeroInsetsBecauseItIsAlreadyInsideThem()
+    {
+        using var host = OpenEnv("auto");
+        host.Platform.Injector.SafeAreaChanged(host.Window.Id, new EdgeInsets(10, 24, 6, 32));
+        host.Step(0);
+        var b = host.BoundsOf("t")!.Value;
+        Assert.Equal((10f, 24f), (b.X, b.Y)); // the window's offset, not env() padding on top of it
+    }
+
     [Fact]
     public void CoverFillsTheWindow()
     {

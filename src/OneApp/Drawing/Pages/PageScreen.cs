@@ -360,6 +360,7 @@ internal sealed partial class PageScreen
                 StylesheetBytes = _options.StylesheetBytes,
                 Media = _media,
                 SystemColors = _systemColors,
+                Environment = _environment,
             };
             var interaction = new InteractionOptions { AnimationStartTime = nowMs, WrapTabNavigation = _options.WrapTabNavigation, DragAndDrop = true };
             var document = _components is not null ? _components.Document : MutableDocument.Parse(_html!);

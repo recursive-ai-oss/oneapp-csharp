@@ -1,3 +1,4 @@
+using RecursiveAI.OneHtml.Css;
 using OnePlatform;
 using OneApp.Mobile;
 using OneRender.Interaction;
@@ -135,24 +136,39 @@ internal sealed partial class PageScreen
     }
 
     private EdgeInsets _safeArea;
-    private bool _safeAreaApplied;
+    private EnvironmentValues _environment = EnvironmentValues.Default;
+
+    /// <summary>The environment variables the page reads with <c>env()</c>: the host's insets, in CSS pixels.</summary>
+    internal EnvironmentValues Environment => _environment;
 
     /// <summary>
-    /// Where the page's safe-area insets are handed to the engine: what <c>env(safe-area-inset-top|right|bottom|left)</c> answers (CSS Environment Variables 1),
-    /// in device pixels, zero while the page is laid out inside the safe area (<c>viewport-fit=auto</c>) and the real ones for <c>cover</c>.
-    /// Nothing receives them yet: the engine's <c>env()</c> is a fixed 0px, so a page that draws under the bars cannot read the insets until it takes host-set
-    /// values. This is the single place to connect when it does.
+    /// Hands the page's safe-area insets to the engine, as what <c>env(safe-area-inset-top|right|bottom|left)</c> (and the <c>safe-area-max-inset-*</c>
+    /// names) answers, in CSS pixels (CSS Environment Variables 1). Zero while the page is laid out inside the safe area (<c>viewport-fit=auto</c>), the real
+    /// ones for <c>cover</c>. A page that exists restyles only the elements that read <c>env()</c>, so focus, scroll positions and typed values stay.
     /// </summary>
     internal void SetSafeArea(EdgeInsets insets)
     {
-        if (insets == _safeArea && _safeAreaApplied)
+        _safeArea = insets;
+        var scale = _scale > 0 ? _scale : 1f;
+        string Css(int px) => (px / (double)scale).ToString("0.####", System.Globalization.CultureInfo.InvariantCulture) + "px";
+        var values = EnvironmentValues.Default;
+        foreach (var (side, px) in new[] { ("top", insets.Top), ("right", insets.Right), ("bottom", insets.Bottom), ("left", insets.Left) })
+        {
+            values = values.With("safe-area-inset-" + side, Css(px)).With("safe-area-max-inset-" + side, Css(px));
+        }
+
+        if (values.Equals(_environment))
         {
             return;
         }
 
-        _safeArea = insets;
-        _safeAreaApplied = true;
-        // TODO(engine): pass insets (divided by _scale for CSS px) to the page's environment variables once OneHtml accepts them.
+        _environment = values;
+        if (Interactive is { } page && Draw is not null)
+        {
+            var outcome = page.SetEnvironment(values);
+            Apply(outcome == InputOutcome.None ? outcome : outcome | InputOutcome.Relaid);
+            _changed = true;
+        }
     }
 
     /// <summary>
