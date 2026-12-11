@@ -38,6 +38,10 @@ internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries, IEl
     private readonly List<MutableNode> _nodes = [default, default];
     private readonly Dictionary<ulong, int> _ids = [];
     private readonly Dictionary<int, HashSet<string>> _listening = [];
+
+    // Removing the focused element makes the page fire blur and focusout at it during the removal. They are held until the commit is
+    // applied, and the removed nodes' listener sets stay here until they have been delivered.
+    private readonly Dictionary<int, HashSet<string>> _removedListening = [];
     private readonly Dictionary<string, MutableNode> _sheets = [];
     private readonly Dictionary<string, string> _sheetOverrides = [];
     private readonly HashSet<string> _registered = [];
@@ -129,7 +133,7 @@ internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries, IEl
     }
 
     /// <summary>True when events or focus changes are waiting for <see cref="Settle"/>.</summary>
-    public bool HasWork => _commands.Count > 0 || _restoreFocus.Count > 0 || _dialogFocus.Count > 0 || _held.Count > 0 || _focus.Count > 0 || _staleRoots.Count > 0 || HasBehaviorWork;
+    public bool HasWork => _commands.Count > 0 || _removedListening.Count > 0 || _restoreFocus.Count > 0 || _dialogFocus.Count > 0 || _held.Count > 0 || _focus.Count > 0 || _staleRoots.Count > 0 || HasBehaviorWork;
 
     /// <summary>Connects a (new) page: registers the event listeners the components asked for so far.</summary>
     public void Attach(PageScreen screen, InteractivePage page)
@@ -233,6 +237,11 @@ internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries, IEl
                 {
                     var (path, e) = _held.Dequeue();
                     Deliver(path, e);
+                }
+                else if (_removedListening.Count > 0)
+                {
+                    _removedListening.Clear();
+                    Context.ReleaseRemovedListeners();
                 }
                 else if (HasBehaviorWork)
                 {
@@ -525,7 +534,11 @@ internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries, IEl
             if (_ids.Remove(n.Key, out var nid))
             {
                 _nodes[nid] = default;
-                _listening.Remove(nid);
+                if (_listening.Remove(nid, out var kept))
+                {
+                    _removedListening[nid] = kept;
+                }
+
                 _mediaExtras.Remove(nid);
                 _proxies?.Forget(nid);
                 Canvases.Forget(nid);
@@ -867,7 +880,7 @@ internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries, IEl
     {
         foreach (var id in path)
         {
-            if (!_listening.TryGetValue(id, out var set) || !set.Contains(ui.Type))
+            if ((!_listening.TryGetValue(id, out var set) && !_removedListening.TryGetValue(id, out set)) || !set.Contains(ui.Type))
             {
                 continue;
             }

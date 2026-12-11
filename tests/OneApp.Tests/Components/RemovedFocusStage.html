@@ -1,0 +1,9 @@
+<main style="margin:0;padding:8px;font:14px sans-serif">
+  <button id="toggle" on:click="Toggle">Toggle</button>
+  <template if="{Shown}">
+    <div id="box" on:focusout="BoxFocusOut">
+      <input id="field" aria-label="Field" on:blur="FieldBlur" on:focusout="FieldFocusOut" />
+    </div>
+  </template>
+  <p id="log">{Log}</p>
+</main>

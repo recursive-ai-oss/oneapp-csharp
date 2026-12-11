@@ -18,13 +18,16 @@ internal sealed class Definition<T>(Func<ElementHost, T> create, ElementOptions<
     {
         var sink = new BrowserSink(host);
         var context = new UiContext(sink) { Scheduler = BrowserScheduler.Instance, Diagnostics = static message => ContextDiagnostics.Report(message, Console.Error) };
+        // The browser fires blur and focusout at a focused element while it is removed, inside the commit; the context keeps that node's
+        // handlers for it until the commit is done.
+        sink.AfterRemove = context.ReleaseRemovedListeners;
         var element = new ElementHost(host);
         // Set before the component is made or mounted: a template that reads a typed proxy asks for it at mount time.
         if (options.ElementProxies?.Invoke(element) is { } proxies)
         {
             var cache = new ProxyCache(proxies, node => Interop.HasNode(host, node));
             context.ElementProxies = cache;
-            sink.AfterRemove = cache.Prune;
+            sink.AfterRemove += cache.Prune;
         }
 
         T component = create(element);
