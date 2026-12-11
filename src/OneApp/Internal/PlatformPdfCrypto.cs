@@ -6,8 +6,8 @@ namespace OneApp.Internal;
 
 /// <summary>
 /// What OnePdf uses for hashes and random bytes where the runtime's cryptography cannot be used (an Android NativeAOT app, where the first
-/// <c>System.Security.Cryptography</c> call ends the process). Hashing and random numbers go through <see cref="PlatformCrypto"/>; AES and
-/// certificates are not offered there yet, so they fail with the typed error the PDF library documents for that case.
+/// <c>System.Security.Cryptography</c> call ends the process). Hashes, random numbers and AES go through <see cref="PlatformCrypto"/>, so encrypted
+/// documents open and save; certificates are not offered there yet, so signing fails with the typed error the PDF library documents for that case.
 /// </summary>
 internal sealed class PlatformPdfCrypto : PdfCryptoProvider
 {
@@ -35,18 +35,20 @@ internal sealed class PlatformPdfCrypto : PdfCryptoProvider
     public override void FillRandom(Span<byte> destination) => PlatformCrypto.Fill(destination);
 
     /// <inheritdoc />
-    public override byte[] AesCbcEncrypt(ReadOnlySpan<byte> key, ReadOnlySpan<byte> iv, ReadOnlySpan<byte> data) => throw NoAes();
+    public override byte[] AesCbcEncrypt(ReadOnlySpan<byte> key, ReadOnlySpan<byte> iv, ReadOnlySpan<byte> data) =>
+        PlatformCrypto.AesEncrypt(PlatformAesMode.Cbc, PlatformAesPadding.None, key, iv, data);
 
     /// <inheritdoc />
-    public override byte[] AesCbcDecrypt(ReadOnlySpan<byte> key, ReadOnlySpan<byte> iv, ReadOnlySpan<byte> data) => throw NoAes();
+    public override byte[] AesCbcDecrypt(ReadOnlySpan<byte> key, ReadOnlySpan<byte> iv, ReadOnlySpan<byte> data) =>
+        PlatformCrypto.AesDecrypt(PlatformAesMode.Cbc, PlatformAesPadding.None, key, iv, data);
 
     /// <inheritdoc />
-    public override byte[] AesEcbEncrypt(ReadOnlySpan<byte> key, ReadOnlySpan<byte> data) => throw NoAes();
+    public override byte[] AesEcbEncrypt(ReadOnlySpan<byte> key, ReadOnlySpan<byte> data) =>
+        PlatformCrypto.AesEncrypt(PlatformAesMode.Ecb, PlatformAesPadding.None, key, default, data);
 
     /// <inheritdoc />
-    public override byte[] AesEcbDecrypt(ReadOnlySpan<byte> key, ReadOnlySpan<byte> data) => throw NoAes();
-
-    private static PdfCryptoUnavailableException NoAes() => new("AES is not available to a PDF on this system yet: the platform offers hashes and random numbers only.");
+    public override byte[] AesEcbDecrypt(ReadOnlySpan<byte> key, ReadOnlySpan<byte> data) =>
+        PlatformCrypto.AesDecrypt(PlatformAesMode.Ecb, PlatformAesPadding.None, key, default, data);
 
     private static PlatformHashAlgorithm Map(HashAlgorithmName name) =>
         name == HashAlgorithmName.SHA1 ? PlatformHashAlgorithm.Sha1
