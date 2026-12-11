@@ -20,7 +20,7 @@ A `url(...)` in a linked style sheet resolves against that sheet's own address, 
 | `http:`, `https:` | fetched in the background (30 s timeout, limit 64 MiB, one try per address per app). The page lays out without the picture at first, then again when it arrives, as in a browser |
 | `data:` | decoded in place |
 
-A picture that is missing, unreadable, not an image or too big is a broken image: the box and the `alt` text lay out as in a browser, and the element gets an `error` event. Formats: PNG, JPEG, WebP, GIF and animated WebP (played, see below), BMP, ICO and SVG. AVIF is not decoded. A picture registered by the app, or supplied by `AppOptions.ImageSource` (see [embedding](embedding.md)), under the address as written wins over loading.
+A picture that is missing, unreadable, not an image or too big is a broken image: the box and the `alt` text lay out as in a browser, and the element gets an `error` event. Formats: PNG (animated PNG played, see below), JPEG, WebP, GIF and animated WebP (played), BMP, ICO and SVG. AVIF is not decoded. A picture registered by the app, or supplied by `AppOptions.ImageSource` (see [embedding](embedding.md)), under the address as written wins over loading.
 
 Network pictures need a network. On Android, a release package declares no internet permission unless the project sets `OneAppAndroidInternet` to `true`.
 
@@ -75,6 +75,6 @@ with `<OneAppAsset Include="img/**" />` in the project file and the pictures in 
 
 ## Animated pictures
 
-GIF and animated WebP play in the window: each frame shows for its own delay (20 ms or less becomes 100 ms, as in browsers), the loop count in the file is honored (none in a GIF plays once; 0 plays for ever) and a finished picture rests on its last frame. The app's loop sleeps between frames: it wakes at the time the next frame is due and not at all when nothing animates, so a finished GIF costs no CPU. A picture scrolled out of view waits where it is and carries on from that frame. A hidden or minimized window (`AppWindow.IsVisible`, `IsMinimized`) holds every animation too. `prefers-reduced-motion` does not stop pictures, as in browsers.
+GIF, animated WebP and APNG play in the window: each frame shows for its own delay (20 ms or less becomes 100 ms, as in browsers), the loop count in the file is honored (none in a GIF plays once; 0 plays for ever) and a finished picture rests on its last frame. The app's loop sleeps between frames: it wakes at the time the next frame is due and not at all when nothing animates, so a finished GIF costs no CPU. A picture scrolled out of view waits where it is and carries on from that frame. A hidden or minimized window (`AppWindow.IsVisible`, `IsMinimized`) holds every animation too. `prefers-reduced-motion` does not stop pictures, as in browsers.
 
 Every frame has its own handle, and only the frames a window is showing are in the atlas; the others are decoded again when their turn comes, so memory does not grow with the number of loops. A file with more than 2048 frames shows its first frame. Two windows showing the same picture each have their own place in it. In the browser the page's own `img` element animates.

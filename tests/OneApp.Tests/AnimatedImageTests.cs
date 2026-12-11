@@ -174,6 +174,19 @@ public sealed class AnimatedImageTests
     }
 
     [Fact]
+    public void APictureScrolledOutOfViewDoesNotWakeTheLoopUntilItComesBack()
+    {
+        var clock = new Clock();
+        var gif = Convert.ToBase64String(Gif(8, 0, (0, 10), (1, 10), (2, 10)));
+        var html = "<body style='margin:0;background:#fff'><div style='height:2000px'></div><img width=32 height=32 style='display:block' src=\"data:image/gif;base64," + gif + "\"></body>";
+        using var host = AppHost.Create(new AppOptions(html) { Backend = PlatformBackendKind.Headless, UseGpu = false, Width = 64, Height = 64 });
+        host.TimeSource = () => clock.Ms;
+        host.Step(0);
+        host.Step(0);
+        Assert.True(double.IsPositiveInfinity(host.MainWindow.NextWake(clock.Ms)), "a picture far below the window leaves the loop asleep");
+    }
+
+    [Fact]
     public void AHiddenWindowHoldsTheFrameAndPlaysOnWhenShownAgain()
     {
         var clock = new Clock();
