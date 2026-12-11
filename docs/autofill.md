@@ -29,6 +29,10 @@ When the form's `submit` event reaches the window, the system is told the form w
 
 A password field is AT-SPI password text (UI Automation `IsPassword`, macOS secure text field) with EditableText, so a password manager can set it; the set goes through the page's typing path. Its text is never readable: every place the page's accessibility picture is read gives one bullet per character, the harness's accessibility tree too, and copy and cut through accessibility are refused. Autofill itself hands the system the value of a password field as native apps do, because the system needs it to offer saving.
 
+## Checking it from the harness
+
+`autofill` shows what the window has described to the system (fields, hints, labels, boxes in CSS pixels; password values are redacted to their length), and `autofill_fill` delivers a fill into a described field by id or selector, through the same path as the system's own fill, so a fill for a field that is not focused is checked too. `oneapp autofill` and `oneapp autofill-fill` are the command-line forms.
+
 ## Checking it by hand
 
 `samples/SignIn` is a sign-in page that handles the submission itself. On Android, `tools/android-autofill` builds it with a stand-in password manager that holds one made-up credential, boots an emulator, taps the email field, takes the suggestion and signs in, then accepts the system's offer to save (`run-all.sh`; the phases are separate scripts). On Windows, `tools/win-display/PasswordCheck.ps1` sets the Verify sample's password field from a UI Automation client. The session stays open while the system's own surfaces (the suggestion list, the save offer) take the window's focus.

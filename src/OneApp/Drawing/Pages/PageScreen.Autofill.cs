@@ -133,6 +133,18 @@ internal sealed partial class PageScreen
         });
     }
 
+    /// <summary>The element a described field's id stands for, or the null node when the id is unknown or the element is gone.</summary>
+    internal Node AutofillNodeOf(int id)
+    {
+        if (Interactive is not { } page || (uint)(id - 1) >= (uint)_autofillNodes.Count)
+        {
+            return default;
+        }
+
+        var handle = _autofillNodes[id - 1];
+        return handle.IsNull || !handle.IsConnected ? default : page.NodeOf(handle);
+    }
+
     private int IdOf(MutableNode node)
     {
         if (_autofillIds.TryGetValue(node.Key, out var known))
