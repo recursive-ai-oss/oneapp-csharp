@@ -19,6 +19,7 @@ import XCTest
 //                           picker opens where it was last left, so a path of tabs and folders is only followed as far as it is still needed)
 //   alert PREFIX            tap the button of a system alert (SpringBoard's permission prompts) whose label starts with PREFIX (_ is a space)
 //   banner                  tap the notification banner SpringBoard shows
+//   bannerbutton LABEL     long-press the notification banner so it expands, then tap its action button called LABEL
 //   wait SECONDS
 // ONEAPP_DRIVE_APP is the app's bundle identifier. Every step is logged to the test output.
 final class DriveTests: XCTestCase {
@@ -112,6 +113,16 @@ final class DriveTests: XCTestCase {
                 let banner = board.otherElements["Notification"].firstMatch
                 XCTAssertTrue(banner.waitForExistence(timeout: 10), "no notification banner")
                 banner.tap()
+            case "bannerbutton":
+                let board = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+                let banner = board.otherElements["Notification"].firstMatch
+                XCTAssertTrue(banner.waitForExistence(timeout: 10), "no notification banner")
+                banner.press(forDuration: 1.5)
+                let button = board.buttons[arg.replacingOccurrences(of: "_", with: " ")].firstMatch
+                if !button.waitForExistence(timeout: 5) { print("drive: tree\n" + board.debugDescription) }
+                XCTAssertTrue(button.exists, "no banner button \(arg)")
+                shot("banner-expanded")
+                button.tap()
             case "wait": Thread.sleep(forTimeInterval: Double(arg) ?? 1)
             default: XCTFail("unknown step \(step)")
             }
