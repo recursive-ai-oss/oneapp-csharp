@@ -313,8 +313,7 @@ public sealed class SpeechSynthesis : IDisposable
             _host.Post(() =>
             {
                 Emit(entry, "start");
-                Finish(entry);
-                Emit(entry, "end");
+                Complete(entry, null);
             });
             return;
         }
@@ -353,18 +352,7 @@ public sealed class SpeechSynthesis : IDisposable
         request.Boundary += b => _host.Post(() => Emit(entry, "boundary", b.CharIndex, b.CharLength, "word"));
         request.Paused += () => _host.Post(() => Emit(entry, "pause"));
         request.Resumed += () => _host.Post(() => Emit(entry, "resume"));
-        request.Finished += error => _host.Post(() =>
-        {
-            Finish(entry);
-            if (error == SpeechError.None)
-            {
-                Emit(entry, "end");
-            }
-            else
-            {
-                Emit(entry, "error", error: SpeechSynthesisCodes.From(error));
-            }
-        });
+        request.Finished += error => _host.Post(() => Complete(entry, error == SpeechError.None ? null : SpeechSynthesisCodes.From(error)));
         _entries.Add(entry);
         try
         {
@@ -462,11 +450,26 @@ public sealed class SpeechSynthesis : IDisposable
     private void Fail(Entry entry, SpeechSynthesisErrorCode code)
     {
         _entries.Add(entry);
-        _host.Post(() =>
+        _host.Post(() => Complete(entry, code));
+    }
+
+    // An utterance ends with its end or error event. One that finishes ahead of an earlier one (a cancel reports the waiting ones first) waits for
+    // the earlier one's event, so the events come in the order the utterances were spoken.
+    private void Complete(Entry entry, SpeechSynthesisErrorCode? error)
+    {
+        entry.Outcome = (error, true);
+        while (_entries.FirstOrDefault(e => e.Outcome.Set && !_entries.Any(o => o.Id < e.Id && o != e)) is { } ready)
         {
-            Finish(entry);
-            Emit(entry, "error", error: code);
-        });
+            Finish(ready);
+            if (ready.Outcome.Error is { } code)
+            {
+                Emit(ready, "error", error: code);
+            }
+            else
+            {
+                Emit(ready, "end");
+            }
+        }
     }
 
     private void OnStarted(Entry entry)
@@ -522,6 +525,9 @@ public sealed class SpeechSynthesis : IDisposable
         public bool Done { get; set; }
 
         public Stopwatch? Clock { get; set; }
+
+        // Set when the service or the host has ended it; the event waits until no earlier utterance is left.
+        public (SpeechSynthesisErrorCode? Error, bool Set) Outcome { get; set; }
     }
 }
 
