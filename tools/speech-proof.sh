@@ -49,9 +49,10 @@ echo "--- voices (first 3 English)"
 $cli call speech '{"voiceLang":"en","voiceLimit":3}'
 echo "--- speak, run to the end"
 $cli call speech '{"speak":"Hello brave new world","waitMs":10000,"voiceLimit":0,"sinceUtterance":1}'
-echo "--- speak a long one with a second queued, cancel at once"
-$cli call speech '{"speak":"This sentence is long enough that it is still being spoken when the cancel arrives","voiceLimit":0}' > /dev/null
-$cli call speech '{"speak":"And this one waits behind it","cancel":true,"waitMs":3000,"voiceLimit":0,"sinceUtterance":2}'
+echo "--- speak a long text with a second queued behind it, cancel at once"
+long=$(yes 'lorem ipsum dolor sit amet' | head -1200 | tr '\n' ' ')
+$cli call speech "{\"speak\":\"$long\",\"voiceLimit\":0}" | cut -c1-200
+$cli call speech '{"speak":"And this one waits behind it","cancel":true,"waitMs":5000,"voiceLimit":0,"sinceUtterance":2}' | cut -c1-1500
 echo "--- speak again after the cancel"
-$cli call speech '{"speak":"Back again","waitMs":10000,"voiceLimit":0,"sinceUtterance":4}'
+$cli call speech '{"speak":"Back again","waitMs":10000,"voiceLimit":0,"sinceUtterance":3}'
 $cli call quit '{}' || true
