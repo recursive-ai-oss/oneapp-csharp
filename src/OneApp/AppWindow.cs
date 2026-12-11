@@ -351,7 +351,8 @@ public sealed partial class AppWindow
     public CapturedFrame CaptureRasterized()
     {
         EnsurePage();
-        var (w, h, scale) = _screen.Size;
+        var scale = _screen.Size.Scale;
+        var (w, h) = _screen.FrameSize;
         return PageDrawer.Rasterize(_screen, w, h, scale, Window.IsTransparent);
     }
 
@@ -361,7 +362,8 @@ public sealed partial class AppWindow
     public CapturedFrame CaptureGpu()
     {
         EnsurePage();
-        var (w, h, scale) = _screen.Size;
+        var scale = _screen.Size.Scale;
+        var (w, h) = _screen.FrameSize;
         return _host.Drawer.CaptureGpu(_screen, w, h, scale);
     }
 
@@ -412,12 +414,27 @@ public sealed partial class AppWindow
                 _layoutKeyboardHeight = Window.KeyboardHeight;
             }
 
-            var height = Math.Max(1, Window.Height - _layoutKeyboardHeight);
-            // The system's text size scales the page like a zoom: the page lays out in fewer, bigger CSS pixels of the same window.
-            _screen.Prepare(Window.Width, height, (Window.Scale > 0 ? Window.Scale : 1f) * (float)_textZoom * (float)_zoom, _host.Now);
             // The keyboard sits where the navigation bar was, so the page ends at the keyboard's edge and keeps no bottom inset above it.
             var safe = Window.SafeArea;
-            _screen.SetSafeArea(_layoutKeyboardHeight > 0 ? safe with { Bottom = 0 } : safe);
+            if (_layoutKeyboardHeight > 0)
+            {
+                safe = safe with { Bottom = 0 };
+            }
+
+            // viewport-fit=auto: the page is laid out in what the bars and cut-outs leave, and the canvas colour shows behind them. cover: the page
+            // fills the window and reads the insets itself. Desktop windows have no insets, so both come out the same there.
+            var cover = _screen.ViewportFitIsCover(ViewportFit == ViewportFit.Cover);
+            var inner = cover ? default : safe;
+            var left = Math.Clamp(inner.Left, 0, Window.Width);
+            var top = Math.Clamp(inner.Top, 0, Window.Height);
+            var right = Math.Clamp(inner.Right, 0, Window.Width - left);
+            var bottom = Math.Clamp(inner.Bottom, 0, Math.Max(0, Window.Height - _layoutKeyboardHeight - top));
+            var width = Math.Max(1, Window.Width - left - right);
+            var height = Math.Max(1, Window.Height - _layoutKeyboardHeight - top - bottom);
+            // The system's text size scales the page like a zoom: the page lays out in fewer, bigger CSS pixels of the same window.
+            _screen.Prepare(width, height, (Window.Scale > 0 ? Window.Scale : 1f) * (float)_textZoom * (float)_zoom, _host.Now);
+            _screen.SetFrame(left, top, left + width + right, top + height + bottom);
+            _screen.SetSafeArea(cover ? safe : default);
             RefreshFindBar();
         }
     }
@@ -896,6 +913,9 @@ public sealed partial class AppWindow
     /// <summary>The status bar icon colour this window was given; <c>Auto</c> picks it from the page.</summary>
     internal SystemBarStyle SystemBarStyle { get; set; }
 
+    /// <summary>The window's <see cref="AppWindowOptions.ViewportFit"/>, used when the document has no viewport tag.</summary>
+    internal ViewportFit ViewportFit { get; set; }
+
     // The status bar is the system's, drawn over the top edge of the page: its icons need the colour that contrasts with what the page shows there.
     private void FollowPageForSystemBars()
     {
@@ -1014,7 +1034,8 @@ public sealed partial class AppWindow
     // pixels. Only called when the page changed, and the window repaints from its own copy when the system uncovers it, so idle costs nothing.
     private void PresentRasterized(Action<CapturedFrame>? grab)
     {
-        var (w, h, scale) = _screen.Size;
+        var scale = _screen.Size.Scale;
+        var (w, h) = _screen.FrameSize;
         if (w <= 0 || h <= 0)
         {
             // Nothing to draw at this size; a resize marks the page changed again. Staying pending would spin the loop.

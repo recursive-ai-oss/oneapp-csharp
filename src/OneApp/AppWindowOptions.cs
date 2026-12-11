@@ -181,6 +181,9 @@ public sealed class AppWindowOptions
     /// <summary>Status bar icon colour on a phone or tablet; see <see cref="AppOptions.SystemBarStyle"/>.</summary>
     public SystemBarStyle SystemBarStyle { get; init; } = SystemBarStyle.Auto;
 
+    /// <summary>Whether the page lays out inside the safe area or under the system bars on a phone or tablet; see <see cref="AppOptions.ViewportFit"/>.</summary>
+    public ViewportFit ViewportFit { get; init; } = ViewportFit.Auto;
+
     // The app id this window tells the window system, when it must differ from the app's: under KWin on Wayland keep-above is set for every
     // window of an app id, so a window that floats alone (the picture-in-picture window) needs an id of its own.
     internal string? PlatformAppId { get; init; }
@@ -208,6 +211,7 @@ public sealed class AppWindowOptions
         TouchScrollbars = app.TouchScrollbars,
         WrapTabNavigation = app.WrapTabNavigation,
         SystemBarStyle = app.SystemBarStyle,
+        ViewportFit = app.ViewportFit,
         SizeInLogicalUnits = app.SizeInLogicalUnits,
         IsMain = true,
     };
@@ -253,6 +257,7 @@ public sealed class AppWindowOptions
         TouchScrollbars = from.TouchScrollbars;
         WrapTabNavigation = from.WrapTabNavigation;
         SystemBarStyle = from.SystemBarStyle;
+        ViewportFit = from.ViewportFit;
         ColorScheme = from.ColorScheme;
         FollowTextScale = from.FollowTextScale;
         Zoom = from.Zoom;

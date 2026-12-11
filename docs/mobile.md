@@ -21,12 +21,12 @@ The system's back gesture or button reaches `AppWindow.BackHandler` first. If th
 
 ## Safe area
 
-On a phone the window reaches under the status bar, the display cut-out and the gesture bar. The host sets `--safe-area-inset-top`, `-right`, `-bottom` and `-left` on the page's root element to the part of each edge they cover (CSS pixels, updated on rotation), and 0 on a desktop. Add them to the padding of whatever touches the window's edges, as the template's `MainPage.css` does:
+On a phone the window reaches under the status bar, the display cut-out and the gesture bar, and the system tells the host how far each covers (Android's window insets, iOS's `safeAreaInsets`). What the page does with that is the `viewport-fit` of CSS Round Display 1, as in a mobile browser:
 
-```css
-.page { padding: calc(24px + var(--safe-area-inset-top, 0px)) calc(24px + var(--safe-area-inset-right, 0px))
-                 calc(24px + var(--safe-area-inset-bottom, 0px)) calc(24px + var(--safe-area-inset-left, 0px)); }
-```
+- **`auto`, the default.** The page is laid out inside the area the bars leave free: the layout viewport, `100vh`, `position: fixed` and the scroll area are that area, in CSS pixels, and the page's canvas colour (the `html` background, else the `body`'s) shows behind the bars. Pointer and touch positions, the caret and the edit menu follow it. `env(safe-area-inset-*)` is 0 there, which is what a browser answers too. Rotation, a multi-window split and the keyboard move the area, and the page gets the usual `resize`.
+- **`cover`.** The page fills the whole window and draws under the bars. Ask for it with `<meta name="viewport" content="width=device-width, viewport-fit=cover">` in the document, or with `AppOptions.ViewportFit` / `AppWindowOptions.ViewportFit` (`ViewportFit.Cover`) for a component app, which has no head of its own; the tag wins when both are given. The page reads the insets with `env(safe-area-inset-top|right|bottom|left)` (and `safe-area-max-inset-*`), in CSS pixels, as in a mobile browser: `padding-top: env(safe-area-inset-top, 0px)`, as the template does. The host sets them when the page is created and again on every change (rotation, a cut-out, a split screen, a scale change), and only the elements that read `env()` are restyled, so focus, scroll positions and typed values stay. In `auto` they are 0, since the page already sits inside the bars. The keyboard is not reported through `keyboard-inset-*`: the page is laid out above it instead (see Soft keyboard).
+
+Desktop windows have no insets and are laid out as before. The harness `click`, `touch` and `capture` verbs account for the offset, and a capture is the size of the window.
 
 The launcher icon (`OneAppIcon`) should be a square PNG of at least 432 px; the template's is 512 px.
 
@@ -66,7 +66,7 @@ dotnet oneapp run . --android                           # the same, then start i
 | `OneAppId` | The package name (`org.example.notes`; no `-`). |
 | `OneAppName`, `OneAppVersion`, `OneAppIcon` | Launcher label, version name, icon. A square PNG becomes the adaptive icon's foreground (inset to the part every launcher shows); `OneAppAndroidIconBackground` (`#RRGGBB`, default white) is its background. |
 | `OneAppAndroidVersionCode` | Overrides the version code (default `major*10000 + minor*100 + patch`). |
-| `OneAppAndroidTargetSdk` | Default 34. From 35 the system draws windows edge to edge and the page needs `env(safe-area-inset-*)`, which the renderer does not have yet. Google Play asks for 35 or more. |
+| `OneAppAndroidTargetSdk` | Default 34. From 35 the system draws windows edge to edge; the host still lays the page out inside the safe area (see Safe area). Google Play asks for 35 or more. |
 | `OneAppAndroidPermissions` | `;`-separated permissions the app asks for. Nothing else is requested; Debug builds add `INTERNET` for the harness. |
 | `OneAppAndroidOrientation` | An `android:screenOrientation` value (default `unspecified`). |
 | `OneAppMain` | The entry method for Android and iOS, `Namespace.Program.Main` (default `Program.Main`). `OneAppAndroidMain` still names the Android entry alone and wins there when set. |
@@ -81,7 +81,7 @@ A Debug build or `--debug-key` is signed with a per-user key made on first use n
 
 ### Back and keyboard
 
-The back gesture closes an open dialog, menu or list box and otherwise leaves the app (above). The soft keyboard shows when a text field takes focus, with the layout and action key the field's `inputmode`, `type` and `enterkeyhint` ask for (`email`, `tel`, `url`, `numeric`/`decimal`, `password`; `done`, `go`, `next`, `search`, `send`). The window is not resized (`adjustNothing`); the page lays out above the keyboard and the field stays in view. The system bars are shown, and the page gets the part they cover as the custom properties `--safe-area-inset-top`, `-right`, `-bottom` and `-left` (CSS pixels, on the root element), for `padding: calc(16px + var(--safe-area-inset-top, 0px))` and the like. Shell services a phone does not have (tray, global hotkeys, file portals, screenshots, notifications) fail with `ShellUnavailableException`; `AppShell.OnPhone` says so up front.
+The back gesture closes an open dialog, menu or list box and otherwise leaves the app (above). The soft keyboard shows when a text field takes focus, with the layout and action key the field's `inputmode`, `type` and `enterkeyhint` ask for (`email`, `tel`, `url`, `numeric`/`decimal`, `password`; `done`, `go`, `next`, `search`, `send`). The window is not resized (`adjustNothing`); the page lays out above the keyboard and the field stays in view. The system bars are shown and the page is laid out inside the safe area (`viewport-fit=auto`); with `viewport-fit=cover` it draws under them and reads the insets with `env()` (see Safe area). Shell services a phone does not have (tray, global hotkeys, file portals, screenshots, notifications) fail with `ShellUnavailableException`; `AppShell.OnPhone` says so up front.
 
 ## Network and cryptography on Android
 

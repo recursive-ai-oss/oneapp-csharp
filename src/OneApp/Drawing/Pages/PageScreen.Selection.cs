@@ -81,7 +81,7 @@ internal sealed partial class PageScreen
             return;
         }
 
-        double cx = x / _scale, cy = y / _scale;
+        double cx = Cx(x), cy = Cy(y);
         var hit = p.ElementFromPoint(cx, cy);
         if (IsInsideDraggable(hit))
         {
@@ -184,7 +184,7 @@ internal sealed partial class PageScreen
             return;
         }
 
-        double cx = x / _scale, cy = y / _scale;
+        double cx = Cx(x), cy = Cy(y);
         if (!TextPositionNear(p, cx, cy, out var text, out var offset))
         {
             return;
@@ -916,7 +916,7 @@ internal sealed partial class PageScreen
             return null;
         }
 
-        double cx = x / _scale, cy = y / _scale;
+        double cx = Cx(x), cy = Cy(y);
         var info = p.GetCursor(cx, cy);
         if (info.Kind == CursorKind.SeResize && info.Url is null && p.IsOverResizeHandle(cx, cy))
         {

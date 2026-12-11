@@ -41,7 +41,7 @@ internal sealed partial class Verbs
                     throw new HarnessException("not_visible", $"'{selector}' has no box on the page to clip to.");
                 }
 
-                frame = Crop(frame, box, Scale, selector);
+                frame = Crop(frame, box, Scale, selector, (int)OriginX, (int)OriginY);
             }
 
             var png = frame.ToPng();
@@ -111,12 +111,12 @@ internal sealed partial class Verbs
         }
     }
 
-    private static CapturedFrame Crop(CapturedFrame frame, OneRender.Layout.Rect box, float scale, string selector)
+    private static CapturedFrame Crop(CapturedFrame frame, OneRender.Layout.Rect box, float scale, string selector, int originX, int originY)
     {
-        var x0 = Math.Clamp((int)Math.Floor(box.X * scale), 0, frame.Width);
-        var y0 = Math.Clamp((int)Math.Floor(box.Y * scale), 0, frame.Height);
-        var x1 = Math.Clamp((int)Math.Ceiling((box.X + box.Width) * scale), 0, frame.Width);
-        var y1 = Math.Clamp((int)Math.Ceiling((box.Y + box.Height) * scale), 0, frame.Height);
+        var x0 = Math.Clamp((int)Math.Floor(box.X * scale) + originX, 0, frame.Width);
+        var y0 = Math.Clamp((int)Math.Floor(box.Y * scale) + originY, 0, frame.Height);
+        var x1 = Math.Clamp((int)Math.Ceiling((box.X + box.Width) * scale) + originX, 0, frame.Width);
+        var y1 = Math.Clamp((int)Math.Ceiling((box.Y + box.Height) * scale) + originY, 0, frame.Height);
         if (x1 <= x0 || y1 <= y0)
         {
             throw new HarnessException("not_visible", $"'{selector}' is outside the window.");

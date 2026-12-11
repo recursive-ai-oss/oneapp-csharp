@@ -87,7 +87,7 @@ internal sealed partial class PageScreen
     /// <summary>The start and end handles of the touch selection in device pixels (x, bottom of the line, line height), or null without one.</summary>
     internal ((float X, float Y, float H) Start, (float X, float Y, float H) End)? TouchHandles => _touchSelecting ? (Scaled(_startHandle), Scaled(_endHandle)) : null;
 
-    private (float X, float Y, float H) Scaled((float X, float Y, float H) h) => (h.X * _scale, h.Y * _scale, h.H * _scale);
+    private (float X, float Y, float H) Scaled((float X, float Y, float H) h) => ((h.X * _scale) + OriginX, (h.Y * _scale) + OriginY, h.H * _scale);
 
     // ---- what a menu or a key acts on --------------------------------------------------------------------------------------------------
 
@@ -377,7 +377,7 @@ internal sealed partial class PageScreen
     {
         if (Interactive is { } p)
         {
-            var hit = p.ElementFromPoint(x / _scale, y / _scale);
+            var hit = p.ElementFromPoint(Cx(x), Cy(y));
             if (!hit.IsNull)
             {
                 var target = IsTextField(p, hit) ? hit : EditingHostOf(p, hit);
@@ -393,7 +393,7 @@ internal sealed partial class PageScreen
                     Apply(p.Blur());
                 }
 
-                PlaceCaretForMenu(p, x / _scale, y / _scale);
+                PlaceCaretForMenu(p, Cx(x), Cy(y));
             }
         }
 
@@ -401,7 +401,7 @@ internal sealed partial class PageScreen
         var context = EditContextNow();
         if (Interactive is { } q && context.Kind is EditKind.None or EditKind.Text)
         {
-            var under = q.ElementFromPoint(x / _scale, y / _scale);
+            var under = q.ElementFromPoint(Cx(x), Cy(y));
             if (!under.IsNull && under.Kind == NodeKind.Element && string.Equals(under.TagName, "img", StringComparison.OrdinalIgnoreCase) && ImagePixels(under) is not null)
             {
                 _imageUnderMenu = q.MutableNodeOf(under);
@@ -503,7 +503,7 @@ internal sealed partial class PageScreen
 
         if (!p.FocusedElement.IsNull && p.TryGetCaretRect(out var caret))
         {
-            return ((float)(caret.X * _scale), (float)((caret.Y + caret.Height) * _scale));
+            return ((float)(caret.X * _scale) + OriginX, (float)((caret.Y + caret.Height) * _scale) + OriginY);
         }
 
         if (p.DocumentSelection.RangeCount > 0 && !p.DocumentSelection.IsCollapsed)
@@ -513,14 +513,14 @@ internal sealed partial class PageScreen
             if (rects.Count > 0)
             {
                 var r = rects[^1];
-                return ((r.X + r.Width) * _scale, (r.Y + r.Height) * _scale);
+                return (((r.X + r.Width) * _scale) + OriginX, ((r.Y + r.Height) * _scale) + OriginY);
             }
         }
 
         if (!p.FocusedElement.IsNull)
         {
             var b = p.Layout.GetBoundingClientRect(p.FocusedElement);
-            return ((float)(b.X * _scale), (float)((b.Y + b.Height) * _scale));
+            return ((float)(b.X * _scale) + OriginX, (float)((b.Y + b.Height) * _scale) + OriginY);
         }
 
         return (0, 0);
@@ -677,12 +677,12 @@ internal sealed partial class PageScreen
             var top = Math.Min(start.Y - start.H, end.Y - end.H);
             var left = Math.Min(start.X, end.X);
             var right = Math.Max(start.X, end.X);
-            anchor = new RectF(left * _scale, top * _scale, Math.Max(1, (right - left) * _scale), Math.Max(1, (Math.Max(start.Y, end.Y) - top) * _scale));
+            anchor = new RectF((left * _scale) + OriginX, (top * _scale) + OriginY, Math.Max(1, (right - left) * _scale), Math.Max(1, (Math.Max(start.Y, end.Y) - top) * _scale));
         }
         else if (p.TryGetCaretRect(out var caret))
         {
             _startHandle = _endHandle = ((float)caret.X, (float)(caret.Y + caret.Height), (float)caret.Height);
-            anchor = new RectF((float)(caret.X * _scale), (float)(caret.Y * _scale), 1, (float)(caret.Height * _scale));
+            anchor = new RectF((float)(caret.X * _scale) + OriginX, (float)(caret.Y * _scale) + OriginY, 1, (float)(caret.Height * _scale));
         }
         else
         {

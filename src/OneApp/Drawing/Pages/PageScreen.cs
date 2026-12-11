@@ -231,6 +231,37 @@ internal sealed partial class PageScreen
     /// <summary>The viewport size in device pixels the page was last created for.</summary>
     internal (int Width, int Height, float Scale) Size => (_width, _height, _scale);
 
+    /// <summary>Where the page's top left is in the window, in device pixels: the safe area's offset when the page is laid out inside it, else 0.</summary>
+    internal int OriginX { get; private set; }
+
+    /// <summary>See <see cref="OriginX"/>.</summary>
+    internal int OriginY { get; private set; }
+
+    /// <summary>The size in device pixels of the frame the page is drawn into: the page's own size plus the safe-area insets around it.</summary>
+    internal (int Width, int Height) FrameSize => _windowWidth > 0 && _windowHeight > 0 ? (_windowWidth, _windowHeight) : (_width, _height);
+
+    private int _windowWidth;
+    private int _windowHeight;
+
+    /// <summary>Places the page in the window. The page's own size is the one given to <c>Prepare</c>.</summary>
+    internal void SetFrame(int originX, int originY, int windowWidth, int windowHeight)
+    {
+        if (originX == OriginX && originY == OriginY && windowWidth == _windowWidth && windowHeight == _windowHeight)
+        {
+            return;
+        }
+
+        OriginX = originX;
+        OriginY = originY;
+        _windowWidth = windowWidth;
+        _windowHeight = windowHeight;
+        _changed = true;
+    }
+
+    private double Cx(float x) => (x - OriginX) / _scale;
+
+    private double Cy(float y) => (y - OriginY) / _scale;
+
     /// <summary>
     /// The host time (milliseconds, the clock given to <see cref="Prepare"/> and <see cref="Advance"/>) at which the page next needs a frame without
     /// any input: a frame time ahead while a transition or animation runs, the next caret blink while a text field has focus, else infinity.
@@ -341,6 +372,7 @@ internal sealed partial class PageScreen
                 StylesheetBytes = _options.StylesheetBytes,
                 Media = _media,
                 SystemColors = _systemColors,
+                Environment = _environment,
             };
             var interaction = new InteractionOptions { AnimationStartTime = nowMs, WrapTabNavigation = _options.WrapTabNavigation, DragAndDrop = true };
             var document = _components is not null ? _components.Document : MutableDocument.Parse(_html!);
@@ -565,7 +597,7 @@ internal sealed partial class PageScreen
         }
 
         var r = p.Layout.GetBoundingClientRect(n);
-        return ((float)(r.X * _scale), (float)(r.Y * _scale), (float)(r.Width * _scale), (float)(r.Height * _scale));
+        return ((float)(r.X * _scale) + OriginX, (float)(r.Y * _scale) + OriginY, (float)(r.Width * _scale), (float)(r.Height * _scale));
     }
 
     /// <summary>The state flags of a named element: <c>hover active focus disabled</c> joined by spaces.</summary>
@@ -684,7 +716,7 @@ internal sealed partial class PageScreen
             return false;
         }
 
-        var hit = p.ElementFromPoint(x / _scale, y / _scale);
+        var hit = p.ElementFromPoint(Cx(x), Cy(y));
         return !hit.IsNull && hit.LocalName is not ("html" or "body");
     }
 
@@ -712,8 +744,8 @@ internal sealed partial class PageScreen
 
         var buttons = _buttonsDown;
         // A press on a resize handle starts a resize, not a text selection; the selection code would also edit the document under the drag.
-        var onHandle = action == PointerAction.Down && button == 0 && p.IsOverResizeHandle(x / _scale, y / _scale);
-        var outcome = p.HandlePointer(new PointerInput { Action = action, X = x / _scale, Y = y / _scale, Button = button, Buttons = buttons, Modifiers = modifiers, Time = _now, PointerType = "mouse" });
+        var onHandle = action == PointerAction.Down && button == 0 && p.IsOverResizeHandle(Cx(x), Cy(y));
+        var outcome = p.HandlePointer(new PointerInput { Action = action, X = Cx(x), Y = Cy(y), Button = button, Buttons = buttons, Modifiers = modifiers, Time = _now, PointerType = "mouse" });
         NoteContextMenuRequest(action, button, outcome);
         if (action == PointerAction.Move && p.IsDragging && OutsideWindow(x, y))
         {
@@ -748,7 +780,7 @@ internal sealed partial class PageScreen
         }
 
         var covers = Covers(x, y);
-        Apply(p.HandleWheel(new WheelInput { X = x / _scale, Y = y / _scale, DeltaX = dx, DeltaY = dy, Mode = WheelDeltaMode.Pixel, Buttons = _buttonsDown, Modifiers = modifiers, Time = _now }));
+        Apply(p.HandleWheel(new WheelInput { X = Cx(x), Y = Cy(y), DeltaX = dx, DeltaY = dy, Mode = WheelDeltaMode.Pixel, Buttons = _buttonsDown, Modifiers = modifiers, Time = _now }));
         return covers;
     }
 
@@ -809,7 +841,7 @@ internal sealed partial class PageScreen
         }
 
         // HostConsumed: the page's listeners see the step, but the page itself does not scroll by it, since the window takes it as a zoom.
-        var outcome = p.HandleWheel(new WheelInput { X = x / _scale, Y = y / _scale, DeltaX = dx, DeltaY = dy, Mode = WheelDeltaMode.Pixel, Buttons = _buttonsDown, Modifiers = modifiers, Time = _now, HostConsumed = true });
+        var outcome = p.HandleWheel(new WheelInput { X = Cx(x), Y = Cy(y), DeltaX = dx, DeltaY = dy, Mode = WheelDeltaMode.Pixel, Buttons = _buttonsDown, Modifiers = modifiers, Time = _now, HostConsumed = true });
         var prevented = (outcome & InputOutcome.DefaultPrevented) != 0;
         Apply(outcome);
         return !prevented;
@@ -976,6 +1008,6 @@ internal sealed partial class PageScreen
             return null;
         }
 
-        return ((int)(r.X * _scale), (int)(r.Y * _scale), Math.Max(1, (int)(r.Width * _scale)), Math.Max(1, (int)(r.Height * _scale)));
+        return ((int)(r.X * _scale) + OriginX, (int)(r.Y * _scale) + OriginY, Math.Max(1, (int)(r.Width * _scale)), Math.Max(1, (int)(r.Height * _scale)));
     }
 }

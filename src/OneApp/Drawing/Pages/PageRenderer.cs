@@ -29,8 +29,12 @@ internal readonly record struct PageStats(int Passes, int Instances, int Layers,
 /// <param name="HeightEm">The box's height in ems.</param>
 internal readonly record struct ColorGlyphArt(string ArtId, int Width, int Height, float LeftEm, float TopEm, float WidthEm, float HeightEm);
 
-/// <summary>One display list to draw and the images it names.</summary>
-internal readonly record struct PageDraw(DisplayList List, PageImages? Images);
+/// <summary>
+/// One display list to draw and the images it names. A page laid out inside the safe area is drawn at an offset: <paramref name="OriginX"/> and
+/// <paramref name="OriginY"/> (device pixels) are where its top left goes, and <paramref name="ClipWidth"/> by <paramref name="ClipHeight"/> is the
+/// rectangle it may paint in (0 for the whole target).
+/// </summary>
+internal readonly record struct PageDraw(DisplayList List, PageImages? Images, int OriginX = 0, int OriginY = 0, int ClipWidth = 0, int ClipHeight = 0);
 
 /// <summary>
 /// The GPU side of pages: turns display lists into passes of a render graph. One per device and target format. It keeps the textures, pipelines
@@ -115,11 +119,17 @@ internal sealed class PageRenderer : IDisposable
         {
             if (screens[i].Visible && screens[i].Draw is { } d)
             {
-                _draws.Add(d);
+                var (ox, oy, cw, ch) = (screens[i].OriginX, screens[i].OriginY, screens[i].Size.Width, screens[i].Size.Height);
+                if (ox == 0 && oy == 0)
+                {
+                    cw = ch = 0;
+                }
+
+                _draws.Add(d with { OriginX = ox, OriginY = oy, ClipWidth = cw, ClipHeight = ch });
                 if (screens[i].Overlay is { } highlight)
                 {
                     // The selection highlight is its own list, drawn after the page's.
-                    _draws.Add(new PageDraw(highlight, null));
+                    _draws.Add(new PageDraw(highlight, null, ox, oy, cw, ch));
                 }
 
                 if (screens[i].Bar?.Draw is { } bar)
@@ -159,7 +169,7 @@ internal sealed class PageRenderer : IDisposable
         plan.RootClear = frame.Clear is { W: >= 1f } c0 ? new Vector4(LinearToEncoded(c0.X), LinearToEncoded(c0.Y), LinearToEncoded(c0.Z), 1f) : default;
         for (var i = 0; i < draws.Count; i++)
         {
-            _walker.Walk(plan, draws[i].List, draws[i].Images, scopes, frame.Scale, frame.Layer);
+            _walker.Walk(plan, draws[i].List, draws[i].Images, scopes, frame.Scale, frame.Layer, draws[i].OriginX, draws[i].OriginY, draws[i].ClipWidth, draws[i].ClipHeight);
             plan.Root = _walker.Cur;
         }
 
