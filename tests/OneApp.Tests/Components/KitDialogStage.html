@@ -1,0 +1,16 @@
+<Theme>
+  <Button Id="before">Before</Button>
+  <Dialog Open="{DialogOpen}" OnOpenChange="{v => DialogOpen = v}" Id="edit">
+    <template slot="trigger"><Button Id="trigger">Open dialog</Button></template>
+    <DialogHeader>
+      <DialogTitle DialogId="edit">Edit profile</DialogTitle>
+      <DialogDescription DialogId="edit">Make changes here.</DialogDescription>
+    </DialogHeader>
+    <Input Id="first" AriaLabel="Name" />
+    <DialogFooter>
+      <Button Id="cancel" OnClick="{() => DialogOpen = false}">Cancel</Button>
+      <Button Id="save" OnClick="{() => DialogOpen = false}">Save</Button>
+    </DialogFooter>
+  </Dialog>
+  <Button Id="after">After</Button>
+</Theme>

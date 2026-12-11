@@ -323,6 +323,8 @@ internal sealed partial class PageScreen
                 Replaced = MakeResolver(),
                 DevicePixelRatio = scale,
                 Scrollbars = _options.Scrollbars,
+                // iOS Safari draws no handle on a text area and cannot resize one; Android and the desktops do.
+                ResizeHandles = !OperatingSystem.IsIOS(),
                 BaseUrl = _options.BaseUrl,
                 StylesheetBytes = _options.StylesheetBytes,
                 Media = _media,
