@@ -1,10 +1,10 @@
 #!/bin/sh
 # A person's path through an in-app update, on Linux, with nothing of the real desktop touched: samples/Updatable is packaged as version 1 and
 # version 2 AppImages, version 1 is installed with `oneapp install` (menu entry in a private data folder), a local web server serves the signed
-# manifest and version 2, and the app is started the way a menu does (the installed entry's Exec line) inside a nested KWin session of its own.
-# The update banner is clicked through the harness (Download, then Restart); the script waits for version 2 to come up and checks the installed file.
+# manifest and version 2, and the app is started the way a launcher does (gio launch on the installed .desktop entry) inside a nested KWin session of its own.
+# Check, Download and Restart are pressed with real pointer input injected into that compositor (fake input); the harness only reads state; the script waits for version 2 to come up and checks the installed file.
 #   tools/update-proof.sh [work-dir]
-# Needs the .NET SDK on PATH, python3, kwin_wayland and dbus-run-session. Restore uses the folder .nodefeed when it exists. Captures go to <work-dir>/captures.
+# Needs the .NET SDK on PATH, /usr/bin/python3, gio, kwin_wayland and dbus-run-session. Restore uses the folder .nodefeed when it exists. Captures go to <work-dir>/captures.
 set -eu
 
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -56,5 +56,5 @@ echo "$HP" > "$W/http.pid"
 trap 'kill $HP 2>/dev/null || true; rm -rf -- "$R"' EXIT
 
 info=$W/info.json
-export RUNDIR=$R WORK=$W INFO=$info EXEC_LINE="$exec_line" INSTALLED=$installed BEFORE=$before PUB=$pub
+export ROOT=$root DESKTOP=$desktop RUNDIR=$R WORK=$W INFO=$info EXEC_LINE="$exec_line" INSTALLED=$installed BEFORE=$before PUB=$pub
 dbus-run-session -- sh "$root/tools/update-proof-session.sh"

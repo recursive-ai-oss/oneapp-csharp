@@ -45,8 +45,11 @@ public partial class UpdatePage
         if (_updater is not null)
         {
             _updater.StateChanged += () => host.Post(Refresh);
-            // Check once at start and then every six hours.
-            _updater.ScheduleChecks(TimeSpan.FromHours(6));
+            // Check once at start and then every six hours; UPDATABLE_AUTOCHECK=0 leaves it to the button, for runs that press it.
+            if (Environment.GetEnvironmentVariable("UPDATABLE_AUTOCHECK") != "0")
+            {
+                _updater.ScheduleChecks(TimeSpan.FromHours(6));
+            }
         }
     }
 
