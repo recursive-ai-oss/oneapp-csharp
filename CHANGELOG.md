@@ -4,6 +4,11 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+## [1.7.1] - 2026-12-11
+
+### Fixed
+- On Linux, opening or saving files, picking a folder, taking a screenshot, registering global shortcuts, opening a URL and showing a notification no longer hang or wait 25 seconds when the desktop portal has no working backend: each call now fails at once with `PortalUnavailableException` (or, for a backend that stopped answering, after 5 seconds), and notifications fall back to the notification server. This comes from RecursiveAI.OnePlatform 1.5.1, which OneApp now requires.
+
 ## [1.7.0] - 2026-12-10
 
 ### Added
