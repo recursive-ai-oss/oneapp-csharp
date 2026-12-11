@@ -32,6 +32,7 @@ public sealed class BlinkTests
         }
 
         var runs = window.AutofillRuns;
+        var hitTests = window.CursorHitTests;
         Assert.True(runs > 0, "focusing the field described its form");
         for (var i = 0; i < 12; i++)
         {
@@ -42,9 +43,17 @@ public sealed class BlinkTests
         // Twelve blinks, and the form was not described for any of them.
         Assert.Equal(runs, window.AutofillRuns);
 
+        // Nor was the page asked for the cursor under the pointer: a blink moves nothing beneath it.
+        Assert.Equal(hitTests, window.CursorHitTests);
+
         // A real change still reaches the system.
         host.Platform.Injector.Text(id, "a");
         host.Step(0);
         Assert.True(window.AutofillRuns > runs);
+
+        // A pointer move still asks.
+        input.PointerMove(id, b.X + 6, b.Y + 6);
+        host.Step(0);
+        Assert.True(window.CursorHitTests > hitTests);
     }
 }

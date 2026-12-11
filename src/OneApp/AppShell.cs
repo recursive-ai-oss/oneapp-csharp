@@ -652,6 +652,7 @@ public sealed partial class AppShell : IDisposable
         _shortcuts?.Dispose();
         _notifications?.Dispose();
         _mobile?.Dispose();
+        _push?.Dispose();
         _print?.Dispose();
     }
 

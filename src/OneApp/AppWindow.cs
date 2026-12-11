@@ -470,12 +470,19 @@ public sealed partial class AppWindow
         {
             DrawPending = true;
             _host.NoteAccessibilityChange();
-            // Layout, scroll, a class or style edit or a transition can put different content under a pointer that did not move.
-            UpdateCursor();
+            // Layout, scroll, a class or style edit or a transition can put different content under a pointer that did not move. A caret blink
+            // changes none of that, and on a page of tens of thousands of elements the hit test costs more than the blink itself.
+            if (!_screen.CaretOnlyFrame)
+            {
+                UpdateCursor();
+            }
         }
     }
 
     // ---- cursor ---------------------------------------------------------------------------------------------------------------------
+
+    /// <summary>How many times the page was asked what cursor is under the pointer; a test reads it to see that a caret blink does not ask.</summary>
+    internal int CursorHitTests { get; private set; }
 
     private float _pointerX;
     private float _pointerY;
@@ -497,7 +504,13 @@ public sealed partial class AppWindow
     // fallback keyword. cursor: none hides the cursor only as long as the page asks, and never undoes a hide the app made itself.
     private void UpdateCursor()
     {
-        if (!_pointerKnown || Window.IsClosed || _edge != ResizeEdge.None || _screen.CursorKindAt(_pointerX, _pointerY) is not { } kind)
+        if (!_pointerKnown || Window.IsClosed || _edge != ResizeEdge.None)
+        {
+            return;
+        }
+
+        CursorHitTests++;
+        if (_screen.CursorKindAt(_pointerX, _pointerY) is not { } kind)
         {
             return;
         }

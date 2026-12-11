@@ -151,7 +151,7 @@ internal sealed partial class Verbs
         });
 
     private Verb Accessibility => new("a11y",
-        "The accessibility tree of the page (OneHtml's, from WAI-ARIA, HTML-AAM and AccName): roles, names, descriptions and states, nested. Ignored nodes are left out unless 'includeIgnored'. 'focused' marks the element that has focus; 'tabbable' the ones Tab reaches.",
+        "The accessibility tree of the page (OneHtml's, from WAI-ARIA, HTML-AAM and AccName): roles, names, descriptions and states (including posinset and setsize, and the authored rowindex, rowcount, colindex and colcount), nested. Ignored nodes are left out unless 'includeIgnored'. 'focused' marks the element that has focus; 'tabbable' the ones Tab reaches.",
         Schema(Props(
             "\"selector\":{\"type\":\"string\",\"description\":\"Start at the first element matching this selector (default the document).\"}",
             Prop("includeIgnored", "boolean", "Also list nodes the tree marks as ignored."),
@@ -220,6 +220,7 @@ internal sealed partial class Verbs
             }
 
             WriteAxStates(w, node.States, IsTextControl(node.DomNode) ? AccessibleValueOf(node.DomNode) : null, OneApp.Accessibility.PopoverInvokers.ShowingTarget(Page, node.DomNode));
+            WriteGridFacts(w, node.DomNode);
         }
 
         IReadOnlyList<AxNode> kids = modal is not null && node.Parent is null ? [modal] : node.Children; // the open modal dialog hides what is outside it (aria-modal)
@@ -260,6 +261,24 @@ internal sealed partial class Verbs
         return field.LocalName == "input" && string.Equals(field.GetAttribute("type")?.Trim(), "password", StringComparison.OrdinalIgnoreCase)
             ? new string('\u2022', value.Length)
             : value;
+    }
+
+    // Grid and table position as the author stated it (WAI-ARIA 1.2 aria-rowindex, aria-rowcount, aria-colindex, aria-colcount): the tree
+    // does not carry these yet, and a list that shows only a window of its rows is judged by them. Anything that is not an integer is left out.
+    private static readonly (string Attribute, string Name)[] GridFacts =
+    [
+        ("aria-rowindex", "rowindex"), ("aria-rowcount", "rowcount"), ("aria-colindex", "colindex"), ("aria-colcount", "colcount"),
+    ];
+
+    private static void WriteGridFacts(Utf8JsonWriter w, Node element)
+    {
+        foreach (var (attribute, name) in GridFacts)
+        {
+            if (element.GetAttribute(attribute) is { } text && int.TryParse(text.Trim(), System.Globalization.NumberStyles.AllowLeadingSign, System.Globalization.CultureInfo.InvariantCulture, out var n))
+            {
+                w.WriteNumber(name, n);
+            }
+        }
     }
 
     private static void WriteAxStates(Utf8JsonWriter w, AxStates s, string? liveValue, bool? invokerExpanded = null)
@@ -312,6 +331,16 @@ internal sealed partial class Verbs
         if (s.Level is { } level)
         {
             w.WriteNumber("level", level);
+        }
+
+        if (s.PosInSet is { } posInSet)
+        {
+            w.WriteNumber("posinset", posInSet);
+        }
+
+        if (s.SetSize is { } setSize)
+        {
+            w.WriteNumber("setsize", setSize);
         }
 
         if (s.Invalid is { } invalid)

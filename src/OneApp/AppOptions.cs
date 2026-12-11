@@ -445,6 +445,13 @@ public sealed class AppOptions
     public DesktopServicesMode DesktopServices { get; init; } = DesktopServicesMode.Auto;
 
     /// <summary>
+    /// Push notifications on a phone: what Android needs to register (the sender id; iOS needs nothing here). Setting it, even to an empty
+    /// <see cref="OnePlatform.Shell.PushConfiguration"/>, opens the push service when the app starts, so the tap that started the app reaches
+    /// <see cref="AppShell.PushOpened"/>. Null (the default) opens it on the first <see cref="AppShell.RegisterForPushAsync"/>. See <c>docs/push.md</c>.
+    /// </summary>
+    public OnePlatform.Shell.PushConfiguration? Push { get; init; }
+
+    /// <summary>
     /// Whether following a link to an <c>http</c>, <c>https</c>, <c>mailto</c> or <c>tel</c> address opens it in the system's handler when no
     /// <see cref="AppWindow.LinkActivated"/> handler took the link. Default true. Set it to false for an app that handles every link itself.
     /// </summary>
