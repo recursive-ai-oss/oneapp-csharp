@@ -1,8 +1,8 @@
 # OneApp
 
-**Desktop and phone apps in .NET with HTML and CSS components and C# behind them, drawn natively without Chromium or a system webview, and runnable in the browser as WebAssembly.**
+**Desktop and phone apps in .NET with HTML and CSS components and C# behind them, drawn by its own engine on the GPU (no Chromium, no system webview), and runnable in the browser as WebAssembly.**
 
-You write each screen as an HTML and CSS template plus a C# class. OneApp draws it itself, on Windows, macOS, Linux, iOS and Android, with its own HTML and CSS engine on the GPU: no bundled browser, no system webview, no JavaScript runtime. The same components also compile to WebAssembly and run in a web page as custom elements. The default kit looks like [shadcn/ui](https://ui.shadcn.com).
+You write each screen as an HTML and CSS template plus a C# class. OneApp draws it with its own HTML and CSS engine on the GPU, in a native window on Windows, macOS, Linux, iOS and Android: no bundled browser, no system webview, no JavaScript runtime. The stack: [OneUI](https://www.nuget.org/packages/RecursiveAI.OneUI) is the component model (in `RecursiveAI.OneUI`, pulled in by OneApp), `OneApp.Kit` the ready-made components, and [onerender](https://github.com/recursive-ai-oss/onerender-csharp) the HTML and CSS engine that styles, lays out and paints the page. The same components also compile to WebAssembly and run in a web page as custom elements. The default kit looks like [shadcn/ui](https://ui.shadcn.com).
 
 [![NuGet](https://img.shields.io/nuget/v/RecursiveAI.OneApp)](https://www.nuget.org/packages/RecursiveAI.OneApp)
 [![CI](https://github.com/recursive-ai-oss/oneapp-csharp/actions/workflows/ci.yml/badge.svg)](https://github.com/recursive-ai-oss/oneapp-csharp/actions/workflows/ci.yml)
@@ -24,7 +24,7 @@ dotnet new oneapp -n MyApp
 cd MyApp && dotnet tool restore && dotnet run
 ```
 
-Target framework `net10.0`. The template references `RecursiveAI.OneApp` (the app host) and `RecursiveAI.OneApp.Kit` (the components), and brings the `oneapp` tool, which runs, drives and packages your app.
+Requires .NET 10 (`net10.0`). The template references `RecursiveAI.OneApp` (the app host) and `RecursiveAI.OneApp.Kit` (the components), and brings the `oneapp` tool, which runs, drives and packages your app.
 
 ## A component
 
@@ -76,7 +76,7 @@ using var host = AppHost.Create(new AppOptions(new Greeting()) { Title = "Greeti
 host.Run();
 ```
 
-The two namespaces: `OneUI` is the component model (`[State]`, the template compiler) and comes with `RecursiveAI.OneUI`, which the packages bring in; `OneApp.Kit` holds the ready-made components (`Card`, `Input`, `Button`), and `<Theme>` wraps a page in the kit's colours, fonts and base text style (light or dark). `AppHost` is the native window and its loop.
+`[State]` marks a partial property; the source generator writes the code that updates only the nodes bound to it when it changes. The two namespaces: `OneUI` is the component model (`[State]`, the template compiler) and comes with `RecursiveAI.OneUI`, which the packages bring in; `OneApp.Kit` holds the ready-made components (`Card`, `Input`, `Button`), and `<Theme>` wraps a page in the kit's colours, fonts and base text style (light or dark). `AppHost` is the native window and its loop.
 
 Typing in the field updates the title and clicking the button updates its label; only the nodes bound to the changed state are touched, and the window draws a frame only when something changed. A binding to a member that does not exist, or a CSS property the engine does not support, is a build error. [Getting started](docs/getting-started.md) has the plain-HTML form and how to structure an app around plain classes.
 

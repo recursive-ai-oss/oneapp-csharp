@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <Description>Desktop and phone apps in .NET with HTML and CSS components and C# behind them, drawn natively without Chromium or a system webview, and runnable in the browser as WebAssembly.</Description>
+    <Description>Desktop and phone apps in .NET with HTML and CSS components and C# behind them, drawn by its own engine on the GPU (no Chromium, no system webview), and runnable in the browser as WebAssembly.</Description>
     <PackageTags>electron;tauri;avalonia;maui;desktop;app;gui;html;css;components;gpu;vulkan;metal;wayland;macos;linux;nativeaot;trimmable</PackageTags>
     <RootNamespace>OneApp</RootNamespace>
     <ImplicitUsings>enable</ImplicitUsings>

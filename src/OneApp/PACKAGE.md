@@ -1,6 +1,6 @@
 # RecursiveAI.OneApp
 
-Desktop and phone apps in .NET with HTML and CSS components and C# behind them, drawn natively without Chromium or a system webview, and runnable in the browser as WebAssembly.
+Desktop and phone apps in .NET with HTML and CSS components and C# behind them, drawn by its own engine on the GPU (no Chromium, no system webview), and runnable in the browser as WebAssembly.
 
 You write each screen as an HTML and CSS template plus a C# class. OneApp draws it with its own HTML and CSS engine on the GPU, in a native window on Windows, macOS, Linux, iOS and Android: no bundled browser, no system webview, no JavaScript runtime. The same components compile to WebAssembly and run in a web page as custom elements through [RecursiveAI.OneApp.Browser](https://www.nuget.org/packages/RecursiveAI.OneApp.Browser). [RecursiveAI.OneApp.Kit](https://www.nuget.org/packages/RecursiveAI.OneApp.Kit) has the ready-made components, styled after shadcn/ui.
 
