@@ -18,6 +18,16 @@ internal sealed class PlatformDataClipboard(PlatformClipboard clipboard) : IData
 {
     private readonly HashSet<string> _written = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>Whether the system clipboard holds a picture.</summary>
+    public bool HasImage => clipboard.IsAvailable && clipboard.HasImage();
+
+    /// <summary>Puts a PNG picture on the system clipboard, replacing what was there. False when the clipboard refuses it.</summary>
+    public bool SetImage(byte[] png)
+    {
+        _written.Clear();
+        return clipboard.IsAvailable && clipboard.SetImage(png);
+    }
+
     public string? GetText() => clipboard.IsAvailable ? clipboard.GetText() : null;
 
     public void SetText(string text)
@@ -48,6 +58,12 @@ internal sealed class PlatformDataClipboard(PlatformClipboard clipboard) : IData
             {
                 PageScreen.AddFile(data, path);
             }
+        }
+
+        // A picture a program copied arrives as a file, as a browser hands one to a paste listener: image.png of type image/png.
+        if (clipboard.GetImage() is { Length: > 0 } png)
+        {
+            data.AddFile(new DataTransferFile("image.png", "image/png", png.Length, () => new MemoryStream(png, writable: false), null));
         }
 
         foreach (var type in _written)
@@ -88,6 +104,19 @@ internal sealed class PlatformDataClipboard(PlatformClipboard clipboard) : IData
             catch (ArgumentException)
             {
                 // A name the system cannot carry as a format (not type/subtype), or too large: the other formats still go.
+            }
+        }
+
+        // A picture a copy listener added (a file of type image/png with no path of its own) goes on as the clipboard's picture.
+        foreach (var file in data.Files)
+        {
+            if (file.Handle is null && file.Type.Equals("image/png", StringComparison.OrdinalIgnoreCase) && file.Size is > 0 and <= PlatformClipboard.MaxDataBytes)
+            {
+                using var stream = file.Open();
+                using var copy = new MemoryStream();
+                stream.CopyTo(copy);
+                content.ImagePng = copy.ToArray();
+                break;
             }
         }
 

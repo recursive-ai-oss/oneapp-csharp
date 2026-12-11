@@ -47,6 +47,11 @@ public sealed partial class AppHost
     // Links and lifecycle changes arrive as platform events; this is the one place they become the app's events.
     private bool RouteIntegration(in PlatformEvent e)
     {
+        if (RoutePower(e))
+        {
+            return true;
+        }
+
         switch (e.Kind)
         {
             case EventKind.DisplaysChanged:

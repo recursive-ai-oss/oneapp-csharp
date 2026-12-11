@@ -1,10 +1,12 @@
 using OneApp.Mobile;
 using OneRender;
+using OneRender.Image;
 using OneRender.Interaction;
 using OneRender.Layout;
 using OneRender.Painting;
 using OneRender.Style;
 using RecursiveAI.OneHtml;
+using RecursiveAI.OneHtml.Mutation;
 
 namespace OneApp.Rendering;
 
@@ -22,6 +24,9 @@ internal enum EditKind
 
     /// <summary>Selected static text.</summary>
     Text,
+
+    /// <summary>A picture (<c>img</c>) under the pointer, with no text field or selection of its own to act on.</summary>
+    Image,
 }
 
 /// <summary>The editing commands the edit menus and the clipboard keys share.</summary>
@@ -36,6 +41,7 @@ internal enum EditActions
     Paste = 16,
     Delete = 32,
     SelectAll = 64,
+    CopyImage = 128,
 }
 
 /// <summary>What a menu applies to: the kind, the field or editing host, and whether the user may change it.</summary>
@@ -53,6 +59,7 @@ internal sealed partial class PageScreen
     private static readonly PaintColor HandleColor = new(26 / 255f, 115 / 255f, 232 / 255f, 1f);
 
     private bool _contextMenuPrevented;
+    private MutableNode _imageUnderMenu;
     private bool _touchSelecting;
     private bool _touchMenuVisible;
     private bool _handleDragging;
@@ -186,6 +193,11 @@ internal sealed partial class PageScreen
             return EditActions.None;
         }
 
+        if (c.Kind == EditKind.Image)
+        {
+            return ImagePixels(c.Control) is null ? EditActions.None : EditActions.CopyImage;
+        }
+
         var selected = EditSelectedText(c).Length > 0;
         var available = EditActions.None;
         var hasContent = c.Kind switch
@@ -221,7 +233,7 @@ internal sealed partial class PageScreen
                 available |= EditActions.Cut | EditActions.Delete;
             }
 
-            if (!string.IsNullOrEmpty(Clipboard?.GetText()))
+            if (!string.IsNullOrEmpty(Clipboard?.GetText()) || Clipboard is PlatformDataClipboard { HasImage: true })
             {
                 available |= EditActions.Paste;
             }
@@ -238,6 +250,7 @@ internal sealed partial class PageScreen
             EditActions.Undo, EditActions.Redo, EditActions.None, EditActions.Cut, EditActions.Copy, EditActions.Paste, EditActions.Delete, EditActions.None, EditActions.SelectAll,
         ],
         EditKind.None => [],
+        EditKind.Image => [EditActions.CopyImage],
         _ => [EditActions.Copy, EditActions.None, EditActions.SelectAll],
     };
 
@@ -253,6 +266,7 @@ internal sealed partial class PageScreen
             EditActions.Copy => ("Copy", "C"),
             EditActions.Paste => ("Paste", "V"),
             EditActions.Delete => ("Delete", ""),
+            EditActions.CopyImage => ("Copy Image", ""),
             _ => ("Select All", "A"),
         };
         return (label, key.Length == 0 ? "" : (mac ? "Cmd+" : "Ctrl+") + key);
@@ -267,6 +281,11 @@ internal sealed partial class PageScreen
         if (Interactive is not { } p)
         {
             return false;
+        }
+
+        if (action == EditActions.CopyImage)
+        {
+            return CopyImageUnderMenu();
         }
 
         var c = EditContextNow();
@@ -378,7 +397,65 @@ internal sealed partial class PageScreen
             }
         }
 
-        return EditContextNow();
+        _imageUnderMenu = default;
+        var context = EditContextNow();
+        if (Interactive is { } q && context.Kind is EditKind.None or EditKind.Text)
+        {
+            var under = q.ElementFromPoint(x / _scale, y / _scale);
+            if (!under.IsNull && under.Kind == NodeKind.Element && string.Equals(under.TagName, "img", StringComparison.OrdinalIgnoreCase) && ImagePixels(under) is not null)
+            {
+                _imageUnderMenu = q.MutableNodeOf(under);
+                return new EditContext(EditKind.Image, under, true);
+            }
+        }
+
+        return context;
+    }
+
+    /// <summary>Whether the context menu last prepared was opened on a picture.</summary>
+    internal bool ImageMenuOpen => !_imageUnderMenu.IsNull;
+
+    // The decoded pixels of an img the page shows, or null while it has not loaded or comes from a source this app cannot read back.
+    private RgbaImage? ImagePixels(Node img)
+    {
+        if (Interactive is not { } p || img.IsNull || _options.Images is not { } images || PageImageSource is not { } source)
+        {
+            return null;
+        }
+
+        string? address = null;
+        try
+        {
+            if (_imageStates.TryGetValue(p.MutableNodeOf(img).Key, out var state))
+            {
+                address = state.Address;
+            }
+        }
+        catch (ArgumentException)
+        {
+            return null;
+        }
+
+        address ??= p.GetAttribute(img, "src");
+        if (string.IsNullOrEmpty(address) || !source.TryGetImage(address, out var info))
+        {
+            return null;
+        }
+
+        return images.Resolve(info.Handle);
+    }
+
+    /// <summary>Puts the picture the context menu was opened on on the clipboard as PNG. False when there is none or the clipboard cannot take it.</summary>
+    private bool CopyImageUnderMenu()
+    {
+        // The menu answers after the page may have been laid out again, so the picture is found again from its stable handle.
+        if (Interactive is not { } p || _imageUnderMenu.IsNull || !_imageUnderMenu.IsConnected || ImagePixels(p.NodeOf(_imageUnderMenu)) is not { } pixels
+            || Clipboard is not PlatformDataClipboard system)
+        {
+            return false;
+        }
+
+        return system.SetImage(new CapturedFrame(pixels.Width, pixels.Height, pixels.Pixels, "image").ToPng());
     }
 
     // A right click inside a text field puts the caret under the pointer, unless the pointer is inside the field's current selection, which stays
