@@ -32,8 +32,7 @@ internal sealed partial class Verbs
                 throw new HarnessException("not_visible", $"'{selector}' has no box on the page (display:none, or not laid out).");
             }
 
-            var cx = box.X + (box.Width / 2);
-            var cy = box.Y + (box.Height / 2);
+            var (cx, cy) = AimPoint(el) ?? (box.X + (box.Width / 2), box.Y + (box.Height / 2));
             if (needVisible)
             {
                 var hit = Page.ElementFromPoint(cx, cy);
@@ -248,7 +247,8 @@ internal sealed partial class Verbs
                 w.WriteBoolean("hittable", IsHittable(el));
                 if (box is { } b && !IsHittable(el))
                 {
-                    var hit = Page.ElementFromPoint(b.X + (b.Width / 2), b.Y + (b.Height / 2));
+                    var (hx, hy) = AimPoint(el) ?? (b.X + (b.Width / 2), b.Y + (b.Height / 2));
+                    var hit = Page.ElementFromPoint(hx, hy);
                     w.WriteString("coveredBy", hit.IsNull ? null : Describe(hit));
                 }
 

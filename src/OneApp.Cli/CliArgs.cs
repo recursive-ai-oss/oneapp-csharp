@@ -1,6 +1,6 @@
 namespace OneApp.Cli;
 
-/// <summary>Positional words and <c>--name value</c> options; the words after a bare <c>--</c> are kept for the app.</summary>
+/// <summary>Positional words, <c>--name value</c> options and <c>-c</c> for <c>--configuration</c>; the words after a bare <c>--</c> are kept for the app.</summary>
 internal sealed class CliArgs
 {
     private static readonly HashSet<string> Flags = ["headless", "detach", "tcp", "clear", "help", "no-aot", "dmg", "no-notarize", "unpackaged", "android", "debug-key", "ios", "harness", "no-harness"];
@@ -19,7 +19,12 @@ internal sealed class CliArgs
                 break;
             }
 
-            if (a.StartsWith("--", StringComparison.Ordinal) && a.Length > 2)
+            if (a == "-c")
+            {
+                // dotnet's own short form of --configuration.
+                _options["configuration"] = i + 1 < argv.Length ? argv[++i] : throw new CliException("usage", "-c needs a value (Release or Debug).", 2);
+            }
+            else if (a.StartsWith("--", StringComparison.Ordinal) && a.Length > 2)
             {
                 var name = a[2..];
                 if (Flags.Contains(name))

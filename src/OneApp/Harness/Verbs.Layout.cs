@@ -524,6 +524,24 @@ internal sealed partial class Verbs
         return list.Count > 0 ? [.. list] : BoxOf(n) is { } b ? [b] : [];
     }
 
+    // Where a person would aim at an element: the middle of the first line box that a point of it can be hit at. An inline that wraps has a bounding
+    // box spanning its lines, whose middle can sit on the paragraph around it, so the bounding box is only the fallback.
+    private (double X, double Y)? AimPoint(Node n)
+    {
+        foreach (var f in FragmentsOf(n))
+        {
+            var x = f.X + (f.Width / 2);
+            var y = f.Y + (f.Height / 2);
+            var hit = Page.ElementFromPoint(x, y);
+            if (!hit.IsNull && (hit == n || n.Contains(hit)))
+            {
+                return (x, y);
+            }
+        }
+
+        return BoxOf(n) is { } b ? (b.X + (b.Width / 2), b.Y + (b.Height / 2)) : null;
+    }
+
     // The largest crossing of any fragment of one element with any fragment of the other.
     private static (double W, double H) Crossing(OneRender.Layout.Rect[] a, OneRender.Layout.Rect[] c)
     {

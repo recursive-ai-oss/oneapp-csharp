@@ -12,6 +12,18 @@ public sealed class InstallPolishTests : IDisposable
 
     public void Dispose() => Directory.Delete(_dir, recursive: true);
 
+    // ---- options ----
+
+    [Fact]
+    public void TheShortConfigurationOptionIsTheLongOne()
+    {
+        var args = new CliArgs(["install", "App", "-c", "Debug", "--rid", "linux-x64"]);
+        Assert.Equal("Debug", args.Option("configuration"));
+        Assert.Equal(["install", "App"], args.Positional);
+        Assert.Equal("Release", new CliArgs(["install", "App", "--configuration", "Release"]).Option("configuration"));
+        Assert.Throws<CliException>(() => new CliArgs(["install", "-c"]));
+    }
+
     // ---- finding dotnet ----
 
     [Fact]
