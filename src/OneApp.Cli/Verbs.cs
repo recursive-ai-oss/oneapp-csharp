@@ -19,6 +19,9 @@ internal static class Verbs
                 case "tools":
                     verb = "tools";
                     break;
+                case "status":
+                    verb = "status";
+                    break;
                 case "call":
                     verb = a.Word(1, "verb name");
                     w.WriteEndObject();
