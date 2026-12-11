@@ -39,10 +39,10 @@ while [ ! -S "$sock" ] && [ "$i" -lt 50 ]; do sleep 0.1; i=$((i + 1)); done
 [ -S "$sock" ] || { echo "the daemon did not open $sock"; cat "$work/log/daemon.out" || true; exit 3; }
 
 export SPEECHD_ADDRESS=unix_socket:$sock
-export ONEAPP_HARNESS_INFO=$work/app/info.json
 cli="dotnet run --project $here/src/OneApp.Cli --"
 $cli run "$here/samples/Hello" --headless --detach --timeout 240 > "$work/app/run.json"
 cat "$work/app/run.json"
+export ONEAPP_HARNESS_INFO=$(sed -n 's/.*"info":"\([^"]*\)".*/\1/p' "$work/app/run.json" | head -1)
 app=$(sed -n 's/.*"pid":\([0-9]*\).*/\1/p' "$work/app/run.json" | head -1)
 
 echo "--- voices (first 3 English)"
