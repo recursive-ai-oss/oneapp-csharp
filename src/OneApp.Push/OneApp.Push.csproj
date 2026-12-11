@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <Description>Sends push notifications from a server: Apple's provider API (APNs) with token-based authentication and Firebase Cloud Messaging's HTTP v1 API with service-account OAuth, behind one small interface and typed results. Safe C# on the .NET base library only; runs anywhere .NET runs, with no OneApp host.</Description>
+    <PackageTags>push;notifications;apns;fcm;firebase;server;nativeaot;trimmable</PackageTags>
+    <RootNamespace>OneApp.Push</RootNamespace>
+    <AssemblyName>OneApp.Push</AssemblyName>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <!-- Not published yet, so there is no earlier version to compare against; turn validation on with the first release. -->
+    <EnablePackageValidation>false</EnablePackageValidation>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="OneApp.Push.Tests" />
+  </ItemGroup>
+
+</Project>

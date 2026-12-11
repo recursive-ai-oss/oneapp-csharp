@@ -5,6 +5,7 @@
     <Project Path="src/OneApp.Browser/OneApp.Browser.csproj" />
     <Project Path="src/OneApp.Kit/OneApp.Kit.csproj" />
     <Project Path="src/OneApp.Pdf/OneApp.Pdf.csproj" />
+    <Project Path="src/OneApp.Push/OneApp.Push.csproj" />
     <Project Path="src/OneApp.Templates/OneApp.Templates.csproj" />
   </Folder>
   <Folder Name="/samples/">
@@ -45,12 +46,14 @@
   </Folder>
   <Folder Name="/tools/">
     <Project Path="tools/BrowserCompare/BrowserCompare.csproj" />
+    <Project Path="tools/PushSmoke/PushSmoke.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/OneApp.Tests/OneApp.Tests.csproj" />
     <Project Path="tests/OneApp.Cli.Tests/OneApp.Cli.Tests.csproj" />
     <Project Path="tests/OneApp.Browser.Tests/OneApp.Browser.Tests.csproj" />
     <Project Path="tests/OneApp.Kit.Tests/OneApp.Kit.Tests.csproj" />
+    <Project Path="tests/OneApp.Push.Tests/OneApp.Push.Tests.csproj" />
     <Project Path="tests/OneApp.ToastProof/OneApp.ToastProof.csproj" />
     <Project Path="tests/Relay.Tests/Relay.Tests.csproj" />
   </Folder>
