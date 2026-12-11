@@ -1,0 +1,5 @@
+<div class="contact" data-id="{Person.Id}">
+  <span class="avatar">{Initials}</span>
+  <span class="text"><span class="name">{Person.Name}</span><span class="email">{Person.Email}</span><template if="{Notes && Person.Note.Length > 0}"><span class="note">{Person.Note}</span></template></span>
+  <Badge Variant="{BadgeVariant.Secondary}">{Person.Team}</Badge>
+</div>

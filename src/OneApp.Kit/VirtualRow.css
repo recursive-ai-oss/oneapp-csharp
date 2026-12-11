@@ -1,0 +1,7 @@
+.row { position: absolute; left: 0; right: 0; box-sizing: border-box; min-width: inherit; }
+.row.selectable { cursor: default; }
+.row.hoverable:hover { background-color: color-mix(in oklab, var(--muted) 50%, transparent); }
+.row.selected, .row.selected:hover { background-color: var(--muted); }
+/* The row the keys are on shows while the list has the focus. The list is outside this component's scope, so it is named by its slot. */
+:global([data-slot=virtual-list]:focus) .row.active, :global([data-slot=virtual-list]:focus) .row.active:hover { background-color: var(--accent); }
+:global([data-slot=virtual-list]:focus-visible) .row.active { box-shadow: inset 0 0 0 2px color-mix(in oklab, var(--ring) 50%, transparent); }

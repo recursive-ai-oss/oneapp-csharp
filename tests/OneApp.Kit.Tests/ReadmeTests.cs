@@ -23,4 +23,16 @@ public class ReadmeTests
         page.Dom.Click("button");
         Assert.Equal(1, page.Component.Submitted);
     }
+
+    [Theory]
+    [InlineData("ContactsHost.html")]
+    [InlineData("ContactsHost.cs")]
+    [InlineData("ContactRow.html")]
+    [InlineData("OrdersHost.html")]
+    [InlineData("OrdersHost.cs")]
+    public void TheLongListExamplesInTheKitDocsAreTheTestedHosts(string host)
+    {
+        string source = File.ReadAllText(Path.Combine(Root(), "tests", "OneApp.Kit.Tests", "Hosts", host)).ReplaceLineEndings("\n").Trim();
+        Assert.Contains(source, File.ReadAllText(Path.Combine(Root(), "docs", "kit.md")).ReplaceLineEndings("\n"), StringComparison.Ordinal);
+    }
 }

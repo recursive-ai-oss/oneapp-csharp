@@ -1,0 +1,6 @@
+.contact { box-sizing: border-box; display: flex; align-items: center; gap: 12px; min-height: 100%; padding: 8px 12px; border-bottom: 1px solid var(--border); font-size: 14px; line-height: 20px; }
+.avatar { display: flex; align-items: center; justify-content: center; flex-shrink: 0; width: 32px; height: 32px; border-radius: 9999px; background-color: var(--muted); color: var(--muted-foreground); font-size: 12px; font-weight: 500; }
+.text { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+.name { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.email { color: var(--muted-foreground); font-size: 12px; line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.note { margin-top: 4px; color: var(--muted-foreground); font-size: 12px; line-height: 16px; }

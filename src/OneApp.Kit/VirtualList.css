@@ -1,0 +1,10 @@
+.list { position: relative; display: flex; outline: none; flex-direction: column; box-sizing: border-box; max-width: 100%; }
+.list.bordered { border: 1px solid var(--border); border-radius: var(--radius-md); overflow: hidden; }
+
+/* The viewport scrolls natively; the rows are placed inside a box as tall as all the rows together, so the scroll bar is the true size. */
+.viewport { box-sizing: border-box; flex: 1; min-height: 0; width: 100%; border-radius: inherit; outline: none; overflow: auto; overflow-anchor: none; font-family: var(--font-sans); scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
+.list:focus-visible { box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent); }
+/* The heading sits above the scrolling box rather than in it: it keeps its place without sticky positioning, its right padding is the scroll bar's width so the columns line up with the rows, and it follows sideways scrolling. */
+.header { flex-shrink: 0; box-sizing: border-box; width: 100%; overflow: hidden; background-color: var(--background); }
+.header-inner { box-sizing: border-box; width: auto; }
+.sizer { position: relative; box-sizing: border-box; width: 100%; }

@@ -1,0 +1,8 @@
+<div class="line" style:grid-template-columns="{GridTemplate}">
+  <template each="{Cells}" item="c" key="{c.Column.Id}">
+    <div class="cell" role="gridcell" data-column="{c.Column.Id}" class:align-end="{c.Column.Align == CellAlign.End}" class:align-center="{c.Column.Align == CellAlign.Center}">
+      <template if="{c.Content is null}">{c.Text}</template>
+      <template else><RowContent Content="{c.Content}" /></template>
+    </div>
+  </template>
+</div>
