@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using OneApp.Internal;
+using OnePdf;
 using OnePdf.Security;
 
 namespace OneApp.Tests;
@@ -65,6 +66,40 @@ public sealed class PlatformPdfCryptoTests
     public void CertificatesAndUnknownHashesAreTypedErrors()
     {
         Assert.False(Provider.SupportsCertificates);
+        Assert.True(Provider.SupportsPublicKeySignatures);
         Assert.Throws<PdfCryptoUnavailableException>(() => Provider.ComputeHash(HashAlgorithmName.MD5, new byte[16]));
+    }
+
+    [Theory]
+    [InlineData(PdfRsaPadding.Pkcs1)]
+    [InlineData(PdfRsaPadding.Pss)]
+    public void RsaSignaturesVerifyAndTamperedDataDoesNot(PdfRsaPadding padding)
+    {
+        using var rsa = RSA.Create(2048);
+        var data = "signed bytes"u8.ToArray();
+        var signature = Provider.RsaSign(rsa.ExportPkcs8PrivateKey(), HashAlgorithmName.SHA256, data, padding);
+        var spki = rsa.ExportSubjectPublicKeyInfo();
+        Assert.True(Provider.RsaVerify(spki, HashAlgorithmName.SHA256, data, signature, padding));
+        Assert.True(rsa.VerifyData(data, signature, HashAlgorithmName.SHA256, padding == PdfRsaPadding.Pss ? RSASignaturePadding.Pss : RSASignaturePadding.Pkcs1));
+        Assert.False(Provider.RsaVerify(spki, HashAlgorithmName.SHA256, "other"u8, signature, padding));
+        Assert.False(Provider.RsaVerify(spki, HashAlgorithmName.SHA256, data, signature.AsSpan(0, 10), padding));
+        Assert.False(Provider.RsaVerify([1, 2, 3], HashAlgorithmName.SHA256, data, signature, padding));
+    }
+
+    [Fact]
+    public void EcSignaturesAreDerAndVerifyOnP256ButOtherCurvesAreTypedErrors()
+    {
+        using var ec = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var data = "signed bytes"u8.ToArray();
+        var signature = Provider.EcdsaSign(ec.ExportPkcs8PrivateKey(), HashAlgorithmName.SHA256, data);
+        Assert.Equal(0x30, signature[0]);
+        Assert.True(ec.VerifyData(data, signature, HashAlgorithmName.SHA256, DSASignatureFormat.Rfc3279DerSequence));
+        Assert.True(Provider.EcdsaVerify(ec.ExportSubjectPublicKeyInfo(), HashAlgorithmName.SHA256, data, signature));
+        Assert.False(Provider.EcdsaVerify(ec.ExportSubjectPublicKeyInfo(), HashAlgorithmName.SHA256, "other"u8, signature));
+
+        using var p384 = ECDsa.Create(ECCurve.NamedCurves.nistP384);
+        Assert.Throws<PdfCryptoUnavailableException>(() => Provider.EcdsaSign(p384.ExportPkcs8PrivateKey(), HashAlgorithmName.SHA384, data));
+        Assert.Throws<PdfCryptoUnavailableException>(() => Provider.EcdsaVerify(p384.ExportSubjectPublicKeyInfo(), HashAlgorithmName.SHA384, data, signature));
+        Assert.Throws<PdfCryptoUnavailableException>(() => Provider.RsaSign([], HashAlgorithmName.SHA1, data, PdfRsaPadding.Pkcs1));
     }
 }
