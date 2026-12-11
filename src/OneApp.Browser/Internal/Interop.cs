@@ -135,6 +135,39 @@ internal static partial class Interop
     [return: JSMarshalAs<JSType.Array<JSType.Number>>]
     internal static partial byte[] TakeFile(int handle);
 
+    /// <summary>One position request (<c>getCurrentPosition</c>), answered as text: a fix, or an error. A negative timeout waits without limit.</summary>
+    [JSImport("geoCurrent", Module)]
+    [return: JSMarshalAs<JSType.Promise<JSType.String>>]
+    internal static partial Task<string> GeoCurrent(bool highAccuracy, double timeoutMs, double maximumAgeMs);
+
+    /// <summary>Starts <c>watchPosition</c>; the callback gets each fix or error as text. Returns the id for <see cref="GeoClear"/>, 0 when the page has no geolocation.</summary>
+    [JSImport("geoWatch", Module)]
+    internal static partial int GeoWatch(bool highAccuracy, double maximumAgeMs, [JSMarshalAs<JSType.Function<JSType.String>>] Action<string> callback);
+
+    /// <summary>Stops a watch.</summary>
+    [JSImport("geoClear", Module)]
+    internal static partial void GeoClear(int id);
+
+    /// <summary>Opens the camera as a file input with <c>capture</c> does; the answer is empty when the person backed out, else the capture's id, name, type and size.</summary>
+    [JSImport("captureFile", Module)]
+    [return: JSMarshalAs<JSType.Promise<JSType.String>>]
+    internal static partial Task<string> CaptureFile(bool video, bool front);
+
+    /// <summary>The bytes of a capture, once.</summary>
+    [JSImport("takeCapture", Module)]
+    [return: JSMarshalAs<JSType.Array<JSType.Number>>]
+    internal static partial byte[] TakeCapture(int id);
+
+    /// <summary>Whether the browser can verify the user: <c>success</c> or <c>unavailable</c>.</summary>
+    [JSImport("presenceAvailable", Module)]
+    [return: JSMarshalAs<JSType.Promise<JSType.String>>]
+    internal static partial Task<string> PresenceAvailable();
+
+    /// <summary>Asks the browser to verify the user: <c>success</c>, <c>cancelled</c> or <c>unavailable</c>.</summary>
+    [JSImport("presenceConfirm", Module)]
+    [return: JSMarshalAs<JSType.Promise<JSType.String>>]
+    internal static partial Task<string> PresenceConfirm(string reason, string title);
+
     /// <summary>Opens the browser's print dialog for the page (<c>window.print()</c>).</summary>
     [JSImport("printPage", Module)]
     internal static partial void PrintPage();

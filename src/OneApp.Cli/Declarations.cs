@@ -27,7 +27,7 @@ internal static class Declarations
     // Schemes that already mean something to every browser and mail client: an app never takes them over.
     private static readonly string[] Refused = ["http", "https", "file", "ftp", "mailto", "javascript", "data", "about", "blob", "ws", "wss"];
 
-    internal static readonly string[] PermissionKinds = ["Camera", "Microphone", "Notifications", "Location"];
+    internal static readonly string[] PermissionKinds = ["Camera", "Microphone", "Notifications", "Location", "Biometrics"];
 
     /// <summary>The valid, lower-case, distinct schemes the project declares.</summary>
     /// <exception cref="CliException">A scheme is not valid (RFC 3986: a letter, then letters, digits, <c>+</c>, <c>-</c> or <c>.</c>) or is a web, file or mail scheme.</exception>
@@ -57,7 +57,7 @@ internal static class Declarations
     }
 
     /// <summary>The usage descriptions by permission, from the <c>OneAppPermissionUsage</c> items.</summary>
-    /// <exception cref="CliException">An item names something other than Camera, Microphone, Notifications or Location.</exception>
+    /// <exception cref="CliException">An item names something other than Camera, Microphone, Notifications, Location or Biometrics.</exception>
     internal static IReadOnlyDictionary<string, string> Usage(IReadOnlyDictionary<string, string> p)
     {
         var map = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -74,12 +74,14 @@ internal static class Declarations
     }
 
     /// <summary>The Android permissions the usage items imply, so one declaration covers every platform.</summary>
-    internal static IEnumerable<string> AndroidPermissions(IReadOnlyDictionary<string, string> usage) => usage.Keys.Select(k => k switch
+    internal static IEnumerable<string> AndroidPermissions(IReadOnlyDictionary<string, string> usage) => usage.Keys.SelectMany(k => k switch
     {
-        "Camera" => "android.permission.CAMERA",
-        "Microphone" => "android.permission.RECORD_AUDIO",
-        "Notifications" => "android.permission.POST_NOTIFICATIONS",
-        _ => "android.permission.ACCESS_FINE_LOCATION",
+        "Camera" => ["android.permission.CAMERA"],
+        "Microphone" => ["android.permission.RECORD_AUDIO"],
+        "Notifications" => ["android.permission.POST_NOTIFICATIONS"],
+        // Android 12 and later let the person give an approximate position, so the app declares both.
+        "Biometrics" => ["android.permission.USE_BIOMETRIC"],
+        _ => (string[])["android.permission.ACCESS_FINE_LOCATION", "android.permission.ACCESS_COARSE_LOCATION"],
     });
 
     /// <summary>The Info.plist keys a permission needs on macOS and iOS (notifications need none: the app asks at run time).</summary>
@@ -92,6 +94,7 @@ internal static class Declarations
                 "Camera" => "NSCameraUsageDescription",
                 "Microphone" => "NSMicrophoneUsageDescription",
                 "Location" => "NSLocationWhenInUseUsageDescription",
+                "Biometrics" => "NSFaceIDUsageDescription",
                 _ => null,
             };
             if (key is not null)

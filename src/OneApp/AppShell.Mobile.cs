@@ -94,6 +94,23 @@ public sealed partial class AppShell
         return await SaveFileAsync(options, cancellationToken).ConfigureAwait(true) is { } path ? new AppFile(path, folder: false) : null;
     }
 
+    /// <summary>
+    /// Gives back the access a <see cref="FileDialogOptions.Persist"/> pick kept across restarts (Android), so the system can release it. A no-op for an item
+    /// with no such grant and on desktops.
+    /// </summary>
+    /// <param name="file">An item from a pick with <see cref="FileDialogOptions.Persist"/>.</param>
+    /// <returns>A task that completes when the grant is released.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="file"/> is null.</exception>
+    public Task ForgetAsync(AppFile file)
+    {
+        ArgumentNullException.ThrowIfNull(file);
+        return file.Picked is { } picked && OnPhone && !IsSimulated ? OnUi<bool>(async _ =>
+        {
+            await Mobile.ForgetAsync(picked).ConfigureAwait(false);
+            return true;
+        }, CancellationToken.None, needsUi: true, caller: null) : Task.CompletedTask;
+    }
+
     private Task<IReadOnlyList<AppFile>> PhonePickAsync(int mode, FileDialogOptions? options, CancellationToken cancellationToken)
     {
         if (IsSimulated)
@@ -106,9 +123,9 @@ public sealed partial class AppShell
             var chooser = Chooser(options);
             var result = mode switch
             {
-                0 => await Mobile.OpenFileAsync(chooser, false, ct).ConfigureAwait(false),
-                1 => await Mobile.SaveFileAsync(chooser, false, ct).ConfigureAwait(false),
-                _ => await Mobile.OpenFolderAsync(chooser, false, ct).ConfigureAwait(false),
+                0 => await Mobile.OpenFileAsync(chooser, options?.Persist ?? false, ct).ConfigureAwait(false),
+                1 => await Mobile.SaveFileAsync(chooser, options?.Persist ?? false, ct).ConfigureAwait(false),
+                _ => await Mobile.OpenFolderAsync(chooser, options?.Persist ?? false, ct).ConfigureAwait(false),
             };
             return result.Cancelled ? [] : [.. result.Files.Select(f => new AppFile(f))];
         }, cancellationToken, discard: files =>
@@ -167,6 +184,42 @@ public sealed partial class AppShell
             {
                 f.Dispose();
             }
+        }
+    }
+
+    /// <summary>
+    /// What a file input with <c>capture</c> gets on a phone (HTML Media Capture): the camera screen, a video one when <c>accept</c> names only video types,
+    /// the front camera for <c>capture="user"</c>. The capture is copied into the cache and the copy's path returned, as for a picked file; empty when the
+    /// user backed out. A device with no camera (a simulator) falls back to the picker, as a browser does.
+    /// </summary>
+    internal async Task<IReadOnlyList<string>> CaptureForInputAsync(string accept, string capture)
+    {
+        var video = accept.Contains("video/", StringComparison.OrdinalIgnoreCase) && !accept.Contains("image/", StringComparison.OrdinalIgnoreCase);
+        AppFile? taken;
+        try
+        {
+            taken = await CaptureAsync(new OneApp.Device.CaptureOptions
+            {
+                Kind = video ? OneApp.Device.CaptureKind.Video : OneApp.Device.CaptureKind.Photo,
+                FrontCamera = string.Equals(capture, "user", StringComparison.OrdinalIgnoreCase),
+            }).ConfigureAwait(true);
+        }
+        catch (OneApp.Device.DeviceUnavailableException e) when (e is not OneApp.Device.DevicePermissionDeniedException)
+        {
+            // No camera on this device: the chooser a plain file input opens.
+            _host.ReportServiceFailure(e);
+            return await PhoneOpenPathsAsync(new FileDialogOptions { Multiple = false, Filters = AppWindow.FiltersOf(accept) }, CancellationToken.None).ConfigureAwait(true);
+        }
+
+        if (taken is null)
+        {
+            return [];
+        }
+
+        using (taken)
+        {
+            var root = NewPickedFolder();
+            return await Task.Run(() => (IReadOnlyList<string>)[CopyOne(taken, Path.Combine(root, "0"))], CancellationToken.None).ConfigureAwait(true);
         }
     }
 

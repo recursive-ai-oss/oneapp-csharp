@@ -1,0 +1,11 @@
+<main style="padding:12px;font:14px sans-serif;display:flex;flex-direction:column;gap:8px">
+  <h1 style="font-size:18px;margin:0">Device</h1>
+  <div style="display:flex;gap:8px;flex-wrap:wrap">
+    <button id="position" on:click="Position">Position</button>
+    <button id="watch" on:click="ToggleWatch">Watch</button>
+    <button id="photo" on:click="Photo">Photo</button>
+    <button id="confirm" on:click="Confirm">Confirm</button>
+  </div>
+  <input id="cam" type="file" accept="image/*" capture on:change="Changed" />
+  <pre id="log" style="background:#f4f4f5;padding:8px;margin:0;min-height:120px;white-space:pre-wrap">{Log}</pre>
+</main>

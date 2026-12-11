@@ -11,7 +11,7 @@ namespace OneApp;
 /// On a phone, the picker's access to the item lasts until <see cref="Dispose"/> (or the end of the process). Dispose the items you are done with.
 /// Call members on any thread; the streams are the caller's to dispose.
 /// </remarks>
-public sealed class AppFile : IDisposable
+public sealed class AppFile : OneApp.Device.DeviceFile
 {
     private readonly PickedFile? _picked;
     private readonly string? _path;
@@ -26,16 +26,21 @@ public sealed class AppFile : IDisposable
     }
 
     /// <summary>The display name without a directory.</summary>
-    public string Name => _picked is { } p ? p.Name : System.IO.Path.GetFileName(_path!.TrimEnd(System.IO.Path.DirectorySeparatorChar, System.IO.Path.AltDirectorySeparatorChar));
+    public override string Name => _picked is { } p ? p.Name : System.IO.Path.GetFileName(_path!.TrimEnd(System.IO.Path.DirectorySeparatorChar, System.IO.Path.AltDirectorySeparatorChar));
 
     /// <summary>The size in bytes, or null when the system does not say (or for a folder).</summary>
-    public long? Length => _picked is { } p ? p.Length : !_folder && System.IO.File.Exists(_path) ? new System.IO.FileInfo(_path).Length : null;
+    public override long? Length => _picked is { } p ? p.Length : !_folder && System.IO.File.Exists(_path) ? new System.IO.FileInfo(_path).Length : null;
 
     /// <summary>The media type the system reports, or the one the file's extension implies; null when unknown.</summary>
-    public string? MimeType => _picked is { } p ? p.MimeType : _folder ? null : OneApp.Rendering.MediaTypes.Of(Name) is { Length: > 0 } t ? t : null;
+    public override string? MimeType => _picked is { } p ? p.MimeType : _folder ? null : OneApp.Rendering.MediaTypes.Of(Name) is { Length: > 0 } t ? t : null;
 
     /// <summary>True for a folder: <see cref="List"/> gives its entries.</summary>
     public bool IsFolder => _picked?.IsFolder ?? _folder;
+
+    /// <summary>The document's address: <c>content://</c> on Android, a <c>file://</c> address on iOS and desktops. Use it to name the item (a saved list of recent files), not to open it.</summary>
+    public string Uri => _picked is { } p ? p.Uri : new Uri(System.IO.Path.GetFullPath(_path!)).AbsoluteUri;
+
+    internal PickedFile? Picked => _picked;
 
     /// <summary>The file-system path when there is one (always on a desktop; on iOS for items in the app's reach), else null. Do not rely on it on a phone.</summary>
     public string? Path => _picked is { } p ? p.Path : _path;
@@ -45,7 +50,7 @@ public sealed class AppFile : IDisposable
     /// <exception cref="InvalidOperationException">This is a folder.</exception>
     /// <exception cref="IOException">The file cannot be opened.</exception>
     /// <exception cref="ObjectDisposedException">The item was disposed (phones).</exception>
-    public Stream OpenRead() => _picked is { } p ? p.OpenRead() : IsFolder ? throw new InvalidOperationException("A folder has no content to read.") : new FileStream(_path!, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+    public override Stream OpenRead() => _picked is { } p ? p.OpenRead() : IsFolder ? throw new InvalidOperationException("A folder has no content to read.") : new FileStream(_path!, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
 
     /// <summary>Opens the file for writing: a save target the user chose, or a file the picker granted write access to. A save target that does not exist yet is created.</summary>
     /// <param name="truncate">True (default) replaces the content; false keeps it and positions at the start.</param>
@@ -82,5 +87,10 @@ public sealed class AppFile : IDisposable
     }
 
     /// <summary>Ends the picker's access to the item (phones). A no-op for a desktop path.</summary>
-    public void Dispose() => _picked?.Dispose();
+    /// <inheritdoc/>
+    public override void Dispose()
+    {
+        _picked?.Dispose();
+        base.Dispose();
+    }
 }

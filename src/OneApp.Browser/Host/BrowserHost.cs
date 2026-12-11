@@ -7,7 +7,7 @@ using System.Text.Json.Serialization.Metadata;
 namespace OneApp.Browser;
 
 /// <summary>The page-facing services of the host: the fetch function and JSON helpers over it.</summary>
-public static class BrowserHost
+public static partial class BrowserHost
 {
     private static IHostFetch? s_fetch;
 

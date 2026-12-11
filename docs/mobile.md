@@ -50,6 +50,27 @@ Filters are `*.ext` patterns; the "All files" entry a desktop shows is dropped o
 
 `samples/Pickers` has a button for each call and a file input; its log shows names, sizes, types and the first bytes read back.
 
+`FileDialogOptions.Persist` keeps the app's access to a picked item across restarts on Android (until `Shell.ForgetAsync(item)` gives it back; Android caps an app's grants at a few hundred). `AppFile.Uri` names the item, for a list of recent files. Opening an item again from its address after a restart needs a call OnePlatform does not have yet, so today a persisted grant is released, not reused.
+
+## Camera, position and "confirm it's you"
+
+The same three calls work on a phone, a desktop where the system has the service, and (with `BrowserHost` for `AppShell`) in the browser. The types live in `OneApp.Device` (package `RecursiveAI.OneApp.Core`), so a component written once compiles for both.
+
+| Call | Android and iOS | Desktop | Browser (`BrowserHost`) |
+|---|---|---|---|
+| `CaptureAsync(CaptureOptions?)` → `DeviceFile?` (`AppFile` natively) | the system camera screen: photo or video, front or back, optionally saved to the library; the file is deleted when you dispose it | a typed `DeviceUnavailableException` (pick a photo with `PickFilesAsync`) | a file input with `capture`: the camera screen on a phone, the file chooser on a desktop; call it from a click |
+| `GetPositionAsync(GeolocationOptions?)` and `WatchPosition(onPosition, onError, options)` | `LocationManager`, `CLLocationManager` | macOS `CLLocationManager`; Linux GeoClue2; Windows throws `DeviceUnavailableException` | `navigator.geolocation` (`getCurrentPosition`, `watchPosition`), secure contexts only |
+| `CanConfirmPresenceAsync()` and `ConfirmPresenceAsync(reason, options)` → `UserPresenceResult` | `BiometricPrompt` (fingerprint, face, optionally the screen lock), `LAContext` | macOS `LAContext` (Touch ID or the password); Linux and Windows `NotAvailable` | WebAuthn user verification by a platform authenticator, or `NotAvailable` |
+
+The position has the Geolocation API's shape (`GeoPosition`: latitude, longitude, accuracy, altitude, heading, speed, timestamp; `GeolocationOptions`: `EnableHighAccuracy`, `Timeout`, `MaximumAge`). A refusal is a `GeolocationException` with `Code` `PermissionDenied`, `PositionUnavailable` or `Timeout`, the numbers `GeolocationPositionError` uses. A camera the user refused throws `DevicePermissionDeniedException`; a device without the service throws `DeviceUnavailableException` (a simulator has no camera). Confirming never reports a failed attempt: the system's prompt lets the user retry or cancel, and the app hears `Success`, `Cancelled`, `NotEnrolled`, `NotAvailable` or `LockedOut`.
+
+A page's `<input type=file accept="image/*" capture>` (or `capture="user"` for the front camera, `accept="video/*"` for a clip) opens the camera on a phone, as HTML Media Capture says, and falls back to the picker on a device with no camera.
+
+Declare what the app uses in the project: `<OneAppPermissionUsage Include="Camera" Description="…" />`, `Location` and `Biometrics` write Android's `CAMERA`, `ACCESS_FINE_LOCATION` with `ACCESS_COARSE_LOCATION`, and `USE_BIOMETRIC`, and iOS's `NSCameraUsageDescription`, `NSLocationWhenInUseUsageDescription` and `NSFaceIDUsageDescription`. The system asks the person the first time each is used.
+
+`samples/Pickers` has a button for each, and `samples/Device.Browser` and `tools/web/run-device.mjs` do the same in the browser.
+
+
 ## Android
 
 The status bar's icon colour follows the page: `AppOptions.SystemBarStyle` is `Auto` by default (dark icons over a light colour at the top edge, light over a dark one, chosen again after each change to the page) and takes `LightContent` or `DarkContent` to fix it.
