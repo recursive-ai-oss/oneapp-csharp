@@ -1,11 +1,16 @@
 # A person's path through an in-app update on Windows, with a real per-user install and, when a code-signing certificate can be made, an MSIX.
 # Run from the repository root in Windows PowerShell:
 #   tools\update-proof-windows.ps1 -Step user     oneapp install --unpackaged of version 1, update to version 2 through the app's UI, show the swap
-#   tools\update-proof-windows.ps1 -Step msix     self-signed test certificate (current user only), MSIX version 1 installed, updated to 2, then everything removed
+#   tools\update-proof-windows.ps1 -Step msix     MSIX version 1 installed, launched from its Start-menu identity, updated to 2, then everything removed
+#       [-Pfx file.pfx -PfxPassword pw]  sign with an existing, already trusted certificate instead of making one
 # It removes what it created: the install, the shortcut, the Uninstall entry, the certificate, the packages and its work folder. Needs the .NET SDK.
 param(
     [Parameter(Mandatory)][ValidateSet('user', 'msix')][string]$Step,
-    [string]$Work = (Join-Path $env:USERPROFILE 'update-proof')
+    [string]$Work = (Join-Path $env:USERPROFILE 'update-proof'),
+    # msix step: a .pfx whose subject is CN=OneAppUpdateTest and whose certificate the machine already trusts
+    # (LocalMachine\TrustedPeople). When given, the script makes and imports no certificate. Without it, it makes one.
+    [string]$Pfx,
+    [string]$PfxPassword = 'test'
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -48,9 +53,22 @@ $server = Start-Job -ArgumentList $serve, $port -ScriptBlock {
 }
 Start-Sleep 2
 
-function StartApp($exe) {
+$proofFile = Join-Path $env:USERPROFILE '.updatable-proof'
+function StartApp($exe, $pkg) {
     Remove-Item $info -ErrorAction SilentlyContinue
     $env:ONEAPP_HARNESS = 'tcp:0'; $env:ONEAPP_HARNESS_INFO = $info; $env:UPDATABLE_AUTOCHECK = '0'
+    if ($pkg) {
+        # A person starts a packaged app from its Start-menu entry, which activates <family name>!<application id>.
+        # The app does not get this script's environment, so it reads its settings from a file in the profile folder (removed at the end).
+        Set-Content -Path $proofFile -Value @("ONEAPP_HARNESS=tcp:0", "ONEAPP_HARNESS_INFO=$info", 'UPDATABLE_AUTOCHECK=0')
+        $aumid = "$($pkg.PackageFamilyName)!App"
+        "activating shell:AppsFolder\$aumid"
+        Start-Process explorer.exe "shell:AppsFolder\$aumid"
+        for ($i = 0; $i -lt 300 -and -not (Test-Path $info); $i++) { Start-Sleep -Milliseconds 100 }
+        if (-not (Test-Path $info)) { throw 'the app did not start from its Start-menu identity' }
+        $pidn = (Get-Content $info -Raw | ConvertFrom-Json).pid
+        return (Get-Process -Id $pidn)
+    }
     $p = Start-Process -FilePath $exe -PassThru
     for ($i = 0; $i -lt 200 -and -not (Test-Path $info); $i++) { Start-Sleep -Milliseconds 100 }
     if (-not (Test-Path $info)) { throw 'the app did not start' }
@@ -117,6 +135,15 @@ try {
     else {
         function Counts { "certificates named OneAppUpdateTest: user My=$(@(Get-ChildItem Cert:\CurrentUser\My | Where-Object Subject -eq 'CN=OneAppUpdateTest').Count) user TrustedPeople=$(@(Get-ChildItem Cert:\CurrentUser\TrustedPeople | Where-Object Subject -eq 'CN=OneAppUpdateTest').Count) machine TrustedPeople=$(@(Get-ChildItem Cert:\LocalMachine\TrustedPeople | Where-Object Subject -eq 'CN=OneAppUpdateTest').Count); packages=$(@(Get-AppxPackage -Name $appId).Count)" }
         "before: $(Counts)"
+        $thumb = $null
+        if ($Pfx) {
+            Log "signing with the given certificate $Pfx (nothing is imported or created)"
+            $pfx = $Pfx
+            $env:ONEAPP_WINDOWS_CERT_PASSWORD = $PfxPassword
+            $trusted = @(Get-ChildItem Cert:\LocalMachine\TrustedPeople | Where-Object Subject -eq 'CN=OneAppUpdateTest').Count
+            if (-not $trusted) { throw 'the machine does not trust CN=OneAppUpdateTest in LocalMachine\TrustedPeople' }
+        }
+        else {
         Log 'self-signed test certificate: current user key, trusted for the run in the machine store (removed at the end)'
         $cert = New-SelfSignedCertificate -Type CodeSigningCert -Subject 'CN=OneAppUpdateTest' -CertStoreLocation Cert:\CurrentUser\My -NotAfter (Get-Date).AddDays(2)
         $thumb = $cert.Thumbprint
@@ -128,6 +155,7 @@ try {
         Export-Certificate -Cert $cert -FilePath $cer | Out-Null
         try { Import-Certificate -FilePath $cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null } catch { Remove-Item "Cert:\CurrentUser\My\$thumb" -ErrorAction SilentlyContinue; "after: $(Counts)"; throw "Windows needs the certificate in LocalMachine\TrustedPeople for a sideloaded package and this account is not an administrator: $($_.Exception.Message)" }
         $env:ONEAPP_WINDOWS_CERT_PASSWORD = 'test'
+        }
         try {
             Log 'package versions 1 and 2'
             $env:OneAppVersion = '1.0.0'
@@ -140,13 +168,16 @@ try {
             Add-AppxPackage -Path $m1
             $pkg = Get-AppxPackage -Name $appId
             "installed: $($pkg.PackageFullName) version $($pkg.Version)"
-            $exe = Join-Path $pkg.InstallLocation 'updatable.exe'
-            $p = StartApp $exe
+            $p = StartApp $null $pkg
             OaApp wait '#version' --text 'Version 1.0.0' --timeout 30000
             Log 'Check, Download, Restart'
+            OaApp capture --out (Join-Path $Work 'captures\m1-v1-start.png') | Out-Null
             UiStep '#page .row button' 'available' | Out-Null
+            OaApp capture --out (Join-Path $Work 'captures\m2-available.png') | Out-Null
             UiStep '[data-slot=update-banner] button' 'ready' | Out-Null
+            OaApp capture --out (Join-Path $Work 'captures\m3-ready.png') | Out-Null
             OaApp call update
+            $oldPid = $p.Id
             OaApp click '[data-slot=update-banner] button' | Out-Null
             $v2 = $null
             for ($i = 0; $i -lt 240; $i++) {
@@ -156,21 +187,33 @@ try {
             }
             if (-not $v2) { throw 'the package was not updated' }
             "after the update: $($v2.PackageFullName) version $($v2.Version)"
-            Start-Sleep 5
+            $newPid = $null
+            for ($i = 0; $i -lt 300; $i++) {
+                if (Test-Path $info) { $n = (Get-Content $info -Raw | ConvertFrom-Json).pid; if ($n -and $n -ne $oldPid) { $newPid = $n; break } }
+                Start-Sleep -Milliseconds 200
+            }
+            if (-not $newPid) { throw 'the new version did not start' }
+            "old process $oldPid ended: $(-not (Get-Process -Id $oldPid -ErrorAction SilentlyContinue)); new process $newPid"
+            OaApp wait '#version' --text 'Version 2.0.0' --timeout 30000
+            OaApp capture --out (Join-Path $Work 'captures\m4-v2-running.png') | Out-Null
+            Start-Sleep 2
             $run = Get-Process updatable -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "*$($v2.PackageFullName)*" }
             "new version running: $(@($run).Count -gt 0) ($(@($run | ForEach-Object { $_.Path }) -join '; '))"
         }
         finally {
             Get-Process updatable -ErrorAction SilentlyContinue | Where-Object { $_.Path -like '*WindowsApps*' } | Stop-Process -Force
             Get-AppxPackage -Name $appId | Remove-AppxPackage
-            Remove-Item "Cert:\LocalMachine\TrustedPeople\$thumb" -ErrorAction SilentlyContinue
-            Remove-Item "Cert:\CurrentUser\TrustedPeople\$thumb" -ErrorAction SilentlyContinue
-            Remove-Item "Cert:\CurrentUser\My\$thumb" -ErrorAction SilentlyContinue
+            if ($thumb) {
+                Remove-Item "Cert:\LocalMachine\TrustedPeople\$thumb" -ErrorAction SilentlyContinue
+                Remove-Item "Cert:\CurrentUser\TrustedPeople\$thumb" -ErrorAction SilentlyContinue
+                Remove-Item "Cert:\CurrentUser\My\$thumb" -ErrorAction SilentlyContinue
+            }
             "after: $(Counts)"
         }
     }
 }
 finally {
+    Remove-Item $proofFile -ErrorAction SilentlyContinue
     Get-Process updatable -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "*Programs\$appId*" } | Stop-Process -Force
     Stop-Job $server -ErrorAction SilentlyContinue; Remove-Job $server -Force -ErrorAction SilentlyContinue
     if ($Step -eq 'user') {
