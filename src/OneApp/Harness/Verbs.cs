@@ -93,6 +93,11 @@ internal sealed partial class Verbs
     private double ViewportHeight => W.Window.Height / (double)Scale;
 
     // The page's device pixels per CSS pixel: the display's scale, the system's text scale and the window's zoom, as the page was laid out with.
+    // Where the page starts in the window (device pixels): non-zero only on a phone, whose page is laid out inside the safe area.
+    private float OriginX => W.Screen.OriginX;
+
+    private float OriginY => W.Screen.OriginY;
+
     private float Scale => W.Screen.Size.Scale > 0 ? W.Screen.Size.Scale : W.Window.Scale > 0 ? W.Window.Scale : 1f;
 
     private InteractivePage Page

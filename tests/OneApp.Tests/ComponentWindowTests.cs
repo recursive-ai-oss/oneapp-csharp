@@ -6,8 +6,8 @@ namespace OneApp.Tests;
 /// <summary>OneUI components in a native window: the page follows the components' commits, and events and focus come back to them.</summary>
 public sealed class ComponentWindowTests
 {
-    private static AppHost Open(Component probe, int width = 400, int height = 300) =>
-        AppHost.Create(new AppOptions(probe) { Backend = PlatformBackendKind.Headless, UseGpu = false, Width = width, Height = height });
+    private static AppHost Open(Component probe, int width = 400, int height = 300, ViewportFit fit = ViewportFit.Auto) =>
+        AppHost.Create(new AppOptions(probe) { Backend = PlatformBackendKind.Headless, UseGpu = false, Width = width, Height = height, ViewportFit = fit });
 
     private static void Click(AppHost host, string id)
     {
@@ -44,7 +44,7 @@ public sealed class ComponentWindowTests
     [Fact]
     public void WhileTheKeyboardIsUpThePageKeepsNoBottomInsetAboveIt()
     {
-        using var host = Open(new Probe());
+        using var host = Open(new Probe(), fit: ViewportFit.Cover);
         var inj = host.Platform.Injector;
         var id = host.Window.Id;
         string Root() => host.Page!.MutableDocument!.DocumentElement.GetAttribute("style") ?? "";
@@ -58,6 +58,20 @@ public sealed class ComponentWindowTests
         inj.KeyboardChanged(id, 0);
         host.Step(0);
         Assert.Contains("--safe-area-inset-bottom: 32px", Root(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void WithoutCoverThePageSeesNoInsetsBecauseItLaysOutInsideThem()
+    {
+        using var host = Open(new Probe());
+        var inj = host.Platform.Injector;
+        var id = host.Window.Id;
+        inj.SafeAreaChanged(id, new EdgeInsets(0, 24, 0, 32));
+        host.Step(0);
+        var root = host.Page!.MutableDocument!.DocumentElement.GetAttribute("style") ?? "";
+        Assert.Contains("--safe-area-inset-top: 0px", root, StringComparison.Ordinal);
+        Assert.Equal(300 - 24 - 32, host.MainWindow.Screen.Size.Height);
+        Assert.True(host.BoundsOf("echo")!.Value.Y >= 24f);
     }
 
     [Fact]

@@ -622,6 +622,7 @@ public sealed partial class AppHost : IDisposable
         }
 
         opened.SystemBarStyle = options.SystemBarStyle;
+        opened.ViewportFit = options.ViewportFit;
         opened.StartAppearance(options.ColorScheme, options.FollowTextScale);
         opened.StartZoom(options.Zoom ?? _options.Zoom, options.ZoomShortcuts ?? _options.ZoomShortcuts);
         opened.PrintShortcut = options.PrintShortcut ?? _options.PrintShortcut;

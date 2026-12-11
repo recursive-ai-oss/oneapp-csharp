@@ -181,7 +181,7 @@ internal sealed partial class PageScreen
     }
 
     private PointerInput PointerAt(Incoming drag) =>
-        new() { Action = PointerAction.Move, X = drag.X / _scale, Y = drag.Y / _scale, Modifiers = drag.Modifiers, Time = _now, PointerType = "mouse" };
+        new() { Action = PointerAction.Move, X = Cx(drag.X), Y = Cy(drag.Y), Modifiers = drag.Modifiers, Time = _now, PointerType = "mouse" };
 
     // Runs an engine call that raises drag events with the component host told they belong to a drag from another program.
     private InputOutcome Outside(Func<InputOutcome> call)

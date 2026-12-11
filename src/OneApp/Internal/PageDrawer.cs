@@ -120,8 +120,18 @@ internal sealed class PageDrawer : IDisposable
         _graph ??= new RenderGraph(device);
         _graph.BeginFrame();
         var handle = _graph.ImportTexture("target", target);
-        renderer.AddPasses(_graph, handle, [screen], _scopes, new PageFrame((int)target.Width, (int)target.Height, scale, _frame++, 0, Vector4.One));
+        // Outside the safe area (under the system bars) the page's canvas colour shows, as the window background does for a browser.
+        var inset = screen.OriginX != 0 || screen.OriginY != 0 || screen.FrameSize != (screen.Size.Width, screen.Size.Height);
+        var canvas = inset ? screen.CanvasColor() : ((byte)255, (byte)255, (byte)255);
+        var clearColor = new Vector4(Linear(canvas.Item1), Linear(canvas.Item2), Linear(canvas.Item3), 1f);
+        renderer.AddPasses(_graph, handle, [screen], _scopes, new PageFrame((int)target.Width, (int)target.Height, scale, _frame++, 0, clearColor));
         _graph.Execute();
+    }
+
+    private static float Linear(byte v)
+    {
+        var c = v / 255f;
+        return c <= 0.04045f ? c / 12.92f : MathF.Pow((c + 0.055f) / 1.055f, 2.4f);
     }
 
     /// <summary>Reads a texture back as straight RGBA, swapping channels when it is BGRA.</summary>
@@ -183,27 +193,65 @@ internal sealed class PageDrawer : IDisposable
             images.RasterScale = scale;
         }
 
-        var image = DisplayListRasterizer.Render(list, width, height, new RasterOptions { DevicePixelRatio = scale, Background = transparent ? new PaintColor(0f, 0f, 0f, 0f) : PaintColor.White, Images = images }, CancellationToken.None);
+        var (pageWidth, pageHeight) = (screen.Size.Width, screen.Size.Height);
+        var inset = screen.OriginX != 0 || screen.OriginY != 0 || width != pageWidth || height != pageHeight;
+        var image = DisplayListRasterizer.Render(list, inset ? pageWidth : width, inset ? pageHeight : height, new RasterOptions { DevicePixelRatio = scale, Background = transparent ? new PaintColor(0f, 0f, 0f, 0f) : PaintColor.White, Images = images }, CancellationToken.None);
         if (screen.Overlay is { } highlight)
         {
             // The selection highlight is a second list over the page: drawn on a clear surface, then blended onto the page's pixels.
-            var over = DisplayListRasterizer.Render(highlight, width, height, new RasterOptions { DevicePixelRatio = scale, Background = new PaintColor(0f, 0f, 0f, 0f) }, CancellationToken.None);
+            var over = DisplayListRasterizer.Render(highlight, inset ? pageWidth : width, inset ? pageHeight : height, new RasterOptions { DevicePixelRatio = scale, Background = new PaintColor(0f, 0f, 0f, 0f) }, CancellationToken.None);
             BlendOver(image.Pixels, over.Pixels);
         }
 
-        if (screen.Bar?.Draw is { } bar)
+        if (!inset)
         {
-            // The find bar is a page of its own in window pixels, drawn on a clear surface and blended over the page.
-            if (bar.Images is { } barImages)
+            return Bar(image.Pixels);
+        }
+
+        // The page was laid out inside the safe area: it is placed there in a frame the size of the window, filled with the page's canvas colour.
+        var canvas = screen.CanvasColor();
+        var full = new byte[checked(width * height * 4)];
+        for (var i = 0; i < full.Length; i += 4)
+        {
+            full[i] = canvas.R;
+            full[i + 1] = canvas.G;
+            full[i + 2] = canvas.B;
+            full[i + 3] = transparent ? (byte)0 : (byte)255;
+        }
+
+        for (var y = 0; y < pageHeight; y++)
+        {
+            var dy = y + screen.OriginY;
+            if (dy < 0 || dy >= height)
             {
-                barImages.RasterScale = scale;
+                continue;
             }
 
-            var over = DisplayListRasterizer.Render(bar.List, width, height, new RasterOptions { DevicePixelRatio = scale, Background = new PaintColor(0f, 0f, 0f, 0f), Images = bar.Images }, CancellationToken.None);
-            BlendOver(image.Pixels, over.Pixels);
+            var cols = Math.Min(pageWidth, width - screen.OriginX);
+            if (cols > 0 && screen.OriginX >= 0)
+            {
+                Buffer.BlockCopy(image.Pixels, y * pageWidth * 4, full, ((dy * width) + screen.OriginX) * 4, cols * 4);
+            }
         }
 
-        return new CapturedFrame(width, height, image.Pixels, "rasterizer");
+        return Bar(full);
+
+        CapturedFrame Bar(byte[] pixels)
+        {
+            if (screen.Bar?.Draw is { } bar)
+            {
+                // The find bar is a page of its own in window pixels, drawn on a clear surface and blended over the page.
+                if (bar.Images is { } barImages)
+                {
+                    barImages.RasterScale = scale;
+                }
+
+                var over = DisplayListRasterizer.Render(bar.List, width, height, new RasterOptions { DevicePixelRatio = scale, Background = new PaintColor(0f, 0f, 0f, 0f), Images = bar.Images }, CancellationToken.None);
+                BlendOver(pixels, over.Pixels);
+            }
+
+            return new CapturedFrame(width, height, pixels, "rasterizer");
+        }
     }
 
     public void Dispose()
