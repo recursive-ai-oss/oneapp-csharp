@@ -3,7 +3,7 @@
 set -eu
 W=$WORK
 oa() { dotnet "$W/cli/oneapp.dll" "$@" --app "$INFO"; }
-export XDG_RUNTIME_DIR=$W/run
+export XDG_RUNTIME_DIR=$RUNDIR
 sock=oneapp-update-proof
 kwin_wayland --virtual --socket $sock --width 1100 --height 700 --no-lockscreen > "$W/logs/kwin.log" 2>&1 &
 KW=$!

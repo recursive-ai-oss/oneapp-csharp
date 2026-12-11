@@ -9,8 +9,9 @@ set -eu
 
 root=$(cd "$(dirname "$0")/.." && pwd)
 W=${1:-$root/.cache/update-proof}
-mkdir -p "$W/home" "$W/run" "$W/captures" "$W/cli" "$W/serve" "$W/v1" "$W/signing" "$W/logs"
-chmod 700 "$W/run"
+R=$(mktemp -d /tmp/oup.XXXXXX)   # the compositor socket path must stay under 108 bytes
+mkdir -p "$W/home" "$W/captures" "$W/cli" "$W/serve" "$W/v1" "$W/signing" "$W/logs"
+chmod 700 "$R"
 [ -d "$root/.nodefeed" ] && export RestoreAdditionalProjectSources="$root/.nodefeed"
 export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 NUGET_PACKAGES="${NUGET_PACKAGES:-$root/.cache/nuget}"
 
@@ -52,8 +53,8 @@ log "serve the manifest on $url"
 python3 -m http.server "$port" --bind 127.0.0.1 --directory "$W/serve" > "$W/logs/http.log" 2>&1 &
 HP=$!
 echo "$HP" > "$W/http.pid"
-trap 'kill $HP 2>/dev/null || true' EXIT
+trap 'kill $HP 2>/dev/null || true; rm -rf -- "$R"' EXIT
 
 info=$W/info.json
-export WORK=$W INFO=$info EXEC_LINE="$exec_line" INSTALLED=$installed BEFORE=$before PUB=$pub
+export RUNDIR=$R WORK=$W INFO=$info EXEC_LINE="$exec_line" INSTALLED=$installed BEFORE=$before PUB=$pub
 dbus-run-session -- sh "$root/tools/update-proof-session.sh"
