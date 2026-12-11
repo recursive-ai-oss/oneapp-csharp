@@ -189,9 +189,11 @@ public sealed class QueryTests
         }
 
         Assert.Equal("fired", q.Status);
-        Assert.True(steps <= 3, "the loop woke " + steps + " times");
         // Woken by the timer, not by the 10 s step timeout; the upper bound leaves room for a loaded machine.
         Assert.InRange(sw.ElapsedMilliseconds, 250, 5000);
+        // A polling loop wakes every frame or two (at least 15 times in 300 ms). A loaded machine adds a stray wake or two (a pool thread posting work),
+        // so what is measured is that the sleeps were long, not an exact count.
+        Assert.True(steps <= 3 || sw.ElapsedMilliseconds / steps >= 50, "the loop woke " + steps + " times in " + sw.ElapsedMilliseconds + " ms");
     }
 
     private static int IdOf(Queried q, string name) => q.Ids[name];

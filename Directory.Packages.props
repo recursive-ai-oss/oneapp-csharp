@@ -4,7 +4,7 @@
   </PropertyGroup>
   <PropertyGroup>
     <!-- The sibling libraries as packages (OneAppSiblingSources=false). Override on the command line to build against a local feed. -->
-    <OnePlatformVersion Condition="'$(OnePlatformVersion)' == ''">1.6.0-preview.21</OnePlatformVersion>
+    <OnePlatformVersion Condition="'$(OnePlatformVersion)' == ''">1.6.0-preview.23</OnePlatformVersion>
     <OneUIVersion Condition="'$(OneUIVersion)' == ''">1.5.0-preview.9</OneUIVersion>
   </PropertyGroup>
   <ItemGroup>
@@ -15,17 +15,17 @@
     <!-- The engine, from nuget.org. -->
     <PackageVersion Include="RecursiveAI.OneHtml" Version="1.10.0-preview.4" />
     <PackageVersion Include="RecursiveAI.OneHtml.Accessibility" Version="1.10.0-preview.4" />
-    <PackageVersion Include="RecursiveAI.OneRender" Version="1.8.0-preview.21" />
-    <PackageVersion Include="RecursiveAI.OneRender.Fonts" Version="1.8.0-preview.21" />
-    <PackageVersion Include="RecursiveAI.OneRender.Fonts.Emoji" Version="1.8.0-preview.21" />
-    <PackageVersion Include="RecursiveAI.OneRender.Image" Version="1.8.0-preview.21" />
-    <PackageVersion Include="RecursiveAI.OneRender.Pdf" Version="1.8.0-preview.21" />
+    <PackageVersion Include="RecursiveAI.OneRender" Version="1.8.0-preview.22" />
+    <PackageVersion Include="RecursiveAI.OneRender.Fonts" Version="1.8.0-preview.22" />
+    <PackageVersion Include="RecursiveAI.OneRender.Fonts.Emoji" Version="1.8.0-preview.22" />
+    <PackageVersion Include="RecursiveAI.OneRender.Image" Version="1.8.0-preview.22" />
+    <PackageVersion Include="RecursiveAI.OneRender.Pdf" Version="1.8.0-preview.22" />
     <PackageVersion Include="RecursiveAI.OneFont" Version="1.9.0-preview.2" />
     <PackageVersion Include="RecursiveAI.OneImage" Version="1.11.6" />
     <PackageVersion Include="RecursiveAI.OneImage.Svg" Version="1.11.6" />
     <PackageVersion Include="RecursiveAI.OneImage.Pdf" Version="1.11.6" />
-    <PackageVersion Include="RecursiveAI.OnePdf" Version="1.26.3" />
-    <PackageVersion Include="RecursiveAI.OnePdf.Fonts" Version="1.26.3" />
+    <PackageVersion Include="RecursiveAI.OnePdf" Version="1.27.0-preview.1" />
+    <PackageVersion Include="RecursiveAI.OnePdf.Fonts" Version="1.27.0-preview.1" />
     <PackageVersion Include="RecursiveAI.OneGpu" Version="1.1.0" />
     <PackageVersion Include="RecursiveAI.OneGpu.Backends" Version="1.1.0" />
     <PackageVersion Include="RecursiveAI.OneGpu.Vulkan" Version="1.1.0" />

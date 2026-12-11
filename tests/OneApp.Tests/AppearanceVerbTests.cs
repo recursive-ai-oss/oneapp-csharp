@@ -34,6 +34,17 @@ public sealed class AppearanceVerbTests
             var color = (await s.Call("computed_style", """{"selector":"#t","properties":["color"]}""")).Json.ToString();
             Assert.Contains("rgb(1, 2, 3)", color);
 
+            // A desktop with a touchscreen: the primary pointer is a mouse, a finger is there too, and only any-pointer says so.
+            var touch = (await s.Call("appearance", """{"pointer":"fine","hover":true,"anyPointer":"both"}""")).Json;
+            Assert.Equal("fine", touch.GetProperty("system").GetProperty("pointer").GetString());
+            Assert.Equal("both", touch.GetProperty("system").GetProperty("anyPointer").GetString());
+            Assert.Equal("fine", touch.GetProperty("media").GetProperty("pointer").GetString());
+            // The page's any-pointer is one value, and fine wins when a device has both.
+            Assert.Equal("fine", touch.GetProperty("media").GetProperty("anyPointer").GetString());
+            var noAnyHover = (await s.Call("appearance", """{"anyHover":false}""")).Json;
+            Assert.True(noAnyHover.GetProperty("system").GetProperty("hover").GetBoolean());
+            Assert.False(noAnyHover.GetProperty("system").GetProperty("anyHover").GetBoolean());
+
             // The app's own choice wins over the system's.
             var light = (await s.Call("appearance", """{"appColorScheme":"light"}""")).Json;
             Assert.Equal("light", light.GetProperty("media").GetProperty("prefersColorScheme").GetString());

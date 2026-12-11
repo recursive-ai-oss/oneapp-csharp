@@ -273,7 +273,7 @@ public sealed class AppearanceTests
         Assert.False(host.MainWindow.Screen.TopEdgeIsLight());
     }
 
-    // Chrome on a phone shows no resize handle, and neither does the engine when the primary pointer is not fine; a touchscreen beside a mouse keeps it.
+    // Chrome for Android draws a small resize handle on a textarea and resizes it by touch, so the engine draws it on a touch-first host too.
     private const string Grips = """
         <body style="margin:0;font:14px sans-serif">
         <textarea id="plain" style="display:block;width:150px;height:60px;margin:10px"></textarea>
@@ -316,7 +316,7 @@ public sealed class AppearanceTests
     }
 
     [Fact]
-    public void ATouchFirstHostDrawsNoTextareaResizeGripAndADesktopWithATouchscreenKeepsIt()
+    public void ATouchFirstHostDrawsTheTextareaResizeHandleAsADesktopWithATouchscreenDoes()
     {
         using var host = Open(new AppOptions(Grips) { Backend = PlatformBackendKind.Headless, UseGpu = false, Width = 400, Height = 300 });
         host.Step(0);
@@ -332,7 +332,8 @@ public sealed class AppearanceTests
         Change(host, a => a with { PrimaryPointer = PointerPrecision.Coarse, AnyPointer = PointerPrecision.Coarse, Hover = false, AnyHover = false });
         var touch = host.CaptureRasterized();
         touch.SavePng(Captures("touch-first.png"));
-        Assert.False(GripDrawn(touch, plain));
+        Assert.True(GripDrawn(touch, plain));
+        Assert.True(GripDrawn(touch, author));
 
         // A desktop with a touchscreen: the primary pointer stays fine, so the grip stays.
         Change(host, a => a with { PrimaryPointer = PointerPrecision.Fine, AnyPointer = PointerPrecision.Fine | PointerPrecision.Coarse, Hover = true, AnyHover = true });

@@ -52,7 +52,7 @@ appearance {"appColorScheme":"light"}      # the app's own choice
 appearance {"reset":true}                  # follow the system again
 ```
 
-Other arguments: `reducedTransparency`, `forcedColors`, `contrast` (`none|more|less|custom`), `pointer` (`fine|coarse|none`), `hover`, `windowColorScheme`.
+Other arguments: `reducedTransparency`, `forcedColors`, `contrast` (`none|more|less|custom`), `pointer` (`fine|coarse|none`; sets `pointer` and `any-pointer`), `hover` (sets `hover` and `any-hover`), `anyPointer` (`none|fine|coarse|both`) and `anyHover`, which are applied after those two and change only `any-pointer` and `any-hover` (a desktop with a touchscreen: `"pointer":"fine","anyPointer":"both"`), `windowColorScheme`. In `system`, a device set that has both kinds reads back as `both`; the page's `any-pointer` (in `media`) is `fine` then (fine wins when the device has both).
 
 ## In the browser
 
