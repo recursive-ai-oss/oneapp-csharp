@@ -169,5 +169,9 @@ try {
 finally {
     Get-Process updatable -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "*Programs\$appId*" } | Stop-Process -Force
     Stop-Job $server -ErrorAction SilentlyContinue; Remove-Job $server -Force -ErrorAction SilentlyContinue
-    if ($Step -eq 'user') { Oa uninstall $appId; "after uninstall: install folder exists = $(Test-Path (Join-Path $env:LOCALAPPDATA "Programs\$appId")), Uninstall entry exists = $(Test-Path $uninstallKey)" }
+    if ($Step -eq 'user') {
+        "leftover folders next to the install: $(@(Get-ChildItem (Join-Path $env:LOCALAPPDATA 'Programs') -Filter "$appId.*" -ErrorAction SilentlyContinue | ForEach-Object Name) -join ', ')"
+        Get-ChildItem (Join-Path $env:LOCALAPPDATA 'Programs') -Filter "$appId.*" -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
+        Get-ChildItem $env:TEMP -Filter 'oneapp-update-helper-*' -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
+        Oa uninstall $appId; "after uninstall: install folder exists = $(Test-Path (Join-Path $env:LOCALAPPDATA "Programs\$appId")), Uninstall entry exists = $(Test-Path $uninstallKey)" }
 }

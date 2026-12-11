@@ -392,9 +392,10 @@ internal static class UpdateHelper
         start(Path.Combine(install, exeName), []);
         try
         {
+            // A scanner or an indexer can hold a file for a moment, so the backup is removed with retries.
             if (swapped && Directory.Exists(backup))
             {
-                Directory.Delete(backup, recursive: true);
+                Retry(() => Directory.Delete(backup, recursive: true));
             }
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
