@@ -70,7 +70,7 @@ public sealed partial class AppWindow
 
     /// <summary>The files the user chose for an <c>&lt;input type=file&gt;</c>, to read through streams.</summary>
     /// <param name="elementId">The <c>id</c> of the file input.</param>
-    /// <returns>The chosen files in order; empty when nothing was chosen or the element is not a file input. On a phone they are copies in the app's cache folder (a page's file input asks for the copy, not the document).</returns>
+    /// <returns>The chosen files in order; empty when nothing was chosen or the element is not a file input. On a phone they are copies in the app's cache folder (a page's file input asks for the copy, not the document). A folder input's files carry their <see cref="AppFile.RelativePath"/>.</returns>
     /// <remarks>Call it on the UI thread, for instance from the input's <c>change</c> handler.</remarks>
     public IReadOnlyList<AppFile> GetInputFiles(string elementId)
     {
@@ -80,7 +80,7 @@ public sealed partial class AppWindow
             return [];
         }
 
-        return [.. page.GetFiles(node).Select(f => f.Handle as string).OfType<string>().Select(p => new AppFile(p, folder: false))];
+        return [.. page.GetFiles(node).Where(f => f.Handle is string).Select(f => new AppFile((string)f.Handle!, folder: false, f.RelativePath))];
     }
 
     private bool OpenDialog(string elementId, bool modal)

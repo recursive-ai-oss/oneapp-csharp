@@ -42,7 +42,7 @@ The system's own pickers and local notifications work on Android and iOS through
 |---|---|---|
 | Read or write the picked file in place | `Shell.PickFilesAsync`, `PickSaveFileAsync`, `PickFolderAsync`, which give `AppFile` items with `OpenRead()`, `OpenWrite()`, `List()`, `Name`, `Length`, `MimeType` | the document itself, no copy; dispose the item when done. Works the same on a desktop, where `Path` is set |
 | A path | `Shell.OpenFilesAsync` | a copy in the app's cache folder (`oneapp-picked/…`, removed after a day); `OpenFolderAsync` and `SaveFileAsync` throw `ShellUnavailableException` that names the stream call, since a folder or a save target has no path to hand out |
-| A page's `<input type=file>` | the page's own control, then `AppWindow.GetInputFiles(id)` | opens the same picker; `accept` becomes the picker's types (an `image/*` input opens the photo picker on iOS), `multiple` allows several, and `webkitdirectory` asks for a folder whose files all fill the input (copies, the folder's layout kept) |
+| A page's `<input type=file>` | the page's own control, then `AppWindow.GetInputFiles(id)` | opens the same picker; `accept` becomes the picker's types (an `image/*` input opens the photo picker on iOS), `multiple` allows several, and `webkitdirectory` asks for a folder whose files all fill the input (copies, the folder's layout kept; `AppFile.RelativePath` and the form data carry `folder/sub/file` as `File.webkitRelativePath` does) |
 
 Filters are `*.ext` patterns; the "All files" entry a desktop shows is dropped on a phone, which has no filter menu.
 
@@ -50,7 +50,7 @@ Filters are `*.ext` patterns; the "All files" entry a desktop shows is dropped o
 
 `samples/Pickers` has a button for each call and a file input; its log shows names, sizes, types and the first bytes read back.
 
-`FileDialogOptions.Persist` keeps the app's access to a picked item across restarts on Android (until `Shell.ForgetAsync(item)` gives it back; Android caps an app's grants at a few hundred). `AppFile.Uri` names the item, for a list of recent files. Opening an item again from its address after a restart needs a call OnePlatform does not have yet, so today a persisted grant is released, not reused.
+`FileDialogOptions.Persist` keeps the app's access to a picked item across restarts. Save `AppFile.PersistentAddress` (opaque text: the document's `content://` address on Android, a security-scoped bookmark on iOS; null when nothing was kept, and `PersistProblem` says why: `LimitReached` or `NotSupported`), and after a restart `AppShell.ReopenAsync(address)` gives the item back, with the same streams. It throws `PersistedAccessException` (OnePlatform's, with `Problem`: `Revoked` when the grant is gone, `NotFound` when the file is, `Invalid` for an address from another platform) and the app asks the user to pick again. `ForgetAsync(item)` or `ForgetAsync(address)` gives the access back; `ListPersistedAsync()` lists what Android still holds (Android caps an app's grants at a few hundred; iOS keeps no list, so it is empty there). On a desktop a path needs no grant: `ReopenAsync` throws `ShellUnavailableException` and the list is empty. `AppFile.Uri` names the item, for a list of recent files.
 
 ## Camera, position and "confirm it's you"
 

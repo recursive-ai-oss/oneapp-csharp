@@ -1,6 +1,7 @@
 using System.Text;
 using OneApp;
 using OneApp.Device;
+using PersistedAccessException = OnePlatform.Shell.PersistedAccessException;
 using OneUI.Components;
 
 namespace PickersSample;
@@ -10,6 +11,7 @@ public partial class PickersPage
 {
     private AppHost? _host;
     private AppFile? _kept;
+    private string? _address;
     private IDisposable? _watch;
 
     [State]
@@ -163,13 +165,15 @@ public partial class PickersPage
 
     private void ChangedImage() => Changed("in-img");
 
+    private void ChangedFolder() => Changed("in-dir");
+
     private void Changed(string id)
     {
         var files = _host!.MainWindow.GetInputFiles(id);
         Say($"input {id} files={files.Count}");
         foreach (var f in files)
         {
-            Say($"  {f.Name} length={f.Length} type={f.MimeType}");
+            Say($"  {f.Name} length={f.Length} type={f.MimeType}" + (f.RelativePath.Length > 0 ? $" relative={f.RelativePath}" : ""));
         }
     }
 
@@ -187,11 +191,53 @@ public partial class PickersPage
             }
 
             _kept = files[0];
-            Say($"kept {_kept.Name} uri={_kept.Uri}");
+            Say($"kept {_kept.Name} uri={_kept.Uri} address={(_kept.PersistentAddress is null ? "none (" + _kept.PersistProblem + ")" : "saved")}");
+            _address = _kept.PersistentAddress;
         }
         catch (Exception e)
         {
             Say("keep failed " + e.GetType().Name + ": " + e.Message);
+        }
+    }
+
+    private void Reopen() => _ = ReopenAsync();
+
+    // What an app does after a restart with an address it saved: open the item again, and hear which way it failed when it cannot.
+    private async Task ReopenAsync()
+    {
+        if (_address is null)
+        {
+            Say("no address saved");
+            return;
+        }
+
+        try
+        {
+            using var file = await _host!.Shell.ReopenAsync(_address);
+            await using var s = file.OpenRead();
+            var buffer = new byte[16];
+            var n = await s.ReadAsync(buffer);
+            Say($"reopened {file.Name} length={file.Length} head={Encoding.UTF8.GetString(buffer, 0, n)}");
+        }
+        catch (PersistedAccessException e)
+        {
+            Say("reopen failed " + e.Problem);
+        }
+        catch (Exception e)
+        {
+            Say("reopen failed " + e.GetType().Name + ": " + e.Message);
+        }
+    }
+
+    private void ListKept() => _ = ListKeptAsync();
+
+    private async Task ListKeptAsync()
+    {
+        var items = await _host!.Shell.ListPersistedAsync();
+        Say($"persisted {items.Count}");
+        foreach (var f in items)
+        {
+            f.Dispose();
         }
     }
 
