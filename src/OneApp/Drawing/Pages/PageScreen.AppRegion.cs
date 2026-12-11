@@ -14,7 +14,7 @@ internal sealed partial class PageScreen
         }
 
         // The engine answers app-region (and -webkit-app-region) from boxes: the last element in document order whose border box holds the point.
-        switch (p.Layout.GetAppRegion(x / _scale, y / _scale))
+        switch (p.Layout.GetAppRegion(Cx(x), Cy(y)))
         {
             case AppRegionKind.Drag:
                 return AppRegion.Drag;
@@ -23,7 +23,7 @@ internal sealed partial class PageScreen
         }
 
         // Pages written for the earlier spelling, the custom property --app-region, still work for one more release; it inherits as the region did.
-        var hit = p.ElementFromPoint(x / _scale, y / _scale);
+        var hit = p.ElementFromPoint(Cx(x), Cy(y));
         if (hit.IsNull)
         {
             return AppRegion.None;

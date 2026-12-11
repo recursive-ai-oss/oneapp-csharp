@@ -1,3 +1,4 @@
+using RecursiveAI.OneHtml.Css;
 using OnePlatform;
 using OneApp.Mobile;
 using OneRender.Interaction;
@@ -20,7 +21,7 @@ internal sealed partial class PageScreen
     internal void TouchDown(int id, float x, float y, float pressure = 0.5f, OnePlatform.PointerKind kind = OnePlatform.PointerKind.Touch)
     {
         NoteContact(pressure, kind);
-        Touches.Down(id, x / _scale, y / _scale, _now);
+        Touches.Down(id, Cx(x), Cy(y), _now);
     }
 
     // What the device said about the contact, for the pointer events the page raises: a pen is a "pen" with its own pressure.
@@ -41,11 +42,11 @@ internal sealed partial class PageScreen
             NoteContact(pressure, kind);
         }
 
-        Touches.Move(id, x / _scale, y / _scale, _now);
+        Touches.Move(id, Cx(x), Cy(y), _now);
     }
 
     /// <summary>A finger lifted at a device position.</summary>
-    internal void TouchUp(int id, float x, float y) => Touches.Up(id, x / _scale, y / _scale, _now);
+    internal void TouchUp(int id, float x, float y) => Touches.Up(id, Cx(x), Cy(y), _now);
 
     /// <summary>The system took a finger away.</summary>
     internal void TouchCancel(int id) => Touches.Cancel(id);
@@ -135,29 +136,115 @@ internal sealed partial class PageScreen
     }
 
     private EdgeInsets _safeArea;
+    private EnvironmentValues _environment = EnvironmentValues.Default;
+
+    /// <summary>The environment variables the page reads with <c>env()</c>: the host's insets, in CSS pixels.</summary>
+    internal EnvironmentValues Environment => _environment;
 
     /// <summary>
-    /// Publishes the window's safe area (the part the system bars and display cut-outs cover) to the page as the custom properties
-    /// <c>--safe-area-inset-top</c>, <c>-right</c>, <c>-bottom</c> and <c>-left</c> on the root element, in CSS pixels, so a page can keep clear of them with
-    /// <c>padding-top: var(--safe-area-inset-top, 0px)</c>. They are 0 where the system has none.
+    /// Hands the page's safe-area insets to the engine, as what <c>env(safe-area-inset-top|right|bottom|left)</c> (and the <c>safe-area-max-inset-*</c>
+    /// names) answers, in CSS pixels (CSS Environment Variables 1). Zero while the page is laid out inside the safe area (<c>viewport-fit=auto</c>), the real
+    /// ones for <c>cover</c>. A page that exists restyles only the elements that read <c>env()</c>, so focus, scroll positions and typed values stay.
     /// </summary>
     internal void SetSafeArea(EdgeInsets insets)
     {
-        if (_components is not { } root || (insets == _safeArea && _safeAreaApplied))
+        _safeArea = insets;
+        var scale = _scale > 0 ? _scale : 1f;
+        string Css(int px) => (px / (double)scale).ToString("0.####", System.Globalization.CultureInfo.InvariantCulture) + "px";
+        var values = EnvironmentValues.Default;
+        foreach (var (side, px) in new[] { ("top", insets.Top), ("right", insets.Right), ("bottom", insets.Bottom), ("left", insets.Left) })
+        {
+            values = values.With("safe-area-inset-" + side, Css(px)).With("safe-area-max-inset-" + side, Css(px));
+        }
+
+        if (values.Equals(_environment))
         {
             return;
         }
 
-        _safeArea = insets;
-        _safeAreaApplied = true;
-        string Css(int px) => ((double)px / _scale).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + "px";
-        root.SetRootStyle("--safe-area-inset-top", Css(insets.Top));
-        root.SetRootStyle("--safe-area-inset-right", Css(insets.Right));
-        root.SetRootStyle("--safe-area-inset-bottom", Css(insets.Bottom));
-        root.SetRootStyle("--safe-area-inset-left", Css(insets.Left));
+        _environment = values;
+        if (Interactive is { } page && Draw is not null)
+        {
+            var outcome = page.SetEnvironment(values);
+            Apply(outcome == InputOutcome.None ? outcome : outcome | InputOutcome.Relaid);
+            _changed = true;
+        }
     }
 
-    private bool _safeAreaApplied;
+    /// <summary>
+    /// Whether the page draws under the system bars: its <c>&lt;meta name="viewport"&gt;</c> says <c>viewport-fit=cover</c> (CSS Round Display 1; the other
+    /// values mean <c>auto</c>), or, when the document has no such tag, <paramref name="otherwise"/>.
+    /// </summary>
+    internal bool ViewportFitIsCover(bool otherwise)
+    {
+        if (Interactive is not { } p)
+        {
+            return otherwise;
+        }
+
+        foreach (var meta in p.Page.Document.Root.QuerySelectorAll("meta[name=viewport]"))
+        {
+            if (meta.GetAttribute("content") is not { } content)
+            {
+                continue;
+            }
+
+            foreach (var part in content.Split(',', ';', ' '))
+            {
+                var kv = part.Split('=', 2);
+                if (kv.Length == 2 && kv[0].Trim().Equals("viewport-fit", StringComparison.OrdinalIgnoreCase))
+                {
+                    return kv[1].Trim().Equals("cover", StringComparison.OrdinalIgnoreCase);
+                }
+            }
+
+            return false;
+        }
+
+        return otherwise;
+    }
+
+    /// <summary>
+    /// The colour of the page's canvas, which shows where no box paints and so behind the system bars when the page is laid out inside the safe area: the
+    /// <c>html</c> element's background, else the <c>body</c>'s (CSS Backgrounds 3 section 2.11.2), else dark when the page opts into a dark colour scheme that
+    /// the system shares, else white.
+    /// </summary>
+    internal (byte R, byte G, byte B) CanvasColor()
+    {
+        if (Interactive is not { } p)
+        {
+            return (255, 255, 255);
+        }
+
+        _ = p.Layout;
+        var inner = p.Page;
+        string? scheme = null;
+        foreach (var selector in new[] { "html", "body" })
+        {
+            foreach (var el in inner.Document.Root.QuerySelectorAll(selector))
+            {
+                var styled = inner.Styled.FindBySource(el.Index);
+                if (!styled.IsValid)
+                {
+                    continue;
+                }
+
+                if (selector == "html")
+                {
+                    scheme = OneRender.Style.ComputedStyleSerializer.Get(styled, "color-scheme", default);
+                }
+
+                if (OneRender.Style.ComputedStyleSerializer.Get(styled, "background-color", default) is { } css && TryParseRgb(css, out var r, out var g, out var b, out var a) && a >= 0.5)
+                {
+                    return ((byte)Math.Clamp(Math.Round(r), 0, 255), (byte)Math.Clamp(Math.Round(g), 0, 255), (byte)Math.Clamp(Math.Round(b), 0, 255));
+                }
+            }
+        }
+
+        var dark = scheme is not null && scheme.Contains("dark", StringComparison.Ordinal)
+            && (!scheme.Contains("light", StringComparison.Ordinal) || _media.ColorScheme == RecursiveAI.OneHtml.Css.PrefersColorScheme.Dark);
+        return dark ? ((byte)18, (byte)18, (byte)18) : ((byte)255, (byte)255, (byte)255);
+    }
 
     /// <summary>
     /// Whether the page's colour at the top edge of the window is light (its first opaque background going up from the element there, white when

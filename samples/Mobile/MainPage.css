@@ -1,4 +1,4 @@
-.page { display: flex; flex-direction: column; gap: 16px; padding: calc(16px + var(--safe-area-inset-top, 0px)) calc(16px + var(--safe-area-inset-right, 0px)) calc(16px + var(--safe-area-inset-bottom, 0px)) calc(16px + var(--safe-area-inset-left, 0px)); min-height: 100vh; box-sizing: border-box; }
+.page { display: flex; flex-direction: column; gap: 16px; padding: calc(16px + env(safe-area-inset-top, 0px)) calc(16px + env(safe-area-inset-right, 0px)) calc(16px + env(safe-area-inset-bottom, 0px)) calc(16px + env(safe-area-inset-left, 0px)); min-height: 100vh; box-sizing: border-box; }
 .field { display: flex; flex-direction: column; gap: 8px; }
 .list { list-style: none; margin: 0; padding: 0; height: 320px; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius); }
 .row { padding: 14px 16px; border-bottom: 1px solid var(--border); }

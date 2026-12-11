@@ -80,7 +80,7 @@ public sealed class TemplateTests
 
         foreach (var side in new[] { "top", "right", "bottom", "left" })
         {
-            Assert.Contains("var(--safe-area-inset-" + side + ", 0px)", css, StringComparison.Ordinal);
+            Assert.Contains("env(safe-area-inset-" + side + ", 0px)", css, StringComparison.Ordinal);
         }
     }
 

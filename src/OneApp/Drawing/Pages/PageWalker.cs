@@ -85,7 +85,7 @@ internal sealed partial class PageWalker
     private bool Emitting => _suppress == 0 && _layerNow == _layerFilter;
 
     /// <summary>Adds one screen's items to the plan. All screens of a plan share its root layer.</summary>
-    public void Walk(PagePlan plan, DisplayList list, PageImages? images, PageScopes scopes, float scale, int layer)
+    public void Walk(PagePlan plan, DisplayList list, PageImages? images, PageScopes scopes, float scale, int layer, int originX = 0, int originY = 0, int clipWidth = 0, int clipHeight = 0)
     {
         if (list.RequiredMinor > DisplayList.FormatMinor)
         {
@@ -102,9 +102,11 @@ internal sealed partial class PageWalker
         _suppress = 0;
         _sp = 0;
         _alpha = 1f;
-        _ctm = Matrix3x2.CreateScale(scale);
+        _ctm = Matrix3x2.CreateScale(scale) * Matrix3x2.CreateTranslation(originX, originY);
         _scale = scale;
-        _full = new ClipState { Id = 0, X0 = 0, Y0 = 0, X1 = plan.Width, Y1 = plan.Height };
+        _full = clipWidth > 0 && clipHeight > 0
+            ? new ClipState { Id = 0, X0 = Math.Max(0, originX), Y0 = Math.Max(0, originY), X1 = Math.Min(plan.Width, originX + clipWidth), Y1 = Math.Min(plan.Height, originY + clipHeight) }
+            : new ClipState { Id = 0, X0 = 0, Y0 = 0, X1 = plan.Width, Y1 = plan.Height };
         _clip = _full;
         _cur = plan.Root;
         _openDraw = -1;

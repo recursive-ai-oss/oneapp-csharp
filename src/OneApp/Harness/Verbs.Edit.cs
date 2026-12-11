@@ -17,7 +17,7 @@ internal sealed partial class Verbs
             var inj = _host.Platform.Injector;
             var id = W.Window.Id;
             var s = Scale;
-            inj.TouchDown(id, 1, (float)(x * s), (float)(y * s));
+            inj.TouchDown(id, 1, (float)(x * s) + OriginX, (float)(y * s) + OriginY);
             _host.Step(0);
             var until = Environment.TickCount64 + hold;
             while (Environment.TickCount64 < until)
@@ -25,7 +25,7 @@ internal sealed partial class Verbs
                 _host.Step((int)Math.Clamp(until - Environment.TickCount64, 1, 20));
             }
 
-            inj.TouchUp(id, 1, (float)(x * s), (float)(y * s));
+            inj.TouchUp(id, 1, (float)(x * s) + OriginX, (float)(y * s) + OriginY);
             Settle();
             return PointResult(x, y, el, WriteEditState);
         });

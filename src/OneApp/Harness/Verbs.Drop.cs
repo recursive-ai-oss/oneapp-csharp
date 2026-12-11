@@ -53,19 +53,19 @@ internal sealed partial class Verbs
             var (x, y, _) = Target(a, needVisible: false);
             var hooks = W.Window.TestHooks;
             var s = Scale;
-            if (!W.Window.IsDragTargetSupported || !hooks.DragEnter(data, allowed, (float)(x * s), (float)(y * s)))
+            if (!W.Window.IsDragTargetSupported || !hooks.DragEnter(data, allowed, (float)(x * s) + OriginX, (float)(y * s) + OriginY))
             {
                 throw new HarnessException("unavailable", "This window takes no drags (the harness injects drags into headless windows only, and the window must accept drops).");
             }
 
             _host.Step(0);
-            hooks.DragOver((float)((x + 1) * s), (float)((y + 1) * s));
+            hooks.DragOver((float)((x + 1) * s) + OriginX, (float)((y + 1) * s) + OriginY);
             _host.Step(0);
             var accepted = hooks.DragAnswer;
             DragActions? result = null;
             if (end == "drop")
             {
-                hooks.Drop((float)((x + 1) * s), (float)((y + 1) * s));
+                hooks.Drop((float)((x + 1) * s) + OriginX, (float)((y + 1) * s) + OriginY);
                 for (var i = 0; i < 4; i++)
                 {
                     _host.Step(0);

@@ -1,0 +1,24 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+  html { background: #1e3a5f; }
+  body { margin: 0; min-height: 100vh; font: 16px sans-serif; color: #fff; }
+  .top { position: fixed; top: 0; left: 0; right: 0; height: calc(48px + env(safe-area-inset-top, 0px)); box-sizing: border-box; padding-top: env(safe-area-inset-top, 0px); padding-left: calc(12px + env(safe-area-inset-left, 0px)); background: #c0392b; display: flex; align-items: center; }
+  .bottom { position: fixed; bottom: 0; left: 0; right: 0; height: calc(48px + env(safe-area-inset-bottom, 0px)); box-sizing: border-box; padding-bottom: env(safe-area-inset-bottom, 0px); padding-left: calc(12px + env(safe-area-inset-left, 0px)); background: #27ae60; display: flex; align-items: center; }
+  .left { position: fixed; top: 100px; bottom: 100px; left: env(safe-area-inset-left, 0px); width: 14px; background: #f1c40f; }
+  .right { position: fixed; top: 100px; bottom: 100px; right: env(safe-area-inset-right, 0px); width: 14px; background: #e67e22; }
+  .mid { position: absolute; top: calc(120px + env(safe-area-inset-top, 0px)); left: calc(40px + env(safe-area-inset-left, 0px)); right: 40px; }
+  .mid p { margin: 0 0 8px; }
+</style>
+</head>
+<body>
+  <div class="top">TOP cover</div>
+  <div class="left"></div>
+  <div class="right"></div>
+  <div class="mid"><p>viewport-fit=cover</p></div>
+  <div class="bottom">BOTTOM</div>
+</body>
+</html>

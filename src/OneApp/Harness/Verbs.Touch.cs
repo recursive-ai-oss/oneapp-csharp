@@ -15,9 +15,9 @@ internal sealed partial class Verbs
             var inj = _host.Platform.Injector;
             var id = W.Window.Id;
             var s = Scale;
-            inj.TouchDown(id, 1, (float)(x * s), (float)(y * s));
+            inj.TouchDown(id, 1, (float)(x * s) + OriginX, (float)(y * s) + OriginY);
             _host.Step(0);
-            inj.TouchUp(id, 1, (float)(x * s), (float)(y * s));
+            inj.TouchUp(id, 1, (float)(x * s) + OriginX, (float)(y * s) + OriginY);
             Settle();
             return PointResult(x, y, el);
         });
@@ -37,17 +37,17 @@ internal sealed partial class Verbs
             var id = W.Window.Id;
             var s = Scale;
             var steps = Math.Max(2, duration / 16);
-            inj.TouchDown(id, 1, (float)(x * s), (float)(y * s));
+            inj.TouchDown(id, 1, (float)(x * s) + OriginX, (float)(y * s) + OriginY);
             _host.Step(0);
             for (var i = 1; i <= steps; i++)
             {
                 // Real time passes between the moves: a fling's speed is distance over time.
                 Thread.Sleep(duration / steps);
-                inj.TouchMove(id, 1, (float)((x + (dx * i / steps)) * s), (float)((y + (dy * i / steps)) * s));
+                inj.TouchMove(id, 1, (float)((x + (dx * i / steps)) * s) + OriginX, (float)((y + (dy * i / steps)) * s) + OriginY);
                 _host.Step(0);
             }
 
-            inj.TouchUp(id, 1, (float)((x + dx) * s), (float)((y + dy) * s));
+            inj.TouchUp(id, 1, (float)((x + dx) * s) + OriginX, (float)((y + dy) * s) + OriginY);
             Settle();
             return PointResult(x + dx, y + dy, el);
         });
@@ -68,8 +68,8 @@ internal sealed partial class Verbs
             var id = W.Window.Id;
             var s = Scale;
             var before = W.Zoom;
-            var cx = (float)(x * s);
-            var cy = (float)(y * s);
+            var cx = (float)(x * s) + OriginX;
+            var cy = (float)(y * s) + OriginY;
             var start = (float)(d0 * s);
             var end = (float)(d1 * s);
             var steps = Math.Max(2, duration / 16);
@@ -113,7 +113,7 @@ internal sealed partial class Verbs
             var id = W.Window.Id;
             var s = Scale;
             var before = W.Zoom;
-            inj.PointerMove(id, (float)(x * s), (float)(y * s));
+            inj.PointerMove(id, (float)(x * s) + OriginX, (float)(y * s) + OriginY);
             _host.Step(0);
             if (smart)
             {

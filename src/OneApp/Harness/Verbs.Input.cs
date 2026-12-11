@@ -110,7 +110,7 @@ internal sealed partial class Verbs
     private void MoveTo(double cssX, double cssY)
     {
         var s = Scale;
-        _host.Platform.Injector.PointerMove(W.Window.Id, (float)(cssX * s), (float)(cssY * s));
+        _host.Platform.Injector.PointerMove(W.Window.Id, (float)(cssX * s) + OriginX, (float)(cssY * s) + OriginY);
         _host.Step(0);
     }
 
@@ -355,18 +355,18 @@ internal sealed partial class Verbs
             var inj = _host.Platform.Injector;
             var id = W.Window.Id;
             var s = Scale;
-            inj.TouchDown(id, 1, (float)(x * s), (float)(y * s), pressure, PointerKind.Pen);
+            inj.TouchDown(id, 1, (float)(x * s) + OriginX, (float)(y * s) + OriginY, pressure, PointerKind.Pen);
             _host.Step(0);
             if (dx != 0 || dy != 0)
             {
                 for (var i = 1; i <= 4; i++)
                 {
-                    inj.TouchMove(id, 1, (float)((x + (dx * i / 4)) * s), (float)((y + (dy * i / 4)) * s), pressure, PointerKind.Pen);
+                    inj.TouchMove(id, 1, (float)((x + (dx * i / 4)) * s) + OriginX, (float)((y + (dy * i / 4)) * s) + OriginY, pressure, PointerKind.Pen);
                     _host.Step(0);
                 }
             }
 
-            inj.TouchUp(id, 1, (float)((x + dx) * s), (float)((y + dy) * s));
+            inj.TouchUp(id, 1, (float)((x + dx) * s) + OriginX, (float)((y + dy) * s) + OriginY);
             Settle();
             return PointResult(x + dx, y + dy, el);
         });

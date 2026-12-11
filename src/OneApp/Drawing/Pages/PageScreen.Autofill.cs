@@ -237,7 +237,7 @@ internal sealed partial class PageScreen
         var hint = HintOf(p, n, type, next, passwords);
         var r = p.Layout.GetBoundingClientRect(n);
         var s = _scale > 0 ? _scale : 1;
-        var bounds = new AccessibleRect((float)(r.X * s), (float)(r.Y * s), (float)Math.Max(0, r.Width * s), (float)Math.Max(0, r.Height * s));
+        var bounds = new AccessibleRect((float)(r.X * s) + OriginX, (float)(r.Y * s) + OriginY, (float)Math.Max(0, r.Width * s), (float)Math.Max(0, r.Height * s));
         var kind = KindOf(p, n);
         return new AutofillField
         {

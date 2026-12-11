@@ -63,6 +63,7 @@ public sealed class AppOptions
         TouchScrollbars = other.TouchScrollbars;
         WrapTabNavigation = other.WrapTabNavigation;
         SystemBarStyle = other.SystemBarStyle;
+        ViewportFit = other.ViewportFit;
         Harness = other.Harness;
         AppId = other.AppId;
         Decorations = other.Decorations;
@@ -301,6 +302,12 @@ public sealed class AppOptions
     /// <c>DarkContent</c> fixes it. Desktop windows ignore it.
     /// </summary>
     public SystemBarStyle SystemBarStyle { get; init; } = SystemBarStyle.Auto;
+
+    /// <summary>
+    /// Whether a page on a phone or tablet lays out inside the safe area (<c>Auto</c>, the default) or under the system bars (<c>Cover</c>), for a page
+    /// that has no <c>&lt;meta name="viewport" content="viewport-fit=cover"&gt;</c> of its own: that tag, when the document has one, decides. See <see cref="OneApp.ViewportFit"/>.
+    /// </summary>
+    public ViewportFit ViewportFit { get; init; } = ViewportFit.Auto;
 
     /// <summary>
     /// Where a development build listens for tools driving the app over MCP (see <c>docs/harness.md</c>): <c>unix:PATH</c>,
