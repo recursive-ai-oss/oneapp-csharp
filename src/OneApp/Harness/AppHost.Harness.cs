@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using OnePlatform;
 
 namespace OneApp;
@@ -72,7 +71,7 @@ public sealed partial class AppHost
             token = Environment.GetEnvironmentVariable("ONEAPP_HARNESS_TOKEN");
             if (string.IsNullOrEmpty(token))
             {
-                token = Convert.ToHexString(RandomNumberGenerator.GetBytes(24)).ToLowerInvariant();
+                token = Harness.HarnessToken.Create();
             }
         }
 
