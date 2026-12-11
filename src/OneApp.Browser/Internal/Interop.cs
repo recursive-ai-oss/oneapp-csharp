@@ -150,6 +150,38 @@ internal static partial class Interop
     /// <summary>Dispatches a <c>CustomEvent</c> whose detail is parsed from JSON.</summary>
     [JSImport("emitJson", Module)]
     internal static partial void EmitJson(int host, string type, string detailJson);
+
+    /// <summary>The id the router stored in the current history entry (0 when none), a space, then the page address as path and query, e.g. <c>3 /deployments/4?tab=logs</c>.</summary>
+    [JSImport("historyLocation", Module)]
+    internal static partial string HistoryLocation();
+
+    /// <summary><c>history.pushState</c> with the router's entry id and the address to show.</summary>
+    [JSImport("historyPush", Module)]
+    internal static partial void HistoryPush(int id, string url);
+
+    /// <summary><c>history.replaceState</c> with the router's entry id and the address to show.</summary>
+    [JSImport("historyReplace", Module)]
+    internal static partial void HistoryReplace(int id, string url);
+
+    /// <summary><c>history.go</c>: the browser answers with a <c>popstate</c> event, which comes back through <see cref="Exports.HistoryPopped"/>.</summary>
+    [JSImport("historyGo", Module)]
+    internal static partial void HistoryGo(int delta);
+
+    /// <summary>Starts or stops listening for <c>popstate</c>.</summary>
+    [JSImport("historyListen", Module)]
+    internal static partial void HistoryListen(bool on);
+
+    /// <summary>Sets <c>document.title</c>.</summary>
+    [JSImport("setTitle", Module)]
+    internal static partial void SetTitle(string title);
+
+    /// <summary>Reads <c>localStorage</c>; null when the key is absent. Throws when the storage is unavailable (blocked by the browser).</summary>
+    [JSImport("storageGet", Module)]
+    internal static partial string? StorageGet(string key);
+
+    /// <summary>Writes <c>localStorage</c>; throws when the quota is exceeded or the storage is blocked.</summary>
+    [JSImport("storageSet", Module)]
+    internal static partial void StorageSet(string key, string value);
 }
 
 /// <summary>The functions .NET provides to the bridge module (<c>[JSExport]</c>). Every call arrives on the UI thread.</summary>
@@ -191,6 +223,10 @@ internal static partial class Exports
     /// <summary>Runs a timer the bridge started with <c>setTimeout</c>.</summary>
     [JSExport]
     internal static void Fire(int timer) => BrowserScheduler.Fire(timer);
+
+    /// <summary>The browser went to another history entry (back, forward, a jump); the address and the entry id the router stored are passed on.</summary>
+    [JSExport]
+    internal static void HistoryPopped(int id, string url) => BrowserRouter.Popped(id, url);
 
     /// <summary>Forgets an element for good. It must be unmounted first.</summary>
     [JSExport]

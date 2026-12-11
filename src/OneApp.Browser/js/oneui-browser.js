@@ -1049,6 +1049,29 @@ function define(tag, shadow, attributes) {
   customElements.define(tag, OneUIElement);
 }
 
+// ---- history and storage (router, settings) ----
+
+function historyLocation() {
+  const id = history.state && Number.isInteger(history.state.oneappId) ? history.state.oneappId : 0;
+  return id + ' ' + location.pathname + location.search;
+}
+function historyPush(id, url) { history.pushState({ oneappId: id }, '', url); }
+function historyReplace(id, url) { history.replaceState({ oneappId: id }, '', url); }
+function historyGo(delta) { history.go(delta); }
+let popListener = null;
+function historyListen(on) {
+  if (on && popListener === null) {
+    popListener = () => dotnet.HistoryPopped(history.state && Number.isInteger(history.state.oneappId) ? history.state.oneappId : 0, location.pathname + location.search);
+    window.addEventListener('popstate', popListener);
+  } else if (!on && popListener !== null) {
+    window.removeEventListener('popstate', popListener);
+    popListener = null;
+  }
+}
+function setTitle(title) { document.title = title; }
+function storageGet(key) { return window.localStorage.getItem(key); }
+function storageSet(key, value) { window.localStorage.setItem(key, value); }
+
 /**
  * Loads the .NET runtime, connects it to this module and runs the app's Main, which registers its components. Call once.
  * @param {{runtime?: string, fetch?: typeof fetch, onCommit?: (c: {host: number, sequence: number, ops: number, bytes: number, ms: number}) => void}} [options]
@@ -1062,7 +1085,7 @@ export async function boot(options = {}) {
   const { dotnet: loader } = await import(url);
   const runtime = await loader.create();
   runtime.setModuleImports('oneui-bridge', {
-    define, apply, canvasFrame, canvasMeasure, canvasPixels, canvasDataUrl, canvasBlob, mediaState, mediaSource, mediaCanPlay, mediaControl, emit, emitJson, hostFetch, nodeOf, hostElement, hostRoot, hasNode, isFullscreen, setFullscreen, printPage, devicePixelRatio, takeFile, queryRect, queryViewport, queryScroll, queryTabbable, queryActive, queryContains, queryInert, queryElementState, startTimer, stopTimer, reloadPage,
+    define, apply, canvasFrame, canvasMeasure, canvasPixels, canvasDataUrl, canvasBlob, mediaState, mediaSource, mediaCanPlay, mediaControl, emit, emitJson, hostFetch, nodeOf, hostElement, hostRoot, hasNode, isFullscreen, setFullscreen, printPage, devicePixelRatio, takeFile, queryRect, queryViewport, queryScroll, queryTabbable, queryActive, queryContains, queryInert, queryElementState, startTimer, stopTimer, reloadPage, historyLocation, historyPush, historyReplace, historyGo, historyListen, setTitle, storageGet, storageSet,
   });
   const exports = await runtime.getAssemblyExports('OneApp.Browser.dll');
   dotnet = exports.OneApp.Browser.Internal.Exports;

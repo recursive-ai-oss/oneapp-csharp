@@ -37,6 +37,8 @@
     <!-- Compiles the page shaders at build time. -->
     <PackageVersion Include="RecursiveAI.OneShader.Build" Version="1.7.0" />
     <!-- Test projects only. -->
+    <!-- MSBuild's task API, which the strings build step is written against; build-time only, never shipped. -->
+    <PackageVersion Include="Microsoft.Build.Utilities.Core" Version="17.14.28" />
     <PackageVersion Include="xunit.v3" Version="4.0.2" />
   </ItemGroup>
 </Project>

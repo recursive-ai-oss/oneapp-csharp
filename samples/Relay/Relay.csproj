@@ -9,6 +9,8 @@
     <IsPackable>false</IsPackable>
     <ImplicitUsings>enable</ImplicitUsings>
     <PublishAot>true</PublishAot>
+    <!-- Dates and numbers follow the chosen language, which needs the system's culture data (ICU on Linux). -->
+    <InvariantGlobalization>false</InvariantGlobalization>
     <IsAotCompatible>true</IsAotCompatible>
     <!-- The generated members of the components carry no XML docs. -->
     <NoWarn>$(NoWarn);CS1591</NoWarn>
@@ -29,6 +31,13 @@
     <ProjectReference Condition="'$(OneAppSiblingSources)' == 'true'" Include="../../../oneui-csharp/src/OneUI.Generators/OneUI.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- The strings: Strings.json is English, Strings.ar.json the Arabic translation. The generator makes the typed Strings class and checks the translation against it. -->
+    <OneAppStrings Include="Strings/*.json" />
+    <ProjectReference Include="../../src/OneApp.Core.Tasks/OneApp.Core.Tasks.csproj" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
   <Import Condition="'$(OneAppSiblingSources)' == 'true'" Project="../../../oneui-csharp/src/OneUI/build/RecursiveAI.OneUI.targets" />
+  <Import Project="../../src/OneApp.Core/build/RecursiveAI.OneApp.Core.targets" />
 
 </Project>

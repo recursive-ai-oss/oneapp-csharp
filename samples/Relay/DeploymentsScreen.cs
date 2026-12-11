@@ -21,6 +21,10 @@ public partial class DeploymentsScreen
     [Param]
     public partial Action<Deployment>? OnRedeploy { get; set; }
 
+    /// <summary>Called with the id of the deployment whose page the person opened.</summary>
+    [Param]
+    public partial Action<string>? OnOpen { get; set; }
+
     [State]
     private partial string Search { get; set; }
 

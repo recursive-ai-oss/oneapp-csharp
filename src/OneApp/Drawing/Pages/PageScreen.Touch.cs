@@ -62,8 +62,19 @@ internal sealed partial class PageScreen
             return false;
         }
 
-        var open = p.Page.Document.Root.QuerySelector("[aria-modal=\"true\"], [role=\"menu\"], [role=\"listbox\"]");
-        if (open.IsNull)
+        // A closed select or menu keeps its list in the page, hidden: only one that has a box is open.
+        var anyOpen = false;
+        foreach (var candidate in p.Page.Document.Root.QuerySelectorAll("[aria-modal=\"true\"], [role=\"menu\"], [role=\"listbox\"]"))
+        {
+            var box = p.Layout.GetBoundingClientRect(candidate);
+            if (box.Width > 0 && box.Height > 0)
+            {
+                anyOpen = true;
+                break;
+            }
+        }
+
+        if (!anyOpen)
         {
             return false;
         }

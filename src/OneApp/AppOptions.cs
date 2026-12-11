@@ -79,6 +79,7 @@ public sealed class AppOptions
         WindowState = other.WindowState;
         RememberPlacement = other.RememberPlacement;
         StateDirectory = other.StateDirectory;
+        Router = other.Router;
         CrashReports = other.CrashReports;
         CrashReportDirectory = other.CrashReportDirectory;
         Exit = other.Exit;
@@ -377,6 +378,12 @@ public sealed class AppOptions
 
     /// <summary>The folder the app keeps its per-user state in, such as remembered window places. Default: the app's folder (<see cref="AppId"/>) under the user's local application data.</summary>
     public string? StateDirectory { get; init; }
+
+    /// <summary>
+    /// The app's router. With one, the system's ways back (the phone back gesture, the mouse's back button, Alt+Left) go to it, and links that open
+    /// the app go to <see cref="OneApp.Navigation.Router.Open"/>. See <see cref="AppHost.Router"/>.
+    /// </summary>
+    public OneApp.Navigation.Router? Router { get; init; }
 
     /// <summary>
     /// Writes a crash report, a plain text file with the exception and the system, when an exception ends the process (see <see cref="AppHost.UnhandledException"/>). Default true.

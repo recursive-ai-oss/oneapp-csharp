@@ -1,4 +1,6 @@
 using OneApp.Kit;
+using OneApp.Navigation;
+using OneApp.Settings;
 using OneUI.Components;
 
 namespace Relay;
@@ -10,8 +12,9 @@ namespace Relay;
 public sealed record NavItem(string Id, string Label, string Icon);
 
 /// <summary>
-/// The whole app: a sidebar on wide windows and a tab bar on narrow ones, four screens, the new-deployment dialog, a command palette and toasts. The same
-/// markup serves every window size; media queries choose the layout.
+/// The whole app: a sidebar on wide windows and a tab bar on narrow ones, screens that a router moves between (a deployment's page opens on top of the
+/// list and Back returns to the list as it was), the new-deployment dialog, a command palette and toasts. The same markup serves every window size; media
+/// queries choose the layout. The person's theme, accent and language are kept between runs.
 /// </summary>
 public partial class RelayApp
 {
@@ -38,10 +41,24 @@ public partial class RelayApp
     public static readonly Command[] Commands =
     [.. Base, .. SampleData.Services.Select(s => new Command("deploy:" + s, "Deploy " + s + " to staging", "Action", "bolt"))];
 
+    /// <summary>The screens and the addresses they answer to.</summary>
+    public static RouteTable Routes() => new RouteTable()
+        .Add("overview", "/")
+        .Add("deployments", "/deployments")
+        .Add("detail", "/deployments/{id}")
+        .Add("services", "/services")
+        .Add("settings", "/settings");
+
     /// <summary>The deployments every screen shares.</summary>
     public DeploymentStore Store { get; } = new();
 
-    /// <summary>The screen to show first: overview, deployments, services or settings.</summary>
+    /// <summary>The person's saved choices.</summary>
+    public SettingsStore<RelaySettings> Settings { get; }
+
+    /// <summary>Where the app is: a stack of screens with the current one on top.</summary>
+    public Router Router { get; }
+
+    /// <summary>The section to open first: overview, deployments, services or settings. Only read when the app starts; after that the router is the truth.</summary>
     [Param]
     public partial string Screen { get; set; }
 
@@ -59,24 +76,147 @@ public partial class RelayApp
     [State]
     private partial bool PaletteOpen { get; set; }
 
+    [State]
+    private partial IReadOnlyList<RouteEntry> Screens { get; set; }
+
+    [State]
+    private partial int TopId { get; set; }
+
+    [State]
+    private partial string Section { get; set; }
+
+    [State]
+    private partial string PageTitle { get; set; }
+
+    [State]
+    private partial string Announcement { get; set; }
+
+    [State]
+    private partial bool CanGoBack { get; set; }
+
+    [State]
+    private partial Strings T { get; set; }
+
     private ElementRef Shell { get; } = new();
 
-    /// <summary>Creates the app on the overview screen.</summary>
+    private ElementRef Heading { get; } = new();
+
+    /// <summary>Creates the app on the overview screen with settings that are not kept anywhere.</summary>
     public RelayApp()
+        : this(new SettingsStore<RelaySettings>(new MemorySettingsStorage(), RelayJson.Default.RelaySettings))
     {
+    }
+
+    /// <summary>Creates the app with the person's settings and starts it in their language, theme and accent.</summary>
+    /// <param name="settings">The saved choices.</param>
+    public RelayApp(SettingsStore<RelaySettings> settings)
+    {
+        Settings = settings;
         Screen = "overview";
-        Accent = "blue";
+        Accent = settings.Value.Accent;
+        if (settings.Value.Dark is { } dark)
+        {
+            Dark = dark;
+        }
+
+        T = Strings.SetCulture(settings.Value.Language);
+        Router = new Router(Routes());
+        Screens = Router.Entries;
+        TopId = Router.Current.Id;
+        Section = "overview";
+        CanGoBack = false;
+        PageTitle = TitleFor(Router.Current);
+        Announcement = "";
+        Router.SetTitle(PageTitle);
     }
 
     /// <inheritdoc />
-    protected override void OnMounted() => Shell.Focus();
+    protected override void OnMounted()
+    {
+        Router.Navigated += OnNavigated;
+        Strings.Changed += OnLanguage;
+        T = Strings.Current;
+        if (Screen != "overview" && Router.Current.Name != Screen && Nav.Any(n => n.Id == Screen))
+        {
+            Router.Reset(SectionUrl(Screen));
+        }
 
-    // A one-item list keyed by the screen: moving to another screen makes a new scrolling box, so it starts at the top.
-    private string[] CurrentScreen() => [Screen];
+        Shell.Focus();
+    }
 
-    private string Title() => Nav.First(n => n.Id == Screen).Label;
+    /// <inheritdoc />
+    protected override void OnDisposed()
+    {
+        Router.Navigated -= OnNavigated;
+        Strings.Changed -= OnLanguage;
+    }
 
-    private void Go(string id) => Screen = id;
+    private static string SectionUrl(string id) => id == "overview" ? "/" : "/" + id;
+
+    private static string SectionOf(RouteEntry e) => e.Name switch { "detail" => "deployments", "" => "", var n => n };
+
+    private string TitleFor(RouteEntry e) => e.Name switch
+    {
+        "overview" => T.NavOverview,
+        "deployments" => T.NavDeployments,
+        "services" => T.NavServices,
+        "settings" => T.NavSettings,
+        "detail" => T.PageDeployment(e.Param("id")),
+        _ => T.PageNotFound,
+    };
+
+    // Every move of the router updates what the shell shows, tells a screen reader where it is, and moves focus to the new page's heading, as a
+    // page load would. The first page is not announced: the app has just opened.
+    private void OnNavigated(NavigationEvent e)
+    {
+        Screens = Router.Entries;
+        TopId = e.Entry.Id;
+        Section = SectionOf(e.Entry);
+        CanGoBack = Router.CanGoBack;
+        PageTitle = TitleFor(e.Entry);
+        Router.SetTitle(PageTitle);
+        Announcement = T.PageAnnounce(PageTitle);
+        Context.AfterCommit(() => Heading.Focus());
+    }
+
+    private void OnLanguage(Strings strings)
+    {
+        T = strings;
+        PageTitle = TitleFor(Router.Current);
+    }
+
+    // Takes the strings as an argument so a template that calls it re-reads it when the language changes.
+    private static string NavLabel(Strings t, string id) => id switch
+    {
+        "overview" => t.NavOverview,
+        "deployments" => t.NavDeployments,
+        "services" => t.NavServices,
+        _ => t.NavSettings,
+    };
+
+    private void Go(string id) => Router.Reset(SectionUrl(id));
+
+    private void GoBack() => Router.Back();
+
+    private void OpenDeployment(string id) => Router.Push(Router.Url("detail", ("id", id)));
+
+    private void SetDark(bool on)
+    {
+        Dark = on;
+        Settings.Update(s => s with { Dark = on });
+    }
+
+    private void SetAccent(string accent)
+    {
+        Accent = accent;
+        Settings.Update(s => s with { Accent = accent });
+    }
+
+    private void SetLanguage(string language)
+    {
+        Strings.SetCulture(language);
+        Settings.Update(s => s with { Language = language });
+    }
 
     private void OpenDeploy() => DeployOpen = true;
 
@@ -111,13 +251,13 @@ public partial class RelayApp
                 DeployOpen = true;
                 break;
             case "toggle-theme":
-                Dark = !Dark;
+                SetDark(!Dark);
                 break;
             case var d when d.StartsWith("deploy:", StringComparison.Ordinal):
                 QuickDeploy(d["deploy:".Length..]);
                 break;
             default:
-                Screen = id["go-".Length..];
+                Go(id["go-".Length..]);
                 break;
         }
     }
