@@ -26,10 +26,9 @@ router.Back();                                // true; false when there is nothi
 | `Reset(url)` | Clears the stack and starts again from `url`. Use it for tabs and sections, which are not "behind" one another. |
 | `Back()`, `Forward()` | One step along the stack. `CanGoBack` and `CanGoForward` say whether there is one. |
 | `GoTo(id)` | Jumps to an entry from `Stack` or `ForwardEntries` by its `Id`. |
-| `Open(link)` | Takes an address from outside (an `https:` or app-scheme link, or a path), checks it and pushes it. Malformed or unknown links return false and change nothing. |
+| `Open(link)` | Takes an address from outside (an `https:` or app-scheme link, or a path), checks it and pushes it. A malformed link returns false and changes nothing; a well-formed path no route matches is pushed with an empty `Name`, like any other URL. |
 
-All of them return false, and leave the stack alone, when the URL is malformed, no route matches, the `Guard` refuses it, or the stack is at
-`Router.MaxDepth` (32). A URL is a path with an optional query (`/deployments/42?tab=logs`); `RouteEntry` gives `Id`, `Name`, `Path`, `Url`, `Title`, `Param(name)`, `TryGetInt(name, out n)` and `Query(name)`. `Guard` is a `Func<NavigationRequest, bool>`: return false to refuse, for example to keep a signed-out person on the sign-in
+A URL no route matches is still a move: the entry's `Name` is empty, so the app can show a "not found" screen, and an address typed in the browser or a link from outside lands on it the same way. The calls return false, and leave the stack alone, when the `Guard` refuses it or, for `Push`, the URL is already current. A malformed URL throws `ArgumentException` (`Open` checks it first and returns false). A URL is a path with an optional query (`/deployments/42?tab=logs`); `RouteEntry` gives `Id`, `Name`, `Path`, `Url`, `Title`, `Param(name)`, `TryGetInt(name, out n)` and `Query(name)`. `Guard` is a `Func<NavigationRequest, bool>`: return false to refuse, for example to keep a signed-out person on the sign-in
 screen. Parameters come from untrusted places (links, the address bar), so a route that needs a number should use `TryGetInt` and show "not found" when it
 is not one.
 

@@ -178,7 +178,7 @@ When no graphics device is available (a virtual machine, a remote session) the p
 
 On Wayland a protocol error ends the whole connection, so a driver whose first GPU frame the compositor refuses cannot fall back in place: the app stops with a `PresenterUnavailableException` (reason `GpuFailed`) instead of a bare platform error.
 
-The CPU path needs a window that can show pixels (`Window.CanPresentPixels`: Windows, Wayland (through `wl_shm`), Android and iOS; not X11 or macOS). Where it cannot, and the GPU is off or failed, the app throws `PresenterUnavailableException` (with the `Status`) naming what was expected, instead of an unhandled platform error or a window that never draws. Headless windows never need a presenter.
+The CPU path needs a window that can show pixels (`Window.CanPresentPixels`: Windows, X11 (`PutImage`, redrawn on expose), Wayland (through `wl_shm`), Android and iOS; not macOS). Where it cannot, and the GPU is off or failed, the app throws `PresenterUnavailableException` (with the `Status`) naming what was expected, instead of an unhandled platform error or a window that never draws. Headless windows never need a presenter.
 
 ### Memory: which Vulkan drivers a Linux app maps
 
