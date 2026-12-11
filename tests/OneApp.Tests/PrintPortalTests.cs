@@ -47,6 +47,7 @@ public sealed class PrintPortalTests : IClassFixture<PrivateBus>
         {
             _desk = desk;
             desk.RequestName("org.freedesktop.portal.Desktop");
+            desk.RequestName("org.freedesktop.impl.portal.desktop.test"); // the backend the frontend needs
             desk.Export("/org/freedesktop/portal/desktop", new Handler(Interface, Call));
         }
 

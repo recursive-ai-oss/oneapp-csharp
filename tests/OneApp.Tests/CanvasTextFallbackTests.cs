@@ -192,6 +192,84 @@ public sealed class CanvasTextFallbackTests : IDisposable
         Assert.True(At(60, 90) is { G: > 100, R: < 60, B: < 60 }, "the strip takes the text colour: " + At(60, 90));
     }
 
+    // COLR version 1 paint graphs (gradients, a transformed radial gradient, a sweep, a composite mode) draw on a canvas as the same glyphs draw in page
+    // text: the engine lowers both the same way, so the two captures agree once aligned on the ink.
+    [Fact]
+    public void ColourGlyphsWithPaintGraphsDrawOnACanvasAsInPageText()
+    {
+        var font = ColorFontMaker.Colr();
+        File.WriteAllBytes(Path.Combine(_dir, "colr.ttf"), font);
+        using var canvas = AppHost.Create(new AppOptions(new CanvasStage
+        {
+            Width = 500,
+            Draw = g =>
+            {
+                g.Font = "100px ColrTest";
+                g.FillStyle = "rgb(0,128,0)";
+                g.FillText("ABCDE", 0, 100);
+            },
+        }) { Backend = PlatformBackendKind.Headless, UseGpu = false, Width = 520, Height = 140, SystemFonts = true, SystemFontFolders = [_dir] });
+        canvas.Step(0);
+        canvas.Step(0);
+        using var page = AppHost.Create(new AppOptions("<body style='margin:0;background:#fff;font:100px/120px ColrTest;color:rgb(0,128,0)'>ABCDE</body>")
+        {
+            Backend = PlatformBackendKind.Headless,
+            Width = 520,
+            Height = 140,
+            Fonts = [font],
+            SystemFonts = false,
+        });
+        page.Step(0);
+        var c = canvas.CaptureRasterized();
+        var p = page.CaptureRasterized();
+
+        static (int X, int Y) Ink(CapturedFrame f)
+        {
+            int x0 = int.MaxValue, y0 = int.MaxValue;
+            for (var y = 0; y < f.Height; y++)
+            {
+                for (var x = 0; x < f.Width; x++)
+                {
+                    var i = ((y * f.Width) + x) * 4;
+                    if (f.Rgba[i] < 240 || f.Rgba[i + 1] < 240 || f.Rgba[i + 2] < 240)
+                    {
+                        x0 = Math.Min(x0, x);
+                        y0 = Math.Min(y0, y);
+                    }
+                }
+            }
+
+            return (x0, y0);
+        }
+
+        var (cx, cy) = Ink(c);
+        var (px, py) = Ink(p);
+        Assert.True(cx < 520 && px < 520, "a capture has no ink");
+        long sum = 0;
+        var n = 0;
+        for (var y = 0; y < 80; y++)
+        {
+            for (var x = 0; x < 500; x++)
+            {
+                var ci = (((cy + y) * c.Width) + cx + x) * 4;
+                var pi = (((py + y) * p.Width) + px + x) * 4;
+                if (ci + 2 >= c.Rgba.Length || pi + 2 >= p.Rgba.Length || cx + x >= c.Width || px + x >= p.Width)
+                {
+                    continue;
+                }
+
+                sum += Math.Abs(c.Rgba[ci] - p.Rgba[pi]) + Math.Abs(c.Rgba[ci + 1] - p.Rgba[pi + 1]) + Math.Abs(c.Rgba[ci + 2] - p.Rgba[pi + 2]);
+                n += 3;
+            }
+        }
+
+        var mean = (double)sum / n;
+        Assert.True(mean < 3, $"canvas and page text differ by {mean:0.00} on average");
+        // And the glyphs really are coloured, not the plain outline in the text colour.
+        (int R, int G, int B) At(int x, int y) => (c.Rgba[((y * c.Width) + x) * 4], c.Rgba[(((y * c.Width) + x) * 4) + 1], c.Rgba[(((y * c.Width) + x) * 4) + 2]);
+        Assert.True(At(cx + 25, cy + 30) is { B: > 200, R: < 60 }, "A left half is blue: " + At(cx + 25, cy + 30));
+    }
+
     // A heart with an emoji selector sits between two other emoji, and text drawn afterwards still lands: the selector adds no width of its own
     // and every cluster draws in colour.
     [Fact]

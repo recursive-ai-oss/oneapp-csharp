@@ -3,6 +3,7 @@ using System.Numerics;
 using System.Text;
 using OneFont;
 using OneRender.Image;
+using OneRender.Painting;
 using OneRender.Style;
 using OneRender.Text;
 using OneUI.Canvas;
@@ -144,8 +145,8 @@ internal sealed partial class CanvasSurface
 
     private readonly Dictionary<(FontFace Face, string Tag), bool> _hasFeature = [];
     private readonly ShapedText _run = new();
-    private readonly Dictionary<FontFace, bool> _pictureFaces = [];
-    private readonly Dictionary<(FontFace Face, int Glyph, int Ppem), ColorGlyphPicture?> _pictures = [];
+    private readonly Dictionary<FontFace, int> _pictureFaces = [];
+    private readonly Dictionary<(FontFace Face, int Glyph, int Ppem, Vector4 Ink), ColorGlyphPicture?> _pictures = [];
 
     // Width in percent of normal for each font-stretch keyword (CSS Fonts 4).
     private static double StretchPercent(CanvasFontStretch s) => s switch
@@ -483,22 +484,24 @@ internal sealed partial class CanvasSurface
         return (runs, width, metrics.Ascent, metrics.Descent, font.Size);
     }
 
-    // The picture of a glyph in a face that stores colour glyphs as pictures (bitmap strikes or SVG documents), at a pixel size; null when the face keeps
-    // outlines or the glyph has no picture. Colour glyphs built of COLR layers are drawn by DrawText, layer by layer.
-    private ColorGlyphPicture? PictureOf(FontFace face, int glyph, double ppem)
+    // The picture of a colour glyph (bitmap strikes, SVG documents, COLR layers or paint graphs, as the engine draws page text) at a pixel size; null when
+    // the face keeps plain outlines or the glyph has no colour form. Measuring passes no fill and asks only for pictures stored as pictures, since the ink
+    // of a COLR glyph is its outline's. Layers that use the text colour take the fill when it is a plain colour, else black.
+    private ColorGlyphPicture? PictureOf(FontFace face, int glyph, double ppem, CanvasPaint? fill)
     {
-        if (!_pictureFaces.TryGetValue(face, out var isPicture))
+        if (!_pictureFaces.TryGetValue(face, out var kind))
         {
-            _pictureFaces[face] = isPicture = ColorBitmapGlyphs.HasBitmaps(face) || SvgGlyphs.HasDocuments(face);
+            _pictureFaces[face] = kind = ColorBitmapGlyphs.HasBitmaps(face) || SvgGlyphs.HasDocuments(face) ? 1 : face.GetTable("COLR").Length > 0 ? 2 : 0;
         }
 
-        if (!isPicture || glyph == 0)
+        if (kind == 0 || (kind == 2 && fill is null) || glyph == 0)
         {
             return null;
         }
 
         var size = (int)Math.Clamp(Math.Ceiling(double.IsFinite(ppem) ? ppem : 1), 1, 512);
-        var key = (face, glyph, size);
+        var ink = fill is { Gradient: null, Pattern: null } && CanvasPaintSource.TryColor(fill.Color, out var c) ? c : new Vector4(0, 0, 0, 1);
+        var key = (face, glyph, size, ink);
         if (_pictures.TryGetValue(key, out var known))
         {
             return known;
@@ -512,7 +515,8 @@ internal sealed partial class CanvasSurface
         ColorGlyphPicture? picture = null;
         try
         {
-            picture = ColorGlyphBitmaps.TryRasterize(face, glyph, size);
+            var straight = ink.W > 0 ? new Vector4(ink.X / ink.W, ink.Y / ink.W, ink.Z / ink.W, ink.W) : default;
+            picture = ColorGlyphBitmaps.TryRasterize(face, glyph, size, new PaintColor(straight.X, straight.Y, straight.Z, straight.W));
         }
         catch (Exception e) when (e is ArgumentException or InvalidOperationException or FormatException or OverflowException)
         {
@@ -559,7 +563,7 @@ internal sealed partial class CanvasSurface
         double top = 0, bottom = 0;
         foreach (var g in runs)
         {
-            if (PictureOf(g.Face, g.Glyph, g.Size) is { } picture)
+            if (PictureOf(g.Face, g.Glyph, g.Size, null) is { } picture)
             {
                 top = Math.Max(top, (picture.TopEm * g.Size) + g.YOffset);
                 bottom = Math.Max(bottom, ((picture.HeightEm - picture.TopEm) * g.Size) - g.YOffset);
@@ -703,48 +707,9 @@ internal sealed partial class CanvasSurface
             if (g.Glyph != 0)
             {
                 // A colour picture glyph (emoji) is drawn as its picture, with its own colours; only fillText shows it.
-                if (fill && PictureOf(g.Face, g.Glyph, g.Size * scale) is { } picture)
+                if (fill && PictureOf(g.Face, g.Glyph, g.Size * scale, s.Fill) is { } picture)
                 {
                     DrawPicture(picture, left + (picture.LeftEm * g.Size * scaleX), y - g.YOffset - (picture.TopEm * g.Size), picture.WidthEm * g.Size * scaleX, picture.HeightEm * g.Size);
-                    pen += g.Advance;
-                    continue;
-                }
-
-                // A glyph built of colour layers (the platform's emoji font on Windows keeps them so) is drawn layer by layer, each in its palette colour;
-                // a layer with no palette colour takes the text colour.
-                if (fill && ColorLayers.For(g.Face) is { } colour && colour.TryGetLayers(g.Glyph, out var layers))
-                {
-                    var layerLocal = Matrix3x2.CreateScale(k * (float)scaleX, -k) * Matrix3x2.CreateTranslation((float)left, (float)(y - g.YOffset)) * s.Matrix;
-                    foreach (var (layerGlyph, straight) in layers)
-                    {
-                        var layerOutline = g.Face.GetOutline(layerGlyph);
-                        if (layerOutline.IsEmpty)
-                        {
-                            continue;
-                        }
-
-                        CanvasPaintSource? source = straight is { } rgba
-                            ? new SolidPaint(new Vector4(rgba.X * rgba.W, rgba.Y * rgba.W, rgba.Z * rgba.W, rgba.W))
-                            : Source(s.Fill);
-                        if (source is null)
-                        {
-                            continue;
-                        }
-
-                        var layerFigures = new List<Figure>();
-                        layerOutline.Write(new Outline(layerFigures, layerLocal));
-                        var polys = new List<IReadOnlyList<Vector2>>();
-                        foreach (var figure in layerFigures)
-                        {
-                            if (figure.Points.Count >= 3)
-                            {
-                                polys.Add(figure.Points);
-                            }
-                        }
-
-                        Composite(CanvasRaster.Fill(polys, false, Width, Height), source);
-                    }
-
                     pen += g.Advance;
                     continue;
                 }
