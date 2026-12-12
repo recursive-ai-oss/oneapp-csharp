@@ -813,7 +813,7 @@ public sealed partial class AppWindow
     /// <summary>Gives the page a key that was held back to see whether text followed it, and ends a composition whose cleared preedit was followed by no text.</summary>
     internal void FlushHeldKey()
     {
-        _screen.EndPendingComposition();
+        _screen.EndPendingComposition(force: false);
         if (_screen.TakeChanged())
         {
             DrawPending = true;
@@ -1103,14 +1103,14 @@ public sealed partial class AppWindow
         _screen.Trimmed ??= ReleaseCpuSurface;
         // A change that touched only part of the page (a caret's blink, a hover, a typed letter) redraws that part of the kept surface; anything
         // else, a capture, a see-through window or a size change draws the window whole.
-        var partial = _screen.TakePaintRegions(_paintRegions) && grab is null && !transparent && _cpuSurface is { } kept
+        var partial = _screen.TakePaintRegions(_paintRegions, out var copy) && grab is null && !transparent && _cpuSurface is { } kept
             && kept.Width == w && kept.Height == h && _cpuScale == scale && _cpuBgra is not null;
         var bgra = _cpuBgra;
         if (partial)
         {
             // Only the redrawn rectangles go to the window system: everything outside them is what the window already shows.
-            Span<PixelRect> dirty = stackalloc PixelRect[DisplayListLimits.MaxDamageRects];
-            var dirtyCount = PageDrawer.PaintRegions(_screen, _cpuSurface!, bgra!, _paintRegions, scale, dirty);
+            Span<PixelRect> dirty = stackalloc PixelRect[DisplayListLimits.MaxDamageRects + 1];
+            var dirtyCount = PageDrawer.PaintRegions(_screen, _cpuSurface!, bgra!, _paintRegions, copy, scale, dirty);
 
             Window.OnPresenting();
             Window.PresentPixels(bgra!, w, h, dirty[..dirtyCount]);

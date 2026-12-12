@@ -273,7 +273,7 @@ internal sealed class PageDrawer : IDisposable
 
     /// <summary>
     /// Redraws one region of a frame <see cref="Rasterize"/> made earlier, in place. Only for a page with no inset, no highlight and no bar over it
-    /// (<see cref="PageScreen.TakePaintRegions"/> says so) and an opaque window.
+    /// (<see cref="PageScreen.TakePaintRegions(List{RectI})"/> says so) and an opaque window.
     /// </summary>
     public static void RasterizeRegion(PageScreen screen, RgbaImage surface, RectI region, float scale)
     {
@@ -290,7 +290,7 @@ internal sealed class PageDrawer : IDisposable
     /// <summary>
     /// Redraws the regions of a kept frame and brings the window-order copy of the same pixels up to date for them. The rectangles it returns are
     /// the ones that changed, for <c>Window.PresentPixels</c>. Only for an opaque window and a page that allows partial drawing
-    /// (<see cref="PageScreen.TakePaintRegions"/> says so).
+    /// (<see cref="PageScreen.TakePaintRegions(List{RectI})"/> says so).
     /// </summary>
     /// <param name="screen">The page.</param>
     /// <param name="surface">The kept frame, straight RGBA, updated in place.</param>
@@ -299,9 +299,33 @@ internal sealed class PageDrawer : IDisposable
     /// <param name="scale">Device pixels per CSS pixel.</param>
     /// <param name="dirty">Receives the rectangles that changed; at least as long as <paramref name="regions"/>.</param>
     /// <returns>How many rectangles were written to <paramref name="dirty"/>.</returns>
-    internal static int PaintRegions(PageScreen screen, RgbaImage surface, byte[] bgra, IReadOnlyList<RectI> regions, float scale, Span<PixelRect> dirty)
+    internal static int PaintRegions(PageScreen screen, RgbaImage surface, byte[] bgra, IReadOnlyList<RectI> regions, float scale, Span<PixelRect> dirty) =>
+        PaintRegions(screen, surface, bgra, regions, default, scale, dirty);
+
+    /// <summary>
+    /// As the overload without a copy, after first moving the pixels of <paramref name="copy"/> inside both copies of the frame (what a scroll
+    /// leaves). The areas are then drawn without the moved part, so a scroll costs the strip that came into view and the window system is told
+    /// about the moved rectangle and the areas.
+    /// </summary>
+    /// <param name="screen">The page.</param>
+    /// <param name="surface">The kept frame, straight RGBA, updated in place.</param>
+    /// <param name="bgra">The same frame in blue, green, red order.</param>
+    /// <param name="regions">What to redraw, in window pixels.</param>
+    /// <param name="scale">Device pixels per CSS pixel.</param>
+    /// <param name="dirty">Receives the rectangles that changed; one longer than <paramref name="regions"/> can need.</param>
+    /// <param name="copy">The move to make first, or <c>default</c> for none.</param>
+    internal static int PaintRegions(PageScreen screen, RgbaImage surface, byte[] bgra, IReadOnlyList<RectI> regions, PixelCopy copy, float scale, Span<PixelRect> dirty)
     {
         var count = 0;
+        var copied = copy.Area;
+        if (!copy.IsEmpty)
+        {
+            MovePixels(surface.Pixels, surface.Width, copied, copy.Dx, copy.Dy);
+            MovePixels(bgra, surface.Width, copied, copy.Dx, copy.Dy);
+            dirty[count++] = new PixelRect(copied.X, copied.Y, copied.Width, copied.Height);
+        }
+
+        Span<RectI> strips = stackalloc RectI[4];
         for (var i = 0; i < regions.Count && count < dirty.Length; i++)
         {
             var region = regions[i];
@@ -310,12 +334,62 @@ internal sealed class PageDrawer : IDisposable
                 continue;
             }
 
-            RasterizeRegion(screen, surface, region, scale);
-            ToWindowPixels(surface.Pixels, bgra, surface.Width, surface.Height, region, transparent: false);
+            if (copy.IsEmpty || !Overlaps(region, copied))
+            {
+                DrawArea(screen, surface, bgra, region, scale);
+            }
+            else
+            {
+                // What the copy did not cover: the strips of the area around the copied part.
+                var cx0 = Math.Max(region.X, copied.X);
+                var cy0 = Math.Max(region.Y, copied.Y);
+                var cx1 = Math.Min(region.Right, copied.Right);
+                var cy1 = Math.Min(region.Bottom, copied.Bottom);
+                strips[0] = new RectI(region.X, region.Y, region.Width, cy0 - region.Y);
+                strips[1] = new RectI(region.X, cy1, region.Width, region.Bottom - cy1);
+                strips[2] = new RectI(region.X, cy0, cx0 - region.X, cy1 - cy0);
+                strips[3] = new RectI(cx1, cy0, region.Right - cx1, cy1 - cy0);
+                foreach (var strip in strips)
+                {
+                    if (strip.Width > 0 && strip.Height > 0)
+                    {
+                        DrawArea(screen, surface, bgra, strip, scale);
+                    }
+                }
+            }
+
             dirty[count++] = new PixelRect(region.X, region.Y, region.Width, region.Height);
         }
 
         return count;
+    }
+
+    private static void DrawArea(PageScreen screen, RgbaImage surface, byte[] bgra, RectI area, float scale)
+    {
+        RasterizeRegion(screen, surface, area, scale);
+        ToWindowPixels(surface.Pixels, bgra, surface.Width, surface.Height, area, transparent: false);
+    }
+
+    private static bool Overlaps(in RectI a, in RectI b) => a.X < b.Right && b.X < a.Right && a.Y < b.Bottom && b.Y < a.Bottom;
+
+    // Copies the rows of the destination from where they were, (dx, dy) away, in an order that never reads a row already written.
+    private static void MovePixels(byte[] px, int width, RectI dst, int dx, int dy)
+    {
+        int stride = width * 4, bytes = dst.Width * 4;
+        if (dy > 0)
+        {
+            for (var y = dst.Bottom - 1; y >= dst.Y; y--)
+            {
+                Array.Copy(px, ((y - dy) * stride) + ((dst.X - dx) * 4), px, (y * stride) + (dst.X * 4), bytes);
+            }
+        }
+        else
+        {
+            for (var y = dst.Y; y < dst.Bottom; y++)
+            {
+                Array.Copy(px, ((y - dy) * stride) + ((dst.X - dx) * 4), px, (y * stride) + (dst.X * 4), bytes);
+            }
+        }
     }
 
     // The window takes blue, green, red order; a see-through window takes premultiplied colour (the rasterizer's is straight), an opaque one ignores alpha.
@@ -382,4 +456,14 @@ internal sealed class PageDrawer : IDisposable
 
         Device?.WaitIdleUnlessLost();
     }
+}
+
+/// <summary>Pixels of a kept frame that moved by whole device pixels (a scroll): the area they end up in, and how far they travelled.</summary>
+/// <param name="Area">The destination in frame pixels, cut to the part whose source is inside the frame.</param>
+/// <param name="Dx">Horizontal travel; the source is <c>Dx</c> pixels to the left of the destination.</param>
+/// <param name="Dy">Vertical travel; the source is <c>Dy</c> pixels above the destination.</param>
+internal readonly record struct PixelCopy(RectI Area, int Dx, int Dy)
+{
+    /// <summary>True when there is nothing to copy.</summary>
+    public bool IsEmpty => Area.Width <= 0 || Area.Height <= 0;
 }

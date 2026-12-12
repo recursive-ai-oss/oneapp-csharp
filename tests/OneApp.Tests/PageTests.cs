@@ -383,6 +383,66 @@ public sealed class PageTests
         Assert.True(d.Mean < 2.0, $"mean difference {d.Mean}");
         Assert.True(d.ShareAbove < 0.05, $"share above tolerance {d.ShareAbove}");
     }
+
+    [Theory]
+    [InlineData(1f)]
+    [InlineData(1.5f)]
+    [InlineData(2f)]
+    public void BoxesAtWholeDevicePixelsHaveCrispEdgesOnTheGpuAsOnTheCpu(float scale)
+    {
+        // Chrome fills an axis-aligned box that lands on whole device pixels exactly: no pixel outside it is tinted and none inside is thinned,
+        // corners included. A box with a border is the same, and a rounded box keeps its smooth corner.
+        const string page = "<body style='margin:0;background:#fff'>"
+            + "<div style='position:absolute;left:200px;top:20px;width:50px;height:50px;background:#f00'></div>"
+            + "<div style='position:absolute;left:20px;top:20px;width:98px;height:58px;border:1px solid #000;background:#fff'></div>"
+            + "<div style='position:absolute;left:20px;top:90px;width:60px;height:20px;background:#00f;border-radius:10px'></div></body>";
+        CapturedFrame gpu;
+        try
+        {
+            gpu = PageCapture.RenderOnGpu(page, (int)(300 * scale), (int)(120 * scale), scale);
+        }
+        catch (GpuException ex)
+        {
+            Assert.Skip("no GPU device here: " + ex.Message);
+            return;
+        }
+
+        var cpu = PageCapture.Rasterize(page, (int)(300 * scale), (int)(120 * scale), scale);
+        var dir = Path.Combine(Environment.GetEnvironmentVariable("ONEAPP_TEST_CAPTURES") ?? Path.GetTempPath(), "crisp-" + scale);
+        Directory.CreateDirectory(dir);
+        File.WriteAllBytes(Path.Combine(dir, "gpu.png"), gpu.ToPng());
+        File.WriteAllBytes(Path.Combine(dir, "cpu.png"), cpu.ToPng());
+        // The rounded box keeps a smooth corner: its corner pixel is neither the box's colour nor the page's.
+        var cx = (int)(20 * scale);
+        var cy = (int)(90 * scale);
+        var corner = gpu.Rgba[((cy * gpu.Width) + cx) * 4];
+        Assert.True(corner > 200, $"scale {scale}: the rounded corner at ({cx},{cy}) should still be background, got red channel {corner}");
+        var edge = gpu.Rgba[((((int)(100 * scale)) * gpu.Width) + (int)(30 * scale)) * 4];
+        Assert.True(edge < 50, $"scale {scale}: the rounded box's body should be blue");
+        // The ring one device pixel outside and inside the straight boxes, corners included.
+        foreach (var (x0, y0, x1, y1) in new[] { (200, 20, 250, 70), (20, 20, 120, 80) })
+        {
+            var (dx0, dy0, dx1, dy1) = ((int)(x0 * scale), (int)(y0 * scale), (int)(x1 * scale), (int)(y1 * scale));
+            for (var y = dy0 - 1; y <= dy1; y++)
+            {
+                for (var x = dx0 - 1; x <= dx1; x++)
+                {
+                    var onRing = x == dx0 - 1 || x == dx0 || x == dx1 - 1 || x == dx1 || y == dy0 - 1 || y == dy0 || y == dy1 - 1 || y == dy1;
+                    if (!onRing)
+                    {
+                        continue;
+                    }
+
+                    for (var c = 0; c < 3; c++)
+                    {
+                        var g = gpu.Rgba[(((y * gpu.Width) + x) * 4) + c];
+                        var r = cpu.Rgba[(((y * cpu.Width) + x) * 4) + c];
+                        Assert.True(Math.Abs(g - r) <= 2, $"scale {scale}: ({x},{y}) channel {c}: gpu {g}, cpu {r}");
+                    }
+                }
+            }
+        }
+    }
 }
 
 /// <summary>The keep-on-top setting of a window, on the headless backend (the window system's own behavior is tested in the platform layer).</summary>

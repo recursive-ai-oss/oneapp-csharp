@@ -18,18 +18,20 @@ public sealed class CpuRegionPaintTests
         public readonly List<RectI> Regions = [];
         public int MostRegions;
         public int W = 400, H = 300;
-        public int Partial, Full;
+        public int Partial, Full, Moved;
+        public float Scale = 1f;
         public double Now;
 
-        public Run(string? page = null, int width = 400, int height = 300)
+        public Run(string? page = null, int width = 400, int height = 300, float scale = 1f)
         {
+            Scale = scale;
             W = width;
             H = height;
             var rows = string.Concat(Enumerable.Range(0, 60).Select(i => $"<p style='margin:0;padding:6px'>line {i}</p>"));
             var html = "<body style='margin:0;background:#fff;font:14px sans-serif'><input id=f style='display:block;margin:8px;width:200px'>" +
                 "<button id=b style='margin:8px'>Hover me</button><div id=s style='height:120px;overflow:auto;margin:8px;border:1px solid #888'>" + rows + "</div></body>";
             Screen = _drawer.CreateScreen(page ?? html, null);
-            Screen.Prepare(W, H, 1f, 0);
+            Screen.Prepare(W, H, Scale, 0);
             Sync();
         }
 
@@ -37,17 +39,22 @@ public sealed class CpuRegionPaintTests
         public void Sync()
         {
             Screen.Advance(Now);
-            if (Screen.TakePaintRegions(Regions) && Surface is { } s && s.Width == W && s.Height == H && Bgra is not null)
+            if (Screen.TakePaintRegions(Regions, out var copy) && Surface is { } s && s.Width == W && s.Height == H && Bgra is not null)
             {
                 Partial++;
                 MostRegions = Math.Max(MostRegions, Regions.Count);
-                Span<PixelRect> dirty = stackalloc PixelRect[16];
-                PageDrawer.PaintRegions(Screen, s, Bgra, Regions, 1f, dirty);
+                Span<PixelRect> dirty = stackalloc PixelRect[17];
+                if (!copy.IsEmpty)
+                {
+                    Moved++;
+                }
+
+                PageDrawer.PaintRegions(Screen, s, Bgra, Regions, copy, Scale, dirty);
             }
             else
             {
                 Full++;
-                var f = PageDrawer.Rasterize(Screen, W, H, 1f);
+                var f = PageDrawer.Rasterize(Screen, W, H, Scale);
                 Surface = new RgbaImage(W, H, f.Pixels);
                 Bgra = new byte[f.Pixels.Length];
                 PageDrawer.ToWindowPixels(f.Pixels, Bgra, W, H, new RectI(0, 0, W, H), transparent: false);
@@ -56,7 +63,7 @@ public sealed class CpuRegionPaintTests
 
         public void ExpectEqualToFullPaint(string step)
         {
-            var full = PageDrawer.Rasterize(Screen, W, H, 1f).Pixels;
+            var full = PageDrawer.Rasterize(Screen, W, H, Scale).Pixels;
             var kept = Surface!.Pixels;
             var bad = 0;
             for (var i = 0; i < full.Length; i++)
@@ -113,7 +120,7 @@ public sealed class CpuRegionPaintTests
 
         r.W = 320;
         r.H = 260;
-        r.Screen.Prepare(r.W, r.H, 1f, r.Now);
+        r.Screen.Prepare(r.W, r.H, r.Scale, r.Now);
         r.Sync();
         r.ExpectEqualToFullPaint("resize");
         r.Screen.Text(" world");
@@ -214,5 +221,66 @@ public sealed class CpuRegionPaintTests
         var partial = new byte[rgba.Length];
         PageDrawer.ToWindowPixels(rgba, partial, width, 5, new RectI(1, 1, Math.Max(0, width - 2), 3), transparent: false);
         Assert.Equal(0, partial[0]);
+    }
+
+    private const string NestedPage = "<body style='margin:0;background:#fff;font:14px sans-serif'><div id=s style='height:200px;overflow:auto;margin:10px;border:1px solid #888;border-radius:6px'>" +
+        "<div style='height:30px;background:#eef'>header</div>" +
+        "<div id=n style='height:90px;overflow:auto;margin:4px;border:1px solid #aaa'>%INNER%</div>%ROWS%</div></body>";
+
+    private static string Nested()
+    {
+        var inner = string.Concat(Enumerable.Range(0, 40).Select(i => $"<p style='margin:0;padding:3px;background:{(i % 2 == 0 ? "#fff" : "#f4f4f4")}'>inner {i}</p>"));
+        var rows = string.Concat(Enumerable.Range(0, 80).Select(i => $"<p style='margin:0;padding:6px'>outer row {i}</p>"));
+        return NestedPage.Replace("%INNER%", inner).Replace("%ROWS%", rows);
+    }
+
+    [Theory]
+    [InlineData(1f)]
+    [InlineData(1.5f)]
+    [InlineData(2f)]
+    public void AScrollIsACopyAndTheFrameStaysEqualToAFullRepaint(float scale)
+    {
+        using var r = new Run(Nested(), 400, 300, scale);
+        for (var i = 0; i < 12; i++)
+        {
+            // Wheel steps in the outer scroller, then in the nested one, then back up.
+            r.Screen.Wheel(60, 150 + (i % 3), 0, i < 8 ? 36 : -54);
+            r.Sync();
+            r.ExpectEqualToFullPaint("outer wheel " + i);
+        }
+
+        for (var i = 0; i < 6; i++)
+        {
+            r.Screen.Wheel(60, 60, 0, 28);
+            r.Sync();
+            r.ExpectEqualToFullPaint("nested wheel " + i);
+        }
+
+        Assert.True(r.Moved >= 6, "scrolls should leave a copy: moved " + r.Moved + ", partial " + r.Partial + ", full " + r.Full);
+    }
+
+    [Fact]
+    public void KeyboardScrollsAreCopiesToo()
+    {
+        using var r = new Run();
+        r.Screen.Pointer(PointerAction.Move, 100, 150, 0);
+        r.Sync();
+        for (var i = 0; i < 4; i++)
+        {
+            r.Screen.Wheel(100, 150, 0, 40);
+            r.Sync();
+        }
+
+        r.ExpectEqualToFullPaint("after wheel");
+        var moved = r.Moved;
+        r.Screen.Key("PageDown", "PageDown", true, OneRender.Interaction.KeyModifiers.None);
+        r.Screen.Key("PageDown", "PageDown", false, OneRender.Interaction.KeyModifiers.None);
+        r.Sync();
+        r.ExpectEqualToFullPaint("page down");
+        r.Screen.Key("ArrowUp", "ArrowUp", true, OneRender.Interaction.KeyModifiers.None);
+        r.Screen.Key("ArrowUp", "ArrowUp", false, OneRender.Interaction.KeyModifiers.None);
+        r.Sync();
+        r.ExpectEqualToFullPaint("arrow up");
+        Assert.True(r.Moved > 0 && r.Moved >= moved, "moved " + r.Moved);
     }
 }

@@ -4,6 +4,7 @@
 //
 //   --rows 1000,20000,100000   page sizes          --presenters gpu,cpu   which presenters (cpu adds --cpu to the sample)
 //   --idle 60                  seconds of idle      --perf                 Linux: record a perf profile of the hover phase
+//   --mode table               the sample's page: table, list, variable or plain
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -60,7 +61,7 @@ JsonObject Run(int n, string presenter)
     psi.ArgumentList.Add("--rows");
     psi.ArgumentList.Add(n.ToString());
     psi.ArgumentList.Add("--mode");
-    psi.ArgumentList.Add("table");
+    psi.ArgumentList.Add(Opt("--mode", "table"));
     if (presenter == "cpu")
     {
         psi.ArgumentList.Add("--cpu");
