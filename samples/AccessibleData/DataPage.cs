@@ -23,9 +23,20 @@ public partial class DataPage
     [State]
     public partial string LabelText { get; set; }
 
-    public DataPage()
+    [State]
+    public partial string Status { get; set; }
+
+    /// <summary>Makes the page with <paramref name="rows"/> table rows (two by default), to see what an edit costs as the page grows.</summary>
+    public DataPage(int rows = 2)
     {
         Rows = [new Order(1, "Apple", "3"), new Order(2, "Pear", "5")];
+        for (var i = 3; i <= rows; i++)
+        {
+            Rows.Add(new Order(i, "Item " + i, "1"));
+        }
+
+        _next = Math.Max(3, rows + 1);
+        Status = "Ready";
         Links = [new Reference(1, "docs", "/docs")];
         LabelText = "Name";
     }
@@ -39,6 +50,7 @@ public partial class DataPage
     private void AddRow()
     {
         Rows = [.. Rows, new Order(_next++, "Plum", "1")];
+        Status = "Row added";
     }
 
     private void RemoveRow()
@@ -46,6 +58,7 @@ public partial class DataPage
         if (Rows.Count > 0)
         {
             Rows = [.. Rows.Take(Rows.Count - 1)];
+            Status = "Row removed";
         }
     }
 

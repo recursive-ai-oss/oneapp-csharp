@@ -371,6 +371,12 @@ public sealed class HarnessTests : IDisposable
             Assert.False(status.GetProperty("gpu").GetBoolean());
             Assert.Equal("none", status.GetProperty("presenter").GetString());
             Assert.Equal("Requested", status.GetProperty("presenterReason").GetString());
+
+            // The cost counters of the accessibility bridge are always there (zero while no assistive technology has asked), so a tool can read them around an edit.
+            var ally = status.GetProperty("accessibility");
+            Assert.Equal(0, ally.GetProperty("patches").GetInt32());
+            Assert.Equal(0, ally.GetProperty("rebuilds").GetInt32());
+            Assert.Equal(0, ally.GetProperty("objectsBuilt").GetInt64());
             return 0;
         });
     }

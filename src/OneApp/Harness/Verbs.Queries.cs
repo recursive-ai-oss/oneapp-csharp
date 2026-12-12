@@ -129,6 +129,15 @@ internal sealed partial class Verbs
                 w.WriteString("detail", ally.Detail);
             }
 
+            var work = _host.AccessibilityWork;
+            w.WriteNumber("patches", work.Patches);
+            w.WriteNumber("rebuilds", work.Rebuilds);
+            w.WriteNumber("objectsBuilt", work.ObjectsBuilt);
+            if (work.Reason.Length > 0)
+            {
+                w.WriteString("lastRebuild", work.Reason);
+            }
+
             w.WriteEndObject();
             w.WriteBoolean("animating", page.IsAnimating);
             w.WriteStartObject("viewport");
