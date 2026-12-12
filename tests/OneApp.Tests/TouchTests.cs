@@ -255,6 +255,50 @@ public sealed class TouchTests
         Assert.True(flung > dragged + 20, $"flung {flung} from {dragged}");
     }
 
+    // A page that has been still for IdleTrim gives its working memory back. A scroll after that must still change the picture, not only the layout.
+    private const string TallRows =
+        "<style>body{margin:0}.row{height:50px;border-bottom:1px solid #888;background:#eef}.row:nth-child(2n){background:#fee}</style>" +
+        "<div class=row>1</div><div class=row>2</div><div class=row>3</div><div class=row>4</div><div class=row>5</div><div class=row>6</div>" +
+        "<div class=row>7</div><div class=row>8</div><div class=row>9</div><div class=row>10</div><div class=row>11</div><div class=row>12</div>";
+
+    [Fact]
+    public void ADragAfterThePageWasStillDrawsWhereThePageIs()
+    {
+        using var host = AppHost.Create(new AppOptions(TallRows) { Backend = PlatformBackendKind.Headless, UseGpu = false, Width = 400, Height = 300, IdleTrim = TimeSpan.FromMilliseconds(200) });
+        host.Step(0);
+        var root = host.Page!.Page.Document.Root.QuerySelector("html");
+        var top = host.CaptureRasterized();
+        var inj = host.Platform.Injector;
+        var id = host.Window.Id;
+        void Drag(float dy)
+        {
+            Thread.Sleep(400);
+            host.Step(0);
+            inj.TouchDown(id, 1, 100, 150);
+            host.Step(0);
+            for (var i = 1; i <= 12; i++)
+            {
+                Thread.Sleep(16);
+                inj.TouchMove(id, 1, 100, 150 + (dy * i / 12));
+                host.Step(0);
+            }
+
+            inj.TouchUp(id, 1, 100, 150 + dy);
+            for (var i = 0; i < 40; i++)
+            {
+                Thread.Sleep(16);
+                host.Step(0);
+            }
+        }
+
+        Drag(-140);
+        Assert.True(host.Page.Layout.ScrollTop(root) > 100);
+        Assert.True(CapturedFrame.Compare(top, host.CaptureRasterized()).Max > 0, "the page scrolled but the picture did not change");
+        Drag(1000);
+        Assert.Equal(0, host.Page.Layout.ScrollTop(root));
+        Assert.True(CapturedFrame.Compare(top, host.CaptureRasterized()).Max == 0, "the page is back at the top but the picture is not");
+    }
+
     [Fact]
     public void BackClosesTheOpenDialogThenLeaves()
     {
