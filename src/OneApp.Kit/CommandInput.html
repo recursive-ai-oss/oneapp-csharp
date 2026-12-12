@@ -1,0 +1,7 @@
+<div class="wrapper" data-slot="command-input-wrapper">
+  <div class="group" data-slot="input-group">
+    <span class="icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" /></svg></span>
+    <input class="field" ref="{Field}" id="{Id}" data-slot="command-input" type="text" role="combobox" aria-autocomplete="list" aria-expanded="true" aria-controls="{Model.ListId}" aria-activedescendant="{ActiveId}"
+      aria-label="{AriaLabel}" placeholder="{Placeholder}" autocomplete="off" bind:value="SearchText" on:keydown="Keys" forward-attrs />
+  </div>
+</div>

@@ -1,0 +1,27 @@
+<div class="combobox" ref="{Wrapper}" style:width="{Width}" forward-attrs on:focusout="FocusedOut">
+  <div class="group" data-slot="input-group" class:open="{Open}" class:disabled="{Disabled}">
+    <input class="field" id="{Id}" data-slot="combobox-input" type="text" role="combobox" aria-autocomplete="list" aria-expanded='{Open ? "true" : "false"}' aria-haspopup="listbox"
+      aria-controls="{ListId}" aria-activedescendant="{ActiveId}" aria-label="{AriaLabel}" placeholder="{Placeholder}" autocomplete="off" disabled="{Disabled}" bind:value="FieldText"
+      on:click="Clicked" on:keydown="Keys" />
+    <button class="chevron" type="button" tabindex="-1" aria-label="Show options" data-slot="combobox-trigger" disabled="{Disabled}" on:mousedown="KeepFocus" on:click="ChevronClicked">
+      <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+    </button>
+  </div>
+  <template if="{Open}">
+    <div class="catcher" on:click="Close"></div>
+    <Anchored Side="{OverlaySide.Bottom}" Align="{OverlayAlign.Start}" Offset="{6}" Anchor="{Wrapper}">
+      <div class="content" data-slot="combobox-content" on:mousedown="KeepFocus">
+        <template if="{Shown.Count == 0}"><div class="empty" role="status" aria-live="polite" data-slot="combobox-empty">{EmptyText}</div></template>
+        <div class="list" id="{ListId}" role="listbox" ref="{List}" data-slot="combobox-list">
+          <template each="{Shown}" item="option" index="i" key="{option.Key}">
+            <div class="item" id="{OptionId(i)}" role="option" data-slot="combobox-item" aria-selected='{option.Value == Value ? "true" : "false"}' aria-disabled='{option.Disabled ? "true" : null}'
+              class:active="{i == ActiveIndex}" class:disabled="{option.Disabled}" on:click="{Pick(option)}" on:mousemove="{ActiveIndex = i}">
+              {option.Label}
+              <template if="{option.Value == Value}"><span class="check" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></svg></span></template>
+            </div>
+          </template>
+        </div>
+      </div>
+    </Anchored>
+  </template>
+</div>

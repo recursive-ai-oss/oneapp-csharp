@@ -1,0 +1,2 @@
+.sheet-footer { box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; margin-top: auto; padding: 16px; }
+:global(.dialog-content.floating .sheet-footer) { padding: 0 16px 16px; }

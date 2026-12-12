@@ -1,0 +1,2 @@
+.separator { height: 1px; margin: 0 -4px; background-color: var(--border); }
+.separator[hidden] { display: none; }

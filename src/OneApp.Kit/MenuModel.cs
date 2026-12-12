@@ -55,6 +55,29 @@ public sealed class MenuModel
         Open = true;
     }
 
+    /// <summary>
+    /// Opens the menu at a point in the window, as a context menu does: <paramref name="x"/> and <paramref name="y"/> are in CSS pixels from the window's top-left
+    /// corner, and the menu's top-left corner goes there (flipped or shifted to stay on screen). Use it with a <see cref="ContextMenu"/> sharing this model.
+    /// </summary>
+    public void OpenAt(double x, double y) => OpenAt(x, y, MenuFocus.Menu);
+
+    internal void OpenAt(double x, double y, MenuFocus focus)
+    {
+        PointX = x;
+        PointY = y;
+        if (_open)
+        {
+            Open = false;
+        }
+
+        PendingFocus = focus;
+        Open = true;
+    }
+
+    internal double PointX { get; set; }
+
+    internal double PointY { get; set; }
+
     internal MenuFocus PendingFocus { get; set; }
 
     internal IMenuEntry? Current { get; set; }

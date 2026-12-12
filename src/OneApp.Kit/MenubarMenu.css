@@ -1,0 +1,46 @@
+.menu { position: relative; display: inline-flex; }
+
+/* The menu lines up 4 px left of the trigger, so the items' text lines up with the trigger's. */
+.align { position: absolute; top: 0; bottom: 0; left: -4px; right: 0; pointer-events: none; }
+
+.catcher { position: fixed; inset: 0; z-index: 49; }
+
+.trigger {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  height: 24px;
+  margin: 0;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background-color: transparent;
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  outline: none;
+  user-select: none;
+}
+.trigger:hover, .trigger:focus, .trigger[data-state="open"] { background-color: var(--muted); }
+.trigger.bar-open { position: relative; z-index: 50; }
+.trigger:disabled { opacity: 0.5; pointer-events: none; }
+
+.content {
+  box-sizing: border-box;
+  display: block;
+  width: max-content;
+  min-width: 9rem;
+  max-height: var(--kit-available-height, 24rem);
+  padding: 4px;
+  overflow: hidden auto;
+  border-radius: var(--radius-lg);
+  background-color: var(--popover);
+  color: var(--popover-foreground);
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--foreground) 10%, transparent), 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 20px;
+  outline: none;
+}

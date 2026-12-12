@@ -1,0 +1,14 @@
+<span class="menu">
+  <button class="trigger" type="button" role="menuitem" tabindex="{TabIndexValue}" ref="{Trigger}" data-slot="menubar-trigger" class:bar-open="{BarOpen}" data-state='{Open ? "open" : "closed"}' disabled="{Disabled}"
+    aria-haspopup="menu" aria-expanded='{Open ? "true" : "false"}' aria-controls="{Id}" on:click="TriggerClicked" on:keydown="TriggerKeys" on:mouseenter="Entered" on:focusin="TriggerFocused">{Label}</button>
+  <span class="align" ref="{AlignBox}"></span>
+  <template if="{Open}">
+    <div class="catcher" on:click="Dismiss"></div>
+    <Anchored Side="{OverlaySide.Bottom}" Align="{OverlayAlign.Start}" Offset="{8}" Anchor="{AlignBox}">
+      <div class="content" ref="{Menu}" id="{Id}" data-slot="menubar-content" role="menu" aria-orientation="vertical" tabindex="-1" style:width="{Width}" on:keydown="Keys">
+        <slot />
+        <FocusScope OnEnter="{FocusIn}" OnExit="{FocusOut}" />
+      </div>
+    </Anchored>
+  </template>
+</span>

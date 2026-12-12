@@ -1,0 +1,2 @@
+.empty { padding: 24px 0; color: var(--muted-foreground); font-family: var(--font-sans); font-size: 14px; line-height: 20px; text-align: center; }
+.empty[hidden] { display: none; }

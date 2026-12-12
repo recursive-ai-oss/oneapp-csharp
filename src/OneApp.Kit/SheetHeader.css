@@ -1,0 +1,3 @@
+.sheet-header { box-sizing: border-box; display: flex; flex-direction: column; gap: 2px; padding: 16px; }
+:global(.dialog-content.floating .sheet-header) { gap: 6px; padding: 16px 16px 0; }
+:global(.dialog-content.floating.edge-top .sheet-header, .dialog-content.floating.edge-bottom .sheet-header) { text-align: center; }

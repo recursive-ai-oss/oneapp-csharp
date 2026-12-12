@@ -33,6 +33,35 @@
 }
 
 
+/* A sheet is the dialog attached to a window edge: it fills that edge, has no corners and keeps the dialog's focus and keyboard behaviour. */
+.dialog-content.edge {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 0;
+  transform: none;
+  border-radius: 0;
+  max-height: none;
+  box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+}
+.dialog-content.edge-right { inset: 0 0 0 auto; width: 75%; height: 100%; }
+.dialog-content.edge-left { inset: 0 auto 0 0; width: 75%; height: 100%; }
+.dialog-content.edge-top { inset: 0 0 auto 0; width: 100%; height: auto; max-height: 100%; }
+.dialog-content.edge-bottom { inset: auto 0 0 0; width: 100%; height: auto; max-height: 100%; }
+.dialog-content.edge .close { top: 12px; right: 12px; }
+
+/* A drawer floats 8 px off the window and rounds all its corners. */
+.dialog-content.floating { box-shadow: none; border-radius: calc(var(--radius) * 2.4); overflow: hidden; }
+.dialog-content.floating.edge-right { inset: 8px 8px 8px auto; width: calc(75% - 8px); height: auto; }
+.dialog-content.floating.edge-left { inset: 8px auto 8px 8px; width: calc(75% - 8px); height: auto; }
+.dialog-content.floating.edge-top { inset: 8px 8px auto 8px; width: auto; }
+.dialog-content.floating.edge-bottom { inset: auto 8px 8px 8px; width: auto; }
+.handle { flex-shrink: 0; width: 100px; height: 6px; margin: 8px auto 0; border-radius: 9999px; background-color: var(--muted); }
+
+/* A command palette: no padding, high in the window and clipped to its rounded corners. */
+.dialog-content.palette { top: 33%; gap: 0; padding: 0; overflow: hidden; transform: translateX(-50%); border-radius: var(--radius-2xl); }
+:global(.dialog-content.palette .command) { border: 0; border-radius: 0; background-color: transparent; }
+
 .close {
   box-sizing: border-box;
   position: absolute;

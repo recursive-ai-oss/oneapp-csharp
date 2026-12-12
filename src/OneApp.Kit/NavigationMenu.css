@@ -1,0 +1,2 @@
+.nav { position: relative; display: flex; align-items: center; justify-content: center; max-width: max-content; font-family: var(--font-sans); color: var(--foreground); }
+.list { display: flex; align-items: center; justify-content: center; gap: 4px; margin: 0; padding: 0; list-style: none; }

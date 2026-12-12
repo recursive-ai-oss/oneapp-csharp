@@ -1,0 +1,82 @@
+.combobox { position: relative; display: inline-block; font-family: var(--font-sans); }
+
+.catcher { position: fixed; inset: 0; z-index: 49; }
+
+.group {
+  box-sizing: border-box;
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 32px;
+  border: 1px solid var(--input);
+  border-radius: var(--radius-lg);
+  background-color: transparent;
+}
+.group.open { z-index: 50; }
+.group:focus-within { border-color: var(--ring); box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent); }
+.group.disabled { opacity: 0.5; pointer-events: none; }
+
+.field {
+  box-sizing: border-box;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  margin: 0;
+  padding: 4px 4px 4px 10px;
+  border: 0;
+  background: transparent;
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 20px;
+  outline: none;
+}
+.field::placeholder { color: var(--muted-foreground); }
+
+.chevron {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  margin: 0 1px 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--muted-foreground);
+  outline: none;
+}
+.chevron svg, .check svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+.content {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 100%;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  background-color: var(--popover);
+  color: var(--popover-foreground);
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--foreground) 10%, transparent), 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+  font-size: 14px;
+  line-height: 20px;
+}
+.list { box-sizing: border-box; max-height: 18rem; padding: 4px; overflow: hidden auto; }
+.empty { padding: 8px 0; color: var(--muted-foreground); text-align: center; }
+
+.item {
+  box-sizing: border-box;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  padding: 4px 32px 4px 6px;
+  border-radius: var(--radius-md);
+  user-select: none;
+}
+.item.active { background-color: var(--accent); color: var(--accent-foreground); }
+.item.disabled { opacity: 0.5; pointer-events: none; }
+.check { position: absolute; right: 8px; display: flex; align-items: center; justify-content: center; width: 16px; height: 16px; }
