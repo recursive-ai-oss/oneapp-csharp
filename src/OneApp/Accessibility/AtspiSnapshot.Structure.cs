@@ -131,11 +131,6 @@ internal sealed partial class AtspiSnapshot
 
             ComposeLinks(n);
         }
-
-        for (var i = _order.Count - 1; i >= 0; i--)
-        {
-            _order[i].Spoken = SpokenOf(_order[i]);
-        }
     }
 
     // ---- Relations (Core-AAM 1.2: aria-labelledby, aria-describedby, aria-controls, aria-details, aria-errormessage, aria-flowto) ----
@@ -145,7 +140,7 @@ internal sealed partial class AtspiSnapshot
         // A target the tree leaves out (a hidden wrapper, a generic) is stood for by the nearest object that holds it.
         for (var i = 0; i < 32 && !el.IsNull && from.Window is { } w; i++, el = el.Parent)
         {
-            if (_byDom.TryGetValue((w, el.Index), out var n))
+            if (_byDom.TryGetValue((w, SourceKey(w, el)), out var n))
             {
                 return n;
             }
@@ -269,6 +264,9 @@ internal sealed partial class AtspiSnapshot
             }
         }
     }
+
+    internal static string SelectedIds(AtspiNode container) =>
+        string.Join(',', SelectionItems(container).Where(i => IsSelected(container, i)).Select(i => i.Id));
 
     /// <summary>Whether an item of a container counts as selected: <c>aria-selected</c>, or for a menu the item that has focus.</summary>
     internal static bool IsSelected(AtspiNode container, AtspiNode item) =>
@@ -473,7 +471,7 @@ internal sealed partial class AtspiSnapshot
     }
 
     // What a screen reader would say for this object's content: static text, and the names of objects that have no text inside.
-    private static string SpokenOf(AtspiNode n)
+    internal static string SpokenOf(AtspiNode n)
     {
         if (n.Role == Atspi.Static)
         {

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using OneApp.Rendering;
 using OneRender.Interaction;
@@ -44,7 +45,7 @@ internal sealed class AtspiNode
     public int Id;
     public string Key = "";
     public AtspiNode? Parent;
-    public readonly List<AtspiNode> Children = [];
+    public List<AtspiNode> Children = [];
     public AppWindow? Window;
     public Node Dom;
 
@@ -66,7 +67,23 @@ internal sealed class AtspiNode
     public int Caret;
     public int SelectionStart;
     public int SelectionEnd;
-    public (int X, int Y, int W, int H) Box;
+    private (int X, int Y, int W, int H) _box;
+
+    /// <summary>Where the page's layout puts the object now, in the window's pixels. Asked of the page each time, so a scroll or a relayout that touches no object of the picture is still seen.</summary>
+    public Func<(int X, int Y, int W, int H)>? BoxSource;
+
+    public (int X, int Y, int W, int H) Box
+    {
+        get => BoxSource is null ? _box : BoxSource();
+        set
+        {
+            _box = value;
+            BoxSource = null;
+        }
+    }
+
+    /// <summary>True for an object whose text, value or state can change without the document changing (form state, selection, popovers): a look at what changed visits these.</summary>
+    public bool Volatile;
     public double ValueNow;
     public double ValueMin;
     public double ValueMax;
@@ -110,8 +127,67 @@ internal sealed class AtspiNode
     public bool LiveBusy;
     public string Relevant = "additions text";
 
-    /// <summary>What the object says when read as a whole (static text and the names of what has none), for announcing a live region's changes.</summary>
-    public string Spoken = "";
+    /// <summary>What the object says when read as a whole (static text and the names of what has none), for announcing a live region's changes. Worked out when asked.</summary>
+    public string Spoken => FrozenSpoken ?? AtspiSnapshot.SpokenOf(this);
+
+    /// <summary>For the copy of a live region kept before it changed: what it said then.</summary>
+    public string? FrozenSpoken;
+
+    /// <summary>For the copy of a selection container kept before it changed: the objects it had selected then.</summary>
+    public string? FrozenSelection;
+
+    /// <summary>A copy of the object as it is now, with its own list of children, for comparing with it after it changes. The objects around it are not copied.</summary>
+    public AtspiNode Freeze()
+    {
+        var c = (AtspiNode)MemberwiseClone();
+        c.Children = [.. Children];
+        c.FrozenSpoken = Live > 0 ? AtspiSnapshot.SpokenOf(this) : null;
+        c.FrozenSelection = (Interfaces & AtspiInterfaces.Selection) != 0 ? AtspiSnapshot.SelectedIds(this) : null;
+        c._box = Box;
+        c.BoxSource = null;
+        return c;
+    }
+
+    /// <summary>Puts back what building the object from the page sets, so it can be built again in place; what ties it to other objects (parent, children, relations, tables, links) stays.</summary>
+    public void ResetBuilt()
+    {
+        Dom = default;
+        Source = default;
+        IsTextControl = false;
+        IsEditingHost = false;
+        Role = 0;
+        RoleName = "";
+        AriaRole = "";
+        Name = "";
+        Description = "";
+        Placeholder = "";
+        States = 0;
+        Interfaces = AtspiInterfaces.None;
+        Text = "";
+        Caret = 0;
+        SelectionStart = 0;
+        SelectionEnd = 0;
+        _box = default;
+        BoxSource = null;
+        ValueNow = 0;
+        ValueMin = 0;
+        ValueMax = 0;
+        ActionName = null;
+        FieldValue = "";
+        Level = 0;
+        PosInSet = 0;
+        SetSize = 0;
+        RowSpan = 1;
+        ColumnSpan = 1;
+        Url = null;
+        Live = 0;
+        Atomic = false;
+        LiveBusy = false;
+        Relevant = "additions text";
+        Runs = [];
+        DefaultAttributes = new Dictionary<string, string>();
+        Volatile = false;
+    }
 
     public IReadOnlyList<AtspiTextRun> Runs = [];
     public IReadOnlyDictionary<string, string> DefaultAttributes = new Dictionary<string, string>();
@@ -132,10 +208,14 @@ internal sealed partial class AtspiSnapshot
 {
     private readonly Func<string, int> _idOf;
     private readonly AppHost _host;
-    private readonly bool _anyWindowFocused;
-    private readonly Dictionary<(AppWindow, int), AtspiNode> _byDom = [];
+    private bool _anyWindowFocused;
+    private readonly Dictionary<(AppWindow, ulong), AtspiNode> _byDom = [];
     private readonly List<(AtspiNode Node, AxNode Ax)> _related = [];
     private readonly List<AtspiNode> _order = [];
+    private readonly HashSet<AtspiNode> _volatile = [];
+
+    /// <summary>While a picture is being patched, what changed in it is noted here.</summary>
+    internal AtspiChangeLog? Log;
 
     private AtspiSnapshot(AppHost host, Func<string, int> idOf)
     {
@@ -144,12 +224,33 @@ internal sealed partial class AtspiSnapshot
         _anyWindowFocused = host.Windows.Any(w => !w.IsClosed && w.Window.IsFocused);
     }
 
+    /// <summary>What a window's part of the picture was made from, kept so that a later look can bring it up to date instead of building it again.</summary>
+    internal sealed class WindowState
+    {
+        public required AppWindow Window;
+        public required Context Context;
+        public required AccessibilityTree Tree;
+        public required AtspiNode Frame;
+        public required AtspiNode Document;
+
+        /// <summary>The working-document snapshot the tree was built over; null when the page's document is not one (every change builds again).</summary>
+        public RecursiveAI.OneHtml.Mutation.WorkingSnapshot? Snapshot;
+
+        /// <summary>Whether the window's find bar was part of the picture.</summary>
+        public bool HasFindBar;
+    }
+
+    internal readonly Dictionary<AppWindow, WindowState> Windows = [];
+
+    /// <summary>How many objects were built or built again from the page while making this picture and patching it since.</summary>
+    public int ObjectsBuilt { get; internal set; }
+
     public AtspiNode Root { get; private set; } = null!;
 
     public Dictionary<int, AtspiNode> ById { get; } = [];
 
     /// <summary>The element that has keyboard focus in the focused window, or null.</summary>
-    public AtspiNode? Focused { get; private set; }
+    public AtspiNode? Focused { get; internal set; }
 
     public static AtspiSnapshot Build(AppHost host, string appName, Func<string, int> idOf)
     {
@@ -177,16 +278,58 @@ internal sealed partial class AtspiSnapshot
         var n = new AtspiNode { Key = key, Id = _idOf(key), Parent = parent };
         parent?.Children.Add(n);
         ById[n.Id] = n;
-        _order.Add(n);
+        if (!_patching)
+        {
+            _order.Add(n);
+        }
+
+        Log?.NoteAdded(n);
         return n;
     }
 
     private void AddWindow(AppWindow w, AtspiNode root)
     {
         var page = w.Page!;
-        var scale = w.Screen.Size.Scale;
         var key = "w" + w.Window.Id;
         var frame = Make(key, root);
+        var d = Make(key + "/doc", frame);
+        var (tree, styles, snapshot) = MakeTree(page);
+        FillFrame(w, frame, d, tree);
+        var ctx = new Context(w, page, w.Screen.Size.Scale, key, w.Window.IsFocused || !_anyWindowFocused, styles);
+        Windows[w] = new WindowState { Window = w, Context = ctx, Tree = tree, Frame = frame, Document = d, Snapshot = snapshot };
+        // A modal dialog stays among the rest of the page and says it is modal (AT-SPI STATE_MODAL), as other toolkits do: taking the rest of the page
+        // out of the tree destroyed the object a screen reader had focused, and it then said nothing of the dialog.
+        foreach (var child in tree.Root.Children)
+        {
+            AddAx(child, d, default, ctx);
+        }
+
+        if (w.FindBarForAccessibility() is { } find)
+        {
+            Windows[w].HasFindBar = true;
+            AddFindBar(find, key, frame, ctx.FocusCounts);
+        }
+    }
+
+    // The accessibility tree of the page as it is shown, with the styles it was computed from (the window's own media features: a phone layout hides
+    // what a desktop one shows) and, when the page follows a mutable document, the snapshot of it, so a later look can ask what changed since.
+    private static (AccessibilityTree Tree, DocumentStyles Styles, RecursiveAI.OneHtml.Mutation.WorkingSnapshot? Snapshot) MakeTree(InteractivePage page)
+    {
+        var doc = page.Page.Document;
+        var styles = DocumentStyles.Create(doc, StyleContext.Default.WithMedia(page.StyleContext.Media));
+        var tree = AccessibilityTree.Build(doc, styles);
+        RecursiveAI.OneHtml.Mutation.WorkingSnapshot? snapshot = null;
+        if (page.MutableDocument is { } md && !page.HasPendingChanges)
+        {
+            var current = md.Snapshot();
+            snapshot = ReferenceEquals(current.Document, doc) ? current : null;
+        }
+
+        return (tree, styles, snapshot);
+    }
+
+    private static void FillFrame(AppWindow w, AtspiNode frame, AtspiNode d, AccessibilityTree tree)
+    {
         frame.Window = w;
         frame.IsFrame = true;
         frame.Role = w.IsPopup ? Atspi.PopupMenu : w.Parent is not null ? Atspi.Dialog : Atspi.Frame;
@@ -205,10 +348,6 @@ internal sealed partial class AtspiSnapshot
             frame.States |= Atspi.Bit(Atspi.Active);
         }
 
-        var doc = page.Page.Document;
-        var styles = DocumentStyles.Create(doc, StyleContext.Default.WithMedia(page.StyleContext.Media)); // the window's own media features: a phone layout hides what a desktop one shows
-        var tree = AccessibilityTree.Build(doc, styles);
-        var d = Make(key + "/doc", frame);
         d.Window = w;
         d.Role = Atspi.DocumentWeb;
         d.RoleName = "document web";
@@ -217,18 +356,6 @@ internal sealed partial class AtspiSnapshot
         d.Interfaces = AtspiInterfaces.Component;
         d.Box = frame.Box;
         d.States = frame.States & ~(Atspi.Bit(Atspi.Active) | Atspi.Bit(Atspi.Resizable)) | Atspi.Bit(Atspi.Focusable);
-        var ctx = new Context(w, page, scale, key, w.Window.IsFocused || !_anyWindowFocused, styles);
-        // A modal dialog stays among the rest of the page and says it is modal (AT-SPI STATE_MODAL), as other toolkits do: taking the rest of the page
-        // out of the tree destroyed the object a screen reader had focused, and it then said nothing of the dialog.
-        foreach (var child in tree.Root.Children)
-        {
-            AddAx(child, d, default, ctx);
-        }
-
-        if (w.FindBarForAccessibility() is { } find)
-        {
-            AddFindBar(find, key, frame, ctx.FocusCounts);
-        }
     }
 
     // The find bar is the window's own, drawn over the page and not part of its document, so its controls are objects of their own beside the document:
@@ -300,7 +427,7 @@ internal sealed partial class AtspiSnapshot
         }
     }
 
-    private sealed record Context(AppWindow Window, InteractivePage Page, float Scale, string Key, bool FocusCounts, DocumentStyles Styles);
+    internal sealed record Context(AppWindow Window, InteractivePage Page, float Scale, string Key, bool FocusCounts, DocumentStyles Styles);
 
     private void AddAx(AxNode ax, AtspiNode parent, Node parentDom, Context c)
     {
@@ -320,12 +447,49 @@ internal sealed partial class AtspiSnapshot
             return;
         }
 
+        var n = Make(ElementKey(ax, c), parent);
+        Fill(ax, n, parent, parentDom, c);
+        foreach (var child in ax.Children)
+        {
+            AddAx(child, n, ax.DomNode, c);
+        }
+    }
+
+    // The object's key outlives the snapshot it was made from: an element is named by its id, or by its tag and the stable handle of its node, so a
+    // client's reference to it stays good while the element exists (document indexes shift whenever something is inserted before it).
+    private static string ElementKey(AxNode ax, Context c)
+    {
+        var dom = ax.DomNode;
+        return c.Key + "/" + (dom.Id.Length > 0 ? "#" + dom.Id : dom.LocalName + SourceKey(c.Window, dom).ToString(CultureInfo.InvariantCulture));
+    }
+
+    internal static ulong SourceKey(AppWindow w, Node dom) => SourceOf(w, dom).Key;
+
+    private static RecursiveAI.OneHtml.Mutation.MutableNode SourceOf(AppWindow w, Node dom)
+    {
+        if (dom.IsNull || w.Page is not { } page)
+        {
+            return default;
+        }
+
+        try
+        {
+            return page.MutableNodeOf(dom);
+        }
+        catch (ArgumentException)
+        {
+            return default;
+        }
+    }
+
+    /// <summary>Works out an element's object from its place in the accessibility tree and the page's present state: role, name, states, text, value and the rest, but not its children.</summary>
+    private void Fill(AxNode ax, AtspiNode n, AtspiNode parent, Node parentDom, Context c)
+    {
+        ObjectsBuilt++;
         var dom = ax.DomNode;
         var role = ax.Role;
         var textControl = dom.LocalName is "input" or "textarea" && role is "textbox" or "searchbox" or "combobox" or "spinbutton" or "textarea";
         var st = ax.States;
-        var key = c.Key + "/" + (dom.Id.Length > 0 ? "#" + dom.Id : dom.LocalName + dom.Index);
-        var n = Make(key, parent);
         n.Window = c.Window;
         n.Dom = dom;
         n.Source = dom.IsNull ? default : c.Page.MutableNodeOf(dom);
@@ -354,10 +518,10 @@ internal sealed partial class AtspiSnapshot
         n.Url = st.Url;
         if (!dom.IsNull)
         {
-            _byDom[(c.Window, dom.Index)] = n;
+            _byDom[(c.Window, n.Source.Key)] = n;
         }
 
-        if (ax.Relations.Count > 0 || ax.Name.RelatedElements.Count > 0 || ax.Description.RelatedElements.Count > 0)
+        if (!_patching && (ax.Relations.Count > 0 || ax.Name.RelatedElements.Count > 0 || ax.Description.RelatedElements.Count > 0))
         {
             _related.Add((n, ax));
         }
@@ -445,24 +609,7 @@ internal sealed partial class AtspiSnapshot
 
         if (!dom.IsNull)
         {
-            var r = c.Page.Layout.GetBoundingClientRect(dom);
-            // The page sits inside the safe area on a phone, so its boxes are shifted by the page's origin to be in the window's pixels, which is
-            // where a client's tap or a screen reader's focus ring lands.
-            var (ox, oy) = (c.Window.Screen.OriginX, c.Window.Screen.OriginY);
-            n.Box = ((int)Math.Round(r.X * c.Scale) + ox, (int)Math.Round(r.Y * c.Scale) + oy, (int)Math.Round(r.Width * c.Scale), (int)Math.Round(r.Height * c.Scale));
-
-            // The options of a select that is not open have no box of their own (the list only lays out while it shows). A phone's accessibility
-            // service wants somewhere to put a tap or a focus ring, so an option takes the box of what holds it, ending at the select.
-            if (n.Box.W == 0 && n.Box.H == 0 && dom.LocalName is "option" or "optgroup" && parent.Box.W > 0)
-            {
-                n.Box = parent.Box;
-            }
-
-            // An element in a canvas's fallback content has no box of its own: its bounds are the ring the canvas drew for it.
-            if (c.Window.Screen.Components?.TryFocusRingBox(dom, out var ring) == true)
-            {
-                n.Box = ((int)Math.Round(ring.X * c.Scale) + ox, (int)Math.Round(ring.Y * c.Scale) + oy, (int)Math.Round(ring.Width * c.Scale), (int)Math.Round(ring.Height * c.Scale));
-            }
+            n.BoxSource = () => BoxOf(n, dom, c);
         }
 
         if (textControl)
@@ -535,10 +682,54 @@ internal sealed partial class AtspiSnapshot
             n.ActionName = action;
         }
 
-        foreach (var child in ax.Children)
+        // What can change while the document stays as it is: form state, the selection, a popover, and the focus.
+        n.Volatile = textControl || n.IsEditingHost || chk is not null || IsPickerInput(dom) || dom.LocalName is "select" or "dialog" or "details" or "input" || ax.Role is "dialog" or "alertdialog"
+            || PopoverInvokers.ShowingTarget(c.Page, dom) is not null;
+        if (n.Volatile)
         {
-            AddAx(child, n, dom, c);
+            _volatile.Add(n);
         }
+        else
+        {
+            _volatile.Remove(n);
+        }
+    }
+
+    private bool _patching;
+
+    // Where the page's layout puts an element now, in the window's pixels. The page sits inside the safe area on a phone, so its boxes are shifted by the
+    // page's origin, which is where a client's tap or a screen reader's focus ring lands.
+    private static (int X, int Y, int W, int H) BoxOf(AtspiNode n, Node built, Context c)
+    {
+        if (c.Window.IsClosed)
+        {
+            return default;
+        }
+
+        var (ox, oy) = (c.Window.Screen.OriginX, c.Window.Screen.OriginY);
+        var dom = n.Source.IsNull ? built : c.Page.NodeOf(n.Source);
+        if (dom.IsNull)
+        {
+            return default;
+        }
+
+        // An element in a canvas's fallback content has no box of its own: its bounds are the ring the canvas drew for it.
+        if (c.Window.Screen.Components?.TryFocusRingBox(dom, out var ring) == true)
+        {
+            return ((int)Math.Round(ring.X * c.Scale) + ox, (int)Math.Round(ring.Y * c.Scale) + oy, (int)Math.Round(ring.Width * c.Scale), (int)Math.Round(ring.Height * c.Scale));
+        }
+
+        var r = c.Page.Layout.GetBoundingClientRect(dom);
+        var box = ((int)Math.Round(r.X * c.Scale) + ox, (int)Math.Round(r.Y * c.Scale) + oy, (int)Math.Round(r.Width * c.Scale), (int)Math.Round(r.Height * c.Scale));
+
+        // The options of a select that is not open have no box of their own (the list only lays out while it shows). A phone's accessibility
+        // service wants somewhere to put a tap or a focus ring, so an option takes the box of what holds it, ending at the select.
+        if (box.Item3 == 0 && box.Item4 == 0 && dom.LocalName is "option" or "optgroup" && n.Parent is { } parent && parent.Box.W > 0)
+        {
+            return parent.Box;
+        }
+
+        return box;
     }
 
     // The inputs a person fills in by choosing from a picker: dates and times, and colours.
@@ -588,9 +779,22 @@ internal sealed partial class AtspiSnapshot
             return;
         }
 
-        var index = parent.Children.Count;
-        var n = Make(parent.Key + "/t" + index, parent);
+        // A text object is named by its place among its parent's objects, so replacing a text node by another (as setting an element's text does) is a
+        // change of the text object, not a new object.
+        var n = Make(parent.Key + "/t" + parent.Children.Count.ToString(CultureInfo.InvariantCulture), parent);
+        FillText(ax, n, parent, parentDom, c, text);
+    }
+
+    private void FillText(AxNode ax, AtspiNode n, AtspiNode parent, Node parentDom, Context c, string text)
+    {
+        ObjectsBuilt++;
         n.Window = c.Window;
+        n.Source = SourceOf(c.Window, ax.DomNode);
+        if (!n.Source.IsNull)
+        {
+            _byDom[(c.Window, n.Source.Key)] = n;
+        }
+
         n.Role = Atspi.Static;
         n.RoleName = "static";
         n.AriaRole = "StaticText";
@@ -598,7 +802,7 @@ internal sealed partial class AtspiSnapshot
         n.Text = text;
         n.Interfaces = AtspiInterfaces.Component | AtspiInterfaces.Text;
         n.States = Atspi.Bit(Atspi.Visible) | Atspi.Bit(Atspi.Showing) | Atspi.Bit(Atspi.Enabled) | Atspi.Bit(Atspi.Sensitive) | Atspi.Bit(Atspi.MultiLine);
-        n.Box = parent.Box;
+        n.BoxSource = () => n.Parent?.Box ?? default;
         if (!parentDom.IsNull)
         {
             n.DefaultAttributes = Attributes(c, parentDom);

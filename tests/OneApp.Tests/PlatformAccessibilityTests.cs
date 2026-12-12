@@ -237,13 +237,12 @@ public sealed class PlatformAccessibilityTests : IDisposable
     [Fact]
     public void PressingACheckboxChangesItsStateAndTheDiffSaysSo()
     {
-        var before = _hub.Snapshot;
+        _hub.TakeChanges();
         var box = Find(AccessibleRole.CheckBox, "Agree")!;
         Assert.True(_provider.Perform(box.Id, AccessibleAction.Press, default));
         var after = _hub.Snapshot;
-        Assert.NotSame(before, after);
         Assert.True(_provider.GetNode(box.Id)!.States.HasFlag(AccessibleStates.Checked));
-        var changes = AccessibilityDiff.Compare(before, after);
+        var changes = AccessibilityDiff.Compare(_hub.TakeChanges(), after);
         Assert.Contains(changes, c => c.Kind == AccessibilityNotificationKind.StatesChanged && c.Id == box.Id);
         Assert.Contains(changes, c => c.Kind == AccessibilityNotificationKind.FocusChanged && c.Id == box.Id);
     }
@@ -252,9 +251,10 @@ public sealed class PlatformAccessibilityTests : IDisposable
     public void TypingAndTextChangesAreDiffedAsValueChangesOfThatNode()
     {
         var field = Find(AccessibleRole.TextField, "Your name")!;
-        var before = _hub.Snapshot;
+        _hub.TakeChanges();
         Assert.True(_provider.Perform(field.Id, AccessibleAction.SetValue, new AccessibleActionArgs(Text: "Linus")));
-        var changes = AccessibilityDiff.Compare(before, _hub.Snapshot);
+        var next = _hub.Snapshot;
+        var changes = AccessibilityDiff.Compare(_hub.TakeChanges(), next);
         Assert.Contains(changes, c => c.Kind == AccessibilityNotificationKind.ValueChanged && c.Id == field.Id);
         Assert.DoesNotContain(changes, c => c.Kind == AccessibilityNotificationKind.NameChanged);
     }
@@ -262,12 +262,13 @@ public sealed class PlatformAccessibilityTests : IDisposable
     [Fact]
     public void ANewNodeIsAStructureChangeOfItsParent()
     {
-        var before = _hub.Snapshot;
+        _hub.TakeChanges();
         var page = _host.MainWindow.Page!;
         page.SetTextContent(page.FindElement("title"), "Bonjour", TestContext.Current.CancellationToken);
         _host.MainWindow.Invalidate();
         _hub.MarkDirty(); // on macOS the host does this; here the hub is not the host's
-        var changes = AccessibilityDiff.Compare(before, _hub.Snapshot);
+        var next = _hub.Snapshot;
+        var changes = AccessibilityDiff.Compare(_hub.TakeChanges(), next);
         var heading = Find(AccessibleRole.Heading, null)!;
         Assert.Equal("Bonjour", heading.Name);
         Assert.Contains(changes, c => c.Kind == AccessibilityNotificationKind.NameChanged && c.Id == heading.Id);

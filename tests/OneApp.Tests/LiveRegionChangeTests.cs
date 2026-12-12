@@ -47,7 +47,7 @@ public sealed class LiveRegionChangeTests : IDisposable
 
     private List<AccessibilityChange> Change(params (string Id, string Text)[] edits)
     {
-        var prev = _hub.Snapshot;
+        _hub.TakeChanges();
         var page = _host.MainWindow.Page!;
         foreach (var (id, text) in edits)
         {
@@ -57,7 +57,8 @@ public sealed class LiveRegionChangeTests : IDisposable
         _host.MainWindow.Invalidate();
         _hub.MarkDirty();
         _host.Step(0);
-        return AccessibilityDiff.Compare(prev, _hub.Snapshot);
+        var next = _hub.Snapshot;
+        return AccessibilityDiff.Compare(_hub.TakeChanges(), next);
     }
 
     [Fact]

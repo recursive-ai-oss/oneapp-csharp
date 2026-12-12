@@ -23,7 +23,8 @@ internal sealed class AtspiBridge : IDisposable
     private DBusConnection? _session;
     private IDisposable? _statusWatch;
     private DBusConnection? _bus;
-    private AtspiSnapshot? _snap;
+    private AtspiLive? _live;
+    private bool _exportedAll;
     private bool _dirty;
     private bool _disposed;
     private DBusValue _registryRoot = NullRef;
@@ -44,16 +45,19 @@ internal sealed class AtspiBridge : IDisposable
 
     public int Looks { get; private set; }
 
+    /// <summary>What looking at the pages cost so far (for tests): looks that patched the picture, looks that built it, objects worked out, and why the last build was needed.</summary>
+    internal (int Patches, int Rebuilds, long ObjectsBuilt, string Reason) Work => _live is null ? (0, 0, 0, "") : (_live.Patches, _live.Rebuilds, _live.ObjectsBuilt, _live.LastRebuildReason);
+
     public AtspiSnapshot Snapshot
     {
         get
         {
-            if (_snap is null || _dirty)
+            if (_live?.Current is null || _dirty)
             {
                 Refresh();
             }
 
-            return _snap!;
+            return _live!.Current!;
         }
     }
 
@@ -253,7 +257,8 @@ internal sealed class AtspiBridge : IDisposable
 
         _bus = null;
         _exported.Clear();
-        _snap = null;
+        _live?.Reset();
+        _exportedAll = false;
         Set(AccessibilityState.Unavailable, AccessibilityReason.ConnectionLost, "The accessibility bus connection ended" + (why is null ? "." : ": " + why.Message));
     }
 
@@ -317,15 +322,31 @@ internal sealed class AtspiBridge : IDisposable
             }
         }
 
-        var next = AtspiSnapshot.Build(_host, _appName, IdOf);
-        var prev = _snap;
-        _snap = next;
+        _live ??= new AtspiLive(_host, _appName, IdOf);
+        var next = _live.Refresh();
         if (bus is null)
         {
+            _live.TakeChanges();
             return;
         }
 
-        foreach (var n in next.ById.Values)
+        var log = _live.TakeChanges();
+        var everything = !_exportedAll;
+        _exportedAll = true;
+        if (everything)
+        {
+            foreach (var n in next.ById.Values)
+            {
+                if (n.Id != 0 && (!_exported.TryGetValue(n.Id, out var have) || have != n.Interfaces))
+                {
+                    ExportNode(bus, n);
+                }
+            }
+
+            return;
+        }
+
+        foreach (var n in log.Added.Keys.Concat(log.Before.Keys).Distinct().Select(id => next.ById.GetValueOrDefault(id)).OfType<AtspiNode>())
         {
             if (n.Id != 0 && (!_exported.TryGetValue(n.Id, out var have) || have != n.Interfaces))
             {
@@ -333,41 +354,37 @@ internal sealed class AtspiBridge : IDisposable
             }
         }
 
-        if (prev is not null)
+        try
         {
+            foreach (var n in log.Added.Keys.OrderBy(id => id).Select(id => next.ById.GetValueOrDefault(id)).OfType<AtspiNode>())
+            {
+                bus.EmitSignal(Atspi.CachePath, Atspi.ICache, "AddAccessible", CacheItem(n));
+            }
+
+            Announce(bus, log, next);
+        }
+        catch (DBusException)
+        {
+            // The bus went away mid-announcement; Closed reports it.
+        }
+
+        foreach (var (id, gone) in log.Removed)
+        {
+            if (id == 0 || next.ById.ContainsKey(id))
+            {
+                continue;
+            }
+
             try
             {
-                foreach (var n in next.ById.Values.OrderBy(n => n.Id))
-                {
-                    if (!prev.ById.ContainsKey(n.Id))
-                    {
-                        bus.EmitSignal(Atspi.CachePath, Atspi.ICache, "AddAccessible", CacheItem(n));
-                    }
-                }
-
-                Announce(bus, prev, next);
+                bus.EmitSignal(Atspi.CachePath, Atspi.ICache, "RemoveAccessible", Ref(gone));
             }
             catch (DBusException)
             {
-                // The bus went away mid-announcement; Closed reports it.
             }
 
-            foreach (var id in prev.ById.Keys)
-            {
-                if (id != 0 && !next.ById.ContainsKey(id))
-                {
-                    try
-                    {
-                        bus.EmitSignal(Atspi.CachePath, Atspi.ICache, "RemoveAccessible", Ref(prev.ById[id]));
-                    }
-                    catch (DBusException)
-                    {
-                    }
-
-                    bus.Unexport(Atspi.PathPrefix + id.ToString(CultureInfo.InvariantCulture));
-                    _exported.Remove(id);
-                }
-            }
+            bus.Unexport(Atspi.PathPrefix + id.ToString(CultureInfo.InvariantCulture));
+            _exported.Remove(id);
         }
     }
 
@@ -431,12 +448,12 @@ internal sealed class AtspiBridge : IDisposable
 
     // Compares two looks at the app and sends what a screen reader needs: windows coming and going, children added and removed, names, states
     // (focus among them), and text changes and caret moves of text fields.
-    private void Announce(DBusConnection bus, AtspiSnapshot prev, AtspiSnapshot next)
+    private void Announce(DBusConnection bus, AtspiChangeLog log, AtspiSnapshot next)
     {
         var zero = DBusValue.FromInt32(0);
-        foreach (var n in next.ById.Values)
+        foreach (var (id, old) in log.Before.OrderBy(p => p.Key))
         {
-            if (!prev.ById.TryGetValue(n.Id, out var old))
+            if (!next.ById.TryGetValue(id, out var n))
             {
                 continue;
             }
@@ -516,38 +533,37 @@ internal sealed class AtspiBridge : IDisposable
                 TextEvents(bus, n, old);
             }
 
-            if ((n.Interfaces & old.Interfaces & AtspiInterfaces.Selection) != 0 && SelectedIds(n) != SelectedIds(old))
+            if ((n.Interfaces & old.Interfaces & AtspiInterfaces.Selection) != 0 && SelectedIds(n) != (old.FrozenSelection ?? SelectedIds(old)))
             {
                 ObjectEvent(bus, n, "SelectionChanged", "", 0, 0, zero);
             }
         }
 
-        LiveRegions(bus, prev, next);
+        LiveRegions(bus, log, next);
 
         // An object that appears already focused (a dialog's button, a field the page focused) is announced as focused.
-        foreach (var n in next.ById.Values)
+        foreach (var n in log.Added.Keys.OrderBy(id => id).Select(id => next.ById.GetValueOrDefault(id)).OfType<AtspiNode>())
         {
-            if (!prev.ById.ContainsKey(n.Id) && n.Has(Atspi.Focused))
+            if (n.Has(Atspi.Focused))
             {
                 ObjectEvent(bus, n, "StateChanged", "focused", 1, 0, zero);
                 Event(bus, n, Atspi.IEventFocus, "Focus", "", 0, 0, zero);
             }
 
-            if (!prev.ById.ContainsKey(n.Id) && n.IsFrame && n.Has(Atspi.Active))
+            if (n.IsFrame && n.Has(Atspi.Active))
             {
                 Event(bus, n, Atspi.IEventWindow, "Activate", "", 0, 0, zero);
             }
         }
     }
 
-    private static string SelectedIds(AtspiNode container) =>
-        string.Join(',', AtspiSnapshot.SelectionItems(container).Where(i => AtspiSnapshot.IsSelected(container, i)).Select(i => i.Id));
+    private static string SelectedIds(AtspiNode container) => AtspiSnapshot.SelectedIds(container);
 
     // WAI-ARIA live regions: what a region says is announced as AT-SPI's Announcement event, which carries the text and its politeness, so a
     // reader speaks it without having to work out what changed from child and text events.
-    private static void LiveRegions(DBusConnection bus, AtspiSnapshot prev, AtspiSnapshot next)
+    private static void LiveRegions(DBusConnection bus, AtspiChangeLog log, AtspiSnapshot next)
     {
-        foreach (var (region, say) in LiveAnnouncements.Compute(prev, next))
+        foreach (var (region, say) in LiveAnnouncements.Compute(log, next))
         {
             Event(bus, region, Atspi.IEventObject, "Announcement", "", region.Live, 0, DBusValue.FromString(say));
         }
