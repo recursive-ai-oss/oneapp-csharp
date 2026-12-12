@@ -179,7 +179,7 @@ internal sealed partial class AtspiSnapshot
                 continue;
             }
 
-            if (child.IsIgnored || child.Kind == AxNodeKind.Generated)
+            if (PassesThrough(child))
             {
                 ExposeIn(child, c, into);
             }

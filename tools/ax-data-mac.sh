@@ -48,6 +48,9 @@ echo "=== the tree as first read"
 "$PROBE" "$PID" tree 2>&1 | head -60
 echo "bridge: $(status)"
 
+echo; echo "=== read the table by ranges (AXRows count, rows and cells by position)"
+"$PROBE" "$PID" rows:AXTable/Orders 2>&1 | sed 's/^/  /'
+
 echo; echo "=== bring the app forward, focus the name field and type ab with real keys"
 before=$(count)
 "$PROBE" "$PID" watch front focus:AXTextField/Name focused type:ab wait:2 show:AXTextField/Name notes 2>&1 | sed 's/^/  /'
