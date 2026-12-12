@@ -46,7 +46,40 @@ internal static class VulkanDrivers
             return create();
         }
 
-        return Run(create, files, EglVendorFile(files));
+        return RunWithFallback(create, files, EglVendorFile(files));
+    }
+
+    private static readonly HashSet<string> s_failedChoices = [];
+
+    /// <summary>
+    /// Tries <paramref name="create"/> with the chosen drivers; when they cannot make a device (an NVIDIA driver on a machine where its GPU is
+    /// not usable, say) it tries again with the loader's own choice, which can reach a software driver. A choice that failed is not tried again
+    /// in this process: each try maps and unmaps the driver. Callers hold <see cref="GpuDevices"/>' lock.
+    /// </summary>
+    internal static T RunWithFallback<T>(Func<T> create, string[] files, string? eglVendorFile)
+    {
+        var key = string.Join(':', files);
+        lock (s_failedChoices)
+        {
+            if (s_failedChoices.Contains(key))
+            {
+                return create();
+            }
+        }
+
+        try
+        {
+            return Run(create, files, eglVendorFile);
+        }
+        catch (Exception ex) when (ex is RecursiveAI.OneGpu.GpuException or DllNotFoundException or EntryPointNotFoundException)
+        {
+            lock (s_failedChoices)
+            {
+                s_failedChoices.Add(key);
+            }
+
+            return create();
+        }
     }
 
     // Sets the loader variables (and the EGL vendor one only when a file was chosen, so a value the user set is never touched), runs, and removes what it set.

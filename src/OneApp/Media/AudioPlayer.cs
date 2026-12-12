@@ -131,7 +131,7 @@ internal sealed partial class AudioPlayer : IMediaPlayer
         MediaInfo info;
         try
         {
-            _reader = MediaReader.Open(path);
+            _reader = GpuDevices.WhileLoaderIsQuiet(() => MediaReader.Open(path));
             info = _reader.Info;
             if (info.Audio is null && info.Video is null)
             {

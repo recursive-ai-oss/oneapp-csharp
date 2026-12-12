@@ -174,4 +174,33 @@ public sealed class VulkanDriversTests
         Assert.Equal(0, missing);
         Assert.Null(Marshal.PtrToStringUTF8(GetEnv("VK_DRIVER_FILES")));
     }
+
+    [Fact]
+    public void WhenTheChosenDriversCannotMakeADeviceTheLoadersOwnChoiceIsTriedAndTheFailedChoiceIsNotRepeated()
+    {
+        if (!OperatingSystem.IsLinux())
+        {
+            return;
+        }
+
+        var restrictedTries = 0;
+        var unrestrictedTries = 0;
+        int Create()
+        {
+            if (Marshal.PtrToStringUTF8(GetEnv("VK_DRIVER_FILES")) is not null)
+            {
+                restrictedTries++;
+                throw new RecursiveAI.OneGpu.GpuException("incompatible driver");
+            }
+
+            unrestrictedTries++;
+            return 7;
+        }
+
+        string[] choice = ["/" + Guid.NewGuid() + "/nvidia_icd.json"];
+        Assert.Equal(7, RunWithFallback(Create, choice, null));
+        Assert.Equal(7, RunWithFallback(Create, choice, null));
+        Assert.Equal((1, 2), (restrictedTries, unrestrictedTries));
+        Assert.Null(Marshal.PtrToStringUTF8(GetEnv("VK_DRIVER_FILES")));
+    }
 }
