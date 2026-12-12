@@ -23,6 +23,8 @@
     <ProjectReference Include="../../src/OneApp.Pdf/OneApp.Pdf.csproj" />
     <EmbeddedResource Include="../../samples/Hello/Page.html" LogicalName="Page.html" />
     <Compile Include="../../samples/Hello/HelloApp.cs" Link="HelloApp.cs" />
+    <!-- The command-line tool's list of verbs, compared with what the app offers. -->
+    <Compile Include="../../src/OneApp.Cli/VerbNames.cs" Link="VerbNames.cs" />
     <PackageReference Include="RecursiveAI.OneModelContext" />
     <!-- The colour bitmap font the emoji tests draw with; referencing it registers it as the fallback for emoji. -->
     <PackageReference Include="RecursiveAI.OneRender.Fonts.Emoji" />

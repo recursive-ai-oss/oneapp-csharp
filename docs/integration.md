@@ -39,7 +39,7 @@ Web, file and mail schemes are refused. A program run in place (not installed) c
 
 ## Login start
 
-`AppHost.EnableAutostartAsync(arguments?)`, `DisableAutostartAsync()`, `GetAutostartState()`, `CanAutostart`, keyed by `AppOptions.AppId`: an XDG autostart entry (the Background portal in a sandbox), the per-user `Run` key, a macOS login item or launch agent.
+`AppHost.EnableAutostartAsync(arguments?)`, `DisableAutostartAsync()`, `GetAutostartState()`, `CanAutostart`, keyed by `AppOptions.AppId`: an XDG autostart entry (the Background portal in a sandbox), the per-user `Run` key, a macOS login item or launch agent. The entry starts the app that wrote it: the program itself (an apphost, a NativeAOT binary, the AppImage), and for a development run started as `dotnet App.dll` the `dotnet` host with that same `App.dll`, then your arguments.
 
 ## Permissions
 

@@ -7,6 +7,166 @@ namespace OneApp.Cli;
 /// <summary>Turns the short commands into the app's verbs and their JSON arguments.</summary>
 internal static class Verbs
 {
+    // The commands Translate writes by hand, with positional words and shortcuts such as --at.
+    private static readonly HashSet<string> Shortcuts = ["tools", "status", "call", "query", "swipe", "click", "tap", "hover", "type", "press", "capture", "export-pdf", "wait", "autofill", "autofill-fill"];
+
+    /// <summary>The app verb a command stands for when it has no hand-written shortcut: any verb the app serves, with dashes or underscores. Null otherwise.</summary>
+    public static string? GenericVerb(string command)
+    {
+        var name = command.Replace('-', '_');
+        return !Shortcuts.Contains(command) && Array.IndexOf(VerbNames.All, name) >= 0 ? name : null;
+    }
+
+    /// <summary>
+    /// The arguments of a verb with no shortcut: <c>--name value</c> for each argument the verb's schema lists (typed from the schema), or one JSON object
+    /// as the word after the verb. A name the verb does not take is a usage error that lists the ones it does.
+    /// </summary>
+    public static string Generic(string verb, CliArgs a, JsonElement schema)
+    {
+        var properties = schema.ValueKind == JsonValueKind.Object && schema.TryGetProperty("properties", out var p) && p.ValueKind == JsonValueKind.Object ? p : default;
+        var known = properties.ValueKind == JsonValueKind.Object ? properties.EnumerateObject().Select(x => x.Name).ToList() : [];
+        var accepted = known.Count == 0 ? "none" : string.Join(", ", known.Select(n => "--" + n));
+        using var ms = new MemoryStream();
+        using (var w = new Utf8JsonWriter(ms))
+        {
+            w.WriteStartObject();
+            var given = new HashSet<string>(StringComparer.Ordinal);
+            if (a.Positional.Count > 1)
+            {
+                var doc = ParseObject(a.Positional[1], $"The arguments of '{verb}'");
+                foreach (var prop in doc.RootElement.EnumerateObject())
+                {
+                    given.Add(prop.Name);
+                    prop.WriteTo(w);
+                }
+            }
+
+            if (a.Positional.Count > 2)
+            {
+                throw new CliException("usage", $"'{verb}' takes its arguments as --name value options or one JSON object; '{a.Positional[2]}' is left over. It accepts: {accepted}.", 2);
+            }
+
+            foreach (var (name, value) in a.Options)
+            {
+                if (name == "app")
+                {
+                    continue;
+                }
+
+                a.Option(name);
+                if (!properties.TryGetProperty(name, out var def))
+                {
+                    throw new CliException("usage", $"'{verb}' has no argument --{name}. It accepts: {accepted}.", 2);
+                }
+
+                if (!given.Add(name))
+                {
+                    throw new CliException("usage", $"--{name} is given both in the JSON and as an option.", 2);
+                }
+
+                w.WritePropertyName(name);
+                WriteTyped(w, name, value, def);
+            }
+
+            foreach (var name in a.FlagNames)
+            {
+                a.Flag(name);
+                if (name == "help" || !properties.TryGetProperty(name, out var def) || !Types(def).Contains("boolean"))
+                {
+                    if (name != "help")
+                    {
+                        throw new CliException("usage", $"'{verb}' has no true/false argument --{name}. It accepts: {accepted}.", 2);
+                    }
+
+                    continue;
+                }
+
+                w.WriteBoolean(name, true);
+            }
+
+            w.WriteEndObject();
+        }
+
+        return Encoding.UTF8.GetString(ms.ToArray());
+    }
+
+    /// <summary>Parses a JSON object given on the command line, or throws a usage error that says what is wrong and how to write it.</summary>
+    public static JsonDocument ParseObject(string json, string what)
+    {
+        try
+        {
+            var doc = JsonDocument.Parse(json);
+            if (doc.RootElement.ValueKind == JsonValueKind.Object)
+            {
+                return doc;
+            }
+
+            doc.Dispose();
+            throw new CliException("invalid_argument", $"{what} must be a JSON object such as {{\"query\":\"Notizen\"}}, not '{Shorten(json)}'.", 2);
+        }
+        catch (JsonException ex)
+        {
+            throw new CliException("invalid_argument", $"{what} could not be read as JSON ({FirstLine(ex.Message)}): '{Shorten(json)}'. Write it with double-quoted names and strings, "
+                + "such as {\"query\":\"Notizen\"}; in Windows PowerShell 5 wrap it in single quotes and double the inner quotes, or put it in a here-string.", 2);
+        }
+    }
+
+    private static string Shorten(string s) => s.Length <= 80 ? s : s[..80] + "...";
+
+    private static string FirstLine(string s) => s.Split('\n')[0].Trim();
+
+    private static List<string> Types(JsonElement def)
+    {
+        if (!def.TryGetProperty("type", out var t))
+        {
+            return [];
+        }
+
+        return t.ValueKind == JsonValueKind.Array ? [.. t.EnumerateArray().Select(x => x.GetString() ?? "")] : [t.GetString() ?? ""];
+    }
+
+    // Writes an option's text as the type the verb's schema asks for.
+    private static void WriteTyped(Utf8JsonWriter w, string name, string value, JsonElement def)
+    {
+        var types = Types(def);
+        if (types.Count == 0 || (types.Count == 1 && types[0] == "string"))
+        {
+            w.WriteStringValue(value);
+        }
+        else if (types.Contains("integer") && long.TryParse(value, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var l))
+        {
+            w.WriteNumberValue(l);
+        }
+        else if (types.Contains("number") && double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var d) && double.IsFinite(d))
+        {
+            w.WriteNumberValue(d);
+        }
+        else if (types.Contains("boolean") && bool.TryParse(value, out var b))
+        {
+            w.WriteBooleanValue(b);
+        }
+        else if (types.Contains("array") || types.Contains("object"))
+        {
+            try
+            {
+                using var doc = JsonDocument.Parse(value);
+                doc.RootElement.WriteTo(w);
+            }
+            catch (JsonException)
+            {
+                throw new CliException("invalid_argument", $"--{name} takes JSON (an array or object), got '{Shorten(value)}'.", 2);
+            }
+        }
+        else if (types.Contains("string"))
+        {
+            w.WriteStringValue(value);
+        }
+        else
+        {
+            throw new CliException("usage", $"--{name} must be {string.Join(" or ", types)} (got '{Shorten(value)}').", 2);
+        }
+    }
+
     public static (string Verb, string Json) Translate(string command, CliArgs a)
     {
         using var ms = new MemoryStream();
@@ -26,7 +186,15 @@ internal static class Verbs
                     verb = a.Word(1, "verb name");
                     w.WriteEndObject();
                     w.Flush();
-                    return (verb, a.Positional.Count > 2 ? a.Positional[2] : "{}");
+                    if (a.Positional.Count > 2)
+                    {
+                        ParseObject(a.Positional[2], $"The arguments of '{verb}'").Dispose();
+                    }
+
+                    // The words after the JSON would be silently dropped otherwise (PowerShell 5 splits an unquoted object at its spaces).
+                    return a.Positional.Count > 3
+                        ? throw new CliException("invalid_argument", $"The arguments of '{verb}' are one JSON object; '{a.Positional[3]}' is left over. Quote the object so the shell passes it as one word.", 2)
+                        : (verb, a.Positional.Count > 2 ? a.Positional[2] : "{}");
                 case "query":
                     verb = "query";
                     w.WriteString("selector", a.Word(1, "selector"));

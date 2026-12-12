@@ -190,7 +190,29 @@ public sealed partial class AppHost
             return;
         }
 
-        await Autostart.EnableAsync(new AutostartOptions { AppId = _options.AppId, Name = _options.DisplayName ?? _options.Title, Arguments = arguments ?? [] }, cancellation).ConfigureAwait(false);
+        var (executable, login) = AutostartCommand(Environment.ProcessPath, Environment.GetCommandLineArgs() is { Length: > 0 } line ? line[0] : null, arguments ?? []);
+        await Autostart.EnableAsync(new AutostartOptions { AppId = _options.AppId, Name = _options.DisplayName ?? _options.Title, Executable = executable, Arguments = login }, cancellation).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// The program and arguments a login launch runs. An app started as <c>dotnet app.dll</c> (a development run) has the <c>dotnet</c> host as its own
+    /// process, so an entry naming only that would start a bare host at login: the entry runs the host with the same assembly, then the caller's
+    /// arguments. Every other app (an apphost, a NativeAOT binary, an AppImage) is its own program: no executable is named and the system layer uses it.
+    /// </summary>
+    /// <param name="processPath">The path of this process's executable.</param>
+    /// <param name="firstCommandLineArgument">The first word of the command line: the assembly's file when a <c>dotnet</c> host runs it.</param>
+    /// <param name="arguments">The arguments the caller wants at login.</param>
+    internal static (string? Executable, IReadOnlyList<string> Arguments) AutostartCommand(string? processPath, string? firstCommandLineArgument, IReadOnlyList<string> arguments)
+    {
+        if (processPath is { Length: > 0 }
+            && string.Equals(Path.GetFileNameWithoutExtension(processPath), "dotnet", StringComparison.OrdinalIgnoreCase)
+            && firstCommandLineArgument is { Length: > 0 }
+            && firstCommandLineArgument.EndsWith(".dll", StringComparison.OrdinalIgnoreCase))
+        {
+            return (processPath, [Path.GetFullPath(firstCommandLineArgument), .. arguments]);
+        }
+
+        return (null, arguments);
     }
 
     /// <summary>Stops the app starting at login. Nothing happens when it did not. A headless app only forgets the remembered state.</summary>

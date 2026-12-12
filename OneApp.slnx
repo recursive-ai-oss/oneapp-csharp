@@ -50,6 +50,8 @@
     <Project Path="samples/Canvas.Browser/Canvas.Browser.csproj" />
     <Project Path="samples/FocusRemoval.Browser/FocusRemoval.Browser.csproj" />
     <Project Path="samples/Device.Browser/Device.Browser.csproj" />
+    <Project Path="samples/NetProbe/NetProbe.csproj" />
+    <Project Path="samples/NetProbe.Browser/NetProbe.Browser.csproj" />
     <Project Path="samples/Media/Media.csproj" />
     <Project Path="samples/Media.Browser/Media.Browser.csproj" />
     <Project Path="samples/Todo.Browser/Todo.Browser.csproj" />

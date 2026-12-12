@@ -115,8 +115,6 @@ internal static class Doctor
 {
     private const int MinSdkMajor = 10;
 
-    private static readonly string[] ZlibHeaders = ["/usr/include/zlib.h", "/usr/include/x86_64-linux-gnu/zlib.h", "/usr/include/aarch64-linux-gnu/zlib.h"];
-
     private static readonly string[] VulkanLoaders = ["/usr/lib/x86_64-linux-gnu/libvulkan.so.1", "/usr/lib64/libvulkan.so.1", "/usr/lib/libvulkan.so.1", "/usr/lib/aarch64-linux-gnu/libvulkan.so.1"];
 
     private static readonly string[] ChromeNames = ["google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "chrome"];
@@ -219,17 +217,20 @@ internal static class Doctor
             display is null ? "No window system is reachable from this shell; an app started here runs on the headless backend and opens no window." : "found " + display,
             "Run from a desktop session. For tests and CI use `oneapp run <project> --headless`, which needs no display.", false);
 
-        var clang = probe.Which("clang") ?? probe.Which("clang-18") ?? probe.Which("clang-19") ?? probe.Which("clang-20");
-        add("linux", "aot", "clang (the NativeAOT linker driver)", clang is not null, clang ?? "clang was not found on PATH.",
-            "Debian/Ubuntu: sudo apt install clang. Fedora: sudo dnf install clang. Arch: sudo pacman -S clang. (gcc alone is not enough: the .NET native compiler asks for clang.)");
+        // The .NET native compiler's own rule (Microsoft.NETCore.Native.Unix.targets): the linker driver is `clang`, and when no `clang` is on PATH it uses `gcc`.
+        // A versioned name such as clang-18 is not looked for, so it does not count. The symbol stripper follows the driver: llvm-objcopy or objcopy for clang, objcopy for gcc.
+        var clang = probe.Which("clang");
+        var gcc = probe.Which("gcc");
+        add("linux", "aot", "clang or gcc (the NativeAOT linker driver)", clang is not null || gcc is not null,
+            clang ?? gcc ?? "Neither clang nor gcc was found on PATH.",
+            "Debian/Ubuntu: sudo apt install clang (or gcc). Fedora: sudo dnf install clang (or gcc). Arch: sudo pacman -S clang (or gcc). A compiler that is only installed under a versioned name (clang-18) needs a `clang` link on PATH.");
 
-        var objcopy = probe.Which("objcopy");
+        var objcopy = probe.Which("objcopy") ?? (clang is not null ? probe.Which("llvm-objcopy") : null);
         add("linux", "aot", "binutils (objcopy, to split debug symbols)", objcopy is not null, objcopy ?? "objcopy was not found on PATH.",
             "Debian/Ubuntu: sudo apt install binutils. Fedora: sudo dnf install binutils.");
 
-        var zlib = ZlibHeaders.FirstOrDefault(probe.FileExists);
-        add("linux", "aot", "zlib development files (zlib.h)", zlib is not null, zlib ?? "zlib.h was not found under /usr/include.",
-            "Debian/Ubuntu: sudo apt install zlib1g-dev. Fedora: sudo dnf install zlib-devel. Arch: sudo pacman -S zlib.");
+        // No zlib check: the NativeAOT runtime pack for linux-x64 and linux-arm64 carries its own libz.a, and the publish links the system zlib
+        // (which needs zlib.h and libz) only when that file is missing from the pack.
 
         // The GPU path: an app without a driver falls back to the CPU rasterizer on its own, so this is good to have, not required.
         var vulkan = VulkanLoaders.FirstOrDefault(probe.FileExists);

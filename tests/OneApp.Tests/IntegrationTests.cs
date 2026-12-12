@@ -69,6 +69,28 @@ public sealed class IntegrationTests
     }
 
     [Fact]
+    public void ADevelopmentRunStartsTheSameAssemblyAtLogin()
+    {
+        var dll = Path.Combine(Path.GetTempPath(), "notes", "Notes.dll");
+        var (exe, args) = AppHost.AutostartCommand("/usr/share/dotnet/dotnet", dll, ["--background"]);
+        Assert.Equal("/usr/share/dotnet/dotnet", exe);
+        Assert.Equal([dll, "--background"], args);
+
+        if (OperatingSystem.IsWindows())
+        {
+            var (winExe, winArgs) = AppHost.AutostartCommand(@"C:\Program Files\dotnet\dotnet.exe", dll, []);
+            Assert.Equal(@"C:\Program Files\dotnet\dotnet.exe", winExe);
+            Assert.Equal([dll], winArgs);
+        }
+
+        // An apphost, a NativeAOT binary or an AppImage is its own program: the system layer uses it as it is.
+        var (own, ownArgs) = AppHost.AutostartCommand("/opt/notes/notes", "/opt/notes/notes", ["--background"]);
+        Assert.Null(own);
+        Assert.Equal(["--background"], ownArgs);
+        Assert.Null(AppHost.AutostartCommand("/usr/bin/dotnet", "/opt/tool", []).Executable);
+    }
+
+    [Fact]
     public async Task PermissionsAnswerWhatTheStandInIsGiven()
     {
         using var host = AppHost.Create(Options());

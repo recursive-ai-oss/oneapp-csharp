@@ -42,11 +42,11 @@ public sealed class DoctorTests
         var checks = Doctor.Check(new Machine("linux"));
 
         Assert.False(Find(checks, ".NET SDK").Found);
-        var clang = Find(checks, "clang");
+        var clang = Find(checks, "linker driver");
         Assert.False(clang.Found);
         Assert.Equal("aot", clang.Needed);
         Assert.Contains("apt install clang", clang.Install, StringComparison.Ordinal);
-        Assert.Contains("zlib1g-dev", Find(checks, "zlib").Install, StringComparison.Ordinal);
+        Assert.DoesNotContain(checks, c => c.Name.Contains("zlib", StringComparison.Ordinal));
         Assert.Contains("sdkmanager", Find(checks, "Android NDK").Install, StringComparison.Ordinal);
         Assert.Contains("workload install wasm-tools", Find(checks, "wasm-tools").Install, StringComparison.Ordinal);
         // A target the machine cannot build is reported, not hidden, and does not make a desktop build "not ready".
@@ -60,17 +60,43 @@ public sealed class DoctorTests
         var m = new Machine("linux");
         m.Environment["WAYLAND_DISPLAY"] = "wayland-0";
         m.Programs.UnionWith(["dotnet", "clang", "objcopy"]);
-        m.Files.Add("/usr/include/zlib.h");
         m.Output["dotnet --version"] = "10.0.100\n";
         m.Output["dotnet workload list"] = "wasm-tools 10.0.100 SDK 10.0.100\n";
 
         var checks = Doctor.Check(m, "linux");
 
         Assert.DoesNotContain(checks, c => c is { Required: true, Found: false });
-        Assert.True(Find(checks, "clang").Found);
+        Assert.True(Find(checks, "linker driver").Found);
         Assert.Contains("10.0.100", Find(checks, ".NET SDK").Detail, StringComparison.Ordinal);
         // --target keeps the asked target and what every target needs.
         Assert.All(checks, c => Assert.True(c.Target is "all" or "linux"));
+    }
+
+    [Fact]
+    public void GccAloneLinksNativeAotAndNothingElseIsAskedFor()
+    {
+        // The state of a machine where `dotnet publish -r linux-x64` works: gcc and objcopy, no clang, no zlib.h.
+        var m = new Machine("linux");
+        m.Programs.UnionWith(["dotnet", "gcc", "objcopy"]);
+        m.Output["dotnet --version"] = "10.0.100\n";
+
+        var checks = Doctor.Check(m, "linux");
+
+        Assert.True(Find(checks, "linker driver").Found);
+        Assert.DoesNotContain(checks, c => c is { Required: true, Found: false, Needed: "aot" });
+    }
+
+    [Fact]
+    public void AVersionedClangAloneIsNotWhatThePublishLooksFor()
+    {
+        var m = new Machine("linux");
+        m.Programs.UnionWith(["dotnet", "clang-18", "objcopy"]);
+        m.Output["dotnet --version"] = "10.0.100\n";
+
+        var driver = Find(Doctor.Check(m, "linux"), "linker driver");
+
+        Assert.False(driver.Found);
+        Assert.Contains("clang-18", driver.Install, StringComparison.Ordinal);
     }
 
     [Fact]

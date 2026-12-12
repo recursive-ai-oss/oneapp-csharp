@@ -158,8 +158,24 @@ oneapp press <keys>
 oneapp capture [--selector S] [--source auto|window|gpu|raster] [--out FILE]
 oneapp export-pdf [--selector S] [--out FILE] [--page a4|letter] [--margin PX] [--untagged] [--no-print-styles] [--title T]
 oneapp wait <selector> [--until U] [--text T] [--contains T] [--timeout MS]     oneapp wait --ms N
+oneapp <verb> [--name value ...] [json]       every other verb: a11y, selection, find, wheel, resize, window-state, windows, clipboard, ...
 oneapp mcp                                    stdio MCP bridge for tools that speak MCP
 ```
+
+Every verb in the table above has a command of its own name (dashes and underscores are the same: `window-state`, `window_state`). The commands written out
+above take positional words and shortcuts (`--at X,Y`, `--out FILE`); any other verb takes its arguments as `--name value` options, typed from the schema the
+app publishes for that verb (`oneapp tools` lists them): numbers and strings as written, `--visible true` for a boolean, an array or object as JSON, and
+`--name=value` works too. Or give one JSON object after the verb, as `oneapp call` does. A name the verb does not take is an error that lists the ones it does.
+
+```
+oneapp a11y                                   oneapp window-state --state maximized
+oneapp find --query Notes                     oneapp resize --width 640 --height 480
+oneapp wheel --selector '#list' --dy 300      oneapp selection
+```
+
+Mistakes in the command line are never a stack trace: they print one line of JSON, `{"error":{"code","message"}}`, and exit with 2 (an unknown command or
+option, a missing or malformed value, JSON that cannot be read: `usage` or `invalid_argument`), 1 when the app answered with an error, or 3 when no app
+could be reached. Windows PowerShell 5 removes the double quotes from a JSON argument: single-quote the text and double each inner quote, or use a here-string.
 
 `run` starts `dotnet run -c Debug` with the listener on and prints `{"pid","launcherPid","address","info"}` once it listens, then relays the app's output to stderr until it exits (`--detach` prints and returns; the app's output goes to the `log` file named in the result; stop it with `oneapp call quit`). Other commands take `--app <info file | unix:PATH | tcp:127.0.0.1:PORT>`; without it they use `ONEAPP_HARNESS_INFO`, then the only running app. Output is the verb's JSON. Exit codes: 0 done, 1 the app reported an error (or the launched app failed), 2 bad usage, 3 no app or no connection. `capture` writes `./capture.png` unless `--out` is given, `export-pdf` writes `./export.pdf`. Tools that speak MCP over stdio run `oneapp mcp`.
 
