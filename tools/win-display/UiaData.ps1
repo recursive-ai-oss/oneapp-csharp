@@ -112,12 +112,28 @@ if (-not $Quick) { Write-Output "=== the tree as first read"; Dump $rootEl 0 5 |
 [void][UiaListen]::Snapshot()
 Write-Output (Work)
 
+function Timed($label, [scriptblock]$b) { $sw = [Diagnostics.Stopwatch]::StartNew(); $r = & $b; "{0}: {1} ({2:0} ms)" -f $label, $r, $sw.Elapsed.TotalMilliseconds }
+Step 'read the table through the Grid, Table, GridItem and TableItem patterns' {
+  $t = Table; if (-not $t) { '(table not found)'; return }
+  $g = $t.GetCurrentPattern([System.Windows.Automation.GridPattern]::Pattern)
+  "grid: $($g.Current.RowCount) rows x $($g.Current.ColumnCount) columns"
+  $tp = $t.GetCurrentPattern([System.Windows.Automation.TablePattern]::Pattern)
+  "column headers: " + (($tp.Current.GetColumnHeaders() | ForEach-Object { "'" + $_.Current.Name + "'" }) -join ', ') + " row or column major: $($tp.Current.RowOrColumnMajor)"
+  foreach ($rc in @(@(1, 1), @(([int]($g.Current.RowCount / 2)), 0), @(($g.Current.RowCount - 1), 1))) {
+    Timed "GetItem($($rc[0]),$($rc[1]))" {
+      $c = $g.GetItem($rc[0], $rc[1]); $gi = $c.GetCurrentPattern([System.Windows.Automation.GridItemPattern]::Pattern)
+      $ti = $c.GetCurrentPattern([System.Windows.Automation.TableItemPattern]::Pattern)
+      "'" + $c.Current.Name + "' row=" + $gi.Current.Row + " col=" + $gi.Current.Column + " span=" + $gi.Current.RowSpan + "x" + $gi.Current.ColumnSpan + " header='" + (($ti.Current.GetColumnHeaderItems() | ForEach-Object { $_.Current.Name }) -join ',') + "' grid=" + $gi.Current.ContainingGrid.Current.Name
+    }
+  }
+}
 Step 'focus the name field through UIA, then type "ab" with real keys' {
   $f = Find 'Name' ([System.Windows.Automation.ControlType]::Edit); if (-not $f) { "(field not found)"; return }
   $f.SetFocus(); Start-Sleep -Milliseconds 500
   [RealInput]::Letters('ab')
   Start-Sleep -Milliseconds 500
   "field value now: '" + $f.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value + "'"
+  "Text pattern: '" + $f.GetCurrentPattern([System.Windows.Automation.TextPattern]::Pattern).DocumentRange.GetText(-1) + "'"
 }
 Step 'move focus with Shift+Tab (real key)' {
   [RealInput]::Chord(0x10, 0x09)

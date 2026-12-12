@@ -423,7 +423,7 @@ internal sealed partial class AtspiSnapshot
             if (n.Role != Atspi.Static)
             {
                 // An element's text children show its style in their text attributes.
-                foreach (var child in n.Children)
+                foreach (var child in n.Lazy is { } lazy ? lazy.Made() : n.Children)
                 {
                     if (child.Role == Atspi.Static && AxFor(ws, child) is { } childAx && done.Add(child))
                     {
@@ -552,6 +552,11 @@ internal sealed partial class AtspiSnapshot
         ExposeIn(axHolder, ctx, exposed);
         Log!.Touch(holder);
         _patchHolders.Add(holder);
+        if (holder.Lazy is not null && TryRebuildLazy(ctx, holder, parentDom, exposed))
+        {
+            return;
+        }
+
         var want = new List<AtspiNode>(exposed.Count);
         foreach (var (e, part) in exposed)
         {
@@ -608,6 +613,100 @@ internal sealed partial class AtspiSnapshot
         }
 
         holder.Children = want;
+    }
+
+    // A holder with very many children that are not all made keeps the ones that are and stands for the rest by the elements' handles, so a change of its
+    // children costs what the list is long, not what making them costs. Returns false when the new children cannot be held that way (a text object or a
+    // scroll part is among them); the caller then makes them all.
+    private bool TryRebuildLazy(Context ctx, AtspiNode holder, Node parentDom, List<(AxNode? Ax, ScrollPart? Part)> exposed)
+    {
+        var old = holder.Lazy!;
+        var sources = new List<MutableNode>(exposed.Count);
+        foreach (var (ax, part) in exposed)
+        {
+            if (part is not null || ax is null)
+            {
+                return false;
+            }
+
+            if (ax.Kind == AxNodeKind.Text)
+            {
+                if (TextWanted(ax, parentDom, ctx) is not null)
+                {
+                    return false;
+                }
+
+                continue;
+            }
+
+            var source = SourceOf(ctx.Window, ax.DomNode);
+            if (source.IsNull)
+            {
+                return false;
+            }
+
+            sources.Add(source);
+        }
+
+        var made = new AtspiNode?[sources.Count];
+        var at = new Dictionary<ulong, int>(sources.Count);
+        for (var i = 0; i < sources.Count; i++)
+        {
+            at.TryAdd(sources[i].Key, i);
+        }
+
+        foreach (var n in old.Made())
+        {
+            if (!ReferenceEquals(n.Parent, holder) || !ReferenceEquals(ById.GetValueOrDefault(n.Id), n))
+            {
+                continue;
+            }
+
+            if (!n.Source.IsNull && at.TryGetValue(n.Source.Key, out var i) && made[i] is null)
+            {
+                made[i] = n;
+                n.LazyIndex = i;
+            }
+            else
+            {
+                _drop.Add((holder, n));
+            }
+        }
+
+        // An element that came from another holder keeps its object.
+        for (var i = 0; i < sources.Count; i++)
+        {
+            if (made[i] is null && _byDom.TryGetValue((ctx.Window, sources[i].Key), out var other) && Alive(other) && !ReferenceEquals(other.Parent, holder) && other.Window == ctx.Window)
+            {
+                Log!.Touch(other);
+                if (other.Parent is { } was)
+                {
+                    Log.Touch(was);
+                    if (was.Lazy is null)
+                    {
+                        was.Children.Remove(other);
+                    }
+                }
+
+                other.Parent = holder;
+                other.LazyIndex = i;
+                made[i] = other;
+            }
+        }
+
+        var same = old.Sources.Length == sources.Count;
+        for (var i = 0; same && i < sources.Count; i++)
+        {
+            same = old.Sources[i].Key == sources[i].Key;
+        }
+
+        holder.Lazy = new LazyChildren(this, ctx.Window, [.. sources], made);
+        if (!same)
+        {
+            holder.ChildrenVersion++;
+        }
+
+        return true;
     }
 
     // The object for an element under <paramref name="parent"/>: the one the picture has for it (taken over from another parent if the element moved),
@@ -670,7 +769,10 @@ internal sealed partial class AtspiSnapshot
         if (n.Parent is { } old)
         {
             Log.Touch(old);
-            old.Children.Remove(n);
+            if (old.Lazy is null)
+            {
+                old.Children.Remove(n);
+            }
         }
 
         n.Parent = parent;

@@ -53,6 +53,12 @@ internal sealed class AtspiNode
     /// <summary>For an object that stands in the children of a lazy holder: its place among them.</summary>
     internal int LazyIndex = -1;
 
+    /// <summary>Counts the changes of a lazy holder's list of children, which cannot be compared id by id without making them all.</summary>
+    internal int ChildrenVersion;
+
+    /// <summary>For the copy kept before a lazy holder changed: it was lazy, so its list of children was not copied, and <see cref="ChildrenVersion"/> says which list it had.</summary>
+    internal bool FrozenLazy;
+
     /// <summary>The children, in order. Reading it makes the children of a lazy holder, all of them; <see cref="ChildCount"/> and <see cref="ChildAt"/> do not.</summary>
     public List<AtspiNode> Children
     {
@@ -182,7 +188,18 @@ internal sealed class AtspiNode
     public AtspiNode Freeze()
     {
         var c = (AtspiNode)MemberwiseClone();
-        c.Children = [.. Children];
+        if (Lazy is not null)
+        {
+            // Making a big holder's children to keep a copy of the list would cost what the lazy list saves; its version stands for the list.
+            c.Lazy = null;
+            c._children = [];
+            c.FrozenLazy = true;
+        }
+        else
+        {
+            c.Children = [.. _children];
+        }
+
         c.LazyIndex = -1;
         if (Links.Count > 0)
         {
@@ -376,9 +393,9 @@ internal sealed partial class AtspiSnapshot
     internal bool HasLazy => _lazyHolders > 0;
 
     /// <summary>The children an object with very many has, not made until they are asked for: where they come from and which are made.</summary>
-    internal sealed class LazyChildren(AtspiSnapshot snapshot, AppWindow window, MutableNode[] sources)
+    internal sealed class LazyChildren(AtspiSnapshot snapshot, AppWindow window, MutableNode[] sources, AtspiNode?[]? made = null)
     {
-        private readonly AtspiNode?[] _made = new AtspiNode?[sources.Length];
+        private readonly AtspiNode?[] _made = made ?? new AtspiNode?[sources.Length];
         private Dictionary<ulong, int>? _index;
 
         public AppWindow Window => window;
@@ -386,6 +403,8 @@ internal sealed partial class AtspiSnapshot
         public int Count => sources.Length;
 
         public MutableNode SourceAt(int index) => sources[index];
+
+        public MutableNode[] Sources => sources;
 
         /// <summary>The place of the child made from the element with this handle, or -1.</summary>
         public int IndexOf(ulong key)

@@ -146,6 +146,84 @@ public sealed partial class AtspiLiveTests
     }
 
     [Fact]
+    public void ALazyPictureTellsWhatChangedAsAWholeOneDoes()
+    {
+        var host = Start(BigPage(40));
+        var whole = new AtspiLive(host, "t", IdOf);
+        var lazy = new AtspiLive(host, "t", IdOf, lazy: true, lazyMinimum: 3);
+        whole.Refresh();
+        lazy.Refresh();
+        whole.TakeChanges();
+        lazy.TakeChanges();
+        var md = host.Page!.MutableDocument!;
+        var tb = md.Root.QuerySelector("#tb");
+        var table = ObjectFor(host, lazy.Current!, "#tbl");
+        table.ChildAt(4);
+        var ops = new (string Name, Action Do)[]
+        {
+            ("row insert", () =>
+            {
+                var tr = md.CreateElement("tr");
+                tr.AppendChild(md.CreateElement("td")).AppendChild(md.CreateTextNode("new"));
+                tb.InsertBefore(tr, tb.FirstChild.NextSibling);
+            }),
+            ("row remove", () => tb.LastChild.Remove()),
+            ("made cell", () => tb.FirstChild.NextSibling.NextSibling.NextSibling.FirstChild.SetTextContent("changed")),
+            ("label", () => md.Root.QuerySelector("#lb").SetTextContent("Name 2")),
+        };
+        foreach (var (name, op) in ops)
+        {
+            op();
+            host.Step(0);
+            host.Step(0);
+            var (w, l) = (whole.Refresh(), lazy.Refresh());
+            var (we, le) = (Events(whole.TakeChanges(), w).Split('\n'), Events(lazy.TakeChanges(), l).Split('\n'));
+            Assert.True(le.All(e => e.Length == 0 || we.Contains(e)), $"{name}: the lazy picture reports {string.Join(" | ", le.Except(we))} that a whole one does not");
+            if (name.StartsWith("row", StringComparison.Ordinal))
+            {
+                Assert.Contains(le, e => e.StartsWith("StructureChanged", StringComparison.Ordinal));
+            }
+
+            Assert.Equal(0, lazy.Rebuilds - 1);
+        }
+    }
+
+    [Fact]
+    public void AnEditToAHugeTableKeepsItsRowsUnmadeAndCostsWhatWasChanged()
+    {
+        var host = Start(BigPage(20000));
+        var live = new AtspiLive(host, "t", IdOf, lazy: true);
+        live.Refresh();
+        live.TakeChanges();
+        var md = host.Page!.MutableDocument!;
+        var tb = md.Root.QuerySelector("#tb");
+        var table = ObjectFor(host, live.Current!, "#tbl");
+        var count = table.ChildCount;
+        var first = table.ChildAt(6)!;
+        var built = live.ObjectsBuilt;
+        var tr = md.CreateElement("tr");
+        tr.AppendChild(md.CreateElement("td")).AppendChild(md.CreateTextNode("new row"));
+        tb.InsertBefore(tr, tb.FirstChild.NextSibling.NextSibling);
+        host.Step(0);
+        host.Step(0);
+        var sw = Stopwatch.StartNew();
+        live.Refresh();
+        var ms = sw.Elapsed.TotalMilliseconds;
+        var log = live.TakeChanges();
+        TestContext.Current.TestOutputHelper?.WriteLine($"row insert at 20000: refresh {ms:F0} ms, {live.ObjectsBuilt - built} objects, rebuilds {live.Rebuilds - 1}");
+        Assert.Equal(0, live.Rebuilds - 1);
+        Assert.NotNull(table.Lazy);
+        Assert.Equal(count + 1, table.ChildCount);
+        Assert.True(live.ObjectsBuilt - built < 40, $"{live.ObjectsBuilt - built} objects built");
+        Assert.Contains(AccessibilityDiff.Compare(log, live.Current!), c => c.Kind == AccessibilityNotificationKind.StructureChanged && c.Id == table.Id);
+
+        // The made row stays the same object, now one place further down, and the new row is made when it is asked for.
+        Assert.Same(first, table.ChildAt(7));
+        Assert.Equal(7, first.IndexInParent);
+        Assert.Equal("new row", AccessibilityMap.ToNode(table.ChildAt(4)!.ChildAt(0)!).Name);
+    }
+
+    [Fact]
     public void ALazyPictureHasTheFocusedElementWhereverItIs()
     {
         var host = Start(BigPage(40));
