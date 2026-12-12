@@ -26,3 +26,11 @@ BrowserApp.Define("oneui-menus", _ => new GroupBPage(), o =>
     o.BoolParam("dark", (c, v) => c.Dark = v);
     o.StringParam("show", (c, v) => c.Show = v);
 });
+
+// <oneui-styled> shows kit components sized and hooked by their caller, on a short page whose dark theme fills the document (light DOM, so the
+// page behind it is the document's).
+BrowserApp.Define("oneui-styled", _ => new Styled.StyledPage(), o =>
+{
+    o.ShadowDom = false;
+    o.BoolParam("dark", (c, v) => c.Dark = v);
+});

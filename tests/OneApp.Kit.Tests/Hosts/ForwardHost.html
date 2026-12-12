@@ -1,0 +1,18 @@
+<div class="host">
+  <Button id="b" class="wide mt" style="width: 200px" data-k="btn" on:keydown="{Keys++}" on:dblclick="{Dbl++}" OnClick="{() => Clicks++}">Go</Button>
+  <Input id="in" class="grow" maxlength="5" min="1" max="9" step="2" autofocus autocomplete="email" pattern="[a-z]+" data-k="inp" bind:value="Text" on:keydown="{Keys++}" />
+  <Textarea id="ta" rows="6" maxlength="40" spellcheck="false" bind:value="Text" />
+  <Checkbox id="cb" class="big" data-k="chk" aria-describedby="hint" on:keydown="{Keys++}" />
+  <Switch id="sw" class="big" data-k="sw" />
+  <Card id="card" class="tall" style="height: 90px" data-k="card"><CardContent class="pad" data-k="cc">x</CardContent></Card>
+  <Badge id="bd" class="b2" data-k="badge">new</Badge>
+  <Separator id="sp" class="s2" data-k="sep" />
+  <Label id="lb" class="l2" data-k="lab" for="in">Name</Label>
+  <Tabs Model="{TabsModel}" id="tabs" class="t2" data-k="tabs"><TabsList Model="{TabsModel}" id="tl" class="tl2" data-k="tlist"><TabsTrigger Model="{TabsModel}" Value="a" id="tt" class="tt2" data-k="ttrig">A</TabsTrigger></TabsList><TabsContent Model="{TabsModel}" Value="a" id="tc" class="tc2" data-k="tcont">body</TabsContent></Tabs>
+  <ScrollArea id="sa" class="sa2" data-k="sa">x</ScrollArea>
+  <Avatar id="av" class="av2" data-k="avatar" Fallback="AB" />
+  <Table id="tbl" class="tb2" data-k="table"><TableBody id="tbody" class="tbd2"><TableRow id="tr" class="tr2" data-k="trow"><TableCell id="td" class="td2" data-k="tcell">c</TableCell></TableRow></TableBody></Table>
+  <Dialog Open="{true}" id="dlg" class="dlg2" data-k="dlg"><DialogTitle class="dt2" data-k="dtitle">Hi</DialogTitle></Dialog>
+  <Popover Open="{true}" class="pop2" data-k="pop"><template slot="trigger"><span>t</span></template>pop body</Popover>
+  <Theme class="th2" data-k="theme" Dark="{true}">dark</Theme>
+</div>

@@ -1,4 +1,4 @@
-<span class="avatar" class:size-sm="{Size == ControlSize.Sm}" class:size-lg="{Size == ControlSize.Lg}">
+<span forward-attrs class="avatar" class:size-sm="{Size == ControlSize.Sm}" class:size-lg="{Size == ControlSize.Lg}">
   <span class="fallback">{Fallback}</span>
   <template if="{ShowImage}"><img class="image" src="{Src}" alt="{Alt}" on:error="ImageFailed" /></template>
   <span class="ring"></span>

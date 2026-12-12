@@ -74,6 +74,24 @@ An app themes by overriding tokens on an element inside the `Theme`; custom prop
 The live ui.shadcn.com site shows pure black for light `--foreground`, `--card-foreground`, `--popover-foreground` and `--primary` (its own site theme), where the page above publishes
 `oklch(0.145 0 0)` and `oklch(0.205 0 0)`. The kit follows the published values.
 
+## Class, style and native attributes
+
+Every kit component passes what a caller writes on its tag beyond its parameters to the element a shadcn/ui user expects `className` and props to reach: the `button` of `Button`, `Checkbox`,
+`Switch` and `TabsTrigger`; the `input` of `Input`; the `textarea` of `Textarea`; the `select` trigger button of `SelectBox`; the root of `Card`, `Badge`, `Avatar`, `Separator`, `Label`,
+`Tabs`, `TabsList`, `TabsContent`, `ScrollArea`, `Theme`, the card, dialog, select-group and menu parts, and the table parts (`Table` reaches the `table` itself); the content panel of
+`Dialog`, `Popover` and `DropdownMenu`; the wrapper of `Tooltip`, `DatePicker`, `Calendar`, `DataTable`, `VirtualList`, `Toaster` and `UpdateBanner`. `class` is added to the component's own
+classes, `style` wins over the component's own style of the same property, and `id`, `data-*`, `aria-*`, every attribute the element takes (`maxlength`, `min`, `max`, `step`, `rows`,
+`autofocus`, `autocomplete`, `pattern`, `name`, `required`, `spellcheck`) and any `on:` event (`on:keydown`, `on:input`, `on:focus`) go there too, beside the component's own handlers:
+
+```html
+<Button class="grow" style="width: 220px" data-role="primary" on:keydown="{Keys++}">Save</Button>
+<Input maxlength="8" autocomplete="name" autofocus bind:value="Name" on:keydown="{Entered(e)}" />
+<Textarea rows="3" maxlength="120" />
+```
+
+A parameter of the component (`Id`, `AriaLabel`, `Disabled`) is still set through the parameter. `AlertDialog`, `Sheet`, `Drawer` and `CommandDialog` have no element of their own to forward to (each wraps a `Dialog`): set the
+attributes on a `Dialog` when you need them. See `samples/Styled`.
+
 ## Components
 
 All members are for the UI thread. Form controls take `Id`, so a `Label` with `For` activates them, and `Disabled`, which dims the control to 50 %, blocks its events and takes it out of
@@ -81,7 +99,7 @@ the Tab order. Focus is a 3 px ring of `--ring` at 50 % (`:focus-visible`). An i
 
 | Component | Parameters | Notes |
 |---|---|---|
-| `Theme` | `Dark` | Root of a themed subtree. |
+| `Theme` | `Dark` | Root of a themed subtree; the page behind it takes the background and `color-scheme` too, so a short page fills the window. |
 | `Button` | `Variant` (`Default`, `Secondary`, `Destructive`, `Outline`, `Ghost`, `Link`), `Size` (`Default`, `Xs`, `Sm`, `Lg`, `Icon`, `IconXs`, `IconSm`, `IconLg`), `Disabled`, `Type`, `Id`, `AriaLabel`, `OnClick` | The content is the label. An icon size needs `AriaLabel`. |
 | `Input` | `Value`, `Type`, `Placeholder`, `Id`, `Name`, `AriaLabel`, `Disabled`, `ReadOnly`, `Required`, `Invalid`, `OnValueChange` | Two-way: pass `Value` and `OnValueChange`. |
 | `Textarea` | as `Input`, without `Type` | At least 64 px high. |

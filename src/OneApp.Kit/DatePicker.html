@@ -1,4 +1,4 @@
-<span class="picker" data-slot="date-picker">
+<span forward-attrs class="picker" data-slot="date-picker">
   <Popover Open="{IsOpen}" OnOpenChange="{OpenChanged}" Id="{Id}" AriaLabel="{PanelName}" Width="auto" Flush="{true}" Align="{OverlayAlign.Start}" InitialFocus="{PanelFocus}">
     <template slot="trigger">
       <Button Variant="{ButtonVariant.Outline}" Id="{TriggerId}" Disabled="{Disabled}" AriaLabel="{AriaLabel}" AriaHasPopup="dialog" AriaExpanded="{Expanded}" AriaControls="{Id}">

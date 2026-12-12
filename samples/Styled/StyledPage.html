@@ -1,0 +1,16 @@
+<Theme Dark="{Dark}">
+  <div class="page" id="page">
+    <h1 class="title">Styled kit components</h1>
+    <div class="row">
+      <Button id="save" class="wide" style="width: 220px" data-role="primary" on:keydown="{Keys++}" OnClick="{() => Saves++}">Save ({Saves})</Button>
+      <Button Variant="{ButtonVariant.Outline}" class="grow" style="margin-left: auto">Cancel</Button>
+      <Badge class="pill">new</Badge>
+    </div>
+    <div class="row">
+      <Input id="name" class="grow" placeholder="Name (max 8)" maxlength="8" autocomplete="name" bind:value="Name" on:keydown="{Entered(e)}" />
+      <span class="echo" id="echo">{Name.Length} / 8</span>
+    </div>
+    <Textarea id="notes" rows="3" maxlength="120" placeholder="Notes" />
+    <Card class="card" style="width: 320px" data-role="card"><CardContent>Sized by the caller</CardContent></Card>
+  </div>
+</Theme>

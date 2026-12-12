@@ -1,4 +1,4 @@
-<li class="item" data-slot="navigation-menu-item" ref="{Wrapper}" on:mouseenter="Entered" on:mouseleave="Left" on:focusout="WrapperFocusOut">
+<li class="item" forward-attrs data-slot="navigation-menu-item" ref="{Wrapper}" on:mouseenter="Entered" on:mouseleave="Left" on:focusout="WrapperFocusOut">
   <template if="{IsLink}">
     <a class="trigger" href="{Href}" data-slot="navigation-menu-link" aria-current='{Active ? "page" : null}' class:disabled="{Disabled}" data-active='{Active ? "true" : null}' ref="{Trigger}" on:click="LinkClicked" on:keydown="EntryKeys">{Label}</a>
   </template>
