@@ -567,7 +567,7 @@ internal sealed partial class AtspiSnapshot
             states |= Atspi.Bit(Atspi.Enabled) | Atspi.Bit(Atspi.Sensitive);
         }
 
-        if (CanTakeFocus(ax, n))
+        if (ax.Focus.IsFocusable)
         {
             states |= Atspi.Bit(Atspi.Focusable);
         }
@@ -728,18 +728,6 @@ internal sealed partial class AtspiSnapshot
     }
 
     private bool _patching;
-
-    // Whether the element can take focus now: focusable by its markup (HTML 6.6.3), rendered, visible and not inert. AxNode.Focus says the same, but its
-    // first read after a patch works out the focus order of the whole page, so a look that reads it costs what the page weighs; this asks about the one element.
-    private static bool CanTakeFocus(AxNode ax, AtspiNode n)
-    {
-        if (n.Source.IsNull || ax.Hidden.IsNotRendered || (ax.Hidden.Reasons & (HiddenReasons.VisibilityHidden | HiddenReasons.Inert)) != 0)
-        {
-            return false;
-        }
-
-        return RecursiveAI.OneHtml.Events.Focus.IsFocusableByMarkup(n.Source);
-    }
 
     // Where the page's layout puts an element now, in the window's pixels. The page sits inside the safe area on a phone, so its boxes are shifted by the
     // page's origin, which is where a client's tap or a screen reader's focus ring lands.
