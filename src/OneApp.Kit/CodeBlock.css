@@ -14,3 +14,18 @@
 .line { display: block; min-height: 19.5px; white-space: pre; }
 .content.wrap .line { white-space: pre-wrap; overflow-wrap: anywhere; }
 .num { display: inline-block; min-width: 2em; margin-inline-end: 12px; color: var(--muted-foreground); text-align: end; user-select: none; }
+.t[data-t="comment"] { color: var(--code-comment, var(--foreground)); }
+.t[data-t="keyword"] { color: var(--code-keyword, var(--foreground)); }
+.t[data-t="string"] { color: var(--code-string, var(--foreground)); }
+.t[data-t="number"] { color: var(--code-number, var(--foreground)); }
+.t[data-t="constant"] { color: var(--code-constant, var(--foreground)); }
+.t[data-t="type"] { color: var(--code-type, var(--foreground)); }
+.t[data-t="function"] { color: var(--code-function, var(--foreground)); }
+.t[data-t="property"] { color: var(--code-property, var(--foreground)); }
+.t[data-t="tag"] { color: var(--code-tag, var(--foreground)); }
+.t[data-t="attribute"] { color: var(--code-attribute, var(--foreground)); }
+.t[data-t="variable"] { color: var(--code-variable, var(--foreground)); }
+.t[data-t="meta"] { color: var(--code-meta, var(--foreground)); }
+.t[data-t="heading"] { color: var(--code-heading, var(--foreground)); }
+.t[data-t="added"] { color: var(--code-added, var(--foreground)); }
+.t[data-t="removed"] { color: var(--code-removed, var(--foreground)); }

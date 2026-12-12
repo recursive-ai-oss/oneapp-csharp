@@ -1,0 +1,13 @@
+<Theme Dark="{Dark}">
+  <div class="page">
+    <template each="{Samples}" item="sample" key="{sample.Language}">
+      <div class="sample" data-sample="{sample.Language}">
+        <CodeBlock Title="{sample.Title}" Language="{sample.Language}" Code="{sample.Code}" LineNumbers="{true}" />
+      </div>
+    </template>
+    <div class="sample" data-sample="stream">
+      <CodeBlock Title="Streaming" Language="csharp" Code="{Streamed}" CanCopy="{false}" />
+      <button id="stream" class="more" type="button" on:click="Stream">Stream a line</button>
+    </div>
+  </div>
+</Theme>

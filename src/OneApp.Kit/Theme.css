@@ -33,6 +33,22 @@
   --sidebar-accent-foreground: oklch(0.205 0 0);
   --sidebar-border: oklch(0.922 0 0);
   --sidebar-ring: oklch(0.708 0 0);
+  /* Syntax colours of CodeBlock. */
+  --code-comment: oklch(0.5 0.0 0);
+  --code-keyword: oklch(0.5 0.2 310);
+  --code-string: oklch(0.47 0.12 150);
+  --code-number: oklch(0.5 0.13 50);
+  --code-constant: oklch(0.5 0.165 255);
+  --code-type: oklch(0.5 0.085 200);
+  --code-function: oklch(0.5 0.17 275);
+  --code-property: oklch(0.47 0.1 235);
+  --code-tag: oklch(0.5 0.19 20);
+  --code-attribute: oklch(0.5 0.105 75);
+  --code-variable: oklch(0.5 0.17 350);
+  --code-meta: oklch(0.5 0.03 250);
+  --code-heading: oklch(0.45 0.17 260);
+  --code-added: oklch(0.47 0.13 150);
+  --code-removed: oklch(0.5 0.2 25);
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -81,6 +97,22 @@
   --sidebar-accent-foreground: oklch(0.985 0 0);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.556 0 0);
+  /* Syntax colours of CodeBlock. */
+  --code-comment: oklch(0.72 0.0 0);
+  --code-keyword: oklch(0.78 0.13 310);
+  --code-string: oklch(0.8 0.13 150);
+  --code-number: oklch(0.8 0.12 60);
+  --code-constant: oklch(0.78 0.11 255);
+  --code-type: oklch(0.8 0.1 200);
+  --code-function: oklch(0.78 0.11 275);
+  --code-property: oklch(0.8 0.1 235);
+  --code-tag: oklch(0.77 0.135 20);
+  --code-attribute: oklch(0.8 0.1 80);
+  --code-variable: oklch(0.78 0.13 350);
+  --code-meta: oklch(0.75 0.03 250);
+  --code-heading: oklch(0.8 0.1 260);
+  --code-added: oklch(0.8 0.14 150);
+  --code-removed: oklch(0.77 0.135 25);
 }
 
 /* The page behind a Theme takes its background and colour scheme too, so a short page does not leave a white window below it, and
