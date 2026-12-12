@@ -46,6 +46,21 @@ public sealed class CloseRequestTests
         Assert.Equal("cancel;close;", stage.Log);
     }
 
+    [Theory]
+    [InlineData("request")]
+    [InlineData("any")]
+    public void TheBackButtonIsACloseRequestForADialogThatAnswersOne(string id)
+    {
+        var stage = new ClosedByStage();
+        using var host = Open(stage);
+        Click(host, id + "-open");
+        Assert.True(IsOpen(host, id));
+        host.Platform.Injector.Back(host.Window.Id);
+        host.Step(0);
+        Assert.False(IsOpen(host, id));
+        Assert.Equal("cancel;close;", stage.Log);
+    }
+
     [Fact]
     public void AnEscapeLeavesAPlainNonModalDialogOpen()
     {

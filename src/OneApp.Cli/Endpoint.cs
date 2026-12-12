@@ -145,8 +145,19 @@ internal sealed record AppEndpoint(int Pid, string Address, string? Token, strin
         {
             if (Address.StartsWith("unix:", StringComparison.Ordinal))
             {
+                UnixDomainSocketEndPoint target;
+                try
+                {
+                    target = new UnixDomainSocketEndPoint(Address[5..]);
+                }
+                catch (ArgumentException)
+                {
+                    // sun_path is a fixed-size field (104 bytes on macOS, 108 on Linux): a longer path names no socket that could exist.
+                    throw new CliException("bad_address", $"'{Address}' is empty or too long for a Unix socket address; use the app's info file with --app, or a shorter path.", 2);
+                }
+
                 socket = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
-                await socket.ConnectAsync(new UnixDomainSocketEndPoint(Address[5..]), cancellationToken).ConfigureAwait(false);
+                await socket.ConnectAsync(target, cancellationToken).ConfigureAwait(false);
             }
             else if (Address.StartsWith("tcp:", StringComparison.Ordinal))
             {
