@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <link rel="icon" href="data:,">
+  <title>oneui-controls</title>
+  <style>body { margin: 0; font-family: system-ui, sans-serif; }</style>
+</head>
+<body>
+  <oneui-controls id="controls"></oneui-controls>
+  <script type="module">
+    import { boot } from './oneui-browser.js';
+    // ?dark sets the element's attribute before it starts.
+    const query = new URLSearchParams(location.search);
+    const element = document.getElementById('controls');
+    if (query.has('dark')) element.setAttribute('dark', '');
+    await boot();
+    window.ready = true;
+  </script>
+</body>
+</html>

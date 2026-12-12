@@ -1,0 +1,3 @@
+<button class="item" type="button" data-slot="toggle-group-item" aria-pressed='{On ? "true" : "false"}' data-state='{On ? "on" : "off"}' tabindex="{TabStop ? 0 : -1}" disabled="{Disabled}"
+  class:on="{On}" class:variant-outline="{IsOutline}" class:size-sm="{IsSm}" class:size-lg="{IsLg}"
+  class:joined="{IsJoined}" ref="{Button}" forward-attrs on:click="Press" on:keydown="Key" on:focusin="Focused"><slot /></button>

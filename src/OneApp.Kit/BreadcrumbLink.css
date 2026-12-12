@@ -1,0 +1,12 @@
+.link {
+  color: var(--muted-foreground);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 20px;
+  text-decoration: none;
+  outline: none;
+  border-radius: var(--radius-sm);
+}
+
+.link:hover { color: var(--foreground); }
+.link:focus-visible { box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent); }

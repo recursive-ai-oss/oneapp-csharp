@@ -1,0 +1,10 @@
+<div class="item" data-slot="accordion-item" data-state='{Open ? "open" : "closed"}' class:open="{Open}" forward-attrs>
+  <h3 class="header">
+    <button class="trigger" type="button" id="{TriggerId}" data-slot="accordion-trigger" aria-expanded='{Open ? "true" : "false"}' aria-controls="{PanelId}" disabled="{Disabled}"
+      ref="{Header}" on:click="Toggle" on:keydown="Key">
+      <span class="label"><slot name="title">{Title}</slot></span>
+      <svg class="chevron" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+    </button>
+  </h3>
+  <template if="{Open}"><div class="panel" id="{PanelId}" role="region" aria-labelledby="{TriggerId}" data-slot="accordion-content"><div class="panel-inner"><slot /></div></div></template>
+</div>

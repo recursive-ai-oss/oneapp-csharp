@@ -116,6 +116,37 @@ Keyboard follows the WAI-ARIA Authoring Practices. Buttons, checkboxes and switc
 Tabs: the selected trigger has `tabindex="0"` and `aria-selected="true"`, the others `tabindex="-1"`. Left and Right (Up and Down for a vertical model) move to the next or previous
 enabled tab and wrap; Home and End go to the first and last; the selection follows the key. Panels are `role="tabpanel"` and exist only for the selected tab.
 
+## Controls and feedback
+
+Radio groups, sliders, progress, alerts, skeletons, spinners, accordions, collapsibles, breadcrumbs, pagination, toggles and toggle groups. Like the components above they take
+the tokens from the nearest `Theme`. Every one of them marks the element a person expects (the root, or the button) to receive what the tag carries beyond its parameters:
+`class`, `style`, `id`, `data-*`, `aria-*`, the element's own attributes and `on:` events, so `<Toggle aria-label="Bold" class="tool">B</Toggle>` and
+`<Skeleton style="width: 250px; height: 16px" />` need no wrapper. Parts that share state take a model, as `Tabs` does; the model's `Value` or `Values` is what the app reads and
+sets, and its `ValueChanged` or `Changed` event tells the app what the person did. `samples/KitGallery/ControlsGallery` shows each in each state; `samples/KitControls` opens it in a window.
+
+| Component | Parameters | Notes |
+|---|---|---|
+| `RadioGroup`, `RadioGroupItem`, `RadioGroupModel` | `RadioGroup`: `Model`, `AriaLabel`, `Orientation` (`Vertical` by default); `RadioGroupItem`: `Model`, `Value`, `Disabled`, `Invalid`, `Id`, `AriaLabel`; model: `Value`, `Disabled`, `ValueChanged` | `role="radiogroup"` and `role="radio"` with `aria-checked`. One radio is in the Tab order (the chosen one, else the first enabled); Up, Left, Down and Right move the choice and focus and wrap over disabled radios. |
+| `Slider` | `Value`, `Min` (0), `Max` (100), `Step` (1), `Disabled`, `AriaLabel`, `Id`, `OnValueChange` | One thumb, horizontal. `role="slider"` with `aria-valuemin`, `aria-valuemax` and `aria-valuenow`. Click or drag the track; arrow keys step, Page Up and Page Down take ten steps, Home and End go to the ends. Controlled when `OnValueChange` is set, like `Switch`. |
+| `Progress` | `Value` (`double?`, null is indeterminate), `Max` (100), `AriaLabel` | `role="progressbar"`; an indeterminate bar has no `aria-valuenow` and fades in and out. |
+| `Alert`, `AlertTitle`, `AlertDescription` | `Alert`: `Variant` (`Default`, `Destructive`), `HasIcon` | `role="alert"`. The icon goes in the `icon` slot, a 16 px `<svg>` drawn with `currentColor`. |
+| `Skeleton` | none | A pulsing box; size it with `style` or `class` on the tag. Hidden from assistive technology. |
+| `Spinner` | `Label` ("Loading") | `role="status"`, 16 px, current text colour; resize with `style` on the tag. |
+| `Accordion`, `AccordionItem`, `AccordionModel` | `AccordionItem`: `Model`, `Value`, `Title`, `Disabled`, and a `title` slot for a richer header; `new AccordionModel(multiple, params openValues)`, `Collapsible` | The header is a `button` in an `h3` with `aria-expanded` and `aria-controls`; the content is a `role="region"` labelled by it, in the document only while open. Down, Up, Home and End move between enabled headers. A model that is not `multiple` keeps one item open. |
+| `Collapsible`, `CollapsibleTrigger`, `CollapsibleContent`, `CollapsibleModel` | every part takes `Model`; model: `Open`, `Disabled`, `OpenChanged` | The WAI-ARIA disclosure pattern. The trigger is an unstyled `button` (give it a look with `class` or put an icon in it). |
+| `Breadcrumb`, `BreadcrumbItem`, `BreadcrumbLink`, `BreadcrumbPage`, `BreadcrumbSeparator`, `BreadcrumbEllipsis` | `Breadcrumb.AriaLabel` ("breadcrumb"), `BreadcrumbLink.Href`, `BreadcrumbEllipsis.Label` ("More") | A `nav` holding an `ol`; write the separators between the items. The page is `aria-current="page"`. |
+| `PaginationBar`, `PaginationModel` | `PaginationBar`: `Model`, `AriaLabel`; model: `new PaginationModel(pageCount, page)`, `Page`, `PageCount`, `Siblings`, `Next()`, `Previous()`, `PageChanged` | Previous, page numbers with ellipses, Next. The number of entries stays the same wherever the current page is. |
+| `Pagination`, `PaginationContent`, `PaginationItem`, `PaginationLink`, `PaginationEllipsis` | `PaginationLink`: `Active`, `Disabled`, `Kind` (`Page`, `Previous`, `Next`), `Label` | The parts for a custom pager. The current page has `aria-current="page"`. |
+| `Toggle` | `Pressed`, `Disabled`, `Variant` (`Default`, `Outline`), `Size` (`Default`, `Sm`, `Lg`), `OnPressedChange` | A button with `aria-pressed`; controlled when `OnPressedChange` is set. Label an icon-only toggle with `aria-label` on the tag. |
+| `ToggleGroup`, `ToggleGroupItem`, `ToggleGroupModel` | `ToggleGroupItem`: `Model`, `Value`, `Disabled`; `new ToggleGroupModel(multiple, params onValues)` with `Variant`, `Size`, `Spacing` (units of 4 px; 0 joins the items), `Orientation` | `role="group"` with `aria-pressed` items. One item is in the Tab order and the arrow keys move focus (WAI-ARIA toolbar pattern); they do not change what is on. |
+
+### Differences from shadcn/ui
+
+- `AccordionItem` takes its header text as `Title` (or the `title` slot) instead of a separate trigger and content part; `Breadcrumb` is shadcn/ui's `Breadcrumb` and `BreadcrumbList` in one; `PaginationLink` has a `Kind` where shadcn/ui has `PaginationPrevious` and `PaginationNext`.
+- `Slider` has one thumb and no vertical orientation yet. The pointer drags only while it is over the slider's own box, because the page has no pointer capture.
+- The spinner is eight spokes that fade in turn and the indeterminate bar fades, not a turning ring and a sweeping segment: the renderer fails when several transform animations run in one page, so only opacity animates. Nothing else animates apart from the skeleton's pulse: accordions and collapsibles open and close at once.
+- Where the kit's font is not installed the text falls back to the system sans; the sizes, spacing, radii and colours are shadcn/ui's, the glyph weights differ with the font.
+
 ## Overlays
 
 Overlays are components drawn inside the page: positioned layers with `z-index: 50`, a backdrop for modals, anchored to their trigger by CSS. They are not

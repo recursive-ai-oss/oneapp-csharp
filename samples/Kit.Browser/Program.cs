@@ -27,6 +27,13 @@ BrowserApp.Define("oneui-menus", _ => new GroupBPage(), o =>
     o.StringParam("show", (c, v) => c.Show = v);
 });
 
+// <oneui-controls> shows the radio groups, sliders, progress bars, alerts, accordions, pagination and toggles on a themed page.
+BrowserApp.Define("oneui-controls", _ => new ControlsGallery(), o =>
+{
+    o.ShadowDom = false;
+    o.BoolParam("dark", (c, v) => c.Dark = v);
+});
+
 // <oneui-styled> shows kit components sized and hooked by their caller, on a short page whose dark theme fills the document (light DOM, so the
 // page behind it is the document's).
 BrowserApp.Define("oneui-styled", _ => new Styled.StyledPage(), o =>

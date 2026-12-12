@@ -1,0 +1,15 @@
+.breadcrumb { display: block; font-family: var(--font-sans); }
+
+.list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--muted-foreground);
+  font-size: 14px;
+  line-height: 20px;
+  overflow-wrap: break-word;
+}

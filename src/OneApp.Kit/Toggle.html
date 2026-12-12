@@ -1,0 +1,3 @@
+<button class="toggle" type="button" data-slot="toggle" aria-pressed='{Pressed ? "true" : "false"}' data-state='{Pressed ? "on" : "off"}' disabled="{Disabled}"
+  class:on="{Pressed}" class:variant-outline="{Variant == ToggleVariant.Outline}" class:size-sm="{Size == ToggleSize.Sm}" class:size-lg="{Size == ToggleSize.Lg}" forward-attrs
+  on:click="Flip"><slot /></button>
