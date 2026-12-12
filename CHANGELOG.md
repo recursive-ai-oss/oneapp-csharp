@@ -4,6 +4,9 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+- The app chooses whether a push shows while it is in front: `AppShell.ShowPushInForeground` (per message; iOS banner, Android notification) and `AppNotification.ShowWhileAppInFront` (macOS and iOS), from OnePlatform 1.6.0-preview.36 (`docs/push.md`). `ClearRecentDocuments` removes only this program's entries (`docs/documents.md`).
+- Kit: the remaining physical left and right CSS is logical, so `dir="rtl"` mirrors it as in the browser: `InputOTP`, `Carousel` (offset, item gutter and arrow glyphs), menu items and their check indicators, `Select`, `NativeSelect`, `Combobox`, table and toggle-group edges, text alignment, sidebar actions, dialog close buttons and the thread parts. The right-to-left kit page has a controls demo (`KitCapture --show rtl-controls`) and the overlay demos take `--rtl`.
+
 - Close requests come from the engine (OneRender 1.8.0-preview.36): dialogs and popovers with `closedby` close on Escape through one close stack, and the app no longer carries its own Escape listener. The back button or gesture on a phone sends the page a close request when something would answer it (`InteractivePage.HasCloseWatcher`), before the menu and list-box handling and before leaving the app.
 - Kit: `ButtonGroup` squares and rounds its corners with logical properties, so under `dir="rtl"` the outer corners are the rounded ones, as in the browser. The right-to-left kit page matches Chrome in the light and dark themes.
 - `oneapp`: a `--app unix:` address too long for a Unix socket and a `--button` other than left, middle or right print one line of JSON and exit 2, as the other mistakes in the command line do, instead of exit 1.

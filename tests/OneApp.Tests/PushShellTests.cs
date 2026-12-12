@@ -63,7 +63,7 @@ public sealed class PushShellTests
     }
 
     [Fact]
-    public void The_foreground_choice_is_kept_and_can_be_changed()
+    public void ForegroundChoiceIsKeptAndCanBeChanged()
     {
         using var host = Start();
         Assert.Null(host.Shell.ShowPushInForeground);
