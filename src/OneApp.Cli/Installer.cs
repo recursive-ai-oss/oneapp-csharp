@@ -252,6 +252,9 @@ internal static class Installer
         }
 
         sb.Append("Terminal=false\n");
+        // Desktop Entry Specification, "StartupNotify": without it a launcher gives the program no activation token, so a second launch of a
+        // running single-instance app cannot be allowed to raise the first window; the window system treats that as focus stealing.
+        sb.Append("StartupNotify=true\n");
         sb.Append(Declarations.DesktopMimeType(Declarations.Schemes(p), Declarations.DocumentTypes(p)));
         // The window's app id is the desktop file's name, which is how the window system ties a window to its entry.
         sb.Append("StartupWMClass=").Append(appId).Append('\n');

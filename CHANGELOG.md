@@ -4,6 +4,7 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+- The `.desktop` entry that `oneapp install` and `oneapp package` write has `StartupNotify=true`, so a launcher (the app menu, `gio launch`) gives the program an activation token and a second launch of a single-instance app raises the first window instead of only flagging it for attention.
 - `samples/ShellDemo` covers every desktop service on one page: Open file, Open folder, Save file, Open link, Notify with a Reply button, a tray menu with a pick that shows on the page, Screenshot and a global shortcut, plus `SHELLDEMO_LOG` (a file that gets every status change), `SHELLDEMO_URL` (the address Open link uses) and `SHELLDEMO_HOTKEY=0` (leave the shortcut unbound) so a check can read what the app did from outside its window.
 - `tools/linux-input.py` types and presses keys in a nested KWin session (`key ctrl+alt+d Return`, `type TEXT`), and moves the pointer on KWin 5.27, which offers version 4 of the fake-input interface with no absolute motion (the helper runs into the corner and moves relatively).
 - A scroll (a finger, the wheel, the keyboard) after the page had been still for `IdleTrim` (5 s by default) moved the layout but left the old picture on screen, so on a phone a swipe seemed to do nothing and a focused field showed no focus style until something else repainted. The window now paints the list again when the page had given its working memory back. `samples/TouchProbe` is a page for trying swipes and taps on a phone.

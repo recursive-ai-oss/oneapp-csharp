@@ -147,6 +147,14 @@ public sealed class PackagingTests : IDisposable
     // ---- desktop entry ----
 
     [Fact]
+    public void DesktopEntryAsksLaunchersForAnActivationToken()
+    {
+        var text = Installer.DesktopEntry("org.example.Demo", new Dictionary<string, string>(), "/usr/bin/demo", hasIcon: false);
+        Assert.Contains("\nStartupNotify=true\n", text);
+        Assert.Contains("\nStartupWMClass=org.example.Demo\n", text);
+    }
+
+    [Fact]
     public void DesktopEntryEscapesValuesAndQuotesTheExec()
     {
         var p = new Dictionary<string, string> { ["OneAppName"] = "Back\\slash\nName", ["OneAppComment"] = "Line one\nline two", ["OneAppCategories"] = "Utility" };
