@@ -1,0 +1,49 @@
+<div class="host">
+  <RadioGroup Model="{Radio}" AriaLabel="Density" class="rg" data-x="1">
+    <RadioGroupItem Model="{Radio}" Value="default" Id="r1" />
+    <RadioGroupItem Model="{Radio}" Value="comfortable" Id="r2" />
+    <RadioGroupItem Model="{Radio}" Value="compact" Id="r3" Disabled="true" />
+    <RadioGroupItem Model="{Radio}" Value="tight" Id="r4" />
+  </RadioGroup>
+  <Slider Id="sl" AriaLabel="Volume" Value="{Volume}" Min="0" Max="10" Step="2" OnValueChange="{v => Volume = v}" class="vol" />
+  <Slider Id="sl-free" AriaLabel="Free" Value="5" />
+  <Slider Id="sl-off" AriaLabel="Off" Disabled="true" OnValueChange="{v => Fired++}" />
+  <Progress AriaLabel="Upload" Value="{Done}" class="bar" />
+  <Progress AriaLabel="Waiting" Value="{null}" Max="0" />
+  <Alert Variant="{AlertVariant.Destructive}" HasIcon="true" class="al">
+    <template slot="icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /></svg></template>
+    <AlertTitle>Heads up</AlertTitle>
+    <AlertDescription>Something happened.</AlertDescription>
+  </Alert>
+  <Alert><AlertTitle>Plain</AlertTitle></Alert>
+  <Skeleton style="width: 50px; height: 10px" />
+  <Spinner Label="Saving" class="spin" />
+  <Accordion Model="{Acc}" class="acc">
+    <AccordionItem Model="{Acc}" Value="a" Title="Shipping">Ships in days.</AccordionItem>
+    <AccordionItem Model="{Acc}" Value="b" Title="Returns" Disabled="true">No returns.</AccordionItem>
+    <AccordionItem Model="{Acc}" Value="c" Title="Support">Email us.</AccordionItem>
+    <AccordionItem Model="{Acc}" Value="d" Title="Other">Else.</AccordionItem>
+  </Accordion>
+  <Collapsible Model="{Col}">
+    <CollapsibleTrigger Model="{Col}" aria-label="Toggle details">Details</CollapsibleTrigger>
+    <CollapsibleContent Model="{Col}"><p id="more">More</p></CollapsibleContent>
+  </Collapsible>
+  <Breadcrumb class="bc">
+    <BreadcrumbItem><BreadcrumbLink Href="/">Home</BreadcrumbLink></BreadcrumbItem>
+    <BreadcrumbSeparator />
+    <BreadcrumbItem><BreadcrumbEllipsis /></BreadcrumbItem>
+    <BreadcrumbSeparator />
+    <BreadcrumbItem><BreadcrumbPage>Now</BreadcrumbPage></BreadcrumbItem>
+  </Breadcrumb>
+  <PaginationBar Model="{Pager}" class="pg" />
+  <Toggle aria-label="Bold" Pressed="{Bold}" OnPressedChange="{v => Bold = v}" class="tg">B</Toggle>
+  <Toggle id="tg-free" aria-label="Free">F</Toggle>
+  <Toggle id="tg-off" aria-label="Off" Disabled="true" OnPressedChange="{v => Fired++}">O</Toggle>
+  <ToggleGroup Model="{Group}" aria-label="Format">
+    <ToggleGroupItem Model="{Group}" Value="b" aria-label="Bold">B</ToggleGroupItem>
+    <ToggleGroupItem Model="{Group}" Value="i" aria-label="Italic">I</ToggleGroupItem>
+    <ToggleGroupItem Model="{Group}" Value="u" aria-label="Underline" Disabled="true">U</ToggleGroupItem>
+    <ToggleGroupItem Model="{Group}" Value="s" aria-label="Strike">S</ToggleGroupItem>
+  </ToggleGroup>
+  <p id="state">{Volume}/{Fired}/{Bold}</p>
+</div>

@@ -1,0 +1,5 @@
+.ellipsis { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; color: var(--muted-foreground); }
+
+svg { display: block; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; white-space: nowrap; border-width: 0; }

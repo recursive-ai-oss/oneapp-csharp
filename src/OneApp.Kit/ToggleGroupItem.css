@@ -1,0 +1,45 @@
+.item {
+  box-sizing: border-box;
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 32px;
+  height: 32px;
+  margin: 0;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-lg);
+  background-color: transparent;
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  white-space: nowrap;
+  outline: none;
+  user-select: none;
+}
+
+.item.size-sm { min-width: 28px; height: 28px; border-radius: var(--radius-md); font-size: 12.8px; line-height: 22.4px; }
+.item.size-lg { min-width: 40px; height: 40px; }
+
+.item:hover { background-color: var(--muted); color: var(--muted-foreground); }
+.item.on, .item.on:hover { background-color: var(--muted); color: var(--foreground); }
+.item.variant-outline { border-color: var(--input); box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05); }
+.item:disabled { opacity: 0.5; pointer-events: none; }
+
+.dark .item.variant-outline { background-color: color-mix(in oklab, var(--input) 30%, transparent); }
+.dark .item:hover { background-color: color-mix(in oklab, var(--muted) 50%, transparent); }
+.dark .item.on, .dark .item.on:hover { background-color: var(--muted); }
+
+/* Focus comes last so that it wins over the variants' borders. */
+.item:focus-visible, .dark .item:focus-visible { border-color: var(--ring); box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent); }
+
+/* Without spacing the items form one bar: square inner corners and one rule between neighbours. */
+.item.joined { border-radius: 0; box-shadow: none; }
+.item.joined:first-child { border-top-left-radius: var(--radius-lg); border-bottom-left-radius: var(--radius-lg); }
+.item.joined:last-child { border-top-right-radius: var(--radius-lg); border-bottom-right-radius: var(--radius-lg); }
+.item.joined.variant-outline:not(:first-child) { border-left-width: 0; }
+.item.joined:focus-visible { position: relative; border-left-width: 1px; }

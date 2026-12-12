@@ -4,6 +4,8 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+- Kit: radio group, slider, progress, alert, skeleton, spinner, accordion, collapsible, breadcrumb, pagination (and a model-driven `PaginationBar`), toggle and toggle group, each matched against ui.shadcn.com's rendered component in the light and dark themes, with the roles, states and keys of the matching WAI-ARIA patterns. Each takes `class`, `style`, `id`, `data-*`, `aria-*`, its element's attributes and events on its tag. `samples/KitControls` shows them in a window and `Kit.Browser` as `<oneui-controls>`. Pins: OneUI 1.5.0-preview.12.
+
 - The MSIX update path is proven end to end on Windows with a signed test certificate: `oneapp install`, the in-app check, download and restart onto the next version, the app's data kept, and `oneapp uninstall` leaving nothing. `tools/update-proof-windows.ps1 -Step msix` now installs with `oneapp install`, checks the app's data across the update and the removal, and `docs/updates.md` says what an MSIX update needs (same certificate and publisher, a machine that trusts the certificate, what happens when it does not).
 
 - `docs/navigation.md` now says what `Router` does with a URL no route matches: it moves there with an empty `Name` (for a "not found" screen), as the browser's address bar and outside links need. The CPU presenter on X11 is documented as working (`PutImage`); `ONEAPP_PRESENTER=cpu` there draws instead of throwing `PresenterUnavailableException`.

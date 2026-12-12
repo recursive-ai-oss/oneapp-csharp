@@ -1,0 +1,6 @@
+<button class="link" type="button" data-slot="pagination-link" aria-current='{Active ? "page" : null}' aria-label="{AriaLabel}" disabled="{Disabled}"
+  class:active="{Active}" class:previous="{Kind == PaginationKind.Previous}" class:next="{Kind == PaginationKind.Next}" forward-attrs>
+  <template if="{Kind == PaginationKind.Previous}"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg><span>{PreviousText}</span></template>
+  <template if="{Kind == PaginationKind.Page}"><slot /></template>
+  <template if="{Kind == PaginationKind.Next}"><span>{NextText}</span><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg></template>
+</button>

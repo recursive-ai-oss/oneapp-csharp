@@ -1,0 +1,7 @@
+<div class="slider" data-slot="slider" role="group" data-disabled="{Disabled ? "" : null}" ref="{Root}" class:disabled="{Disabled}" forward-attrs
+  on:pointerdown="Down" on:pointermove="Move" on:pointerup="Up" on:pointercancel="Up">
+  <div class="track" data-slot="slider-track"><div class="range" data-slot="slider-range" style:width="{RangeWidth}"></div></div>
+  <div class="thumb" data-slot="slider-thumb" role="slider" id="{Id}" tabindex="{Disabled ? -1 : 0}" aria-label="{AriaLabel}" aria-orientation="horizontal"
+    aria-valuemin="{MinText}" aria-valuemax="{MaxText}" aria-valuenow="{Now}" aria-disabled='{Disabled ? "true" : null}' class:dragging="{Dragging}"
+    style:left="{ThumbLeft}" on:keydown="Key"></div>
+</div>

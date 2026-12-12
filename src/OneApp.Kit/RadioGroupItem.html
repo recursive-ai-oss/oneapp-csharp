@@ -1,0 +1,3 @@
+<button class="radio" type="button" role="radio" id="{Id}" aria-label="{AriaLabel}" aria-checked='{Checked ? "true" : "false"}' tabindex="{TabStop ? 0 : -1}"
+  disabled="{IsDisabled}" aria-invalid='{Invalid ? "true" : null}' data-slot="radio-group-item" class:checked="{Checked}" ref="{Button}" forward-attrs
+  on:click="Choose" on:keydown="Key"><template if="{Checked}"><span class="dot"></span></template></button>

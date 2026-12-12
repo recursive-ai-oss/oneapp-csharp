@@ -1,0 +1,123 @@
+<Theme Dark="{Dark}">
+  <div class="page">
+    <div class="row">
+      <div class="demo" data-demo="radio-group">
+        <RadioGroup Model="{Density}" AriaLabel="Density">
+          <div class="inline"><RadioGroupItem Model="{Density}" Value="default" Id="rg-default" /><Label For="rg-default">Default</Label></div>
+          <div class="inline"><RadioGroupItem Model="{Density}" Value="comfortable" Id="rg-comfortable" /><Label For="rg-comfortable">Comfortable</Label></div>
+          <div class="inline"><RadioGroupItem Model="{Density}" Value="compact" Id="rg-compact" /><Label For="rg-compact">Compact</Label></div>
+        </RadioGroup>
+      </div>
+      <div class="demo" data-demo="radio-group-disabled">
+        <RadioGroup Model="{Locked}" AriaLabel="Locked">
+          <div class="inline"><RadioGroupItem Model="{Locked}" Value="a" Id="rl-a" /><Label For="rl-a">Locked on</Label></div>
+          <div class="inline"><RadioGroupItem Model="{Locked}" Value="b" Id="rl-b" /><Label For="rl-b">Locked off</Label></div>
+        </RadioGroup>
+      </div>
+      <div class="demo" data-demo="radio-invalid"><RadioGroupItem Model="{Density}" Value="zzz" Invalid="true" AriaLabel="Invalid" /></div>
+    </div>
+
+    <div class="row">
+      <div class="demo wide" data-demo="slider"><Slider Value="{Volume}" OnValueChange="{v => Volume = v}" AriaLabel="Volume" /></div>
+      <div class="demo wide" data-demo="slider-disabled"><Slider Value="40" Disabled="true" AriaLabel="Disabled" /></div>
+      <div class="demo wide" data-demo="slider-start"><Slider Value="0" AriaLabel="Start" /></div>
+    </div>
+
+    <div class="row">
+      <div class="demo wide" data-demo="progress"><Progress Value="66" AriaLabel="Upload" /></div>
+      <div class="demo wide" data-demo="progress-empty"><Progress Value="0" AriaLabel="Empty" /></div>
+      <div class="demo wide" data-demo="progress-indeterminate"><Progress Value="{null}" AriaLabel="Waiting" /></div>
+    </div>
+
+    <div class="row">
+      <div class="demo alerts" data-demo="alert">
+        <Alert HasIcon="true">
+          <template slot="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" /><path d="m9 12 2 2 4-4" /></svg></template>
+          <AlertTitle>Payment successful</AlertTitle>
+          <AlertDescription>Your payment of $29.99 has been processed. A receipt has been sent to your email address.</AlertDescription>
+        </Alert>
+      </div>
+      <div class="demo alerts" data-demo="alert-destructive">
+        <Alert Variant="{AlertVariant.Destructive}" HasIcon="true">
+          <template slot="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" /><line x1="12" x2="12" y1="8" y2="12" /><line x1="12" x2="12.01" y1="16" y2="16" /></svg></template>
+          <AlertTitle>Unable to process your payment.</AlertTitle>
+          <AlertDescription>Please verify your billing information and try again.</AlertDescription>
+        </Alert>
+      </div>
+      <div class="demo alerts" data-demo="alert-plain"><Alert><AlertTitle>Heads up!</AlertTitle><AlertDescription>You can add components to your app using the cli.</AlertDescription></Alert></div>
+    </div>
+
+    <div class="row">
+      <div class="demo" data-demo="skeleton">
+        <div class="skeleton-row">
+          <Skeleton style="width: 48px; height: 48px; border-radius: 9999px" />
+          <div class="skeleton-lines"><Skeleton style="width: 250px; height: 16px" /><Skeleton style="width: 200px; height: 16px" /></div>
+        </div>
+      </div>
+      <div class="demo" data-demo="spinner"><Spinner /></div>
+      <div class="demo" data-demo="spinner-button"><Button Disabled="true" Size="{ButtonSize.Sm}"><Spinner />Processing</Button></div>
+    </div>
+
+    <div class="row">
+      <div class="demo accordion-slot" data-demo="accordion">
+        <Accordion Model="{Faq}">
+          <AccordionItem Model="{Faq}" Value="shipping" Title="What are your shipping options?">We offer standard (5-7 days), express (2-3 days), and overnight shipping. Free shipping on international orders.</AccordionItem>
+          <AccordionItem Model="{Faq}" Value="returns" Title="What is your return policy?">Returns are accepted within 30 days of purchase. Items must be unused and in original packaging.</AccordionItem>
+          <AccordionItem Model="{Faq}" Value="support" Title="How can I contact customer support?">Email support@example.com or use the chat in the corner.</AccordionItem>
+        </Accordion>
+      </div>
+      <div class="demo order-slot" data-demo="collapsible">
+        <Collapsible Model="{Order}" class="order">
+          <div class="order-head">
+            <h4 class="order-title">Order #4189</h4>
+            <CollapsibleTrigger Model="{Order}" class="icon-trigger" aria-label="Toggle details"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 15 5 5 5-5" /><path d="m7 9 5-5 5 5" /></svg></CollapsibleTrigger>
+          </div>
+          <div class="order-row"><span class="muted">Status</span><span class="strong">Shipped</span></div>
+          <CollapsibleContent Model="{Order}" class="order-more">
+            <div class="order-row"><span class="muted">Shipping address</span><span>100 Market St, San Francisco</span></div>
+            <div class="order-row"><span class="muted">Items</span><span>2x Studio Headphones</span></div>
+          </CollapsibleContent>
+        </Collapsible>
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="demo" data-demo="breadcrumb">
+        <Breadcrumb>
+          <BreadcrumbItem><BreadcrumbLink Href="#">Home</BreadcrumbLink></BreadcrumbItem>
+          <BreadcrumbSeparator />
+          <BreadcrumbItem><BreadcrumbEllipsis /></BreadcrumbItem>
+          <BreadcrumbSeparator />
+          <BreadcrumbItem><BreadcrumbLink Href="#">Components</BreadcrumbLink></BreadcrumbItem>
+          <BreadcrumbSeparator />
+          <BreadcrumbItem><BreadcrumbPage>Breadcrumb</BreadcrumbPage></BreadcrumbItem>
+        </Breadcrumb>
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="demo pager" data-demo="pagination"><PaginationBar Model="{Pager}" /></div>
+    </div>
+
+    <div class="row">
+      <div class="demo" data-demo="toggle"><Toggle Variant="{ToggleVariant.Outline}" Size="{ToggleSize.Sm}" Pressed="{Bookmarked}" OnPressedChange="{v => Bookmarked = v}">Bookmark</Toggle></div>
+      <div class="demo" data-demo="toggle-default"><Toggle aria-label="Bold"><b>B</b></Toggle></div>
+      <div class="demo" data-demo="toggle-on"><Toggle Pressed="true" aria-label="Italic"><i>I</i></Toggle></div>
+      <div class="demo" data-demo="toggle-disabled"><Toggle Disabled="true" Variant="{ToggleVariant.Outline}" aria-label="Underline">U</Toggle></div>
+      <div class="demo" data-demo="toggle-group">
+        <ToggleGroup Model="{Format}" aria-label="Text formatting">
+          <ToggleGroupItem Model="{Format}" Value="bold" aria-label="Toggle bold"><b>B</b></ToggleGroupItem>
+          <ToggleGroupItem Model="{Format}" Value="italic" aria-label="Toggle italic"><i>I</i></ToggleGroupItem>
+          <ToggleGroupItem Model="{Format}" Value="underline" aria-label="Toggle underline"><u>U</u></ToggleGroupItem>
+        </ToggleGroup>
+      </div>
+      <div class="demo" data-demo="toggle-group-single">
+        <ToggleGroup Model="{Align}" aria-label="Alignment">
+          <ToggleGroupItem Model="{Align}" Value="left">Left</ToggleGroupItem>
+          <ToggleGroupItem Model="{Align}" Value="center">Center</ToggleGroupItem>
+          <ToggleGroupItem Model="{Align}" Value="right">Right</ToggleGroupItem>
+        </ToggleGroup>
+      </div>
+    </div>
+  </div>
+</Theme>

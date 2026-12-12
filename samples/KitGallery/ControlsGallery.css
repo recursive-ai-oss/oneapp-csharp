@@ -1,0 +1,20 @@
+.page { box-sizing: border-box; width: 940px; padding: 24px; }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 24px; margin-bottom: 24px; }
+.demo { padding: 8px; }
+.wide { width: 300px; }
+.alerts { width: 440px; }
+.inline { display: flex; align-items: center; gap: 12px; }
+.skeleton-row { display: flex; align-items: center; gap: 16px; }
+.skeleton-lines { display: flex; flex-direction: column; gap: 8px; }
+.accordion-slot { width: 384px; }
+.order-slot { width: 350px; }
+.order { display: flex; flex-direction: column; gap: 8px; }
+.order-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 0 16px; }
+.order-title { margin: 0; font-size: 14px; font-weight: 600; line-height: 20px; }
+.order-row { display: flex; align-items: center; justify-content: space-between; padding: 8px 16px; border: 1px solid var(--border); border-radius: var(--radius-md); font-size: 14px; line-height: 20px; }
+.order-more { display: flex; flex-direction: column; gap: 8px; }
+.muted { color: var(--muted-foreground); }
+.strong { font-weight: 500; }
+.pager { width: 560px; }
+:global(.icon-trigger) { width: 32px; height: 32px; }
+:global(.icon-trigger:hover) { background-color: var(--muted); }

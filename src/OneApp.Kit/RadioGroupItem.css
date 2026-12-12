@@ -1,0 +1,29 @@
+.radio {
+  box-sizing: border-box;
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--input);
+  border-radius: 9999px;
+  background-color: transparent;
+  box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  outline: none;
+}
+
+.radio.checked { border-color: var(--primary); background-color: var(--primary); }
+.radio:disabled { opacity: 0.5; pointer-events: none; }
+.radio[aria-invalid="true"] { border-color: var(--destructive); box-shadow: 0 0 0 3px color-mix(in oklab, var(--destructive) 20%, transparent); }
+
+.dot { display: block; width: 8px; height: 8px; border-radius: 9999px; background-color: var(--primary-foreground); }
+
+.dark .radio { background-color: color-mix(in oklab, var(--input) 30%, transparent); }
+.dark .radio.checked { background-color: var(--primary); }
+.dark .radio[aria-invalid="true"] { box-shadow: 0 0 0 3px color-mix(in oklab, var(--destructive) 40%, transparent); }
+
+/* Focus comes last so that it wins over the checked and invalid looks. */
+.radio:focus-visible, .dark .radio:focus-visible { border-color: var(--ring); box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent); }

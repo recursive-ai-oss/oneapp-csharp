@@ -18,3 +18,10 @@ BrowserApp.Define("oneui-calendars", _ => new CalendarGallery(), o =>
     o.BoolParam("dark", (c, v) => c.Dark = v);
     o.StringParam("show", (c, v) => c.Show = v);
 });
+
+// <oneui-controls> shows the radio groups, sliders, progress bars, alerts, accordions, pagination and toggles on a themed page.
+BrowserApp.Define("oneui-controls", _ => new ControlsGallery(), o =>
+{
+    o.ShadowDom = false;
+    o.BoolParam("dark", (c, v) => c.Dark = v);
+});

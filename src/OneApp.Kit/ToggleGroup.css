@@ -1,0 +1,2 @@
+.group { display: flex; flex-direction: row; align-items: center; width: fit-content; border-radius: var(--radius-lg); font-family: var(--font-sans); }
+.group.vertical { flex-direction: column; align-items: stretch; }

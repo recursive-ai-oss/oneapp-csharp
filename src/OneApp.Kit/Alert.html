@@ -1,0 +1,4 @@
+<div class="alert" role="alert" data-slot="alert" class:destructive="{Variant == AlertVariant.Destructive}" class:with-icon="{HasIcon}" forward-attrs>
+  <template if="{HasIcon}"><span class="icon"><slot name="icon" /></span></template>
+  <slot />
+</div>
