@@ -32,9 +32,14 @@ if [ "$mode" = macos ]; then
     echo "bundle: $bundle"
     plutil -p "$bundle/Contents/Info.plist" | grep -A12 CFBundleDocumentTypes | head -16
     plutil -p "$bundle/Contents/Info.plist" | grep -A8 UTExportedTypeDeclarations | head -12
+    # LaunchServices learns of a bundle the moment it is registered; do it explicitly so the first open does not race the install.
+    /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$bundle" 2>/dev/null || true
+    sleep 2
     log "open a note with the app (cold start)"
+    # The first launch of a bundle the system has not seen can take a while (it is checked before it runs).
     open -a "$bundle" --env ONEAPP_SAMPLE_LOG="$applog" "$W/files/one.note"
-    i=0; until grep -q 'document one.note' "$applog"; do i=$((i + 1)); [ $i -lt 60 ] || { echo "the note did not arrive"; exit 1; }; sleep 0.5; done
+    i=0; until grep -q 'document one.note' "$applog"; do i=$((i + 1)); [ $i -lt 600 ] || { echo "the note did not arrive"; ps -axo pid,etime,command | grep '[M]acOS/Notes' || echo "no Notes process"; exit 1; }; sleep 0.5; done
+    echo "arrived after $((i / 2)) s"
     log "open another while it runs"
     open -a "$bundle" "$W/files/two.note"
     i=0; until grep -q 'document two.note' "$applog"; do i=$((i + 1)); [ $i -lt 60 ] || { echo "the second note did not arrive"; exit 1; }; sleep 0.5; done
