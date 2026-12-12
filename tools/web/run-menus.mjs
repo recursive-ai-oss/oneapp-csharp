@@ -13,7 +13,7 @@ const b = await launch({ site: args.site, out: args.out, width: 1000, height: 70
 const q = (sel) => b.evaluate(`!!document.querySelector(${JSON.stringify(sel)})`);
 const attr = (sel, name) => b.evaluate(`document.querySelector(${JSON.stringify(sel)})?.getAttribute(${JSON.stringify(name)})`);
 const active = () => b.evaluate('document.activeElement?.textContent?.trim().split("\\n")[0].slice(0, 30) || document.activeElement?.tagName');
-const centre = (sel) => b.evaluate(`(() => { const r = document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
+const centre = (sel) => b.evaluate(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
 const clickOn = async (sel) => { const c = await centre(sel); await b.click(c.x, c.y); };
 const type = async (text) => { for (const ch of text) await b.cdp('Input.dispatchKeyEvent', { type: 'char', text: ch }); };
 const enter = async () => {

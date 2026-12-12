@@ -1,6 +1,6 @@
 <span class="trigger" ref="{Trigger}" data-state='{Open ? "open" : "closed"}' on:click="TriggerClicked" on:focusin="TriggerFocused"><slot name="trigger" /></span>
 <template if="{Open}">
-  <div class="overlay" data-slot="{OverlaySlot}" on:click="OutsideClicked"></div>
+  <div class="overlay" class:heavy="{Floating}" data-slot="{OverlaySlot}" on:click="OutsideClicked"></div>
   <div class="dialog-content" data-slot="{ContentSlot}" role="{Role}" aria-modal="true" aria-label="{AriaLabel}" aria-labelledby="{LabelledBy}" aria-describedby="{DescribedBy}"
     tabindex="-1" ref="{Content}" class:alert="{Alert}" class:edge="{Edge is not null}" class:floating="{Floating}" class:palette="{Palette}" class:edge-top="{Edge == SheetSide.Top}" class:edge-right="{Edge == SheetSide.Right}" class:edge-bottom="{Edge == SheetSide.Bottom}" class:edge-left="{Edge == SheetSide.Left}" style:max-width="{MaxWidth}" on:keydown="Keys" on:focusin="Inside">
     <template if="{Handle}"><div class="handle" data-slot="drawer-handle"></div></template>

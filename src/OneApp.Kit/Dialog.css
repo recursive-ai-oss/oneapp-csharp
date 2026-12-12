@@ -8,6 +8,9 @@
   backdrop-filter: blur(4px);
 }
 
+/* A drawer dims and blurs the page more than a dialog or sheet does. */
+.overlay.heavy { background-color: color-mix(in oklab, black 30%, transparent); backdrop-filter: blur(8px); }
+
 .dialog-content {
   box-sizing: border-box;
   position: fixed;

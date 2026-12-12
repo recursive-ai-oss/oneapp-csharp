@@ -73,7 +73,10 @@ try {
       await b.evaluate(`document.documentElement.classList.${theme === 'dark' ? 'add' : 'remove'}('dark'); document.documentElement.classList.${theme === 'dark' ? 'remove' : 'add'}('light'); document.documentElement.style.colorScheme = '${theme}'; ''`);
       const key = `${name}-${theme}`;
       try {
-        if (s.how !== 'none') {
+        if (s.how === 'none') {
+          await b.evaluate(`[...document.querySelectorAll(${JSON.stringify(s.layer)})].find((e) => e.getClientRects().length)?.scrollIntoView({ block: 'center' }); ''`);
+          await b.sleep(500);
+        } else {
           const c = await find(s.trigger, name);
           if (!c) throw new Error('no trigger');
           if (s.how === 'click') await b.click(c.x, c.y);
