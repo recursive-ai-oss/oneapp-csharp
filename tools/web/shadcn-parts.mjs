@@ -62,6 +62,13 @@ const scenarios = {
   'button-group': { page: 'button-group', root: '[data-slot=preview] [data-slot=button-group]' },
   item: { page: 'item', root: '[data-slot=preview] [data-slot=item]' },
   'native-select': { page: 'native-select', root: '[data-slot=preview] [data-slot=native-select-wrapper]' },
+  attachment: { page: 'attachment', root: '[data-slot=preview] [data-slot=attachment]' },
+  bubble: { page: 'bubble', root: '[data-slot=preview] [data-slot=bubble-group]' },
+  'code-block': { page: 'code-block', root: '[data-slot=preview] [data-slot=code-block]' },
+  direction: { page: 'direction', root: '[data-slot=preview] [data-slot=card]' },
+  marker: { page: 'marker', root: '[data-slot=preview] [data-slot=marker]' },
+  message: { page: 'message', root: '[data-slot=preview] [data-slot=message]' },
+  trace: { page: 'trace', root: '[data-slot=preview] [data-slot=trace]' },
   typography: { page: 'typography', root: '[data-slot=docs] h1' },
 };
 

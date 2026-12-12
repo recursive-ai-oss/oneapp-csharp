@@ -1,0 +1,6 @@
+<div forward-attrs class="scroller" data-slot="message-scroller">
+  <div class="viewport" ref="{Viewport}" role="log" tabindex="0" aria-label="{AriaLabel}" data-slot="message-scroller-viewport" on:scroll="Scrolled"><div class="content" data-slot="message-scroller-content"><slot /></div></div>
+  <template if="{!AtEnd}">
+    <button class="latest" type="button" data-slot="message-scroller-button" aria-label="{ButtonLabel}" on:click="ScrollToEnd"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M19 12l-7 7-7-7" /></svg></button>
+  </template>
+</div>

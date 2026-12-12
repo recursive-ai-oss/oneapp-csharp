@@ -1,0 +1,1 @@
+.trace { display: flex; flex-direction: column; gap: 8px; width: 100%; min-width: 0; color: var(--foreground); font-family: var(--font-sans); font-size: 14px; line-height: 20px; }

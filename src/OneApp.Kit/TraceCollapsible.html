@@ -1,0 +1,9 @@
+<div forward-attrs class="collapsible" data-slot="trace-collapsible" data-state='{Open ? "open" : "closed"}'>
+  <button class="line" type="button" data-slot="trace-collapsible-trigger" aria-expanded='{Open ? "true" : "false"}' on:click="Toggle"
+    class:running="{Status == TraceStatus.Running}" class:error="{Status == TraceStatus.Error}" class:pending="{Status == TraceStatus.Pending}">
+    <span class="icon" data-slot="trace-icon" aria-hidden="true"><template if="{Status == TraceStatus.Error}"><svg width="16" height="16" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /><path d="M12 8v4M12 16h.01" /></svg></template><template else-if="{Status == TraceStatus.Running}"><Spinner /></template><template else-if="{Status == TraceStatus.Pending}"><svg width="16" height="16" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /></svg></template><template else><svg width="16" height="16" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /><path d="m9 12 2 2 4-4" /></svg></template></span>
+    <span class="title" data-slot="trace-title">{Title}</span>
+    <svg class="chevron" class:open="{Open}" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+  </button>
+  <template if="{Open}"><div class="inner" data-slot="trace-collapsible-content"><slot /></div></template>
+</div>

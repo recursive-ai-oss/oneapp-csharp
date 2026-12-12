@@ -33,7 +33,9 @@ try {
   const demos = [['kbd', '[data-slot=kbd]'], ['empty', '[data-slot=empty]'], ['button-group', '[data-slot=button-group]'], ['input-group', '[data-slot=input-group]'], ['item', '[data-slot=item]'],
     ['native-select', '[data-slot=native-select]'], ['input-otp', '[data-slot=input-otp]'], ['aspect-ratio', '[data-slot=aspect-ratio]'], ['resizable', '[data-slot=resizable-panel-group]'],
     ['carousel', '[data-slot=carousel]'], ['field', '[data-slot=field]'], ['typography', '[data-slot=typography]'], ['chart-area', 'svg.shapes path.area'], ['chart-bar', '.bar'],
-    ['chart-line', 'svg.shapes path.line'], ['chart-pie', 'svg.pie path'], ['sidebar', '[data-slot=sidebar]'], ['sidebar-icon', '[data-slot=sidebar]']];
+    ['chart-line', 'svg.shapes path.line'], ['chart-pie', 'svg.pie path'], ['sidebar', '[data-slot=sidebar]'], ['sidebar-icon', '[data-slot=sidebar]'],
+    ['bubble', '[data-slot=bubble]'], ['message', '[data-slot=message]'], ['marker', '[data-slot=marker]'], ['attachment', '[data-slot=attachment]'], ['trace', '[data-slot=trace]'],
+    ['code-block', '[data-slot=code-block]'], ['direction', '[data-slot=direction]'], ['message-scroller', '[data-slot=message-scroller]'], ['questionnaire', '[data-slot=questionnaire]']];
   for (const theme of ['light', 'dark']) {
     for (const [name, ready] of demos) {
       await load(`?show=${name}${theme === 'dark' ? '&dark' : ''}`, ready);
@@ -122,6 +124,25 @@ try {
   await b.sleep(300);
   await b.shot('sidebar-sheet.png');
   await key('Escape');
+
+  // Conversation parts: a trace step expands, the questionnaire moves through its questions with a letter key, and the code block reports a copy.
+  await load('?show=trace', '[data-slot=trace-collapsible-trigger]');
+  check('trace: the step is closed', (await attr('[data-slot=trace-collapsible-trigger]', 'aria-expanded')) === 'false');
+  await clickOn('[data-slot=trace-collapsible-trigger]');
+  await b.until("!!document.querySelector('[data-slot=trace-collapsible-content]')", 'the detail to open');
+  check('trace: the step opens its detail', (await attr('[data-slot=trace-collapsible-trigger]', 'aria-expanded')) === 'true');
+  await load('?show=questionnaire', '[data-slot=questionnaire]');
+  await clickOn('[data-slot=questionnaire-next]');
+  check('questionnaire: a required question cannot be passed unanswered', (await text('[data-slot=questionnaire-error]')) === 'Choose an answer to continue.');
+  await key('b');
+  check('questionnaire: a letter key picks that choice', (await attr('[data-value=approvals]', 'aria-checked')) === 'true');
+  await clickOn('[data-slot=questionnaire-next]');
+  check('questionnaire: Next goes to question 2', (await text('[data-slot=questionnaire-progress]')) === 'Question 2 of 3');
+  await load('?show=code-block', '[data-slot=code-block]');
+  await clickOn('[data-slot=code-block-copy-button]');
+  check('code block: the copy button says it copied', (await attr('[data-slot=code-block-copy-button]', 'aria-label')) === 'Copied');
+  await load('?show=direction', '[data-slot=direction]');
+  check('direction: dir is rtl', (await attr('[data-slot=direction]', 'dir')) === 'rtl');
 
   check('no console errors or exceptions', b.problems.length === 0, b.problems);
 } finally {

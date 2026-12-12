@@ -64,16 +64,47 @@ public partial class GroupCGallery
     /// <summary>The pie's slices.</summary>
     public IReadOnlyList<ChartSeries> Share { get; } = [new("visitors", "Visitors", [275, 200, 187, 173, 90])];
 
+    /// <summary>Whether the first trace step is open, for the conversation demos.</summary>
+    [State]
+    public partial bool TraceOpen { get; set; }
+
+    /// <summary>What the questionnaire last reported, as text; empty before it is submitted.</summary>
+    [State]
+    public partial string Answers { get; set; }
+
+    /// <summary>The text the code block's copy button last reported.</summary>
+    [State]
+    public partial string Copied { get; set; }
+
+    /// <summary>The questions the questionnaire demo asks.</summary>
+    public IReadOnlyList<QuestionnaireQuestion> Quiz { get; } =
+    [
+        new QuestionnaireQuestion { Name = "next", Title = "What should the agent build next?", Description = "Choose a direction or describe another task.", Required = true,
+            Choices = [new("timeline", "Tool call timeline", "Show what the agent ran and what came back."), new("approvals", "Approval checkpoints", "Ask before sensitive or destructive actions."), new("handoffs", "Sub-agent handoffs")] },
+        new QuestionnaireQuestion { Name = "include", Title = "What should every progress update include?", Description = "Select all that apply, or skip this question.", Multiple = true,
+            Choices = [new("progress", "Progress"), new("decisions", "Decisions"), new("risks", "Risks"), new("next", "Next step")] },
+        new QuestionnaireQuestion { Name = "when", Title = "When should work begin?", Freeform = true, Placeholder = "Or write your own answer",
+            Choices = [new("now", "Start now"), new("cycle", "Next development cycle"), new("backlog", "Add it to the backlog")] },
+    ];
+
+    /// <summary>The code the code block demo shows.</summary>
+    public string Sample { get; } = "import { streamText } from \"ai\"\n\nexport async function POST(req) {\n  return streamText({ model, messages })\n}\n";
+
     /// <summary>Creates the gallery.</summary>
     public GroupCGallery()
     {
         Code = "";
         Status = "";
         Search = "";
+        Answers = "";
+        Copied = "";
         Page = "Dashboard";
         Nav = new SidebarModel();
         Desktop = [Visitors[0]];
     }
+
+    private void Reported(IReadOnlyDictionary<string, IReadOnlyList<string>> answers) =>
+        Answers = string.Join("; ", answers.Select(a => a.Key + "=" + string.Join(",", a.Value)));
 
     private bool Shows(string demo) => Show is null || Show == demo;
 

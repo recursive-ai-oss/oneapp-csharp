@@ -1,0 +1,19 @@
+.bubble-content {
+  box-sizing: border-box;
+  max-width: 100%;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--bubble-border, transparent);
+  border-radius: 22px;
+  background-color: var(--bubble-bg, var(--primary));
+  color: var(--bubble-fg, var(--primary-foreground));
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 22.75px;
+  text-align: start;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.bubble-content.link { cursor: pointer; text-decoration: none; }
+.bubble-content.link:focus-visible { outline: none; box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent); border-color: var(--ring); }
+:global(.bubble[data-variant="ghost"]) .bubble-content { padding: 0; border-radius: 0; }

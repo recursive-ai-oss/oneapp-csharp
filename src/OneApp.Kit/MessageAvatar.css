@@ -1,0 +1,2 @@
+.message-avatar { display: flex; flex: none; align-items: center; justify-content: center; width: 32px; min-width: 32px; height: 32px; border-radius: 9999px; overflow: hidden; }
+:global(.message:has(.message-footer)) .message-avatar { margin-bottom: 24px; }

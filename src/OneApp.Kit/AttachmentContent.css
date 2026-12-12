@@ -1,0 +1,2 @@
+.attachment-content { display: flex; flex-direction: column; flex: 1 1 0%; min-width: 0; padding: 0 4px; }
+:global(.attachment.vertical) .attachment-content { flex: none; }

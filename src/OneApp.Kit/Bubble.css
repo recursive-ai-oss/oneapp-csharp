@@ -1,0 +1,10 @@
+.bubble { position: relative; display: flex; flex-direction: column; gap: 4px; align-self: flex-start; max-width: 80%; font-family: var(--font-sans); font-size: 15px; color: var(--foreground); }
+.bubble.end { align-self: flex-end; }
+.bubble.ghost { align-self: stretch; max-width: 100%; }
+.bubble[data-variant="default"] { --bubble-bg: var(--primary); --bubble-fg: var(--primary-foreground); }
+.bubble[data-variant="secondary"] { --bubble-bg: var(--secondary); --bubble-fg: var(--secondary-foreground); }
+.bubble[data-variant="muted"] { --bubble-bg: var(--muted); --bubble-fg: var(--foreground); }
+.bubble[data-variant="tinted"] { --bubble-bg: color-mix(in oklab, var(--primary) 10%, transparent); --bubble-fg: var(--foreground); }
+.bubble[data-variant="outline"] { --bubble-bg: var(--background); --bubble-fg: var(--foreground); --bubble-border: var(--border); }
+.bubble[data-variant="ghost"] { --bubble-bg: transparent; --bubble-fg: var(--foreground); }
+.bubble[data-variant="destructive"] { --bubble-bg: color-mix(in oklab, var(--destructive) 10%, transparent); --bubble-fg: var(--destructive); }

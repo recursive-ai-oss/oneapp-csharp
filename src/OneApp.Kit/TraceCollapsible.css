@@ -1,0 +1,15 @@
+.line { box-sizing: border-box; display: flex; align-items: center; gap: 4px; max-width: 100%; min-width: 0; margin: 0; padding: 0; border: 0; border-radius: 10px; background: transparent; color: var(--muted-foreground); font: inherit; font-size: 14px; line-height: 20px; text-align: start; }
+.line.running { color: var(--foreground); }
+.line.error { color: var(--destructive); }
+.line.pending { opacity: 0.6; }
+.icon { display: flex; flex: none; align-items: center; justify-content: center; width: 16px; height: 16px; }
+.icon :global(svg), .chevron { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.dot { width: 6px; height: 6px; border-radius: 9999px; background-color: currentColor; }
+.title { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chevron { flex: none; }
+.chevron.open { transform: rotate(180deg); }
+button.line { cursor: pointer; }
+button.line:hover { color: var(--foreground); }
+button.line:focus-visible { outline: none; box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent); }
+.collapsible { display: flex; flex-direction: column; min-width: 0; }
+.inner { margin: 8px 0 4px 7px; padding: 0 4px 0 16px; border-left: 1px solid var(--border); color: var(--muted-foreground); font-size: 14px; line-height: 22.75px; }

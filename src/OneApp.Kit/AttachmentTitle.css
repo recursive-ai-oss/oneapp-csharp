@@ -1,0 +1,3 @@
+.attachment-title { display: block; max-width: 100%; font-weight: 500; line-height: 17.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+:global(.attachment.busy) .attachment-title { color: var(--muted-foreground); }
+:global(.attachment.error) .attachment-title { color: var(--destructive); }
