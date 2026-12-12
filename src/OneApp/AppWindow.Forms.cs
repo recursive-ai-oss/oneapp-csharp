@@ -10,7 +10,7 @@ namespace OneApp;
 // The window's answers to the page's form controls: a file input opens the system's file chooser.
 public sealed partial class AppWindow
 {
-    private sealed class FormChoosers(AppWindow window) : IFormHost
+    private sealed partial class FormChoosers(AppWindow window) : IFormHost
     {
         // The calendar popup's Today button: the system clock in the system's time zone.
         public DateTimeOffset? Now => DateTimeOffset.Now;
@@ -31,7 +31,7 @@ public sealed partial class AppWindow
             if (window.IsClosed || window._screen.Interactive is not { } page || !ColorChooser.IsAvailable || window._host.Shell.IsSimulated
                 || !TryParseHex(request.Value, out var initial))
             {
-                // Linux and Android have no system colour dialog: the engine's own popup opens.
+                // Linux has no system colour dialog: the engine's own popup opens.
                 return false;
             }
 

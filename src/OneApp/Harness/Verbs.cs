@@ -272,6 +272,11 @@ internal sealed partial class Verbs
         {
             w.WriteString("value", page.GetValue(n));
         }
+        else if (n.LocalName == "select")
+        {
+            // The position of the chosen option (-1 for none), since a select has no text value of its own to show.
+            w.WriteNumber("selectedIndex", page.GetSelectedIndex(n));
+        }
 
         if (n.LocalName == "input" && n.GetAttribute("type") is "checkbox" or "radio")
         {
