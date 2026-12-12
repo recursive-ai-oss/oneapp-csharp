@@ -1,0 +1,3 @@
+.empty-media { display: flex; flex-shrink: 0; align-items: center; justify-content: center; margin-bottom: 8px; }
+.empty-media.icon { width: 32px; height: 32px; border-radius: var(--radius-lg); background-color: var(--muted); color: var(--foreground); }
+.empty-media svg { flex-shrink: 0; width: 16px; height: 16px; }

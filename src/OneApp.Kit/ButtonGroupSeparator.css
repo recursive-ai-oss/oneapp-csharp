@@ -1,0 +1,3 @@
+.button-group-separator { position: relative; flex-shrink: 0; align-self: stretch; background-color: var(--input); margin: 0 !important; }
+.button-group-separator.vertical { width: 1px; height: auto; }
+.button-group-separator:not(.vertical) { width: auto; height: 1px; }

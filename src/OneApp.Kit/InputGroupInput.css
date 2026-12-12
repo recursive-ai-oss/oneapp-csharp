@@ -1,0 +1,19 @@
+.input-group-control {
+  box-sizing: border-box;
+  flex: 1 1 0%;
+  min-width: 0;
+  height: 100%;
+  margin: 0;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 0;
+  background-color: transparent;
+  color: inherit;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 20px;
+  outline: none;
+}
+.input-group-control::placeholder { color: var(--muted-foreground); }
+:global(.input-group-addon:not(.inline-end):not(.block-start):not(.block-end) ~ .input-group-control) { padding-left: 6px; }
+:global(.input-group-control ~ .input-group-addon.inline-end) { padding-left: 0; }

@@ -1,0 +1,5 @@
+<div class="native-select-wrapper" data-slot="native-select-wrapper" class:sm="{Size == ControlSize.Sm}">
+  <select forward-attrs class="native-select" data-slot="native-select" id="{Id}" name="{Name}" aria-label="{AriaLabel}" aria-invalid='{Invalid ? "true" : null}'
+    disabled="{Disabled}" bind:value="Value" on:change="Changed"><slot /></select>
+  <svg class="icon" data-slot="native-select-icon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+</div>

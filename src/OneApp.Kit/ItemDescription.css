@@ -1,0 +1,13 @@
+.item-description {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  margin: 0;
+  overflow: hidden;
+  color: var(--muted-foreground);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 21px;
+}
+:global(.item-description a) { color: inherit; text-decoration: underline; text-underline-offset: 4px; }
+:global(.item-description a:hover) { color: var(--primary); }

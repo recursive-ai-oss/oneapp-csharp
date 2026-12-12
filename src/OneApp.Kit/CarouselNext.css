@@ -1,0 +1,26 @@
+.nav {
+  box-sizing: border-box;
+  position: absolute;
+  top: 50%;
+  right: -48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  margin: -16px 0 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 9999px;
+  background-color: var(--background);
+  color: var(--foreground);
+  outline: none;
+}
+.nav.vertical { top: auto; bottom: -48px; left: 50%; margin: 0 0 0 -16px; }
+.nav:hover { background-color: var(--muted); }
+.nav:focus-visible { border-color: var(--ring); box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent); }
+.nav:disabled { opacity: 0.5; pointer-events: none; }
+.nav svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; border: 0; white-space: nowrap; clip: rect(0, 0, 0, 0); }
+.dark .nav { border-color: var(--input); background-color: color-mix(in oklab, var(--input) 30%, transparent); }
+.dark .nav:hover { background-color: color-mix(in oklab, var(--input) 50%, transparent); }

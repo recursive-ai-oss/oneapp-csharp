@@ -1,0 +1,29 @@
+.ig-button {
+  box-sizing: border-box;
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 24px;
+  margin: 0;
+  padding: 0 6px;
+  border: 1px solid transparent;
+  border-radius: calc(var(--radius) - 5px);
+  background-color: transparent;
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  outline: none;
+}
+.ig-button.icon { width: 24px; padding: 0; }
+.ig-button:disabled { opacity: 0.5; pointer-events: none; }
+.ig-button.ghost:hover { background-color: var(--muted); }
+.ig-button.default { background-color: var(--primary); color: var(--primary-foreground); }
+.ig-button.secondary { background-color: var(--secondary); color: var(--secondary-foreground); }
+.ig-button.outline { border-color: var(--border); background-color: var(--background); }
+.ig-button.destructive { background-color: color-mix(in oklab, var(--destructive) 10%, transparent); color: var(--destructive); }
+.ig-button:focus-visible { border-color: var(--ring); box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent); }
+.ig-button svg { flex-shrink: 0; width: 14px; height: 14px; }
