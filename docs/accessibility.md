@@ -126,6 +126,8 @@ On Windows each window hands OnePlatform's `WindowAccessibility` the same provid
 | Focus and structure changes | yes | yes | yes |
 | Relations, tables, text attributes, live regions | yes | live regions spoken as notifications | live regions spoken as notifications |
 
+`tools/win-display/UiaData.ps1` drives `samples/AccessibleData` through the UI Automation client API and real keys, and prints the tree, the events heard (focus, property, structure, live-region and notification events) and what each step cost the bridge, read from the app's `status`; `tools/ax-data-mac.sh` does the same on macOS through `tools/AxProbe`. Both take `-Rows`/a row count, to see that an edit costs the same on a table of a thousand rows and of a hundred thousand.
+
 To try it, run an app and read it from a UI Automation client in the same desktop session: the window is found by its title, its buttons are children with the `Button` control type, `InvokePattern.Invoke()` runs a click handler and `SetFocus()` moves the keyboard focus (`AutomationElement.FocusedElement` follows).
 
 ## iOS and Android

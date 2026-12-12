@@ -9,7 +9,7 @@ using System.Text;
 //
 //   tree                 print the application's windows as a tree (role, subrole, label, value, frame, identifier, actions)
 //   watch                start listening for the notifications below on every element of the tree as it is now
-//   press:<label>        AXPress the first element whose label, title or value is <label> (an exact match); #<id> matches the AXIdentifier instead
+//   press:<label>        (a label may be AXRole/label to match only that role, as AXTextField/Name) AXPress the first element whose label, title or value is <label> (an exact match); #<id> matches the AXIdentifier instead
 //   set:<label>=<text>   set AXValue of that element
 //   focus:<label>        set AXFocused on that element
 //   inc:<label> | dec:<label>   AXIncrement or AXDecrement it
@@ -18,6 +18,11 @@ using System.Text;
 //   focused              print the application's focused element
 //   wait:<seconds>       run the run loop, delivering notifications
 //   notes                print the notifications received so far
+//   kids:<label>         print how many children the element has and how long asking took (milliseconds, all of them, whatever AXPROBE_FANOUT says)
+//   front                make the app frontmost and raise its first window (AXFrontmost, AXRaise)
+//   type:<text>          type the text with real key events, only while the app is frontmost (nothing is typed otherwise)
+//
+// AXPROBE_FANOUT=<n> looks at only the first and last n children of each element, for pages with too many rows to walk.
 if (args.Length < 2 || !int.TryParse(args[0], CultureInfo.InvariantCulture, out var pid))
 {
     Console.Error.WriteLine("usage: AxProbe <pid> <step>... (see the comment at the top of Program.cs)");
@@ -44,6 +49,10 @@ internal sealed unsafe partial class Ax
     [LibraryImport(AS)] private static partial int AXObserverCreate(int pid, delegate* unmanaged<nint, nint, nint, nint, void> cb, out nint obs);
     [LibraryImport(AS)] private static partial int AXObserverAddNotification(nint obs, nint el, nint note, nint refcon);
     [LibraryImport(AS)] private static partial nint AXObserverGetRunLoopSource(nint obs);
+    [LibraryImport(AS)] private static partial nint CGEventCreateKeyboardEvent(nint source, ushort key, byte down);
+    [LibraryImport(AS)] private static partial void CGEventKeyboardSetUnicodeString(nint ev, nint length, ushort* chars);
+    [LibraryImport(AS)] private static partial void CGEventPost(uint tap, nint ev);
+    [LibraryImport(CF)] private static partial void CFRelease(nint o);
     [LibraryImport(CF)] private static partial nint CFStringCreateWithCString(nint alloc, byte* s, uint enc);
     [LibraryImport(CF)] private static partial byte CFStringGetCString(nint s, byte* buf, nint size, uint enc);
     [LibraryImport(CF)] private static partial nint CFGetTypeID(nint o);
@@ -155,6 +164,45 @@ internal sealed unsafe partial class Ax
             case "wait":
                 Pump(double.Parse(arg, CultureInfo.InvariantCulture));
                 return true;
+            case "kids":
+                var target = Find(arg);
+                var clock = System.Diagnostics.Stopwatch.StartNew();
+                var code = AXUIElementCopyAttributeValue(target, S("AXChildren"), out var all);
+                Console.WriteLine($"   children={(all != 0 && CFGetTypeID(all) == CFArrayGetTypeID() ? CFArrayGetCount(all) : -1)} status={code} in {clock.Elapsed.TotalMilliseconds:0} ms");
+                return all != 0;
+            case "front":
+                var fr = AXUIElementSetAttributeValue(_app, S("AXFrontmost"), CFBooleanTrue());
+                foreach (var w in Windows().Take(1))
+                {
+                    _ = AXUIElementPerformAction(w, S("AXRaise"));
+                }
+
+                Pump(1);
+                Console.WriteLine("   frontmost=" + Describe(Attr(_app, "AXFrontmost")));
+                return Report(fr);
+            case "type":
+                if (Describe(Attr(_app, "AXFrontmost")) != "true")
+                {
+                    Console.WriteLine("   the app is not frontmost; nothing typed");
+                    return false;
+                }
+
+                foreach (var ch in arg)
+                {
+                    var u = (ushort)ch;
+                    foreach (byte down in (ReadOnlySpan<byte>)[1, 0])
+                    {
+                        var ev = CGEventCreateKeyboardEvent(0, 0, down);
+                        CGEventKeyboardSetUnicodeString(ev, 1, &u);
+                        CGEventPost(0, ev);
+                        CFRelease(ev);
+                    }
+
+                    Pump(0.15);
+                }
+
+                Pump(1);
+                return true;
             case "notes":
                 Console.WriteLine(Seen.Count == 0 ? "   none" : string.Join(Environment.NewLine, Seen.Select(s => "   " + s)));
                 return true;
@@ -210,6 +258,25 @@ internal sealed unsafe partial class Ax
 
     private static nint FindIn(nint el, string label)
     {
+        // "AXTextField/Name" matches only an element of that role.
+        if (label.StartsWith("AX", StringComparison.Ordinal) && label.IndexOf('/', StringComparison.Ordinal) is var slash and > 0)
+        {
+            if (Str(Attr(el, "AXRole")) == label[..slash] && FindIn(el, label[(slash + 1)..], matchOnly: true))
+            {
+                return el;
+            }
+
+            foreach (var k in Kids(el))
+            {
+                if (FindIn(k, label) is var hit and not 0)
+                {
+                    return hit;
+                }
+            }
+
+            return 0;
+        }
+
         var matches = label.StartsWith('#')
             ? Str(Attr(el, "AXIdentifier")) == label[1..]
             : Str(Attr(el, "AXDescription")) == label || Str(Attr(el, "AXTitle")) == label || Str(Attr(el, "AXValue")) == label;
@@ -228,6 +295,9 @@ internal sealed unsafe partial class Ax
 
         return 0;
     }
+
+    private static bool FindIn(nint el, string label, bool matchOnly) =>
+        Str(Attr(el, "AXDescription")) == label || Str(Attr(el, "AXTitle")) == label || Str(Attr(el, "AXValue")) == label;
 
     private void Watch()
     {
@@ -362,14 +432,28 @@ internal sealed unsafe partial class Ax
         return v != 0 && AXValueGetValue(v, 3, r) != 0 ? (r[0], r[1], r[2], r[3]) : default;
     }
 
+    private static readonly int Fanout = int.TryParse(Environment.GetEnvironmentVariable("AXPROBE_FANOUT"), CultureInfo.InvariantCulture, out var fan) ? fan : int.MaxValue;
+
+    private static nint CFBooleanTrue()
+    {
+        var h = NativeLibrary.Load(CF);
+        return *(nint*)NativeLibrary.GetExport(h, "kCFBooleanTrue");
+    }
+
     private static List<nint> Kids(nint el)
     {
         var list = new List<nint>();
         var a = Attr(el, "AXChildren");
         if (a != 0 && CFGetTypeID(a) == CFArrayGetTypeID())
         {
-            for (nint i = 0, n = CFArrayGetCount(a); i < n; i++)
+            var n = CFArrayGetCount(a);
+            for (nint i = 0; i < n; i++)
             {
+                if (n > 2L * Fanout && i == Fanout)
+                {
+                    i = n - Fanout;
+                }
+
                 list.Add(CFArrayGetValueAtIndex(a, i));
             }
         }
