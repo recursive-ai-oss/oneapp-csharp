@@ -36,6 +36,13 @@ public sealed class AppNotification
 
     /// <summary>Buttons under the text, each with the callback that runs on the UI thread when it is clicked.</summary>
     public IReadOnlyList<(string Label, Action Click)> Buttons { get; init; } = [];
+
+    /// <summary>
+    /// Whether the system shows the notification while this app is in front. macOS and iOS ask the app at that moment; false keeps it out of sight
+    /// then. It does not postpone anything: a notification shown while the app is away appears either way. Linux and Windows show a notification
+    /// whatever the app is doing and ignore this. The default is true.
+    /// </summary>
+    public bool ShowWhileAppInFront { get; init; } = true;
 }
 
 /// <summary>A menu of the application's menu bar: its title and what is under it.</summary>
@@ -323,6 +330,7 @@ public sealed partial class AppShell : IDisposable
                 IconName = notification.Icon,
                 DefaultAction = notification.Clicked is null ? null : "default",
                 Buttons = buttons,
+                ShowWhileAppInFront = notification.ShowWhileAppInFront,
             };
             if (IsSimulated)
             {

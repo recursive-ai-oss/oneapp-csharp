@@ -1,6 +1,6 @@
 .native-select { position: relative; display: block; width: fit-content; max-width: 100%; }
 .native-select.sm .select { height: 28px; padding-top: 2px; padding-bottom: 2px; border-radius: var(--radius-md); }
-.native-select.sm .chevron { top: 6px; right: 8px; }
+.native-select.sm .chevron { top: 6px; inset-inline-end: 8px; }
 .select {
   box-sizing: border-box;
   display: block;
@@ -20,7 +20,7 @@
   appearance: none;
 }
 
-.chevron { position: absolute; top: 8px; right: 10px; width: 16px; height: 16px; fill: none; stroke: var(--muted-foreground); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.chevron { position: absolute; top: 8px; inset-inline-end: 10px; width: 16px; height: 16px; fill: none; stroke: var(--muted-foreground); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
 .select:focus-visible { border-color: var(--ring); box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent); }
 .select:disabled { opacity: 0.5; pointer-events: none; }
 .select[aria-invalid="true"] { border-color: var(--destructive); box-shadow: 0 0 0 3px color-mix(in oklab, var(--destructive) 20%, transparent); }

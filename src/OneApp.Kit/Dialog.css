@@ -51,7 +51,7 @@
 .dialog-content.edge-left { inset: 0 auto 0 0; width: 75%; height: 100%; }
 .dialog-content.edge-top { inset: 0 0 auto 0; width: 100%; height: auto; max-height: 100%; }
 .dialog-content.edge-bottom { inset: auto 0 0 0; width: 100%; height: auto; max-height: 100%; }
-.dialog-content.edge .close { top: 12px; right: 12px; }
+.dialog-content.edge .close { top: 12px; inset-inline-end: 12px; }
 
 /* A drawer floats 8 px off the window and rounds all its corners. */
 .dialog-content.floating { box-shadow: none; border-radius: calc(var(--radius) * 2.4); overflow: hidden; }
@@ -69,7 +69,7 @@
   box-sizing: border-box;
   position: absolute;
   top: 8px;
-  right: 8px;
+  inset-inline-end: 8px;
   display: inline-flex;
   align-items: center;
   justify-content: center;

@@ -10,13 +10,13 @@
   width: 32px;
   height: 32px;
   border-top: 1px solid var(--input);
-  border-right: 1px solid var(--input);
+  border-inline-end: 1px solid var(--input);
   border-bottom: 1px solid var(--input);
   color: var(--foreground);
   box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
 }
-.slot.first { border-left: 1px solid var(--input); border-top-left-radius: var(--radius-md); border-bottom-left-radius: var(--radius-md); }
-.slot.last { border-top-right-radius: var(--radius-md); border-bottom-right-radius: var(--radius-md); }
+.slot.first { border-inline-start: 1px solid var(--input); border-start-start-radius: var(--radius-md); border-end-start-radius: var(--radius-md); }
+.slot.last { border-start-end-radius: var(--radius-md); border-end-end-radius: var(--radius-md); }
 .slot.active { z-index: 1; border-color: var(--ring); box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent); }
 .otp.invalid .slot { border-color: var(--destructive); }
 .otp.invalid .slot.active { box-shadow: 0 0 0 3px color-mix(in oklab, var(--destructive) 20%, transparent); }

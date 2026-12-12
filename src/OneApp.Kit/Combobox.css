@@ -78,4 +78,4 @@
 }
 .item.active { background-color: var(--accent); color: var(--accent-foreground); }
 .item.disabled { opacity: 0.5; pointer-events: none; }
-.check { position: absolute; right: 8px; display: flex; align-items: center; justify-content: center; width: 16px; height: 16px; }
+.check { position: absolute; inset-inline-end: 8px; display: flex; align-items: center; justify-content: center; width: 16px; height: 16px; }

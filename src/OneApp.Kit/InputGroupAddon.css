@@ -13,8 +13,8 @@
   user-select: none;
 }
 
-.input-group-addon:not(.inline-end):not(.block-start):not(.block-end) { order: -1; padding-right: 0; }
-.input-group-addon.inline-end { order: 99; padding-left: 0; }
+.input-group-addon:not(.inline-end):not(.block-start):not(.block-end) { order: -1; padding-inline-end: 0; }
+.input-group-addon.inline-end { order: 99; padding-inline-start: 0; }
 .input-group-addon.block-start { order: -1; width: 100%; justify-content: flex-start; padding: 8px 10px 0; }
 .input-group-addon.block-end { order: 99; width: 100%; justify-content: flex-start; padding: 0 10px 8px; }
 .input-group-addon svg { flex-shrink: 0; width: 16px; height: 16px; }

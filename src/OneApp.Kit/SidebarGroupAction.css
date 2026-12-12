@@ -1,4 +1,4 @@
-.sb-group-action { box-sizing: border-box; position: absolute; top: 14px; right: 12px; display: flex; align-items: center; justify-content: center; width: 20px; height: 20px; margin: 0; padding: 0; border: 0; border-radius: var(--radius-md); background-color: transparent; color: var(--sidebar-foreground); outline: none; }
+.sb-group-action { box-sizing: border-box; position: absolute; top: 14px; inset-inline-end: 12px; display: flex; align-items: center; justify-content: center; width: 20px; height: 20px; margin: 0; padding: 0; border: 0; border-radius: var(--radius-md); background-color: transparent; color: var(--sidebar-foreground); outline: none; }
 .sb-group-action:hover { background-color: var(--sidebar-accent); color: var(--sidebar-accent-foreground); }
 .sb-group-action:focus-visible { box-shadow: 0 0 0 2px var(--sidebar-ring); }
 :global(.sidebar.icon.closed .sb-group-action) { display: none; }

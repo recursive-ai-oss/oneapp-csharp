@@ -17,7 +17,7 @@
 .item.current { background-color: var(--accent); color: var(--accent-foreground); }
 .item.disabled { opacity: 0.5; pointer-events: none; }
 .text { display: block; flex: 1; }
-.indicator { position: absolute; top: 50%; right: 8px; display: flex; align-items: center; justify-content: center; width: 16px; height: 16px; margin-top: -8px; pointer-events: none; }
+.indicator { position: absolute; top: 50%; inset-inline-end: 8px; display: flex; align-items: center; justify-content: center; width: 16px; height: 16px; margin-top: -8px; pointer-events: none; }
 
 /* The icon is drawn with the text colour, as an outline (Lucide's drawing style). */
 svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }

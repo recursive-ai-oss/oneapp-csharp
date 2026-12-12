@@ -16,7 +16,7 @@
 
 .item:focus { background-color: var(--accent); color: var(--accent-foreground); }
 .item.disabled { opacity: 0.5; pointer-events: none; }
-.item.inset { padding-left: 32px; }
+.item.inset { padding-inline-start: 32px; }
 .item.destructive { color: var(--destructive); }
 .item.destructive:focus { background-color: color-mix(in oklab, var(--destructive) 10%, transparent); color: var(--destructive); }
 .dark .item.destructive:focus { background-color: color-mix(in oklab, var(--destructive) 20%, transparent); }
