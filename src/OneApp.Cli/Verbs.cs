@@ -244,6 +244,11 @@ internal static class Verbs
                     }
 
                     Number(w, a, "index", "index");
+                    if (a.Option("button") is { } mouseButton && mouseButton is not ("left" or "middle" or "right"))
+                    {
+                        throw new CliException("usage", $"--button is left, middle or right, not '{mouseButton}'.", 2);
+                    }
+
                     Text(w, a, "button", "button");
                     break;
                 case "type":

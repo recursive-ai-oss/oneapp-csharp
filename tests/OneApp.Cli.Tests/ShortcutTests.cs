@@ -86,6 +86,8 @@ public sealed class ShortcutTests
         { ["click", "#a", "--index", "two"], "usage" },
         { ["click", "--at", "1;2"], "usage" },
         { ["query", "#a", "--limit", "x"], "usage" },
+        { ["click", "#a", "--button", "sideways"], "usage" },
+        { ["tools", "--app", "unix:/" + new string('a', 200)], "bad_address" },
         { ["nonsense"], "usage" },
         { ["run", "--bogus", "x"], "usage" },
         { ["doctor", "--target", "mars"], "usage" },
