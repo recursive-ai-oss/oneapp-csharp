@@ -1,0 +1,8 @@
+#panel { font: 14px system-ui, sans-serif; padding: 16px; max-width: 520px; }
+.strip { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; }
+#dirty { margin-left: auto; color: #666; }
+.title { width: 100%; box-sizing: border-box; font-size: 18px; margin-bottom: 8px; }
+.new { display: flex; gap: 8px; margin: 8px 0; }
+.new input { flex: 1; }
+#items { padding: 0; margin: 0; }
+#status { color: #666; }

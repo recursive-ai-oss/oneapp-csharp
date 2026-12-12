@@ -1,3 +1,4 @@
+using OneApp.Editing;
 using OnePlatform;
 using OneApp.Rendering;
 using OneRender.Image;
@@ -851,15 +852,22 @@ public sealed partial class AppWindow
             return true;
         }
 
+        // Asked before the page sees the key: a field that has an edit to undo takes the chord itself (the engine does it), and the app's history waits.
+        var undoChord = down ? UndoChordOf(e, domKey) : UndoShortcut.None;
+        var fieldUndoes = undoChord != UndoShortcut.None && _screen.TextHistoryAvailable(undoChord == UndoShortcut.Redo);
+
         // Keys pressed during a composition belong to the input method (UI Events: isComposing), and the page must not also act on them as it would on a
         // plain key: Enter that commits is not a new line, Backspace that edits the preedit does not delete committed text.
         _screen.Key(domKey, domCode, down, modifiers, composing || _screen.IsComposing, typesText);
-        if (_screen.LastKeyPrevented)
+        // A focused field consumes Ctrl+Z whether or not it had an edit to undo, which reads as "prevented"; with nothing of its own to undo the
+        // chord goes on to the app's history. A page listener that cancels the key keeps it (outside fields, where nothing else would have taken it).
+        var appUndo = undoChord != UndoShortcut.None && !fieldUndoes;
+        if (_screen.LastKeyPrevented && !(appUndo && _screen.EditableFocused))
         {
             return false;
         }
 
-        if (down && (TryHistoryKey(e) || TryZoomKey(e, domKey, domCode) || TryPrintKey(e, domKey) || TryFindKey(e, domKey) || TryFullscreenKey(e)))
+        if (down && ((appUndo && ApplyUndoChord(undoChord)) || TryHistoryKey(e) || TryZoomKey(e, domKey, domCode) || TryPrintKey(e, domKey) || TryFindKey(e, domKey) || TryFullscreenKey(e)))
         {
             return false;
         }

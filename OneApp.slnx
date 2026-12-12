@@ -19,6 +19,7 @@
     <Project Path="samples/Inspection/Inspection.csproj" />
     <Project Path="samples/Integration/Integration.csproj" />
     <Project Path="samples/Notes/Notes.csproj" />
+    <Project Path="samples/Jotter/Jotter.csproj" />
     <Project Path="samples/Installable/Installable.csproj" />
     <Project Path="samples/Updatable/Updatable.csproj" />
     <Project Path="samples/KitGallery/KitGallery.csproj" />
@@ -41,6 +42,7 @@
     <Project Path="samples/Contacts/Contacts.csproj" />
     <Project Path="samples/Styled/Styled.csproj" />
     <Project Path="samples/Contacts.Browser/Contacts.Browser.csproj" />
+    <Project Path="samples/Jotter.Browser/Jotter.Browser.csproj" />
     <Project Path="samples/Relay/Relay.csproj" />
     <Project Path="samples/Relay.Browser/Relay.Browser.csproj" />
     <Project Path="samples/Phone/Phone.csproj" />

@@ -11,6 +11,8 @@ Start with [prerequisites](prerequisites.md) (what to install; `oneapp doctor` c
 - [navigation.md](navigation.md): screens, the back stack, the system's back, browser history
 - [networking.md](networking.md): `HttpClient`, WebSockets, server-sent events and where to keep data, native and in the browser
 - [settings.md](settings.md): typed per-user settings that survive a restart
+- [data.md](data.md): an OneLite database in the app's data folder and in the browser
+- [undo.md](undo.md): an undo and redo history with merging, groups and a clean mark; Ctrl+Z and the Edit menu
 - [localization.md](localization.md): typed strings, dates and numbers, right to left
 - [accessibility.md](accessibility.md)
 
