@@ -330,10 +330,11 @@ internal sealed partial class AtspiSnapshot
         n.IsTextControl = textControl;
         (n.Role, n.RoleName) = RoleOf(role, ax, dom);
         n.Name = LiveName(ax, parentDom, c.Page);
-        if (!dom.IsNull && IsPickerInput(dom))
+        if (!dom.IsNull && (IsPickerInput(dom) || dom.LocalName == "select"))
         {
             // The engine gives these fields their name from the label and their value as the field shows it ("2026-03-14", "#336699"); a value
-            // the field would not accept is left out, as a browser does.
+            // the field would not accept is left out, as a browser does. A select's value is its chosen option's label, which UI Automation's
+            // Value pattern and NSAccessibility's value both carry for a combo box (the HTML-AAM mapping).
             n.FieldValue = st.Value ?? "";
         }
 

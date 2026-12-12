@@ -1,0 +1,27 @@
+<div id="page">
+  <header><h1>Notes</h1></header>
+  <nav aria-label="Sections"><a href="#a">Inbox</a></nav>
+  <main>
+    <h2>Details</h2>
+    <h3>Body</h3>
+    <label for="body">Body text</label>
+    <textarea id="body"></textarea>
+    <label for="who">Name</label>
+    <input id="who" type="text" required>
+    <input id="aria" type="text" aria-label="Search notes">
+    <span id="cap">Caption</span>
+    <input id="by" type="text" aria-labelledby="cap">
+    <input id="ph" type="text" placeholder="Email address">
+    <input id="hint" type="text" aria-label="Password hint" aria-describedby="help">
+    <p id="help">At least eight characters.</p>
+    <label><input id="agree" type="checkbox" checked> I agree</label>
+    <label for="plan">Plan</label>
+    <select id="plan"><option>Free</option><option>Pro</option></select>
+    <button id="save" title="Writes the note" on:click="Save">Save</button>
+    <p id="status" role="status">{Status}</p>
+    <button id="busy" aria-pressed="true">Pinned</button>
+    <img id="logo" src="data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA=" alt="Company logo">
+    <ul><li>First</li><li>Second</li></ul>
+  </main>
+  <footer>Footer text</footer>
+</div>
