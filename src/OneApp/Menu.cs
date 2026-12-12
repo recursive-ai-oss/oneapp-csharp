@@ -46,9 +46,9 @@ public sealed class MenuItem
 
 /// <summary>A list of items for <see cref="AppHost.ShowMenu"/>: a context menu, or an app menu opened from an in-window menu bar.</summary>
 /// <remarks>
-/// On Linux there is no global menu bar, so an app's menu bar is part of its page and each title opens a menu below itself with
-/// <see cref="AppHost.ShowMenu"/>. On macOS the same <see cref="Menu"/> will also be able to fill the system menu bar; the item type is
-/// the same, only the host differs.
+/// Where the desktop has no menu bar for the app (<see cref="AppShell.IsMenuBarShown"/> is false), an app's menu bar is part of its page and each
+/// title opens a menu below itself with <see cref="AppHost.ShowMenu"/>. The same <see cref="Menu"/> also fills the system menu bar on macOS and
+/// Windows and the global menu on a Linux desktop that has one (<see cref="AppShell.SetMenuBar"/>); the item type is the same, only the host differs.
 /// </remarks>
 public sealed class Menu
 {

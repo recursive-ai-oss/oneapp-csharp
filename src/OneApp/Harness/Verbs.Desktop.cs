@@ -12,11 +12,22 @@ internal sealed partial class Verbs
             : throw new HarnessException("unavailable", "This desktop has no native menu bar, file dialog or hotkey service driven by this verb.");
 
     private Verb MenuBar => new("menu_bar",
-        "The application's menu bar (macOS). With no 'path' it returns every menu and item as JSON: title, enabled, checked, key equivalent, plus where the tray item is (visible, window frame) when the app has one. With 'path' (titles joined by ' > ', such as 'Shell Demo > Quit Shell Demo'; 'tray > Show window' goes into the tray item's menu) it chooses that item as a click would, running its action.",
-        Schema(Prop("path", "string", "Titles from the bar down to the item, joined by ' > '.")), true,
+        "The application's menu bar (macOS, Windows, Linux). With no 'path' it returns every menu and item as JSON: title, enabled, checked, key equivalent, plus where the tray item is (visible, window frame) when the app has one. With 'path' (titles joined by ' > ', such as 'Shell Demo > Quit Shell Demo'; 'tray > Show window' goes into the tray item's menu) it chooses that item as a click would, running its action.",
+        Schema(Props(Prop("path", "string", "Titles from the bar down to the item, joined by ' > '."),
+            OneOf("global_menu", "Headless apps: stand in for the desktop's global menu program: 'up' shows the menus in it, 'down' takes it away (the app's own strip should then come back).", "up", "down"))), true,
         a =>
         {
-            if (OperatingSystem.IsWindows() || _host.Shell.IsSimulated)
+            if (a.String("global_menu") is { } global)
+            {
+                if (!_host.Shell.IsSimulated)
+                {
+                    throw new HarnessException("unavailable", "global_menu only stands in for a desktop in a headless app; a real desktop has its own.");
+                }
+
+                _host.Shell.SimulateMenuHost(global == "up");
+            }
+
+            if (OperatingSystem.IsWindows() || OperatingSystem.IsLinux() || _host.Shell.IsSimulated)
             {
                 return WindowsMenuBar(a.String("path"));
             }
@@ -371,6 +382,12 @@ internal sealed partial class Verbs
         using var o = new JsonOut();
         var w = o.Writer;
         w.WriteStartObject();
+        w.WriteBoolean("shown", _host.Shell.IsMenuBarShown);
+        if (!OperatingSystem.IsWindows() && !OperatingSystem.IsMacOS())
+        {
+            w.WriteString("global_menu", _host.Shell.GlobalMenu.IsAvailable ? "up" : _host.Shell.GlobalMenu.Reason.ToString());
+        }
+
         if (path is not null)
         {
             var parts = path.Split(" > ", StringSplitOptions.TrimEntries);

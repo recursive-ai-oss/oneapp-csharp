@@ -23,7 +23,7 @@ Check [prerequisites.md](prerequisites.md) before the first command that needs a
 | `.gitignore` | `bin/`, `obj/`, `artifacts/` and what `oneapp package` writes: the `dist/` folder and package files (`*.apk`, `*.aab`, `*.ipa`, `*.msix`, `*.AppImage`, `*.deb`, `*.dmg`). |
 | `.config/dotnet-tools.json` | The `oneapp` tool, so a clone builds and drives the app with `dotnet oneapp ...`. |
 
-The markup compiler and the build step that makes each `.html` file and its `.css` neighbour a component template come with `RecursiveAI.OneUI`, which the two packages bring in.
+The markup compiler and the build step that makes each `.html` file and its `.css` neighbour a component template come with `RecursiveAI.OneUI`, which the two packages bring in. A template sees the `using` directives and namespaces of its component's `.cs` file, so a binding can name a type without qualifying it. An `.html` file with no component class of its name beside it is plain data (a page embedded as a resource, say), not a template, and is skipped; set `OneUIStrictTemplates` to `true` to make it an error instead.
 
 ## Options
 

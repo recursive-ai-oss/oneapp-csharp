@@ -27,6 +27,7 @@ internal sealed class Demo
     };
 
     private AppHost? _host;
+    private Menu? _bar;
     private AppWindow? _dialog;
     private AppWindow? _overlay;
     private string? _keepUnavailable;
@@ -35,6 +36,7 @@ internal sealed class Demo
     private int _notices;
 
     public static string MainHtml => Page("""
+        <div class="strip" id="strip"><button id="strip-demo" class="menu">Demo</button></div>
         <h1>Shell Demo</h1>
         <p class="sub">Windows, menus and desktop services of a OneApp app.</p>
         <div class="row">
@@ -65,6 +67,9 @@ internal sealed class Demo
         html, body { margin: 0; height: 100%; }
         body { background: #fafafa; color: #09090b; font-family: sans-serif; font-size: 14px; padding: 24px; box-sizing: border-box; }
         h1 { margin: 0 0 4px; font-size: 24px; font-weight: 700; }
+        .strip { margin: -24px -24px 16px; padding: 4px 8px; background: #f4f4f5; border-bottom: 1px solid #e4e4e7; }
+        .strip .menu { height: 28px; padding: 0 10px; background: transparent; color: #09090b; font-weight: 400; }
+        .strip .menu:hover { background: #e4e4e7; }
         .sub { margin: 0 0 16px; color: #71717a; }
         .row { margin-bottom: 8px; display: flex; gap: 8px; }
         button { height: 36px; padding: 0 16px; border: 0; border-radius: 6px; background: #18181b; color: #fafafa; font-size: 14px; font-weight: 500; }
@@ -111,23 +116,28 @@ internal sealed class Demo
         _ = Hotkey();
     }
 
-    // The menu bar exists on macOS and Windows; elsewhere the page's own buttons and the context menu do the same.
+    // The menus go to the system's menu bar where there is one: macOS, Windows, and a Linux desktop running a global menu. Where there is none the
+    // page draws a strip with the same menus, and hides it while the global menu is up.
     private void MenuBar()
     {
-        if (!AppShell.HasMenuBar)
-        {
-            return;
-        }
+        _bar = new Menu(
+            new MenuItem("Open dialog", OpenDialog) { Shortcut = "Ctrl+D" },
+            new MenuItem("Toggle overlay", ToggleOverlay) { Shortcut = "Ctrl+Shift+O" },
+            MenuItem.Separator(),
+            new MenuItem("Notify", () => _ = Notify()),
+            new MenuItem("Open file…", () => _ = OpenFile()) { Shortcut = "Ctrl+O" });
+        _host!.Shell.SetMenuBar([new MenuBarMenu("Demo", _bar)]);
+        _host.Shell.MenuBarShownChanged += ShowStrip;
+        ShowStrip();
+    }
 
-        _host!.Shell.SetMenuBar(
-        [
-            new MenuBarMenu("Demo", new Menu(
-                new MenuItem("Open dialog", OpenDialog) { Shortcut = "Ctrl+D" },
-                new MenuItem("Toggle overlay", ToggleOverlay) { Shortcut = "Ctrl+Shift+O" },
-                MenuItem.Separator(),
-                new MenuItem("Notify", () => _ = Notify()),
-                new MenuItem("Open file…", () => _ = OpenFile()) { Shortcut = "Ctrl+O" })),
-        ]);
+    private void ShowStrip()
+    {
+        if (_host?.MainWindow is { IsClosed: false, Page: { } page } && page.FindElement("strip") is { IsNull: false } strip)
+        {
+            page.SetAttribute(strip, "style", _host.Shell.IsMenuBarShown ? "display: none" : "");
+            _host.MainWindow.Invalidate();
+        }
     }
 
     // Registers the page's listeners; runs again whenever the page is made anew, so it also puts the status lines back.
@@ -142,6 +152,12 @@ internal sealed class Demo
             }
         }
 
+        On(page, "strip-demo", () =>
+        {
+            var b = _host!.MainWindow.BoundsOf("strip-demo") ?? (8, 4, 60, 28);
+            _host.ShowMenu(_host.MainWindow, _bar!, (int)b.X, (int)(b.Y + b.H));
+        });
+        page.SetAttribute(page.FindElement("strip"), "style", _host!.Shell.IsMenuBarShown ? "display: none" : "");
         On(page, "open-dialog", OpenDialog);
         On(page, "toggle-overlay", ToggleOverlay);
         On(page, "menu-btn", () => ShowMenu(true));

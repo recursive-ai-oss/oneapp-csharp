@@ -194,7 +194,10 @@ public sealed partial class AppShell : IDisposable
     // True once the app has shown a tray item, so the harness can report a removed one as hidden rather than as never made.
     internal bool TrayWasShown { get; private set; }
 
-    /// <summary>True where the desktop has a menu bar the app fills (macOS, and Windows, where it sits at the top of the window); false elsewhere, where <see cref="SetMenuBar"/> throws.</summary>
+    /// <summary>
+    /// True where every desktop has a menu bar the app fills (macOS, and Windows, where it sits at the top of the window); false on Linux, where
+    /// only some desktops draw one. Use <see cref="IsMenuBarShown"/> to ask whether the menus are showing now.
+    /// </summary>
     public static bool HasMenuBar => OperatingSystem.IsMacOS() || OperatingSystem.IsWindows();
 
     /// <summary>
@@ -587,17 +590,22 @@ public sealed partial class AppShell : IDisposable
     /// </summary>
     /// <param name="menus">The menus, left to right: a title and the items under it. A <see cref="MenuItem"/> without a callback shows greyed out.</param>
     /// <exception cref="ArgumentNullException"><paramref name="menus"/> is null.</exception>
-    /// <exception cref="ShellUnavailableException">The desktop has no menu bar the app fills (see <see cref="HasMenuBar"/>).</exception>
+    /// <remarks>
+    /// On Linux the menus go to the desktop's global menu (KDE Plasma's Global Menu widget or titlebar button) while one is running, and the call
+    /// never fails for lack of one: <see cref="IsMenuBarShown"/> says whether the menus are showing, and <see cref="MenuBarShownChanged"/> when that
+    /// changes, so the app can draw its own strip in the page only while they are not. Item labels, check marks and enabled state follow a later call.
+    /// </remarks>
     public void SetMenuBar(IReadOnlyList<MenuBarMenu> menus)
     {
         ArgumentNullException.ThrowIfNull(menus);
+        _menuBar = [.. menus];
         if (!OnMac && !OnWindows)
         {
-            throw new ShellUnavailableException("Menu bar", "this desktop has no application menu bar; use AppHost.ShowMenu for menus inside the window");
+            SetLinuxMenuBar();
+            return;
         }
 
-        _menuBar = [.. menus];
-        var native = menus.Select(m => new OnePlatform.Shell.NativeMenu(m.Title, [.. m.Menu.Items.Select(Native)])).ToList();
+        var native = Natives();
         if (OnWindows)
         {
             Windows.SetMenuBar(_host.MainWindow.Window, native);
@@ -654,6 +662,7 @@ public sealed partial class AppShell : IDisposable
         }
 
         _disposed = true;
+        DisposeGlobalMenu();
         Tray?.Dispose();
         _mac?.Dispose();
         _win?.Dispose();
