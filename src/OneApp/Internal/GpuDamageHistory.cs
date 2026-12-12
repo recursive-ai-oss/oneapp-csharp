@@ -188,15 +188,17 @@ internal sealed class GpuDamageHistory
     private static RectI[] StripsOf(IReadOnlyList<RectI> regions, PixelCopy copy)
     {
         var result = new List<RectI>();
-        foreach (var region in regions)
+        for (var index = 0; index < regions.Count; index++)
         {
+            var region = regions[index];
             if (region.Width <= 0 || region.Height <= 0)
             {
                 continue;
             }
 
             var c = copy.Area;
-            if (copy.IsEmpty || !(region.X < c.Right && c.X < region.Right && region.Y < c.Bottom && c.Y < region.Bottom))
+            // Changes that came after the scroll are drawn whole over the copy, not cut at it.
+            if (copy.IsEmpty || index >= copy.WholeFrom || !(region.X < c.Right && c.X < region.Right && region.Y < c.Bottom && c.Y < region.Bottom))
             {
                 result.Add(region);
                 continue;

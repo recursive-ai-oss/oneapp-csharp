@@ -450,7 +450,7 @@ internal sealed partial class AtspiSnapshot
         RefreshScrollParts(ws);
     }
 
-    private AxNode? ExposedAncestor(AxNode at)
+    private static AxNode? ExposedAncestor(AxNode at)
     {
         for (var a = at; a is not null; a = a.Parent)
         {
@@ -526,7 +526,7 @@ internal sealed partial class AtspiSnapshot
         // What ties the object into its table and selection container stays; what the markup says about it is read again, and a change in what
         // decides its place in a table has the table's grid worked out again afterwards.
         var keep = n.Interfaces & KeepInterfaces;
-        var (oldRole, oldRows, oldColumns, oldRowSpan) = (n.AriaRole, n.RawRowSpan, n.RawColumnSpan, n.RowSpan);
+        var (oldRole, oldRows, oldColumns, oldRowSpan, oldToEnd) = (n.AriaRole, n.RawRowSpan, n.RawColumnSpan, n.RowSpan, n.RowSpanToEnd);
         n.ResetBuilt();
         if (ax.Kind == AxNodeKind.Text)
         {
@@ -540,7 +540,7 @@ internal sealed partial class AtspiSnapshot
         }
 
         n.Interfaces |= keep;
-        if (oldRole != n.AriaRole || oldRows != n.RawRowSpan || oldColumns != n.RawColumnSpan)
+        if (oldRole != n.AriaRole || oldRows != n.RawRowSpan || oldColumns != n.RawColumnSpan || oldToEnd != n.RowSpanToEnd)
         {
             _structural.Add(n);
         }

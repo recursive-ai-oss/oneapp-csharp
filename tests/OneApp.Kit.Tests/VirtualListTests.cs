@@ -31,6 +31,20 @@ public class VirtualListTests
 
     private static int[] Indexes(Page<ContactsHost> page) => page.Dom.QueryAll("[data-slot=virtual-list-row]").Select(r => int.Parse(r.GetAttribute("data-index")!, CultureInfo.InvariantCulture)).ToArray();
 
+    // Rows follow one another in the flow with a gap where rows were not built; each must end up at index x 40 and show its own contact.
+    private static void AssertRowsAtTheirOffsets(Page<ContactsHost> page)
+    {
+        double y = 0;
+        foreach (DomNode row in page.Dom.QueryAll("[data-slot=virtual-list-row]"))
+        {
+            int index = int.Parse(row.GetAttribute("data-index")!, CultureInfo.InvariantCulture);
+            Assert.Contains("Contact " + index, row.TextContent, StringComparison.Ordinal);
+            y += row.Style.TryGetValue("margin-top", out string? gap) ? double.Parse(gap.Replace("px", "", StringComparison.Ordinal), CultureInfo.InvariantCulture) : 0;
+            Assert.Equal(index * 40d, y);
+            y += 40;
+        }
+    }
+
     private static void Key(Page<ContactsHost> page, string key, EventModifiers mods = default) =>
         page.Dom.Dispatch(List, id => new KeyboardEvent("keydown") { Target = id, Key = key, Code = key, Modifiers = mods });
 
@@ -53,15 +67,40 @@ public class VirtualListTests
         Scroll(page, 40 * 50_000);
         int[] rows = Indexes(page);
         Assert.InRange(rows[0], 49_990, 50_000);
-        Assert.InRange(rows[^1], 50_004, 50_020);
-        Assert.InRange(rows.Length, 5, 20);
+        // Rows are also built further ahead in the direction of travel.
+        Assert.InRange(rows[^1], 50_004, 50_040);
+        Assert.InRange(rows.Length, 5, 50);
         DomNode row = page.Q("[data-index=\"50000\"]");
-        Assert.Equal("2000000px", row.Style["top"]);
+        AssertRowsAtTheirOffsets(page);
         Assert.Contains("Contact 50000", row.TextContent, StringComparison.Ordinal);
         Assert.Equal(50_000, page.Component.Contacts.FirstVisible);
         Scroll(page, 0);
         Assert.Equal(0, Indexes(page)[0]);
         Assert.Empty(page.Dom.QueryAll("[data-index=\"50000\"]"));
+    }
+
+    [Fact]
+    public void ShortScrollsInTheDirectionOfTravelLeaveTheRowsAlone()
+    {
+        var page = Mount();
+        Scroll(page, 40 * 1000);
+        DomNode[] before = page.Dom.QueryAll("[data-slot=virtual-list-row]").ToArray();
+        for (int step = 1; step <= 4; step++)
+        {
+            // Three rows a step: the view stays inside what is built, so no row is created or removed and each one still shows its own data.
+            Scroll(page, 40 * (1000 + 3 * step));
+            DomNode[] now = page.Dom.QueryAll("[data-slot=virtual-list-row]").ToArray();
+            Assert.Equal(before.Length, now.Length);
+            Assert.All(before, r => Assert.Contains(r, now));
+        }
+
+        AssertRowsAtTheirOffsets(page);
+
+        // Past the built rows the window moves on, and the first visible row is built.
+        Scroll(page, 40 * 1100);
+        Assert.Contains(1100, Indexes(page));
+        Scroll(page, 40 * 1100 - 40 * 200);
+        Assert.Contains(900, Indexes(page));
     }
 
     [Fact]

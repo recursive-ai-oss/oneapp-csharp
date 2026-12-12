@@ -218,11 +218,14 @@ internal sealed partial class PageScreen
     // What changed in the display lists since the CPU presenter last drew, in device pixels, so it redraws that and not the window. Every
     // change that does not pass through a list's own damage (a new page, a new frame size, a picture that arrived, a media frame, the find bar,
     // a page laid out inside a safe area, a builder tree) marks the next frame as a full repaint instead.
-    private readonly DamageRegion _pending = new();
+    private readonly DamageRegion _pending = new() { KeepsMoveOverLaterDamage = true };
     private bool _fullPaint = true;
 
+    // The pending damage keeps a scroll's move when something else changes in the same frame (a hover, a caret): the engine lists those later
+    // rectangles apart, to be drawn over the moved pixels.
     private void CollectDamage()
     {
+        _pending.KeepsMoveOverLaterDamage = true;
         _pending.Add(_list.Damage);
         _list.ClearDamage();
     }
@@ -281,6 +284,36 @@ internal sealed partial class PageScreen
             }
 
             MergeRegions(regions);
+            if (_pending.AfterMoveCount > 0)
+            {
+                var strips = regions.Count;
+                for (var i = 0; i < _pending.AfterMoveCount; i++)
+                {
+                    var r = _pending.GetAfterMove(i);
+                    var x0 = (int)Math.Floor(Math.Max(r.X * _scale, -1e9f)) - 1;
+                    var y0 = (int)Math.Floor(Math.Max(r.Y * _scale, -1e9f)) - 1;
+                    var x1 = (int)Math.Ceiling(Math.Min(r.Right * _scale, 1e9f)) + 1;
+                    var y1 = (int)Math.Ceiling(Math.Min(r.Bottom * _scale, 1e9f)) + 1;
+                    if (x1 > x0 && y1 > y0)
+                    {
+                        regions.Add(new RectI(x0, y0, x1 - x0, y1 - y0));
+                    }
+                }
+
+                if (copy.IsEmpty)
+                {
+                    MergeRegions(regions);
+                }
+                else
+                {
+                    // Drawn whole after the copy, so apart from the strips (which would cut them at the copied part).
+                    var later = regions.GetRange(strips, regions.Count - strips);
+                    regions.RemoveRange(strips, regions.Count - strips);
+                    MergeRegions(later);
+                    regions.AddRange(later);
+                    copy = copy with { WholeFrom = strips };
+                }
+            }
         }
 
         _pending.Clear();
@@ -647,22 +680,26 @@ internal sealed partial class PageScreen
             _changed = true;
         }
 
+        // A scroll is patched into the last paint first: the list then already stands at the new position, so a repaint for what else changed (the row
+        // under the pointer after a wheel step gets its hover style) leaves damage for just those boxes, and the scroll itself stays a move of pixels.
+        var patched = (outcome & InputOutcome.Scrolled) != 0 ? _painter.PatchScroll(_list) : 0;
+        if (patched > 0)
+        {
+            // Taken now, before the repaint adds its own damage to the list's, which would drop the move the scroll left.
+            CollectDamage();
+        }
+
         var selectionRepaint = _selectionRepaint;
         _selectionRepaint = false;
-        if ((outcome & (InputOutcome.Relaid | InputOutcome.EditChanged)) != 0 || selectionRepaint)
+        if ((outcome & (InputOutcome.Relaid | InputOutcome.EditChanged)) != 0 || selectionRepaint || patched < 0)
         {
+            // A negative patch means the page gave its working memory back while it was still (IdleTrim), so there is nothing to patch: the list is
+            // painted again at the new position. Without this a scroll after a pause moves the layout and leaves the old picture on screen.
             page.Repaint(_painter, _list, _paint);
         }
         else if ((outcome & InputOutcome.Animated) != 0)
         {
             page.PatchAnimations(_painter, _list);
-        }
-
-        if ((outcome & InputOutcome.Scrolled) != 0 && _painter.PatchScroll(_list) < 0)
-        {
-            // The page gave its working memory back while it was still (IdleTrim), so there is nothing to patch: the list is painted again at the new
-            // position. Without this a scroll after a pause moves the layout and leaves the old picture on screen.
-            page.Repaint(_painter, _list, _paint);
         }
 
         CollectDamage();

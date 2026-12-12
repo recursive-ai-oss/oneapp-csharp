@@ -342,7 +342,7 @@ internal sealed class PageDrawer : IDisposable
                 continue;
             }
 
-            if (copy.IsEmpty || !Overlaps(region, copied))
+            if (copy.IsEmpty || i >= copy.WholeFrom || !Overlaps(region, copied))
             {
                 DrawArea(screen, surface, bgra, region, scale);
             }
@@ -472,6 +472,9 @@ internal sealed class PageDrawer : IDisposable
 /// <param name="Dy">Vertical travel; the source is <c>Dy</c> pixels above the destination.</param>
 internal readonly record struct PixelCopy(RectI Area, int Dx, int Dy)
 {
+    /// <summary>The index of the first region that is drawn whole after the copy (changes that came after the scroll); the ones before it are drawn without the copied part.</summary>
+    public int WholeFrom { get; init; } = int.MaxValue;
+
     /// <summary>True when there is nothing to copy.</summary>
     public bool IsEmpty => Area.Width <= 0 || Area.Height <= 0;
 }

@@ -310,4 +310,36 @@ public sealed class GpuPartialPresentTests
         Assert.True(r.Compared > 0);
         Assert.Equal(0, r.Mismatched);
     }
+
+    [Theory]
+    [InlineData(1.0)]
+    [InlineData(1.5)]
+    [InlineData(2.0)]
+    public void AScrollAndAHoverInOneFrameEqualAFullRedraw(double zoom)
+    {
+        Assert.SkipUnless(CanRun(out var why), why);
+        const string Box = "<style>.box{position:absolute;left:180px;top:60px;width:90px;height:40px;background:#fc0;border-radius:6px}.head{position:sticky;top:0;background:#eee;padding:4px}</style>";
+        var pages = new[]
+        {
+            // A positioned box and a sticky header in a scroller of 20 000 rows.
+            Hover + Box + "<div style='position:relative;height:100vh;overflow:auto'><div class=head>sticky</div><div class=box>box</div>" + Rows(20_000) + "</div>",
+            // The document itself.
+            Hover + Rows(2_000),
+        };
+        foreach (var page in pages)
+        {
+            using var r = new Run(page, zoom);
+            r.Verify(true);
+            var s = r.Window.Screen;
+            Drive(r, "scroll+hover", 20, i =>
+            {
+                s.Wheel(640, 400, 0, i % 12 < 8 ? 96 : -64);
+                s.Pointer(PointerAction.Move, 200 + (i * 7), 80 + (i * 31 % 600), 0);
+            });
+            var c = r.Window.GpuFrameCounts;
+            Log($"scroll+hover zoom={zoom} partialFrames={c.Partial} fullFrames={c.Full} reasons={Reasons(r)} compared={r.Compared} mismatched={r.Mismatched} {r.First}");
+            Assert.True(r.Compared > 0);
+            Assert.True(r.Mismatched == 0, "a frame differs from a full redraw: " + r.First);
+        }
+    }
 }
