@@ -411,7 +411,8 @@ internal sealed class Demo
     {
         try
         {
-            var path = await _host!.Shell.TakeScreenshotAsync();
+            // SHELLDEMO_SHOT=interactive asks the desktop's own screenshot dialog instead of a silent capture, for desktops that offer only that.
+            var path = await _host!.Shell.TakeScreenshotAsync(Environment.GetEnvironmentVariable("SHELLDEMO_SHOT") == "interactive");
             Set("shot", path is null ? "Screenshot: cancelled" : "Screenshot: " + path);
         }
         catch (Exception ex)
