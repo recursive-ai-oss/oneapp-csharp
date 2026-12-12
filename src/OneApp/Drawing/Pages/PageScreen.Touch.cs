@@ -223,6 +223,28 @@ internal sealed partial class PageScreen
             return otherwise;
         }
 
+        // The window asks on every turn of its loop, and finding the tag walks the whole document, so a page of tens of thousands of elements
+        // would pay for it at every caret blink. The answer only changes when the page is edited.
+        if (!ReferenceEquals(p, _viewportFitPage) || p.Generation != _viewportFitGeneration || p.HasPendingChanges)
+        {
+            _viewportFitPage = p;
+            _viewportFitGeneration = p.Generation;
+            ViewportFitScans++;
+            _viewportFitCover = FindViewportFit(p);
+        }
+
+        return _viewportFitCover ?? otherwise;
+    }
+
+    /// <summary>How many times the document was searched for its viewport tag.</summary>
+    internal int ViewportFitScans { get; private set; }
+
+    private InteractivePage? _viewportFitPage;
+    private int _viewportFitGeneration;
+    private bool? _viewportFitCover;
+
+    private static bool? FindViewportFit(InteractivePage p)
+    {
         foreach (var meta in p.Page.Document.Root.QuerySelectorAll("meta[name=viewport]"))
         {
             if (meta.GetAttribute("content") is not { } content)
@@ -242,7 +264,7 @@ internal sealed partial class PageScreen
             return false;
         }
 
-        return otherwise;
+        return null;
     }
 
     /// <summary>
