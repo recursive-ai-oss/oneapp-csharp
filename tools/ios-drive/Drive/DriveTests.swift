@@ -21,6 +21,7 @@ import XCTest
 //   banner                  tap the notification banner SpringBoard shows
 //   bannerbutton LABEL     long-press the notification banner so it expands, then tap its action button called LABEL
 //   wait SECONDS
+//   waitfile PATH           wait until that file exists (at most two minutes); another process creates it when the app should go on
 // ONEAPP_DRIVE_APP is the app's bundle identifier. Every step is logged to the test output.
 final class DriveTests: XCTestCase {
     override func setUp() { continueAfterFailure = false }
@@ -124,6 +125,11 @@ final class DriveTests: XCTestCase {
                 shot("banner-expanded")
                 button.tap()
             case "wait": Thread.sleep(forTimeInterval: Double(arg) ?? 1)
+            case "waitfile":
+                // Waits (up to two minutes) until a file exists: how a run that needs something done from outside, such as a push sent at the right moment, says "now".
+                let deadline = Date().addingTimeInterval(120)
+                while !FileManager.default.fileExists(atPath: arg) && Date() < deadline { Thread.sleep(forTimeInterval: 0.25) }
+                XCTAssertTrue(FileManager.default.fileExists(atPath: arg), "\(arg) never appeared")
             default: XCTFail("unknown step \(step)")
             }
         }

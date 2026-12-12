@@ -112,6 +112,67 @@ public sealed partial class AppShell
         }, CancellationToken.None, needsUi: true, caller: null) : Task.CompletedTask;
     }
 
+    /// <summary>Gives back the lasting access behind an address saved from <see cref="AppFile.PersistentAddress"/>, as <see cref="ForgetAsync(AppFile)"/> does for an item. A no-op for an unknown or already released address, and on desktops.</summary>
+    /// <param name="address">A <see cref="AppFile.PersistentAddress"/>.</param>
+    /// <returns>A task that completes when the grant is released.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="address"/> is null.</exception>
+    public Task ForgetAsync(string address)
+    {
+        ArgumentNullException.ThrowIfNull(address);
+        return OnPhone && !IsSimulated ? OnUi<bool>(async _ =>
+        {
+            await Mobile.ForgetAsync(address).ConfigureAwait(false);
+            return true;
+        }, CancellationToken.None, needsUi: true, caller: null) : Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// Opens an item again from an address saved with <see cref="AppFile.PersistentAddress"/> (a pick made with <see cref="FileDialogOptions.Persist"/>), in this run or after
+    /// the app restarted. The item reads and writes as when it was picked. Dispose it when done; the lasting access stays until <see cref="ForgetAsync(string)"/>.
+    /// </summary>
+    /// <param name="address">A <see cref="AppFile.PersistentAddress"/>.</param>
+    /// <param name="cancellationToken">Stops waiting.</param>
+    /// <returns>The item with its current name, size and type.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="address"/> is null.</exception>
+    /// <exception cref="PersistedAccessException">The access was given back or taken away (<see cref="PersistedAccessProblem.Revoked"/>), the item is gone (<see cref="PersistedAccessProblem.NotFound"/>), or the address is not this platform's (<see cref="PersistedAccessProblem.Invalid"/>). Ask the user to pick the item again.</exception>
+    /// <exception cref="ShellUnavailableException">Not on a phone: a desktop path needs no lasting access, so keep the path (<see cref="AppFile.Path"/>).</exception>
+    /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was canceled.</exception>
+    public Task<AppFile> ReopenAsync(string address, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(address);
+        if (!OnPhone || IsSimulated)
+        {
+            return Task.FromException<AppFile>(new ShellUnavailableException(nameof(ReopenAsync), "a phone or tablet; a desktop path needs no lasting access, so keep the path"));
+        }
+
+        return OnUi<AppFile>(async _ => new AppFile(await Mobile.ReopenAsync(address).ConfigureAwait(false)), cancellationToken,
+            discard: f => f.Dispose(), needsUi: true, caller: null);
+    }
+
+    /// <summary>
+    /// The items the system holds lasting access to for this app (Android lists every one, to find forgotten grants or stay under the system's cap); iOS keeps no such list, so
+    /// it is empty there, and on desktops.
+    /// </summary>
+    /// <param name="cancellationToken">Stops waiting.</param>
+    /// <returns>Items whose <see cref="AppFile.PersistentAddress"/> is set. Dispose them when done.</returns>
+    /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was canceled.</exception>
+    public Task<IReadOnlyList<AppFile>> ListPersistedAsync(CancellationToken cancellationToken = default)
+    {
+        if (!OnPhone || IsSimulated)
+        {
+            return Task.FromResult<IReadOnlyList<AppFile>>([]);
+        }
+
+        return OnUi<IReadOnlyList<AppFile>>(async _ => [.. (await Mobile.ListPersistedAsync().ConfigureAwait(false)).Select(f => new AppFile(f))], cancellationToken,
+            discard: files =>
+            {
+                foreach (var f in files)
+                {
+                    f.Dispose();
+                }
+            }, needsUi: true, caller: null);
+    }
+
     private Task<IReadOnlyList<AppFile>> PhonePickAsync(int mode, FileDialogOptions? options, CancellationToken cancellationToken)
     {
         if (IsSimulated)
@@ -160,23 +221,23 @@ public sealed partial class AppShell
         }
     }
 
-    /// <summary>The files inside a folder the user picked on a phone, each copied into the cache with the folder's layout kept, as a file input with <c>webkitdirectory</c> reports them. Empty when the user cancelled.</summary>
-    internal async Task<IReadOnlyList<string>> PhonePickFolderFilesAsync(CancellationToken cancellationToken)
+    /// <summary>The files inside a folder the user picked on a phone, each copied into the cache with the folder's layout kept, as a file input with <c>webkitdirectory</c> reports them. The root is the folder the copies sit in (the picked folder's parent); no paths when the user cancelled.</summary>
+    internal async Task<(string Root, IReadOnlyList<string> Paths)> PhonePickFolderFilesAsync(CancellationToken cancellationToken)
     {
         var folders = await PhonePickAsync(2, null, cancellationToken).ConfigureAwait(true);
         try
         {
+            var root = NewPickedFolder();
             if (folders.Count == 0)
             {
-                return [];
+                return (root, []);
             }
 
-            var root = NewPickedFolder();
             return await Task.Run(() =>
             {
                 var paths = new List<string>();
                 CopyFolder(folders[0], Path.Combine(root, SafeName(folders[0].Name)), 0, paths, cancellationToken);
-                return (IReadOnlyList<string>)paths;
+                return (root, (IReadOnlyList<string>)paths);
             }, CancellationToken.None).ConfigureAwait(true);
         }
         finally

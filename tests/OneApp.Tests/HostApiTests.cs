@@ -307,6 +307,26 @@ public sealed class HostApiTests : IDisposable
     }
 
     [Fact]
+    public void AFolderInputOpensTheFolderChooserAndTakesEveryFileWithItsRelativePath()
+    {
+        var photos = Path.Combine(_folder, "photos");
+        Directory.CreateDirectory(Path.Combine(photos, "2024"));
+        File.WriteAllText(Path.Combine(photos, "a.txt"), "aaaa");
+        File.WriteAllText(Path.Combine(photos, "2024", "b.png"), "bb");
+        var fired = new List<string>();
+        using var host = Open("<input id=\"d\" type=\"file\" webkitdirectory>", p => p.Events.AddEventListener(p.DocumentTarget, "change", e => fired.Add("change")));
+        host.Step(0);
+        Click(host, "d");
+        var dialog = Assert.Single(host.Shell.Simulation.Dialogs);
+        Assert.Equal(SimulatedDialogKind.OpenFolder, dialog.Kind);
+        dialog.Complete([photos]);
+        PumpUntil(host, () => fired.Contains("change"), "the folder's files to reach the input");
+        var files = host.MainWindow.GetInputFiles("d");
+        Assert.Equal(["photos/2024/b.png", "photos/a.txt"], files.Select(f => f.RelativePath));
+        Assert.Equal(["b.png", "a.txt"], files.Select(f => f.Name));
+    }
+
+    [Fact]
     public void CancellingTheChooserFiresCancelAndChangesNothing()
     {
         var fired = new List<string>();

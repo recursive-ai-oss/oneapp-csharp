@@ -9,6 +9,8 @@
     <IsAotCompatible>true</IsAotCompatible>
     <NoWarn>$(NoWarn);CS1591</NoWarn>
     <OneAppId>dev.recursiveai.oneapp.push</OneAppId>
+    <!-- Android push needs a package name that is registered in your Firebase project: set PushAppId (an environment variable works) to it. -->
+    <OneAppId Condition="'$(PushAppId)' != ''">$(PushAppId)</OneAppId>
     <OneAppName>OneApp Push</OneAppName>
     <OneAppVersion>0.1.0</OneAppVersion>
     <OneAppIcon>../../assets/icon.png</OneAppIcon>
@@ -22,6 +24,8 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- Android: current push tokens and messages through Firebase Messaging, fetched when the package is built (nothing here for iOS or a desktop). -->
+    <PackageReference Include="RecursiveAI.OnePlatform.Firebase" />
     <ProjectReference Include="../../src/OneApp/OneApp.csproj" />
     <ProjectReference Condition="'$(OneAppSiblingSources)' == 'true'" Include="../../../oneui-csharp/src/OneUI/OneUI.csproj" />
     <PackageReference Include="RecursiveAI.OneUI" Condition="'$(OneAppSiblingSources)' != 'true'" />
