@@ -259,6 +259,12 @@ internal sealed partial class PageScreen
     /// </summary>
     internal bool CaretOnlyFrame { get; private set; }
 
+    /// <summary>
+    /// True while the latest change of the page was a running animation's step of transforms and opacities and nothing else. Those move boxes and
+    /// fade them, so the tree a screen reader walks is the same; what is under a still pointer can differ.
+    /// </summary>
+    internal bool AnimationOnlyFrame => _lastOutcome != InputOutcome.None && (_lastOutcome & ~InputOutcome.Animated) == 0;
+
     /// <summary>True from any change other than a caret blink until the window has looked at the page again (see <see cref="CaretOnlyFrame"/>).</summary>
     internal bool ContentDirty { get; set; } = true;
 

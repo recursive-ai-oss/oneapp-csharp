@@ -87,7 +87,41 @@ internal sealed partial class AudioPlayer : IMediaPlayer
     public double Duration => _duration;
 
     /// <summary>Whether sound is going to a real device (false: a silent clock stands in, as when the machine has no audio device).</summary>
-    public bool UsesDevice => _device is not null;
+    public bool UsesDevice => _device is not null || _deviceReleased;
+
+    /// <summary>Whether the sound device is open right now, for tests.</summary>
+    internal bool HoldsDevice => _device is not null;
+
+    // A suspended output device keeps its service thread, which wakes a few times a second for as long as it is open: an element paused for a good
+    // while gives the device back, and the next play opens it again (a few milliseconds), so a paused page costs nothing.
+    private const int DeviceReleaseDelayMilliseconds = 2000;
+
+    private Timer? _releaseTimer;
+    private bool _deviceReleased;
+
+    private void ScheduleDeviceRelease()
+    {
+        if (_device is null || _disposed)
+        {
+            return;
+        }
+
+        _releaseTimer ??= new Timer(_ => _post(ReleaseIdleDevice), null, Timeout.Infinite, Timeout.Infinite);
+        _releaseTimer.Change(DeviceReleaseDelayMilliseconds, Timeout.Infinite);
+    }
+
+    // UI thread.
+    private void ReleaseIdleDevice()
+    {
+        if (_disposed || _playing || _device is null)
+        {
+            return;
+        }
+
+        _device.Dispose();
+        _device = null;
+        _deviceReleased = true;
+    }
 
     /// <summary>Frames the output consumed since the last seek, for tests.</summary>
     public long PlayedFrames => Interlocked.Read(ref _playedFrames);
@@ -376,6 +410,8 @@ internal sealed partial class AudioPlayer : IMediaPlayer
 
         _playing = true;
         _endedSent = false;
+        _releaseTimer?.Change(Timeout.Infinite, Timeout.Infinite);
+        _deviceReleased = false;
         if (_device is null && _silentThread is null)
         {
             try
@@ -497,6 +533,7 @@ internal sealed partial class AudioPlayer : IMediaPlayer
             _playing = false;
             _ticker?.Change(Timeout.Infinite, Timeout.Infinite);
             _device?.Suspend();
+            ScheduleDeviceRelease();
             VideoPlaying(false);
             _sink.Time(_duration > 0 ? _duration : Position);
             _sink.Ended();
@@ -522,6 +559,7 @@ internal sealed partial class AudioPlayer : IMediaPlayer
         _playing = false;
         _ticker?.Change(Timeout.Infinite, Timeout.Infinite);
         _device?.Suspend();
+        ScheduleDeviceRelease();
         VideoPlaying(false);
     }
 
@@ -630,6 +668,7 @@ internal sealed partial class AudioPlayer : IMediaPlayer
         _space.Set();
         _silentWake.Set();
         _ticker?.Dispose();
+        _releaseTimer?.Dispose();
         _videoTimer?.Dispose();
         _videoSpace.Set();
         _device?.Dispose();
