@@ -9,7 +9,7 @@ namespace OneApp.Tests;
 
 // A look at an app whose page changed a little patches the accessibility picture in place instead of building it again. The patched picture must be
 // the one a fresh build gives, and what a screen reader is told must be what comparing two fresh builds finds.
-public sealed class AtspiLiveTests : IDisposable
+public sealed partial class AtspiLiveTests : IDisposable
 {
     private const string Page = """
         <!DOCTYPE html><html><head><title>Live</title></head><body style="margin:0;font:14px/20px sans-serif">
@@ -77,9 +77,33 @@ public sealed class AtspiLiveTests : IDisposable
                 .Append(" sel=").Append(n.SelectionStart).Append('-').Append(n.SelectionEnd).Append(" val=").Append(n.ValueNow).Append(n.FieldValue)
                 .Append(" lvl=").Append(n.Level).Append('/').Append(n.PosInSet).Append('/').Append(n.SetSize).Append(" live=").Append(n.Live)
                 .Append(" box=").Append(n.Box).Append(" action=").Append(n.ActionName).Append(" runs=").Append(n.Runs.Count);
+            // The back relations list their objects in the order the changes met them, so they are compared as sets.
             foreach (var (type, list) in n.Relations.OrderBy(r => r.Key))
             {
-                sb.Append(" rel").Append(type).Append('=').AppendJoin(',', list.Select(r => r.Id));
+                sb.Append(" rel").Append(type).Append('=').AppendJoin(',', list.Select(r => r.Id).Order());
+            }
+
+            if (n.TableNode is not null || n.Grid is not null)
+            {
+                sb.Append(" table=").Append(n.TableNode?.Id).Append(" cell=").Append(n.Row).Append(',').Append(n.Column).Append(',').Append(n.RowSpan).Append(',').Append(n.ColumnSpan);
+                if (n.Grid is { } g)
+                {
+                    sb.Append(" grid=").Append(g.Rows).Append('x').Append(g.Columns).Append(':');
+                    for (var r = 0; r < g.Rows; r++)
+                    {
+                        for (var c = 0; c < g.Columns; c++)
+                        {
+                            sb.Append(g.Cells[r, c]?.Id ?? -1).Append(' ');
+                        }
+                    }
+
+                    sb.Append(" rows=").AppendJoin(',', g.RowNodes.Select(r => r.Id)).Append(" caption=").Append(n.Caption?.Id);
+                }
+            }
+
+            if (n.Links.Count > 0 || n.Role == Atspi.Link)
+            {
+                sb.Append(" links=").AppendJoin(',', n.Links.Select(l => l.Id + "@" + l.LinkStart)).Append(" url=").Append(n.Url);
             }
 
             sb.AppendLine();

@@ -1,0 +1,24 @@
+<main id="page">
+  <h1>Data</h1>
+  <div class="bar">
+    <button id="edit" on:click="EditCell">Edit cell</button>
+    <button id="add" on:click="AddRow">Add row</button>
+    <button id="remove" on:click="RemoveRow">Remove row</button>
+    <button id="link" on:click="AddLink">Add link</button>
+    <button id="rename" on:click="RenameLabel">Rename label</button>
+  </div>
+  <table id="orders">
+    <caption>Orders</caption>
+    <thead><tr><th>Item</th><th>Qty</th></tr></thead>
+    <tbody>
+      <template each="{Rows}" item="row" key="{row.Id}">
+        <tr><td>{row.Item}</td><td>{row.Qty}</td></tr>
+      </template>
+    </tbody>
+  </table>
+  <p id="refs">See
+    <template each="{Links}" item="l" key="{l.Id}"><a href="{l.Url}">{l.Text}</a> </template>
+    for more.</p>
+  <label for="who">{LabelText}</label>
+  <input id="who" type="text">
+</main>

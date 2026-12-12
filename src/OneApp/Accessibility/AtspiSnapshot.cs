@@ -105,7 +105,10 @@ internal sealed class AtspiNode
     public int SetSize;
 
     /// <summary>Relations by AT-SPI relation type, to the objects they name.</summary>
-    public readonly Dictionary<uint, List<AtspiNode>> Relations = [];
+    public Dictionary<uint, List<AtspiNode>> Relations = [];
+
+    /// <summary>The elements (by their handle in the page) this object's relations name, resolved or not, so a target that appears later is found.</summary>
+    public List<ulong>? RelationTargetKeys;
 
     /// <summary>For a table or grid: its cells on a grid. For a cell: its table's.</summary>
     public AtspiGrid? Grid;
@@ -114,10 +117,14 @@ internal sealed class AtspiNode
     public int Column;
     public int RowSpan = 1;
     public int ColumnSpan = 1;
+
+    /// <summary>The spans as the markup gives them; <see cref="RowSpan"/> is that cut to the rows the table has.</summary>
+    public int RawRowSpan = 1;
+    public int RawColumnSpan = 1;
     public AtspiNode? Caption;
 
     /// <summary>For a container text with links: the links, in text order. For a link: where its placeholder sits in the container's text.</summary>
-    public readonly List<AtspiNode> Links = [];
+    public List<AtspiNode> Links = [];
     public int LinkStart;
     public string? Url;
 
@@ -141,6 +148,16 @@ internal sealed class AtspiNode
     {
         var c = (AtspiNode)MemberwiseClone();
         c.Children = [.. Children];
+        if (Links.Count > 0)
+        {
+            c.Links = [.. Links];
+        }
+
+        if (Relations.Count > 0)
+        {
+            c.Relations = Relations.ToDictionary(r => r.Key, r => new List<AtspiNode>(r.Value));
+        }
+
         c.FrozenSpoken = Live > 0 ? AtspiSnapshot.SpokenOf(this) : null;
         c.FrozenSelection = (Interfaces & AtspiInterfaces.Selection) != 0 ? AtspiSnapshot.SelectedIds(this) : null;
         c._box = Box;
@@ -179,6 +196,8 @@ internal sealed class AtspiNode
         SetSize = 0;
         RowSpan = 1;
         ColumnSpan = 1;
+        RawRowSpan = 1;
+        RawColumnSpan = 1;
         Url = null;
         Live = 0;
         Atomic = false;
@@ -213,6 +232,9 @@ internal sealed partial class AtspiSnapshot
     private readonly List<(AtspiNode Node, AxNode Ax)> _related = [];
     private readonly List<AtspiNode> _order = [];
     private readonly HashSet<AtspiNode> _volatile = [];
+
+    // The objects that name each element, by the element's handle in its window's page.
+    private readonly Dictionary<(AppWindow, ulong), HashSet<AtspiNode>> _relationTargets = [];
 
     /// <summary>While a picture is being patched, what changed in it is noted here.</summary>
     internal AtspiChangeLog? Log;
@@ -281,6 +303,10 @@ internal sealed partial class AtspiSnapshot
         if (!_patching)
         {
             _order.Add(n);
+        }
+        else
+        {
+            _patchAdded.Add(n);
         }
 
         Log?.NoteAdded(n);
@@ -416,14 +442,14 @@ internal sealed partial class AtspiSnapshot
             if (f.FocusedPart == part && focusCounts)
             {
                 b.States |= Atspi.Bit(Atspi.Focused);
-                Focused = b;
+                Focused = _findFocused = b;
             }
         }
 
         if (f.FocusedPart == 0 && focusCounts)
         {
             field.States |= Atspi.Bit(Atspi.Focused);
-            Focused = field;
+            Focused = _findFocused = field;
         }
     }
 
@@ -444,6 +470,12 @@ internal sealed partial class AtspiSnapshot
         if (ax.Kind == AxNodeKind.Text)
         {
             AddText(ax, parent, parentDom, c);
+            return;
+        }
+
+        if (_patching)
+        {
+            PlaceElement(ax, parent, parentDom, c);
             return;
         }
 
@@ -486,6 +518,11 @@ internal sealed partial class AtspiSnapshot
     private void Fill(AxNode ax, AtspiNode n, AtspiNode parent, Node parentDom, Context c)
     {
         ObjectsBuilt++;
+        if (_patching)
+        {
+            _patchFilled.Add(n);
+        }
+
         var dom = ax.DomNode;
         var role = ax.Role;
         var textControl = dom.LocalName is "input" or "textarea" && role is "textbox" or "searchbox" or "combobox" or "spinbutton" or "textarea";
@@ -609,7 +646,7 @@ internal sealed partial class AtspiSnapshot
 
         if (!dom.IsNull)
         {
-            n.BoxSource = () => BoxOf(n, dom, c);
+            n.BoxSource = () => BoxOf(n, dom, Windows.TryGetValue(c.Window, out var live) ? live.Context : c);
         }
 
         if (textControl)
@@ -664,6 +701,8 @@ internal sealed partial class AtspiSnapshot
         {
             n.ColumnSpan = Span(c.Page, dom, "colspan", "aria-colspan");
             n.RowSpan = Span(c.Page, dom, "rowspan", "aria-rowspan");
+            n.RawRowSpan = n.RowSpan;
+            n.RawColumnSpan = n.ColumnSpan;
         }
 
         if (!dom.IsNull && (textControl || ax.Kind == AxNodeKind.Element))
@@ -788,6 +827,11 @@ internal sealed partial class AtspiSnapshot
     private void FillText(AxNode ax, AtspiNode n, AtspiNode parent, Node parentDom, Context c, string text)
     {
         ObjectsBuilt++;
+        if (_patching)
+        {
+            _patchFilled.Add(n);
+        }
+
         n.Window = c.Window;
         n.Source = SourceOf(c.Window, ax.DomNode);
         if (!n.Source.IsNull)
