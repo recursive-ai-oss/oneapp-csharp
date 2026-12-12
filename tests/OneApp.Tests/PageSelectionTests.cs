@@ -547,4 +547,81 @@ public sealed class PageSelectionTests
         Move(host, own.X + 20, own.Y + 10);
         Assert.Equal(OnePlatform.SystemCursor.Text, host.Window.Cursor);
     }
+
+    // ---- scrollbars ----------------------------------------------------------------------------------------------------------------
+
+    private const string Scrolling = "<body style='margin:0;background:#fff;font:16px/20px sans-serif;color:#000;height:1200px'>"
+        + "<p id='a' style='margin:0;padding:10px 0 0 10px;width:250px'>First paragraph here.</p>"
+        + "<p id='b' style='margin:0;padding:10px 0 0 10px;width:250px'>Second paragraph there.</p>"
+        + "<div id='sc' style='position:absolute;left:280px;top:10px;width:200px;height:120px;overflow:auto;border:1px solid #888'>"
+        + "<p id='in' style='margin:0;height:600px;width:170px'>Inside the scroller, selectable text.</p></div>"
+        + "</body>";
+
+    private static double DocumentTop(AppHost host) => host.Page!.Layout.ScrollTop(host.Page.Page.Document.Root.QuerySelector("html"));
+
+    private static double ScrollerTop(AppHost host) => host.Page!.Layout.ScrollTop(host.Page.FindElement("sc"));
+
+    private static void SelectParagraphs(AppHost host)
+    {
+        var (x0, y0, x1, y1) = Across(host, "a", "b");
+        Drag(host, x0, y0, x1, y1);
+        Assert.Equal("First paragraph here.\n\nSecond paragraph there.", Selected(host));
+    }
+
+    public static TheoryData<string> ScrollbarSpots => new() { "document thumb", "document track", "scroller thumb", "scroller track" };
+
+    [Theory]
+    [MemberData(nameof(ScrollbarSpots))]
+    public void PressingAndDraggingAScrollbarLeavesTheSelectionAlone(string spot)
+    {
+        using var host = Open(Scrolling);
+        host.Step(0);
+        SelectParagraphs(host);
+        var before = Selected(host);
+        var sc = Box(host, "sc");
+        var document = spot.StartsWith("document");
+        var thumb = spot.EndsWith("thumb");
+        // The vertical scrollbar is 15 px wide at the right edge: the thumb sits at the top of the track, the empty track below it.
+        var x = document ? 512f : sc.X + sc.W - 8;
+        var top = document ? 0f : sc.Y;
+        var height = document ? 260f : sc.H;
+        var y = thumb ? top + 40 : top + height - 20;
+        var scrolled = document ? (Func<double>)(() => DocumentTop(host)) : () => ScrollerTop(host);
+        Assert.Equal(0, scrolled());
+
+        Drag(host, x, y, x, y + (thumb ? 30 : 0));
+        Assert.Equal(before, Selected(host));
+        Assert.True(scrolled() > 0, "the scrollbar did not scroll");
+
+        // Dragging on from the thumb over text must not extend a selection either.
+        Move(host, x, y);
+        Button(host, true);
+        Move(host, 20, 30);
+        Button(host, false);
+        Assert.Equal(before, Selected(host));
+    }
+
+    [Theory]
+    [MemberData(nameof(ScrollbarSpots))]
+    public void PressingAScrollbarSelectsNothing(string spot)
+    {
+        using var host = Open(Scrolling);
+        host.Step(0);
+        var sc = Box(host, "sc");
+        var document = spot.StartsWith("document");
+        var x = document ? 512f : sc.X + sc.W - 8;
+        var y = (document ? 0f : sc.Y) + (spot.EndsWith("thumb") ? 40 : (document ? 260f : sc.H) - 20);
+        Drag(host, x, y, 20, 30);
+        Assert.Equal("", Selected(host));
+    }
+
+    [Fact]
+    public void PressingTextInsideAScrollerStillSelects()
+    {
+        using var host = Open(Scrolling);
+        host.Step(0);
+        var sc = Box(host, "sc");
+        Drag(host, sc.X + 3, sc.Y + 10, sc.X + 150, sc.Y + 10);
+        Assert.NotEqual("", Selected(host));
+    }
 }

@@ -67,6 +67,13 @@ internal sealed partial class PageScreen
         }
 
         double cx = x / _scale, cy = y / _scale;
+        if (p.HitsScrollbar(cx, cy))
+        {
+            // A press on a scrollbar (the page's or a scroller's) scrolls and leaves the selection alone, and the drag that follows moves the thumb
+            // instead of extending a selection, as in a browser.
+            return;
+        }
+
         var hit = p.ElementFromPoint(cx, cy);
         var control = hit.IsNull ? default : ControlOf(p, hit);
         if (!control.IsNull)

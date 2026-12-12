@@ -4,6 +4,11 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+## [1.7.2] - 2026-12-12
+
+### Fixed
+- Pressing or dragging a scrollbar (the page's or a scrolling element's) no longer starts or changes a text selection: it scrolls and leaves the selection as it was (oneapp-csharp#5). This needs RecursiveAI.OneRender 1.7.2.
+
 ## [1.7.1] - 2026-12-11
 
 ### Fixed
