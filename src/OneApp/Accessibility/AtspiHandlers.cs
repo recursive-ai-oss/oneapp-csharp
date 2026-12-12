@@ -181,6 +181,12 @@ internal sealed class AccessibleHandler(AtspiBridge bridge, int id) : AtspiHandl
                 }
             }
 
+            // Core-AAM: a text field's hint is the object attribute placeholder-text.
+            if (n.Placeholder.Length > 0)
+            {
+                Add("placeholder-text", n.Placeholder);
+            }
+
             if (n.Level > 0)
             {
                 Add("level", n.Level.ToString(System.Globalization.CultureInfo.InvariantCulture));

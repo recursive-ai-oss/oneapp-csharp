@@ -8,7 +8,7 @@ namespace RawControls;
 /// look a platform gives them can be set beside the system browser's. The page follows the system's light or dark setting.
 /// <code>
 ///   RawControls                 open the window
-///   RawControls --theme desktop use the desktop look whatever the platform (also: android)
+///   RawControls --theme desktop use the desktop look whatever the platform (also: android, ios)
 /// </code>
 /// </summary>
 public static class Program
@@ -22,6 +22,7 @@ public static class Program
         {
             "desktop" => OneRender.Forms.FormTheme.Desktop,
             "android" => OneRender.Forms.FormTheme.Android,
+            "ios" => OneRender.Forms.FormTheme.Ios,
             _ => (OneRender.Forms.FormTheme?)null,
         };
 

@@ -50,6 +50,8 @@ public sealed class PlatformAccessibilityNamesTests : IDisposable
         Assert.Equal("Search notes", Of("aria").Name);
         Assert.Equal("Caption", Of("by").Name);
         Assert.Equal("Email address", Of("ph").Name);
+        Assert.Equal("Email address", Of("ph").Placeholder);
+        Assert.Null(Of("who").Placeholder);
         Assert.Equal(("Password hint", "At least eight characters."), (Of("hint").Name, Of("hint").Description));
         Assert.Equal((AccessibleRole.ComboBox, "Plan", "Pro"), (Of("plan").Role, Of("plan").Name, Of("plan").Value));
     }

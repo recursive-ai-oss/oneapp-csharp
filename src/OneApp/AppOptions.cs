@@ -243,9 +243,9 @@ public sealed class AppOptions
     public OneRender.Layout.ScrollbarMode TouchScrollbars { get; init; } = OneRender.Layout.ScrollbarMode.Hidden;
 
     /// <summary>
-    /// The look unstyled form controls take (HTML Standard §15.5): <c>FormTheme.Desktop</c> or <c>Android</c> (Chrome for Android: dates and times are plain
-    /// fields with a chevron that open the system picker). Null, the default, picks the running platform's own: Android gets its theme, every other
-    /// system gets <c>Desktop</c>. A page's own styles and <c>appearance: none</c> win over any of them.
+    /// The look unstyled form controls take (HTML Standard §15.5): <c>FormTheme.Desktop</c>, <c>Android</c> (Chrome for Android: dates and times are plain
+    /// fields with a chevron that open the system picker) or <c>Ios</c> (Safari on iOS). Null, the default, picks the running platform's own: Android and iOS get
+    /// theirs, every other system gets <c>Desktop</c>. A page's own styles and <c>appearance: none</c> win over any of them.
     /// </summary>
     public OneRender.Forms.FormTheme? FormTheme { get; init; }
 
