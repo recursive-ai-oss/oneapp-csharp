@@ -471,11 +471,12 @@ public sealed partial class AppWindow
         if (_screen.TakeChanged())
         {
             DrawPending = true;
-            _host.NoteAccessibilityChange();
-            // Layout, scroll, a class or style edit or a transition can put different content under a pointer that did not move. A caret blink
-            // changes none of that, and on a page of tens of thousands of elements the hit test costs more than the blink itself.
+            // Layout, scroll, a class or style edit or a transition can put different content under a pointer that did not move, and what a
+            // screen reader describes. A caret blink changes none of that, and on a page of tens of thousands of elements the hit test and the
+            // accessibility tree's rebuild each cost more than the blink itself.
             if (!_screen.CaretOnlyFrame)
             {
+                _host.NoteAccessibilityChange();
                 UpdateCursor();
             }
         }
@@ -485,6 +486,9 @@ public sealed partial class AppWindow
 
     /// <summary>How many times the page was asked what cursor is under the pointer; a test reads it to see that a caret blink does not ask.</summary>
     internal int CursorHitTests { get; private set; }
+
+    /// <summary>How many times the page's document was searched for its viewport tag; a test reads it to see that a caret blink does not search.</summary>
+    internal int ViewportFitScans => _screen.ViewportFitScans;
 
     private float _pointerX;
     private float _pointerY;

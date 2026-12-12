@@ -33,6 +33,7 @@ public sealed class BlinkTests
 
         var runs = window.AutofillRuns;
         var hitTests = window.CursorHitTests;
+        var scans = window.ViewportFitScans;
         Assert.True(runs > 0, "focusing the field described its form");
         for (var i = 0; i < 12; i++)
         {
@@ -45,6 +46,9 @@ public sealed class BlinkTests
 
         // Nor was the page asked for the cursor under the pointer: a blink moves nothing beneath it.
         Assert.Equal(hitTests, window.CursorHitTests);
+
+        // Nor was the document searched for its viewport tag again.
+        Assert.Equal(scans, window.ViewportFitScans);
 
         // A real change still reaches the system.
         host.Platform.Injector.Text(id, "a");
