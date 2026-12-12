@@ -4,7 +4,9 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
-- Pin OneRender 1.8.0-preview.43.
+- Pin OneRender 1.8.0-preview.44 and OneHtml 1.10.0-preview.17.
+- Pressing or dragging a scrollbar (the page's or a scrolling element's) no longer starts or changes a text selection: it scrolls and leaves the selection as it was (oneapp-csharp#5).
+- Selected page text is painted by the engine from the page's `::selection` rules, under the glyphs, instead of a translucent blue laid over them: a page or theme can set `::selection { color; background-color }`, and without a rule the selection is the browsers' blue with white text. The highlight is hidden while a find is shown, and touch handles are unchanged (oneapp-csharp#6).
 - The CPU presenter copies the pixels a scroll moved inside its kept frame and draws only the strip that came into view, on Linux, Windows and the other backends that show CPU pixels. On a long plain page scrolled by wheel steps, a step went from about 30 ms (1 000 rows) and 440 ms (20 000 and 100 000 rows) to about 5 ms and 50 ms. A scroll that rebuilds its rows (the kit's `VirtualList` and `DataTable`) leaves no move and is drawn as before.
 - The GPU path draws a box with square corners that lands on whole device pixels exactly, as browsers do: the pixel at a corner outside the box is no longer tinted (a 50 x 50 red box at 200, 20 had #ffe7e7 at 199, 19) and borders and clips keep their corners. Rounded and turned boxes keep their smooth edge.
 - An input method's commit ends the composition with the committed text even when the system hands the cleared pre-edit and the text to the app in different turns of its loop: a cleared pre-edit waits 50 ms for the text before it counts as a cancel (any other event ends it at once). Before, the page saw `compositionend` with empty data and the text as a second `input`.

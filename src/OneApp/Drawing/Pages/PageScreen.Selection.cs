@@ -13,17 +13,15 @@ namespace OneApp.Rendering;
 // here: starting and extending the selection from the pointer, what text a selection means, painting it, and the copy shortcut.
 internal sealed partial class PageScreen
 {
-    // Browsers' default ::selection background, laid over the text with some transparency so the glyphs stay readable (the highlight is drawn above
-    // the page, not under the text).
-    private static readonly PaintColor SelectionColor = new(51 / 255f, 144 / 255f, 255 / 255f, 0.40f);
+    // The selected page text is painted by the engine from the page's ::selection rules (browsers' blue with white glyphs without one); the overlay
+    // here carries only the touch handles.
 
     private const double MultiClickMilliseconds = 500;
     private const double MultiClickDistance = 4;
     private const int MaxWalkedNodes = 400_000;
 
     private readonly RetainedDisplayList _overlay = new();
-    private readonly List<RectF> _overlayRects = [];
-    private readonly List<RectF> _scratchRects = [];
+    private bool _selectionRepaint;
     private readonly List<RectF> _scratchHandles = [];
     private readonly List<RectF> _overlayHandles = [];
     private readonly Dictionary<int, bool> _blockCache = [];
@@ -52,7 +50,7 @@ internal sealed partial class PageScreen
 
     private ITextClipboard? _clipboard;
 
-    /// <summary>What the highlight of the selected page text is drawn from, or null when nothing is highlighted. It is drawn over the page's own list.</summary>
+    /// <summary>What the touch selection handles are drawn from, or null when none is shown. It is drawn over the page's own list.</summary>
     internal DisplayList? Overlay { get; private set; }
 
     internal UserSelect UsedUserSelect(Node element) => Interactive is { } p ? UserSelectResolver.Used(p, element) : UserSelect.Text;
@@ -82,6 +80,13 @@ internal sealed partial class PageScreen
         }
 
         double cx = Cx(x), cy = Cy(y);
+        if (p.HitsScrollbar(cx, cy))
+        {
+            // A press on a scrollbar (the page's or a scroller's) scrolls and leaves the selection alone, and the drag that follows moves the thumb
+            // instead of extending a selection, as in a browser.
+            return;
+        }
+
         var hit = p.ElementFromPoint(cx, cy);
         if (IsInsideDraggable(hit))
         {
@@ -839,7 +844,7 @@ internal sealed partial class PageScreen
         }
     }
 
-    // Brings the highlight up to date after an input or a clock step. Does the work only when the selection changed or the page moved under it.
+    // Brings the touch handles up to date after an input or a clock step. Does the work only when the selection changed or the page moved under it.
     private void UpdateSelectionOverlay(InteractivePage p, InputOutcome outcome)
     {
         var moved = (outcome & (InputOutcome.Relaid | InputOutcome.Scrolled | InputOutcome.Animated)) != 0;
@@ -849,13 +854,6 @@ internal sealed partial class PageScreen
         }
 
         _selectionDirty = false;
-        _scratchRects.Clear();
-        // A find in progress makes the active match the selection and paints it itself (orange); the selection colour over it would muddy it.
-        if (!_findShown && p.DocumentSelection.RangeCount > 0 && !p.DocumentSelection.IsCollapsed)
-        {
-            Collect(p, _scratchRects);
-        }
-
         if (_touchSelecting)
         {
             RefreshTouchSelection(p);
@@ -863,27 +861,20 @@ internal sealed partial class PageScreen
 
         _scratchHandles.Clear();
         AddHandleRects(_scratchHandles);
-        if (_scratchRects.Count == _overlayRects.Count && _scratchRects.SequenceEqual(_overlayRects) && _scratchHandles.SequenceEqual(_overlayHandles))
+        if (_scratchHandles.SequenceEqual(_overlayHandles))
         {
             return;
         }
 
-        _overlayRects.Clear();
-        _overlayRects.AddRange(_scratchRects);
         _overlayHandles.Clear();
         _overlayHandles.AddRange(_scratchHandles);
         var list = _overlay.Begin();
         ulong id = 1;
-        foreach (var r in _overlayRects)
-        {
-            list.FillRect(new ItemId(id++), r, SelectionColor);
-        }
-
         DrawHandles(list, ref id);
         _overlay.Commit();
         _pending.Add(_overlay.Damage);
         _overlay.ClearDamage();
-        Overlay = _overlayRects.Count > 0 || _overlayHandles.Count > 0 ? _overlay.Current : null;
+        Overlay = _overlayHandles.Count > 0 ? _overlay.Current : null;
         _changed = true;
     }
 
@@ -891,7 +882,7 @@ internal sealed partial class PageScreen
     {
         _selecting = false;
         _selectionDirty = false;
-        _overlayRects.Clear();
+        _selectionRepaint = false;
         _overlayHandles.Clear();
         _touchSelecting = false;
         _touchMenuVisible = false;
@@ -903,7 +894,13 @@ internal sealed partial class PageScreen
     private void WatchSelection(InteractivePage p)
     {
         p.Clipboard = Clipboard;
-        p.SelectionChanged += _ => _selectionDirty = true;
+        // The engine paints the selected text with the list, so a change draws the page again (a patch of the fragments it touched).
+        p.SelectionChanged += _ =>
+        {
+            _selectionDirty = true;
+            _selectionRepaint = true;
+            _changed = true;
+        };
     }
 
     // ---- the cursor -------------------------------------------------------------------------------------------------------------------
