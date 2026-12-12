@@ -11,8 +11,16 @@ public sealed class TemplateReloadTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "oneapp-tpl-" + Guid.NewGuid().ToString("N")[..8]);
 
+    private string? _savedSources;
+    private bool _setSources;
+
     public void Dispose()
     {
+        if (_setSources)
+        {
+            Environment.SetEnvironmentVariable("RestoreAdditionalProjectSources", _savedSources);
+        }
+
         if (Directory.Exists(_root))
         {
             Directory.Delete(_root, recursive: true);
@@ -50,15 +58,23 @@ public sealed class TemplateReloadTests : IDisposable
         File.WriteAllText(Path.Combine(_root, "Directory.Build.props"), "<Project />");
         // The packages this checkout is pinned to may be previews that only a local feed or the machine's package cache has. That cache already holds every
         // package the test project restored, so the app restores from it and from nuget.org for anything else, whatever feed this run was set up with.
-        // A run on a machine whose package cache is empty names the folder that holds the previews in ONEAPP_TEST_RESTORE_SOURCES (paths separated by
-        // semicolons), and the app restores from there too.
-        var extra = string.Concat(
-            (Environment.GetEnvironmentVariable("ONEAPP_TEST_RESTORE_SOURCES") ?? "")
-                .Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                .Select((path, i) => "<add key=\"extra" + i + "\" value=\"" + System.Security.SecurityElement.Escape(Path.GetFullPath(path)) + "\" />"));
+        // It also restores from the extra sources this test project was built with (recorded in its assembly metadata), then from
+        // ONEAPP_TEST_RESTORE_SOURCES if set (paths separated by semicolons), which adds to them.
+        var built = typeof(TemplateReloadTests).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().FirstOrDefault(a => a.Key == "RestoreSources")?.Value ?? "";
+        var sources = (built + ";" + (Environment.GetEnvironmentVariable("ONEAPP_TEST_RESTORE_SOURCES") ?? ""))
+            .Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(path => path.Contains("://", StringComparison.Ordinal) ? path : Path.GetFullPath(path))
+            .Distinct()
+            .ToList();
+        var extra = string.Concat(sources.Select((path, i) => "<add key=\"extra" + i + "\" value=\"" + System.Security.SecurityElement.Escape(path) + "\" />"));
+        // The app's project references (this checkout's OneApp and Kit) are restored on their own, from the folder they sit in rather than the app's, so
+        // the app's NuGet.Config does not reach them; the extra sources go to every project in the build as a property instead.
+        _savedSources = Environment.GetEnvironmentVariable("RestoreAdditionalProjectSources");
+        _setSources = true;
+        Environment.SetEnvironmentVariable("RestoreAdditionalProjectSources", string.Join(';', sources.Concat((_savedSources ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries))));
         File.WriteAllText(
             Path.Combine(_root, "NuGet.Config"),
-            "<configuration><packageSources><clear /><add key=\"cache\" value=\"" + PackageCache() + "\" />" + extra + "<add key=\"nuget.org\" value=\"https://api.nuget.org/v3/index.json\" /></packageSources></configuration>");
+            "<configuration><packageSources><clear />" + (Directory.Exists(PackageCache()) ? "<add key=\"cache\" value=\"" + PackageCache() + "\" />" : "") + extra + "<add key=\"nuget.org\" value=\"https://api.nuget.org/v3/index.json\" /></packageSources></configuration>");
         return Path.Combine(app, "MyApp.csproj");
     }
 

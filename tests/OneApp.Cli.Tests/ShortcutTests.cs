@@ -3,6 +3,7 @@ using System.Text.Json;
 namespace OneApp.Cli.Tests;
 
 /// <summary>Every verb has a command, arguments are typed from the verb's schema, and a malformed argument is one line of JSON and exit 2.</summary>
+[Collection("Console output")]
 public sealed class ShortcutTests
 {
     private static readonly string[] HandWritten = ["tools", "status", "call", "query", "swipe", "click", "tap", "hover", "type", "press", "capture", "export-pdf", "wait", "autofill", "autofill-fill"];

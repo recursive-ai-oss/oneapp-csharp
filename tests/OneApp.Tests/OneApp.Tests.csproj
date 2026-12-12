@@ -43,6 +43,12 @@
     <AdditionalFiles Include="Components/*.html;Components/*.css" />
   </ItemGroup>
 
+  <!-- The template app that TemplateReloadTests builds restores from the same extra sources this project was restored from (a local feed of preview
+       packages, say), so the test needs no setting of its own. -->
+  <ItemGroup>
+    <AssemblyMetadata Include="RestoreSources" Value="$(RestoreSources);$(RestoreAdditionalProjectSources);$(RestoreAdditionalSources)" />
+  </ItemGroup>
+
   <ItemGroup>
     <!-- A tiny MP3; the media tests repeat its frames into a clip of a few seconds. -->
     <None Include="TestMedia/plain.mp3" CopyToOutputDirectory="PreserveNewest" />
