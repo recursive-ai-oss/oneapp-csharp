@@ -1,4 +1,4 @@
-<div class="calendar" ref="{Root}" tabindex="-1" data-slot="calendar" class:bordered="{Bordered}" on:keydown="Keys" on:focus="RootFocused">
+<div class="calendar" forward-attrs ref="{Root}" tabindex="-1" data-slot="calendar" class:bordered="{Bordered}" on:keydown="Keys" on:focus="RootFocused">
   <div class="months">
     <div class="nav">
       <button class="nav-button" type="button" aria-label="{PreviousLabel}" aria-disabled='{CanPrevious ? null : "true"}' tabindex='{CanPrevious ? null : "-1"}' class:unavailable="{!CanPrevious}" on:click="Previous"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg></button>

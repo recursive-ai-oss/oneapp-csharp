@@ -82,3 +82,16 @@
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.556 0 0);
 }
+
+/* The page behind a Theme takes its background and colour scheme too, so a short page does not leave a white window below it, and
+   scrollbars and form controls follow color-scheme. A Theme in a shadow root (a browser custom element with shadow DOM on) has no
+   document of its own to paint and themes its own box only; turn ShadowDom off for the page-wide effect. */
+:global(html:has(.theme)) {
+  background-color: oklch(1 0 0);
+  color-scheme: light;
+}
+
+:global(html:has(.theme.dark)) {
+  background-color: oklch(0.145 0 0);
+  color-scheme: dark;
+}

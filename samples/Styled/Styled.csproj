@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Styled</RootNamespace>
+    <AssemblyName>Styled</AssemblyName>
+    <IsPackable>false</IsPackable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <PublishAot>true</PublishAot>
+    <IsAotCompatible>true</IsAotCompatible>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/OneApp/OneApp.csproj" />
+    <ProjectReference Include="../../src/OneApp.Kit/OneApp.Kit.csproj" />
+    <ProjectReference Condition="'$(OneAppSiblingSources)' == 'true'" Include="../../../oneui-csharp/src/OneUI/OneUI.csproj" />
+    <PackageReference Include="RecursiveAI.OneUI" Condition="'$(OneAppSiblingSources)' != 'true'" />
+    <ProjectReference Condition="'$(OneAppSiblingSources)' == 'true'" Include="../../../oneui-csharp/src/OneUI.Generators/OneUI.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+  <Import Condition="'$(OneAppSiblingSources)' == 'true'" Project="../../../oneui-csharp/src/OneUI/build/RecursiveAI.OneUI.targets" />
+
+</Project>

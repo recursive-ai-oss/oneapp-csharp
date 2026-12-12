@@ -1,4 +1,4 @@
-<span class="tooltip" ref="{Wrapper}" on:mouseenter="Entered" on:mouseleave="Left" on:focusin="FocusedIn" on:focusout="FocusedOut" on:keydown="Keys">
+<span forward-attrs class="tooltip" ref="{Wrapper}" on:mouseenter="Entered" on:mouseleave="Left" on:focusin="FocusedIn" on:focusout="FocusedOut" on:keydown="Keys">
   <slot />
   <template if="{Visible}">
     <Anchored Side="{Side}" Align="{Align}" Offset="{4}" Anchor="{Wrapper}" OnPlaced="{Placed}">

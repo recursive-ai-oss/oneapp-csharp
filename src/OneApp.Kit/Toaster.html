@@ -1,4 +1,4 @@
-<section class="region" role="region" aria-live="polite" aria-relevant="additions text" aria-label="{AriaLabel}" data-slot="toast-viewport">
+<section forward-attrs class="region" role="region" aria-live="polite" aria-relevant="additions text" aria-label="{AriaLabel}" data-slot="toast-viewport">
   <template each="{Items}" item="m" key="{m.Id}">
     <div class="toast" data-slot="toast" role="status" aria-atomic="true" class:success="{m.Variant == ToastVariant.Success}" class:info="{m.Variant == ToastVariant.Info}" class:warning="{m.Variant == ToastVariant.Warning}" class:error="{m.Variant == ToastVariant.Error}">
       <template if="{m.Variant == ToastVariant.Success}"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="m9 12 2 2 4-4" /></svg></template>

@@ -1,5 +1,5 @@
 <window on:resize="Resized" />
-<div class="list" ref="{Root}" data-slot="virtual-list" tabindex="0" role="{ListRole}" aria-label="{AriaLabel}" aria-multiselectable="{Multiselectable}" aria-activedescendant="{ActiveDescendant}" aria-rowcount="{RowCount}"
+<div class="list" forward-attrs ref="{Root}" data-slot="virtual-list" tabindex="0" role="{ListRole}" aria-label="{AriaLabel}" aria-multiselectable="{Multiselectable}" aria-activedescendant="{ActiveDescendant}" aria-rowcount="{RowCount}"
   class:bordered="{Bordered}" style:width="{Width}" style:height="{Height}" on:keydown="Keys">
   <template if="{HasHeader}"><div class="header" data-slot="virtual-list-header" style:height="{HeaderStyleHeight}" style:padding-right="{BarPx}"><div class="header-inner" style:margin-left="{ShiftPx}" style:min-width="{MinWidth}"><slot name="header" /></div></div></template>
   <div class="viewport" ref="{Viewport}" tabindex="-1" data-slot="virtual-list-viewport" on:focus="ViewportFocused" on:scroll="Scrolled">

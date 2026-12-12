@@ -26,9 +26,9 @@
   <Import Project="../../src/OneApp.Browser/build/RecursiveAI.OneApp.Browser.targets" />
 
   <ItemGroup>
-    <!-- The edge demo, the calendar page and the controls page are the native sample's components too. -->
-    <Compile Include="../KitGallery/EdgeDemo.cs;../KitGallery/CalendarGallery.cs;../KitGallery/ControlsGallery.cs" LinkBase="Shared" />
-    <AdditionalFiles Include="../KitGallery/EdgeDemo.html;../KitGallery/EdgeDemo.css;../KitGallery/CalendarGallery.html;../KitGallery/CalendarGallery.css;../KitGallery/ControlsGallery.html;../KitGallery/ControlsGallery.css" LinkBase="Shared" />
+    <!-- The edge demo, the calendar page, the controls page and the styled page are the native samples' components too. -->
+    <Compile Include="../KitGallery/EdgeDemo.cs;../KitGallery/CalendarGallery.cs;../KitGallery/ControlsGallery.cs;../Styled/StyledPage.cs;../Styled/GlobalUsings.cs" LinkBase="Shared" />
+    <AdditionalFiles Include="../KitGallery/EdgeDemo.html;../KitGallery/EdgeDemo.css;../KitGallery/CalendarGallery.html;../KitGallery/CalendarGallery.css;../KitGallery/ControlsGallery.html;../KitGallery/ControlsGallery.css;../Styled/StyledPage.html;../Styled/StyledPage.css" LinkBase="Shared" />
   </ItemGroup>
 
 </Project>
