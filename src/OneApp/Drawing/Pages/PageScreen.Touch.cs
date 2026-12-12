@@ -146,6 +146,30 @@ internal sealed partial class PageScreen
         return new TextInputOptions { Keyboard = keyboard, ReturnKey = enter, Autofill = _autofillFocusedHint };
     }
 
+    private bool _pickerOpenAtTouchDown;
+
+    /// <summary>
+    /// Whether a tap on a date, time, datetime-local, month or week input opens its picker, as it does in a phone's browser. A person's finger cannot
+    /// aim at the small segments of the desktop control and a phone shows no keyboard for it, so the whole field is the button. On by default on a phone.
+    /// </summary>
+    internal bool TouchOpensPickers { get; set; } = OnePlatform.RunningOn.Phone;
+
+    // The tap that focused a temporal input opens the page's picker for it. A tap inside a picker that was already open for that input (choosing a
+    // day, paging a month) is the popup's own and must not reopen it after the choice closed it.
+    private InputOutcome OpenPickerForTap(InteractivePage p)
+    {
+        var focus = p.FocusedElement;
+        if (!TouchOpensPickers || focus.IsNull || !focus.IsElement || p.IsPickerOpen(focus) || (_pickerOpenAtTouchDown && focus.Equals(_focusedAtTouchDown)))
+        {
+            return InputOutcome.None;
+        }
+
+        var type = p.GetAttribute(focus, "type")?.Trim().ToLowerInvariant();
+        return string.Equals(focus.TagName, "input", StringComparison.OrdinalIgnoreCase) && type is "date" or "time" or "datetime-local" or "month" or "week"
+            ? p.OpenPicker(focus)
+            : InputOutcome.None;
+    }
+
     private EdgeInsets _safeArea;
     private EnvironmentValues _environment = EnvironmentValues.Default;
 
@@ -350,6 +374,7 @@ internal sealed partial class PageScreen
             {
                 screen._touchDown = true;
                 screen._focusedAtTouchDown = p.FocusedElement;
+                screen._pickerOpenAtTouchDown = p.IsPickerOpen(p.FocusedElement);
                 screen._touchMenuVisible = false;
                 screen.TouchMenu = null;
             }
@@ -390,6 +415,7 @@ internal sealed partial class PageScreen
                 else
                 {
                     screen.TapOnCaret(p, x, y);
+                    outcome |= screen.OpenPickerForTap(p);
                 }
             }
 

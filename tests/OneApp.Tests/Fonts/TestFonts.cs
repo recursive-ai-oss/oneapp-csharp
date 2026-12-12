@@ -7,7 +7,7 @@ namespace OneApp.Tests;
 /// <summary>Builds small TrueType fonts for tests: every covered character is an empty glyph with the same advance, so widths show which font drew.</summary>
 internal static class TestFonts
 {
-    internal sealed record Spec(string Family, (int Start, int End)[] Ranges, int Weight = 400, int Advance = 1000, bool Italic = false, string? LegacyFamily = null);
+    internal sealed record Spec(string Family, (int Start, int End)[] Ranges, int Weight = 400, int Advance = 1000, bool Italic = false, string? LegacyFamily = null, bool HeadItalicOnly = false, string? StyleName = null);
 
     /// <summary>One font, as a standalone file.</summary>
     public static byte[] Font(Spec spec) => Build(spec, 0);
@@ -99,7 +99,7 @@ internal static class TestFonts
         BinaryPrimitives.WriteInt16BigEndian(b.AsSpan(38), -200);
         BinaryPrimitives.WriteInt16BigEndian(b.AsSpan(40), 1000);
         BinaryPrimitives.WriteInt16BigEndian(b.AsSpan(42), 800);
-        BinaryPrimitives.WriteUInt16BigEndian(b.AsSpan(44), (ushort)(spec.Italic ? 2 : 0));
+        BinaryPrimitives.WriteUInt16BigEndian(b.AsSpan(44), (ushort)(spec.Italic || spec.HeadItalicOnly ? 2 : 0));
         BinaryPrimitives.WriteUInt16BigEndian(b.AsSpan(46), 8);
         return b;
     }
@@ -200,7 +200,7 @@ internal static class TestFonts
         var records = new List<(int Id, string Value)>
         {
             (1, spec.LegacyFamily ?? spec.Family),
-            (2, "Regular"),
+            (2, spec.StyleName ?? "Regular"),
             (4, spec.Family + (spec.Weight == 400 ? string.Empty : " " + spec.Weight)),
             (6, spec.Family.Replace(" ", string.Empty) + "-" + spec.Weight),
         };

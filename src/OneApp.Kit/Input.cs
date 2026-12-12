@@ -13,7 +13,8 @@ public partial class Input
     [Param]
     public partial string Value { get; set; }
 
-    /// <summary>The HTML input type: <c>text</c> (the default), <c>email</c>, <c>password</c>, <c>search</c>, <c>url</c>, <c>tel</c> or <c>number</c>.</summary>
+    /// <summary>The HTML input type: <c>text</c> (the default), <c>email</c>, <c>password</c>, <c>search</c>, <c>url</c>, <c>tel</c>, <c>number</c>, <c>date</c>, <c>time</c>, <c>datetime-local</c>, <c>month</c>, <c>week</c> or <c>file</c>.
+    /// On a phone the type picks the soft keyboard (<c>email</c>, <c>tel</c>, <c>url</c> and <c>number</c> each have their own) and a date or time field opens a picker when tapped; pass <c>inputmode</c> and <c>enterkeyhint</c> as plain attributes to override the keyboard.</summary>
     [Param]
     public partial string Type { get; set; }
 
