@@ -634,6 +634,9 @@ public sealed partial class AppHost : IDisposable
         Components.ComponentHost? components = options.Root is { } root ? new Components.ComponentHost(root, new Components.HostScheduler(this), options.ElementInterop, _drawer.Fonts) : null;
         var scrollbars = RunningOn.Phone ? options.TouchScrollbars : options.Scrollbars;
         var formTheme = options.FormTheme ?? _options.FormTheme ?? PlatformFormTheme;
+        // Safari on iOS rounds a font's ascent and descent up to whole pixels, so its lines are taller than other engines'; the iOS form look is drawn with its metrics.
+        // The catalog is shared by the app's windows, so the last window created decides.
+        _drawer.Fonts.Catalog.RoundLineMetricsUp = formTheme == OneRender.Forms.FormTheme.Ios;
         var imageSource = options.ImageSource ?? _options.ImageSource;
         var sheets = StylesheetSource.For(options.BaseUrl ?? _options.BaseUrl, options.StylesheetBytes ?? _options.StylesheetBytes);
         if (components is not null)
