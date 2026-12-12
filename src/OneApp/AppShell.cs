@@ -594,6 +594,7 @@ public sealed partial class AppShell : IDisposable
     /// On Linux the menus go to the desktop's global menu (KDE Plasma's Global Menu widget or titlebar button) while one is running, and the call
     /// never fails for lack of one: <see cref="IsMenuBarShown"/> says whether the menus are showing, and <see cref="MenuBarShownChanged"/> when that
     /// changes, so the app can draw its own strip in the page only while they are not. Item labels, check marks and enabled state follow a later call.
+    /// A headless app keeps the menus as a model on every system and never reaches the real menu bar.
     /// </remarks>
     public void SetMenuBar(IReadOnlyList<MenuBarMenu> menus)
     {
@@ -602,6 +603,12 @@ public sealed partial class AppShell : IDisposable
         if (!OnMac && !OnWindows)
         {
             SetLinuxMenuBar();
+            return;
+        }
+
+        if (IsSimulated)
+        {
+            // A headless app has no system menu bar to give the menus to; the model above is what the harness lists and drives.
             return;
         }
 

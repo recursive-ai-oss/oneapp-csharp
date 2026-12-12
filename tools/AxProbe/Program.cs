@@ -50,6 +50,8 @@ internal sealed unsafe partial class Ax
     [LibraryImport(CF)] private static partial nint CFStringGetTypeID();
     [LibraryImport(CF)] private static partial nint CFArrayGetTypeID();
     [LibraryImport(CF)] private static partial nint CFNumberGetTypeID();
+    [LibraryImport(CF)] private static partial nint CFBooleanGetTypeID();
+    [LibraryImport(CF)] private static partial byte CFBooleanGetValue(nint b);
     [LibraryImport(CF)] private static partial nint CFArrayGetCount(nint a);
     [LibraryImport(CF)] private static partial nint CFArrayGetValueAtIndex(nint a, nint i);
     [LibraryImport(CF)] private static partial byte CFNumberGetValue(nint n, int type, double* outp);
@@ -264,7 +266,7 @@ internal sealed unsafe partial class Ax
     private static void Print(nint el, int depth)
     {
         var f = Frame(el);
-        Console.WriteLine($"{new string(' ', depth * 2)}{Str(Attr(el, "AXRole"))}/{Str(Attr(el, "AXSubrole")) ?? "-"} label={Describe(Attr(el, "AXDescription"))} value={Describe(Attr(el, "AXValue"))} frame=({f.X:0},{f.Y:0},{f.W:0},{f.H:0}) id={Str(Attr(el, "AXIdentifier")) ?? ""} actions=[{Actions(el)}]");
+        Console.WriteLine($"{new string(' ', depth * 2)}{Str(Attr(el, "AXRole"))}/{Str(Attr(el, "AXSubrole")) ?? "-"} label={Describe(Attr(el, "AXDescription"))} value={Describe(Attr(el, "AXValue"))} frame=({f.X:0},{f.Y:0},{f.W:0},{f.H:0}) id={Str(Attr(el, "AXIdentifier")) ?? ""} actions=[{Actions(el)}]{Extras(el)}");
         foreach (var k in Kids(el))
         {
             Print(k, depth + 1);
@@ -297,6 +299,33 @@ internal sealed unsafe partial class Ax
         return CFStringGetCString(cf, buf, 4096, Utf8) != 0 ? Marshal.PtrToStringUTF8((nint)buf) : null;
     }
 
+    // The attributes a screen reader reads beyond role, label and value, printed only where the element has them: its title, help text,
+    // role description, heading level, placeholder, required flag, the element that titles it and a disabled state.
+    private static string Extras(nint el)
+    {
+        var sb = new System.Text.StringBuilder();
+        foreach (var (key, name) in new[] { ("title", "AXTitle"), ("help", "AXHelp"), ("roledesc", "AXRoleDescription"), ("level", "AXHeadingLevel"), ("placeholder", "AXPlaceholderValue"), ("required", "AXRequired"), ("invalid", "AXInvalid"), ("selected", "AXSelected") })
+        {
+            var v = Attr(el, name);
+            if (v != 0 && Describe(v) is var d && d != "\"\"")
+            {
+                sb.Append(' ').Append(key).Append('=').Append(d);
+            }
+        }
+
+        if (Attr(el, "AXEnabled") is var en && en != 0 && Describe(en) == "false")
+        {
+            sb.Append(" enabled=false");
+        }
+
+        if (Attr(el, "AXTitleUIElement") is var t && t != 0)
+        {
+            sb.Append(" titleUI=").Append(Describe(Attr(t, "AXValue")) is var tv && tv != "-" ? tv : Describe(Attr(t, "AXDescription")));
+        }
+
+        return sb.ToString();
+    }
+
     private static nint Attr(nint el, string name) => el != 0 && AXUIElementCopyAttributeValue(el, S(name), out var v) == 0 ? v : 0;
 
     private static string Describe(nint v)
@@ -309,6 +338,11 @@ internal sealed unsafe partial class Ax
         if (CFGetTypeID(v) == CFStringGetTypeID())
         {
             return "\"" + Str(v) + "\"";
+        }
+
+        if (CFGetTypeID(v) == CFBooleanGetTypeID())
+        {
+            return CFBooleanGetValue(v) != 0 ? "true" : "false";
         }
 
         if (CFGetTypeID(v) == CFNumberGetTypeID())

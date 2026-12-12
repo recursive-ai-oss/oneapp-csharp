@@ -114,6 +114,20 @@ public sealed class MenuBarTests : IDisposable
         Assert.Equal(0, changes);
     }
 
+    [Fact]
+    public void AHeadlessAppKeepsItsMenusAsAModelOnEverySystem()
+    {
+        // On macOS and Windows the menus normally go to the system's menu bar, which a headless app has no window for: setting them
+        // must neither throw nor reach it, and replacing them must keep the newest.
+        using var host = Headless();
+        var ran = 0;
+        host.Shell.SetMenuBar([new MenuBarMenu("File", new Menu(new MenuItem("Open", () => ran++)))]);
+        host.Shell.SetMenuBar([new MenuBarMenu("File", new Menu(new MenuItem("Open", () => ran++))), new MenuBarMenu("Edit", new Menu([]))]);
+        Assert.Equal(["File", "Edit"], host.Shell.MenuBarModel.Select(m => m.Title).ToArray());
+        host.Shell.MenuBarModel[0].Menu.Items[0].Click!();
+        Assert.Equal(1, ran);
+    }
+
     private static AppHost Headless() =>
         AppHost.Create(new AppOptions("<p>x</p>") { Backend = PlatformBackendKind.Headless, UseGpu = false });
 
