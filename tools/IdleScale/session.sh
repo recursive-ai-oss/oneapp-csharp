@@ -9,7 +9,7 @@ set -u
 kwin_wayland --virtual --socket iscw --width 1280 --height 800 --no-lockscreen > $N/kwin.log 2>&1 & KW=$!
 for i in $(seq 1 100); do [ -S $XDG_RUNTIME_DIR/iscw ] && break; sleep 0.1; done
 export WAYLAND_DISPLAY=iscw
-python3 $HERE/measure.py $APP $OUT "$@"
+dotnet $HERE/Measure.cs -- $APP $OUT "$@"
 kill $KW 2>/dev/null; true
 IN
 env -i PATH=/usr/local/bin:/usr/bin:/bin:$HOME/dotnet10 LANG=C.UTF-8 HOME=$N/home TMPDIR=$N/run XDG_DATA_DIRS=/usr/local/share:/usr/share XDG_CONFIG_DIRS=/etc/xdg \
