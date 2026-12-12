@@ -1,0 +1,26 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>foreignObject</title>
+<style>
+  body { margin: 16px; font: 16px system-ui, sans-serif; }
+  svg { border: 1px solid #ccc; border-radius: 8px; background: #fafafa; }
+  #out { margin-top: 12px; }
+</style>
+</head>
+<body>
+<svg width="360" height="170" viewBox="0 0 360 170" xmlns="http://www.w3.org/2000/svg">
+  <rect x="8" y="8" width="344" height="154" rx="8" fill="#e8eefc"/>
+  <circle cx="330" cy="30" r="12" fill="#3366cc"/>
+  <foreignObject x="20" y="20" width="290" height="130">
+    <div xmlns="http://www.w3.org/1999/xhtml">
+      <p style="margin:0 0 8px">Name</p>
+      <input id="name" type="text" placeholder="Type here" style="width:260px">
+      <p style="margin:8px 0 0"><button id="go" type="button">Greet</button></p>
+    </div>
+  </foreignObject>
+</svg>
+<p id="out">Nobody yet</p>
+</body>
+</html>

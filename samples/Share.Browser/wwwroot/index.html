@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <link rel="icon" href="data:,">
+  <title>oneui-share</title>
+  <style>body { margin: 0; background: #fff; }</style>
+</head>
+<body>
+  <oneui-share id="stage"></oneui-share>
+  <script type="module">
+    import { boot } from './oneui-browser.js';
+    await boot();
+    window.ready = true;
+  </script>
+</body>
+</html>

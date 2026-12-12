@@ -6,7 +6,7 @@ Start with [prerequisites](prerequisites.md) (what to install; `oneapp doctor` c
 
 - [app-structure.md](app-structure.md): logic classes, components and tests without a window
 - [components.md](components.md), [kit.md](kit.md), [events.md](events.md), [canvas.md](canvas.md), [images.md](images.md), [fonts.md](fonts.md), [media.md](media.md)
-- [window.md](window.md), [shell.md](shell.md), [integration.md](integration.md), [documents.md](documents.md), [links.md](links.md), [appearance.md](appearance.md)
+- [window.md](window.md), [shell.md](shell.md), [integration.md](integration.md), [documents.md](documents.md), [links.md](links.md), [appearance.md](appearance.md), [share.md](share.md): text, links and files to the system share UI
 - [autofill.md](autofill.md), [speech.md](speech.md), [power.md](power.md), [printing.md](printing.md), [pdf.md](pdf.md), [pdf-embed.md](pdf-embed.md), [embedding.md](embedding.md)
 - [navigation.md](navigation.md): screens, the back stack, the system's back, browser history
 - [networking.md](networking.md): `HttpClient`, WebSockets, server-sent events and where to keep data, native and in the browser

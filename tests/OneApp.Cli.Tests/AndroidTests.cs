@@ -47,6 +47,8 @@ public sealed class AndroidTests : IDisposable
         Assert.Contains("android:icon='@mipmap/ic_launcher'", release, StringComparison.Ordinal);
         Assert.Contains("Notes &amp; Co", release, StringComparison.Ordinal);
         Assert.NotNull(doc.Root);
+        // The share provider is always there: a share of files hands the receiver a content address it serves.
+        Assert.Contains("<provider android:name='dev.oneplatform.OnePlatformShareProvider' android:authorities='org.example.notes.oneplatform.share' android:exported='false' android:grantUriPermissions='true'/>", release, StringComparison.Ordinal);
 
         var dev = AndroidPackager.Manifest("org.example.notes", "Notes", "Notes", debuggable: true, internet: true, [], "portrait", icon: false);
         Assert.Contains("android.permission.INTERNET", dev, StringComparison.Ordinal);

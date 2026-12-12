@@ -12,6 +12,7 @@
   </Folder>
   <Folder Name="/samples/">
     <Project Path="samples/ClipboardPower/ClipboardPower.csproj" />
+    <Project Path="samples/ForeignObject/ForeignObject.csproj" />
     <Project Path="samples/Hello/Hello.csproj" />
     <Project Path="samples/CrashReport/CrashReport.csproj" />
     <Project Path="samples/PdfFrame/PdfFrame.csproj" />
@@ -48,10 +49,13 @@
     <Project Path="samples/Relay.Browser/Relay.Browser.csproj" />
     <Project Path="samples/Phone/Phone.csproj" />
     <Project Path="samples/PhoneForms/PhoneForms.csproj" />
+    <Project Path="samples/RawControls/RawControls.csproj" />
     <Project Path="samples/Pickers/Pickers.csproj" />
     <Project Path="samples/Push/Push.csproj" />
     <Project Path="samples/SafeArea/SafeArea.csproj" />
     <Project Path="samples/ShellDemo/ShellDemo.csproj" />
+    <Project Path="samples/Share/Share.csproj" />
+    <Project Path="samples/Share.Browser/Share.Browser.csproj" />
     <Project Path="samples/Canvas.Browser/Canvas.Browser.csproj" />
     <Project Path="samples/FocusRemoval.Browser/FocusRemoval.Browser.csproj" />
     <Project Path="samples/Device.Browser/Device.Browser.csproj" />

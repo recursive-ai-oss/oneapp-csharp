@@ -32,6 +32,7 @@ internal static class AndroidPackager
     /// <summary>The activity class the platform package ships (OnePlatform.MobileHosting.AndroidActivityClass), and the configuration changes it handles itself.</summary>
     internal const string ActivityClass = "dev.oneplatform.OnePlatformActivity";
     internal const string PushReceiverClass = "dev.oneplatform.OnePlatformPushReceiver";
+    internal const string ShareProviderClass = "dev.oneplatform.OnePlatformShareProvider";
 
     private const string ConfigChanges = "orientation|screenSize|smallestScreenSize|screenLayout|density|keyboard|keyboardHidden|navigation|uiMode|fontScale|locale|layoutDirection|colorMode";
 
@@ -42,7 +43,7 @@ internal static class AndroidPackager
     internal const int DefaultTargetSdk = 34;
 
     internal static readonly string[] ProjectProperties =
-        ["OneAppAndroidTargetSdk", "OneAppAndroidPermissions", "OneAppAndroidOrientation", "OneAppAndroidIconBackground", "OneAppAndroidVersionCode", "OneAppAndroidMain", "OneAppMain", "OneAppAndroidInternet", Declarations.PushProperty, .. AndroidSigning.ProjectProperties];
+        ["OneAppAndroidTargetSdk", "OneAppAndroidPermissions", "OneAppAndroidOrientation", "OneAppAndroidIconBackground", "OneAppAndroidVersionCode", "OneAppAndroidMain", "OneAppMain", "OneAppAndroidInternet", Declarations.PushProperty, .. FirebaseValues.Properties, .. AndroidSigning.ProjectProperties];
 
     private const string RestoreTargets = """
         <Project>
@@ -106,11 +107,29 @@ internal static class AndroidPackager
         var permissions = (p.GetValueOrDefault("OneAppAndroidPermissions") ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         await File.WriteAllTextAsync(manifest, Manifest(package, label, library, debuggable, internet, [.. permissions, .. Declarations.AndroidPermissions(Declarations.Usage(p))], p.GetValueOrDefault("OneAppAndroidOrientation") is { Length: > 0 } o ? o : "unspecified", icon is not null, Declarations.Schemes(p), Declarations.Push(p) || firebase, firebase, Declarations.DocumentTypes(p))).ConfigureAwait(false);
 
+        // The Firebase values go in as string resources, which Firebase reads at process start, before any app code: that is what lets a message start a stopped app.
+        var firebaseValues = firebase ? FirebaseValues.Read(p, projectDir, package) : null;
+        if (firebase && firebaseValues is null)
+        {
+            log("warning: the Firebase adapter is in the app but no Firebase values are set (OneAppFirebaseConfig, or OneAppFirebaseApplicationId/ApiKey/ProjectId). "
+                + "A notification message cannot start a stopped app, and registering needs the values in PushConfiguration (otherwise PushFailure.NotConfigured).");
+        }
+
         var res = Path.Combine(work, "res");
         string? resources = null;
-        if (icon is not null)
+        if (icon is not null || firebaseValues is not null)
         {
-            WriteIconResources(res, icon, p.GetValueOrDefault("OneAppAndroidIconBackground") is { Length: > 0 } bg ? bg : "#FFFFFF");
+            if (icon is not null)
+            {
+                WriteIconResources(res, icon, p.GetValueOrDefault("OneAppAndroidIconBackground") is { Length: > 0 } bg ? bg : "#FFFFFF");
+            }
+
+            if (firebaseValues is not null)
+            {
+                Directory.CreateDirectory(Path.Combine(res, "values"));
+                await File.WriteAllTextAsync(Path.Combine(res, "values", "oneapp-firebase.xml"), firebaseValues.ToResourceXml()).ConfigureAwait(false);
+            }
+
             resources = Path.Combine(work, "resources.zip");
             await Tool(sdk.BuildTool("aapt2"), ["compile", "--dir", res, "-o", resources], work, "aapt2_failed").ConfigureAwait(false);
         }
@@ -430,6 +449,8 @@ internal static class AndroidPackager
             sb.Append("    <meta-data android:name='oneplatform.persistOpenedDocuments' android:value='true'/>\n");
         }
 
+        // Serves the files an app shares (AppShell.ShareAsync): the receiving app opens a content address here under a read grant the chooser gives it.
+        sb.Append($"    <provider android:name='{ShareProviderClass}' android:authorities='{X(package)}.oneplatform.share' android:exported='false' android:grantUriPermissions='true'/>\n");
         if (push && !firebase)
         {
             // With the Firebase adapter its own receiver takes the messages, and the merged manifest brings it in.

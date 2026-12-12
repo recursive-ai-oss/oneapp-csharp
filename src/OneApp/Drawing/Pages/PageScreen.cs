@@ -51,6 +51,9 @@ internal sealed class PageOptions
     /// </summary>
     public ScrollbarMode Scrollbars { get; init; } = ScrollbarMode.Classic;
 
+    /// <summary>The look of unstyled form controls (HTML Standard §15.5).</summary>
+    public OneRender.Forms.FormTheme FormTheme { get; init; }
+
     /// <summary>Whether Tab past the last focusable element goes to the first (and Shift+Tab past the first to the last). Default true: an app window has no browser chrome to move focus to.</summary>
     public bool WrapTabNavigation { get; init; } = true;
 
@@ -412,6 +415,7 @@ internal sealed partial class PageScreen
                 Replaced = MakeResolver(),
                 DevicePixelRatio = scale,
                 Scrollbars = _options.Scrollbars,
+                FormTheme = _options.FormTheme,
                 // iOS Safari draws no handle on a text area and cannot resize one; Android and the desktops do.
                 ResizeHandles = !OperatingSystem.IsIOS(),
                 BaseUrl = _options.BaseUrl,
