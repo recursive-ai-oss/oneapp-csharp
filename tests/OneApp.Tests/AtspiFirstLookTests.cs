@@ -241,29 +241,31 @@ public sealed partial class AtspiLiveTests
         Assert.Equal(AtspiSnapshot.Build(host, "t", IdOf, lazy: true, lazyMinimum: int.MaxValue).Focused?.Key, lazy.Focused?.Key);
     }
 
-    [Fact]
-    public void TheFirstLookAtAHugeTableMakesFewObjectsAndTheProviderAnswersByPosition()
+    [Theory]
+    [InlineData(20000)]
+    [InlineData(100000)]
+    public void TheFirstLookAtAHugeTableMakesFewObjectsAndTheProviderAnswersByPosition(int rows)
     {
-        var host = Start(BigPage(20000));
+        var host = Start(BigPage(rows));
         var sw = Stopwatch.StartNew();
         var lazy = AtspiSnapshot.Build(host, "t", IdOf, lazy: true);
         TestContext.Current.TestOutputHelper?.WriteLine($"first look {sw.ElapsedMilliseconds} ms, {lazy.ObjectsBuilt} objects");
         Assert.True(lazy.ObjectsBuilt < 1000, $"{lazy.ObjectsBuilt} objects built by the first look");
         var built = lazy.ObjectsBuilt;
         var tb = ObjectFor(host, lazy, "#tbl");
-        Assert.Equal(20002, tb.ChildCount);
+        Assert.Equal(rows + 2, tb.ChildCount);
         var table = tb;
         var node = AccessibilityMap.ToNode(table);
-        Assert.Equal(20001, node.RowCount);
+        Assert.Equal(rows + 1, node.RowCount);
         Assert.Equal(3, node.ColumnCount);
-        var last = tb.ChildAt(20001)!;
+        var last = tb.ChildAt(rows + 1)!;
         var row = AccessibilityMap.ToNode(last);
         Assert.Equal(AccessibleRole.Row, row.Role);
-        Assert.Equal(20000, row.RowIndex);
+        Assert.Equal(rows, row.RowIndex);
         var cell = AccessibilityMap.ToNode(last.ChildAt(2)!);
         Assert.Equal(AccessibleRole.Cell, cell.Role);
         Assert.Equal(2, cell.ColumnIndex);
-        Assert.Equal(20001, last.IndexInParent);
+        Assert.Equal(rows + 1, last.IndexInParent);
         Assert.True(lazy.ObjectsBuilt - built < 120, $"{lazy.ObjectsBuilt - built} objects for the table's rows read");
     }
 }
