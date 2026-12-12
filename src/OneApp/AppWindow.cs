@@ -1,5 +1,6 @@
 using OnePlatform;
 using OneApp.Rendering;
+using OneRender.Image;
 using OneRender.Interaction;
 using OneRender.Painting;
 using RecursiveAI.OneGpu;
@@ -1028,6 +1029,12 @@ public sealed partial class AppWindow
         }
 
         swapchain.Present();
+        if (grab is not null)
+        {
+            // A readback leaves a staging block the size of the window mapped; an app that only looks once should not keep it.
+            device.TrimMemory();
+        }
+
         PresentedFrames++;
         FrameDone();
         SyncTextInput();
@@ -1066,36 +1073,98 @@ public sealed partial class AppWindow
 
         RaiseBeforeFrame();
         var transparent = Window.IsTransparent;
-        var frame = PageDrawer.Rasterize(_screen, w, h, scale, transparent);
-        var rgba = frame.Pixels;
-        // The frame is ours alone and a window-sized array of its own on every change (megabytes, so it lands on the large-object heap): the
-        // window's pixels are made in place rather than in a second array. A capture that asked for the frame gets a copy of the RGBA first.
-        var kept = grab is null ? null : rgba.ToArray();
-        var bgra = rgba;
-        for (var i = 0; i + 3 < bgra.Length; i += 4)
+        _screen.Trimmed ??= ReleaseCpuSurface;
+        // A change that touched only part of the page (a caret's blink, a hover, a typed letter) redraws that part of the kept surface; anything
+        // else, a capture, a see-through window or a size change draws the window whole.
+        var partial = _screen.TakePaintRegion(out var region) && grab is null && !transparent && _cpuSurface is { } kept
+            && kept.Width == w && kept.Height == h && _cpuScale == scale && _cpuBgra is not null;
+        var bgra = _cpuBgra;
+        if (partial)
         {
-            // A see-through window takes premultiplied pixels (the rasterizer's are straight); an opaque one ignores alpha.
-            var a = transparent ? bgra[i + 3] : (byte)255;
-            var r = bgra[i];
-            var g = bgra[i + 1];
-            var b = bgra[i + 2];
-            bgra[i] = transparent ? (byte)((b * a + 127) / 255) : b;
-            bgra[i + 1] = transparent ? (byte)((g * a + 127) / 255) : g;
-            bgra[i + 2] = transparent ? (byte)((r * a + 127) / 255) : r;
-            bgra[i + 3] = a;
+            if (region.Width > 0 && region.Height > 0)
+            {
+                PageDrawer.RasterizeRegion(_screen, _cpuSurface!, region, scale);
+                ToWindowPixels(_cpuSurface!.Pixels, bgra!, w, h, region, transparent: false);
+            }
+        }
+        else
+        {
+            var frame = PageDrawer.Rasterize(_screen, w, h, scale, transparent);
+            var rgba = frame.Pixels;
+            if (bgra is null || bgra.Length != rgba.Length)
+            {
+                bgra = new byte[rgba.Length];
+            }
+
+            ToWindowPixels(rgba, bgra, w, h, new RectI(0, 0, w, h), transparent);
+            if (grab is null && !transparent)
+            {
+                // The next change redraws into this frame: it is the window's own copy from now on.
+                _cpuSurface = new RgbaImage(w, h, rgba);
+                _cpuScale = scale;
+            }
+            else
+            {
+                // The capture keeps the frame, and a see-through window needs premultiplied pixels every time.
+                _cpuSurface = null;
+            }
+
+            _cpuBgra = bgra;
+            if (grab is not null)
+            {
+                Window.OnPresenting();
+                Window.PresentPixels(bgra, w, h);
+                grab(new CapturedFrame(w, h, rgba, "window: cpu rasterizer"));
+                PresentedFrames++;
+                FrameDone();
+                _throttled = false;
+                SyncTextInput();
+                return;
+            }
         }
 
         Window.OnPresenting();
-        Window.PresentPixels(bgra, w, h);
-        if (grab is not null)
-        {
-            grab(new CapturedFrame(w, h, kept!, "window: cpu rasterizer"));
-        }
-
+        Window.PresentPixels(bgra!, w, h);
         PresentedFrames++;
         FrameDone();
         _throttled = false;
         SyncTextInput();
+    }
+
+    // The CPU presenter's kept frame (the page's pixels, and the same pixels in the window's byte order): two window-sized arrays an idle app gives back.
+    private RgbaImage? _cpuSurface;
+    private byte[]? _cpuBgra;
+    private float _cpuScale;
+
+    private void ReleaseCpuSurface()
+    {
+        _cpuSurface = null;
+        _cpuBgra = null;
+        _screen.RequestFullPaint();
+    }
+
+    // The window takes blue, green, red order; a see-through window takes premultiplied colour (the rasterizer's is straight), an opaque one ignores alpha.
+    private static void ToWindowPixels(byte[] rgba, byte[] bgra, int w, int h, RectI area, bool transparent)
+    {
+        var x0 = Math.Clamp(area.X, 0, w);
+        var y0 = Math.Clamp(area.Y, 0, h);
+        var x1 = Math.Clamp(area.Right, 0, w);
+        var y1 = Math.Clamp(area.Bottom, 0, h);
+        for (var y = y0; y < y1; y++)
+        {
+            var i = ((y * w) + x0) * 4;
+            for (var x = x0; x < x1; x++, i += 4)
+            {
+                var a = transparent ? rgba[i + 3] : (byte)255;
+                var r = rgba[i];
+                var g = rgba[i + 1];
+                var b = rgba[i + 2];
+                bgra[i] = transparent ? (byte)((b * a + 127) / 255) : b;
+                bgra[i + 1] = transparent ? (byte)((g * a + 127) / 255) : g;
+                bgra[i + 2] = transparent ? (byte)((r * a + 127) / 255) : r;
+                bgra[i + 3] = a;
+            }
+        }
     }
 
     internal void ReleaseGpu() => DropSwapchain(redraw: false);
@@ -1153,7 +1222,7 @@ public sealed partial class AppWindow
         // Wayland's own vsync (FIFO) waits inside the present for a frame callback that a covered or minimized window never gets, which
         // would park the loop. Presenting without waiting, and pacing by the window's frame callbacks instead, never blocks.
         var mode = h.Kind == NativeWindowKind.Wayland ? PresentMode.LowLatency : PresentMode.Vsync;
-        return _swapchain = device.CreateSwapchain(source, new SwapchainDesc((uint)Window.Width, (uint)Window.Height) { Srgb = true, PresentMode = mode });
+        return _swapchain = device.CreateSwapchain(source, new SwapchainDesc((uint)Window.Width, (uint)Window.Height) { Srgb = true, PresentMode = mode, ImageCount = _host.Options.GpuSwapchainImages });
     }
 
     // Tells the window system whether a text field has focus and where its caret is, so input methods can place their popup.

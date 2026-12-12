@@ -88,6 +88,7 @@ internal sealed partial class PageScreen
     internal void ImagesArrived()
     {
         _changed = true;
+        _fullPaint = true;
         if (Interactive is not { } page || Draw is null)
         {
             return;

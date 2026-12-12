@@ -77,8 +77,19 @@ internal sealed class PageDrawer : IDisposable
     /// <summary>Frames drawn on the GPU so far.</summary>
     public int GpuFrames => _frame - 1;
 
+    // The device's idle blocks go back whenever a page trims; the GPU holds them for the next change just as the page does.
+    private PageScreen WithTrim(PageScreen screen)
+    {
+        if (Device is { } device)
+        {
+            screen.GpuTrim = device.TrimMemory;
+        }
+
+        return screen;
+    }
+
     public PageScreen CreateScreen(string html, Action<InteractivePage>? setup, ScrollbarMode scrollbars = ScrollbarMode.Classic, StylesheetSource? sheets = null, IImageSource? imageSource = null, bool wrapTab = true, Func<DocumentRequest, DocumentAnswer>? documents = null, IReadOnlyList<IDocumentConverter>? converters = null, TimeSpan idleTrim = default) =>
-        PageScreen.FromHtml(html, new PageOptions(Fonts)
+        WithTrim(PageScreen.FromHtml(html, new PageOptions(Fonts)
         {
             Images = Images,
             Scrollbars = scrollbars,
@@ -91,10 +102,10 @@ internal sealed class PageDrawer : IDisposable
             Media = Media,
             ImageSource = imageSource,
             Setup = setup is null ? null : s => setup(s.Interactive!),
-        });
+        }));
 
     public PageScreen CreateScreen(OneApp.Components.ComponentHost components, Action<InteractivePage>? setup, ScrollbarMode scrollbars = ScrollbarMode.Classic, StylesheetSource? sheets = null, IImageSource? imageSource = null, bool wrapTab = true, Func<DocumentRequest, DocumentAnswer>? documents = null, IReadOnlyList<IDocumentConverter>? converters = null, TimeSpan idleTrim = default) =>
-        PageScreen.FromComponents(components, new PageOptions(Fonts)
+        WithTrim(PageScreen.FromComponents(components, new PageOptions(Fonts)
         {
             Images = Images,
             Scrollbars = scrollbars,
@@ -107,7 +118,7 @@ internal sealed class PageDrawer : IDisposable
             Media = Media,
             ImageSource = imageSource,
             Setup = setup is null ? null : s => setup(s.Interactive!),
-        });
+        }));
 
     /// <summary>Draws the screen onto a render-target texture over white, in the texture's own size.</summary>
     public void Draw(PageScreen screen, GpuTexture target, float scale)
@@ -254,6 +265,22 @@ internal sealed class PageDrawer : IDisposable
 
             return new CapturedFrame(width, height, pixels, "rasterizer");
         }
+    }
+
+    /// <summary>
+    /// Redraws one region of a frame <see cref="Rasterize"/> made earlier, in place. Only for a page with no inset, no highlight and no bar over it
+    /// (<see cref="PageScreen.TakePaintRegion"/> says so) and an opaque window.
+    /// </summary>
+    public static void RasterizeRegion(PageScreen screen, RgbaImage surface, RectI region, float scale)
+    {
+        var list = screen.Draw?.List ?? throw new InvalidOperationException("The page has not been laid out yet.");
+        var images = screen.Draw?.Images;
+        if (images is not null)
+        {
+            images.RasterScale = scale;
+        }
+
+        DisplayListRasterizer.RenderRegion(list, surface, region, new RasterOptions { DevicePixelRatio = scale, Background = PaintColor.White, Images = images }, CancellationToken.None);
     }
 
     public void Dispose()

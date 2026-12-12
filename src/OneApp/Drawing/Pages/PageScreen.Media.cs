@@ -42,6 +42,7 @@ internal sealed partial class PageScreen
         {
             _mediaPending = true;
             _changed = true;
+            _fullPaint = true;
         };
     }
 

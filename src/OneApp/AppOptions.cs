@@ -64,6 +64,7 @@ public sealed class AppOptions
         TouchScrollbars = other.TouchScrollbars;
         WrapTabNavigation = other.WrapTabNavigation;
         IdleTrim = other.IdleTrim;
+        GpuSwapchainImages = other.GpuSwapchainImages;
         SystemBarStyle = other.SystemBarStyle;
         ViewportFit = other.ViewportFit;
         Harness = other.Harness;
@@ -249,6 +250,14 @@ public sealed class AppOptions
     /// background) trims at once, and its first frame after it shows again is drawn in full.
     /// </summary>
     public TimeSpan IdleTrim { get; init; } = TimeSpan.FromSeconds(5);
+
+    /// <summary>
+    /// How many images a GPU window's swapchain holds: 2 (the default) or 3. An app draws on change, so two are enough, and each one costs about 13 bytes
+    /// per window pixel of driver memory (about 12 MB at 1280x800, 50 MB at 4K). Choose 3 when a measurement shows the window waiting for an image
+    /// during continuous animation; the driver may still raise the count to its own minimum. Read when a window's swapchain is created. Ignored by
+    /// the CPU presenter. Throws <see cref="ArgumentOutOfRangeException"/> from the window's first GPU frame for any other value.
+    /// </summary>
+    public int GpuSwapchainImages { get; init; } = 2;
 
     /// <summary>
     /// Whether text fields and editing hosts are spell checked, and in which language. The default, <see cref="SpellcheckSetting.On"/>, checks in the
