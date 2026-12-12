@@ -1103,20 +1103,14 @@ public sealed partial class AppWindow
         _screen.Trimmed ??= ReleaseCpuSurface;
         // A change that touched only part of the page (a caret's blink, a hover, a typed letter) redraws that part of the kept surface; anything
         // else, a capture, a see-through window or a size change draws the window whole.
-        var partial = _screen.TakePaintRegion(out var region) && grab is null && !transparent && _cpuSurface is { } kept
+        var partial = _screen.TakePaintRegions(_paintRegions) && grab is null && !transparent && _cpuSurface is { } kept
             && kept.Width == w && kept.Height == h && _cpuScale == scale && _cpuBgra is not null;
         var bgra = _cpuBgra;
         if (partial)
         {
-            // Only the redrawn rectangle goes to the window system: everything outside it is what the window already shows.
-            Span<PixelRect> dirty = stackalloc PixelRect[1];
-            var dirtyCount = 0;
-            if (region.Width > 0 && region.Height > 0)
-            {
-                PageDrawer.RasterizeRegion(_screen, _cpuSurface!, region, scale);
-                ToWindowPixels(_cpuSurface!.Pixels, bgra!, w, h, region, transparent: false);
-                dirty[dirtyCount++] = new PixelRect(region.X, region.Y, region.Width, region.Height);
-            }
+            // Only the redrawn rectangles go to the window system: everything outside them is what the window already shows.
+            Span<PixelRect> dirty = stackalloc PixelRect[DisplayListLimits.MaxDamageRects];
+            var dirtyCount = PageDrawer.PaintRegions(_screen, _cpuSurface!, bgra!, _paintRegions, scale, dirty);
 
             Window.OnPresenting();
             Window.PresentPixels(bgra!, w, h, dirty[..dirtyCount]);
@@ -1135,7 +1129,7 @@ public sealed partial class AppWindow
                 bgra = new byte[rgba.Length];
             }
 
-            ToWindowPixels(rgba, bgra, w, h, new RectI(0, 0, w, h), transparent);
+            PageDrawer.ToWindowPixels(rgba, bgra, w, h, new RectI(0, 0, w, h), transparent);
             if (grab is null && !transparent)
             {
                 // The next change redraws into this frame: it is the window's own copy from now on.
@@ -1171,6 +1165,7 @@ public sealed partial class AppWindow
     }
 
     // The CPU presenter's kept frame (the page's pixels, and the same pixels in the window's byte order): two window-sized arrays an idle app gives back.
+    private readonly List<RectI> _paintRegions = [];
     private RgbaImage? _cpuSurface;
     private byte[]? _cpuBgra;
     private float _cpuScale;
@@ -1180,30 +1175,6 @@ public sealed partial class AppWindow
         _cpuSurface = null;
         _cpuBgra = null;
         _screen.RequestFullPaint();
-    }
-
-    // The window takes blue, green, red order; a see-through window takes premultiplied colour (the rasterizer's is straight), an opaque one ignores alpha.
-    private static void ToWindowPixels(byte[] rgba, byte[] bgra, int w, int h, RectI area, bool transparent)
-    {
-        var x0 = Math.Clamp(area.X, 0, w);
-        var y0 = Math.Clamp(area.Y, 0, h);
-        var x1 = Math.Clamp(area.Right, 0, w);
-        var y1 = Math.Clamp(area.Bottom, 0, h);
-        for (var y = y0; y < y1; y++)
-        {
-            var i = ((y * w) + x0) * 4;
-            for (var x = x0; x < x1; x++, i += 4)
-            {
-                var a = transparent ? rgba[i + 3] : (byte)255;
-                var r = rgba[i];
-                var g = rgba[i + 1];
-                var b = rgba[i + 2];
-                bgra[i] = transparent ? (byte)((b * a + 127) / 255) : b;
-                bgra[i + 1] = transparent ? (byte)((g * a + 127) / 255) : g;
-                bgra[i + 2] = transparent ? (byte)((r * a + 127) / 255) : r;
-                bgra[i + 3] = a;
-            }
-        }
     }
 
     internal void ReleaseGpu() => DropSwapchain(redraw: false);

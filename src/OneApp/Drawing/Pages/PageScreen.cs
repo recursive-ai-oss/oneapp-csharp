@@ -227,19 +227,72 @@ internal sealed partial class PageScreen
         _list.ClearDamage();
     }
 
+    // Rastering a region has a fixed cost besides its pixels (the rasterizer walks the whole list for every call), so two damaged areas far
+    // apart are drawn as one rectangle only when the pixels between them cost less than that fixed cost. About a millisecond of text-heavy
+    // drawing, measured on a data table at 1x.
+    private const long MergeWastePixels = 40_000;
+
     /// <summary>
-    /// Takes the area to redraw for the next CPU frame. False means draw the whole window; true gives the region in window pixels (possibly empty:
-    /// nothing visible changed). Either way the area is consumed.
+    /// Takes the areas to redraw for the next CPU frame. False means draw the whole window; true gives the areas in window pixels (none: nothing
+    /// visible changed), each with a pixel of margin, apart from each other and ordered as found. Either way the damage is consumed.
     /// </summary>
-    internal bool TakePaintRegion(out RectI region)
+    /// <param name="regions">Receives the rectangles; cleared first.</param>
+    internal bool TakePaintRegions(List<RectI> regions)
     {
+        regions.Clear();
         var full = _fullPaint || Interactive is null || Bar is not null || Overlay is not null || OriginX != 0 || OriginY != 0 || FrameSize != (_width, _height);
         _fullPaint = false;
-        var damage = _pending.IsEmpty ? default : _pending.ToDevicePixels(_scale);
+        if (!full)
+        {
+            for (var i = 0; i < _pending.Count; i++)
+            {
+                var r = _pending[i];
+                var x0 = (int)Math.Floor(Math.Max(r.X * _scale, -1e9f)) - 1;
+                var y0 = (int)Math.Floor(Math.Max(r.Y * _scale, -1e9f)) - 1;
+                var x1 = (int)Math.Ceiling(Math.Min(r.Right * _scale, 1e9f)) + 1;
+                var y1 = (int)Math.Ceiling(Math.Min(r.Bottom * _scale, 1e9f)) + 1;
+                if (x1 > x0 && y1 > y0)
+                {
+                    regions.Add(new RectI(x0, y0, x1 - x0, y1 - y0));
+                }
+            }
+
+            MergeRegions(regions);
+        }
+
         _pending.Clear();
-        // One pixel of margin: edges of anti-aliased shapes and glyphs reach past the rounded bounds.
-        region = damage.Width <= 0 || damage.Height <= 0 ? default : new RectI(damage.X - 1, damage.Y - 1, damage.Width + 2, damage.Height + 2);
         return !full;
+    }
+
+    // Joins the pairs that overlap or whose union wastes little, until none is left.
+    internal static void MergeRegions(List<RectI> regions)
+    {
+        var merged = true;
+        while (merged && regions.Count > 1)
+        {
+            merged = false;
+            for (var i = 0; i < regions.Count && !merged; i++)
+            {
+                for (var j = i + 1; j < regions.Count; j++)
+                {
+                    var a = regions[i];
+                    var b = regions[j];
+                    var x0 = Math.Min(a.X, b.X);
+                    var y0 = Math.Min(a.Y, b.Y);
+                    var x1 = Math.Max(a.Right, b.Right);
+                    var y1 = Math.Max(a.Bottom, b.Bottom);
+                    var union = (long)(x1 - x0) * (y1 - y0);
+                    var overlap = a.X < b.Right && b.X < a.Right && a.Y < b.Bottom && b.Y < a.Bottom;
+                    if (overlap || union - ((long)a.Width * a.Height) - ((long)b.Width * b.Height) <= MergeWastePixels)
+                    {
+                        regions[i] = new RectI(x0, y0, x1 - x0, y1 - y0);
+                        regions.RemoveAt(j);
+                        merged = true;
+                        break;
+                    }
+                }
+            }
+        }
     }
 
     /// <summary>Asks for the next CPU frame to be drawn in full.</summary>
