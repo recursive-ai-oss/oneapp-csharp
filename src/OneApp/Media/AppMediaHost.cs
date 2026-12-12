@@ -13,7 +13,7 @@ internal sealed class AppMediaHost(Action<Action> post) : IMediaHost
     internal List<AudioPlayer> Players { get; } = [];
 
     /// <inheritdoc/>
-    public MediaCanPlay CanPlayType(string type) => OnePlatform.Media.MediaCapabilities.CanPlayType(type) switch
+    public MediaCanPlay CanPlayType(string type) => GpuDevices.WhileLoaderIsQuiet(() => OnePlatform.Media.MediaCapabilities.CanPlayType(type)) switch
     {
         OnePlatform.Media.MediaSupport.Probably => MediaCanPlay.Probably,
         OnePlatform.Media.MediaSupport.Maybe => MediaCanPlay.Maybe,

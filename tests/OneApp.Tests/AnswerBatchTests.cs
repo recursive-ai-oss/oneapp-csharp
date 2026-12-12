@@ -42,7 +42,9 @@ public sealed class AnswerBatchTests
         host.ReportFileOpen("file:///a", Task.FromCanceled(new CancellationToken(true)));
         host.ReportFileOpen("file:///b", Task.FromException(new OnePlatform.Shell.ShellUnavailableException("Open", "a handler")));
         host.ReportFileOpen("file:///c", Task.CompletedTask);
-        for (var i = 0; i < 100 && failures.Count < 2; i++)
+        // The continuations run on the thread pool, which is busy while the other tests run: wait by the clock, not by a count of turns.
+        var until = DateTime.UtcNow.AddSeconds(30);
+        while (failures.Count < 2 && DateTime.UtcNow < until)
         {
             host.Step(10);
         }

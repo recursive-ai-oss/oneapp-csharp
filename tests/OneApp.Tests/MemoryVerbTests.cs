@@ -4,8 +4,14 @@ using OnePlatform;
 
 namespace OneApp.Tests;
 
-/// <summary>The <c>memory</c> verb, and a budget for what a page with a long list keeps once the idle trim has run.</summary>
-[Collection("Harness listeners")]
+[CollectionDefinition("Process-wide memory", DisableParallelization = true)]
+public sealed class ProcessWideMemory;
+
+/// <summary>
+/// The <c>memory</c> verb, and a budget for what a page with a long list keeps once the idle trim has run. The budget reads the process-wide managed
+/// counters, so every other test's pages and allocations count in it: the collection runs alone, after the parallel ones have finished.
+/// </summary>
+[Collection("Process-wide memory")]
 public sealed class MemoryVerbTests
 {
     // Managed bytes a 5,000-row list laid out in a window adds to the process, alive after a full collection. The
