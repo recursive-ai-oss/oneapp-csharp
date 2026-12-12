@@ -137,7 +137,11 @@ internal sealed unsafe partial class Ax
                 Watch();
                 return true;
             case "press":
-                return Report(AXUIElementPerformAction(Find(arg), S("AXPress")));
+                var element = Find(arg);
+                var pressClock = System.Diagnostics.Stopwatch.StartNew();
+                var pressed = Report(AXUIElementPerformAction(element, S("AXPress")));
+                Console.WriteLine($"   the app took {pressClock.Elapsed.TotalMilliseconds:0} ms to answer");
+                return pressed;
             case "inc":
                 return Report(AXUIElementPerformAction(Find(arg), S("AXIncrement")));
             case "dec":
@@ -217,7 +221,7 @@ internal sealed unsafe partial class Ax
     }
 
     // The ranged reads a client uses on a table too big to list: counts first, then a few rows and their cells by position.
-    private bool Rows(nint table)
+    private static bool Rows(nint table)
     {
         var clock = System.Diagnostics.Stopwatch.StartNew();
         string Count(string attr)
@@ -488,22 +492,35 @@ internal sealed unsafe partial class Ax
     private static List<nint> Kids(nint el)
     {
         var list = new List<nint>();
+        // A big element hands over only the start of AXChildren in one read, so its last children come by range, as a screen reader asks for them.
+        if (Fanout < int.MaxValue && AXUIElementGetAttributeValueCount(el, S("AXChildren"), out var count) == 0 && count > 2L * Fanout)
+        {
+            AddRange(list, el, 0, Fanout);
+            AddRange(list, el, count - Fanout, Fanout);
+            return list;
+        }
+
         var a = Attr(el, "AXChildren");
         if (a != 0 && CFGetTypeID(a) == CFArrayGetTypeID())
         {
-            var n = CFArrayGetCount(a);
-            for (nint i = 0; i < n; i++)
+            for (nint i = 0, n = CFArrayGetCount(a); i < n; i++)
             {
-                if (n > 2L * Fanout && i == Fanout)
-                {
-                    i = n - Fanout;
-                }
-
                 list.Add(CFArrayGetValueAtIndex(a, i));
             }
         }
 
         return list;
+    }
+
+    private static void AddRange(List<nint> list, nint el, nint at, nint length)
+    {
+        if (AXUIElementCopyAttributeValues(el, S("AXChildren"), at, length, out var a) == 0 && a != 0)
+        {
+            for (nint i = 0, n = CFArrayGetCount(a); i < n; i++)
+            {
+                list.Add(CFArrayGetValueAtIndex(a, i));
+            }
+        }
     }
 
     private static string Actions(nint el)
