@@ -41,11 +41,13 @@ public sealed class GpuPartialPresentTests
         private readonly GpuTexture?[] _reference = new GpuTexture?[1];
         public readonly AppHost Host;
         public readonly AppWindow Window;
+        /// <summary>The largest difference in a channel that still counts as equal; 0 unless a case says why.</summary>
+        public int Tolerance;
         public long Compared;
         public long Mismatched;
         public string? First;
 
-        public Run(string html, double zoom)
+        public Run(string html, double zoom, bool verifyFromStart = false)
         {
             AppWindow.GpuPresentModeOverride = PresentMode.Immediate;
             Host = AppHost.Create(new AppOptions(html)
@@ -63,6 +65,7 @@ public sealed class GpuPartialPresentTests
                 Window.Zoom = zoom;
             }
 
+            Verify(verifyFromStart);
             Settle();
         }
 
@@ -86,7 +89,7 @@ public sealed class GpuPartialPresentTests
             var bad = 0;
             for (var i = 0; i < a.Length; i++)
             {
-                if (a[i] != b[i] && bad++ == 0)
+                if (Math.Abs(a[i] - b[i]) > Tolerance && bad++ == 0)
                 {
                     var px = i / 4;
                     First ??= $"frame {Compared} ({Window.GpuFrameCounts}): byte {i} (x {px % (int)image.Width}, y {px / (int)image.Width}) {a[i]} vs {b[i]}";
@@ -321,14 +324,17 @@ public sealed class GpuPartialPresentTests
         const string Box = "<style>.box{position:absolute;left:180px;top:60px;width:90px;height:40px;background:#fc0;border-radius:6px}.head{position:sticky;top:0;background:#eee;padding:4px}</style>";
         var pages = new[]
         {
-            // A positioned box and a sticky header in a scroller of 20 000 rows.
-            Hover + Box + "<div style='position:relative;height:100vh;overflow:auto'><div class=head>sticky</div><div class=box>box</div>" + Rows(20_000) + "</div>",
+            // A positioned box in a scroller of 20 000 rows (a sticky header would leave no move, and the frame would be drawn whole).
+            Hover + Box + "<div style='position:relative;height:100vh;overflow:auto'><div class=box>box</div>" + Rows(20_000) + "</div>",
             // The document itself.
             Hover + Rows(2_000),
         };
         foreach (var page in pages)
         {
-            using var r = new Run(page, zoom);
+            using var r = new Run(page, zoom, verifyFromStart: true);
+            // The box's rounded corners are shaded from float positions: a scroll by whole pixels moves them exactly, but the shader's edge
+            // coverage of a corner at another offset can differ by a few levels, so that page allows 6 of 255 in a channel; the rest is exact.
+            r.Tolerance = ReferenceEquals(page, pages[0]) ? 6 : 0;
             r.Verify(true);
             var s = r.Window.Screen;
             Drive(r, "scroll+hover", 20, i =>
