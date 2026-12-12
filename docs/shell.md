@@ -40,7 +40,7 @@ Closing a window leaves the others open. The app ends when its last *main* windo
 - The callback runs on the UI thread *after* the menu has closed, so it can open a dialog or another menu. Only one menu is open at a time.
 - A grabbing popup needs a recent click or key press in the parent window, so call `ShowMenu` from an input handler.
 
-Linux has no global menu bar, so an app menu is part of the page: each title in the page's own menu strip calls `ShowMenu` at its bottom-left corner. On macOS the same `Menu` and `MenuItem` types fill the system menu bar (see *macOS* below); only the host differs, not the item model.
+A menu bar on Linux is the desktop's global menu where there is one (see *Linux global menu* below); where there is none an app menu is part of the page: each title in the page's own menu strip calls `ShowMenu` at its bottom-left corner. On macOS and Windows the same `Menu` and `MenuItem` types fill the system menu bar (see *macOS* below); only the host differs, not the item model.
 
 ## Desktop services: `host.Shell`
 
@@ -74,7 +74,7 @@ An app that runs headless (`oneapp run --headless`, `ONEAPP_BACKEND=headless`, o
 | `OpenFilesAsync`, `OpenFolderAsync`, `SaveFileAsync` | the call waits as a pending dialog; cancelling its token withdraws it | `native_dialog` shows it and answers with `paths` or cancels |
 | `BindHotkeysAsync` | accepted, bound to the preferred trigger | `press_hotkey` |
 | `TakeScreenshotAsync` | throws `ShellUnavailableException` naming the `capture` verb | |
-| `SetMenuBar` | as on Linux: `ShellUnavailableException` | |
+| `SetMenuBar` | the menus are kept as a model; `IsMenuBarShown` is true only while the harness says a global menu is up | `menu_bar` lists them (`shown` says whether the global menu has them) and chooses an item by path, running its callback; `menu_bar` with `global_menu: up` or `down` brings the stand-in global menu up or takes it away |
 | `SetSecretAsync`, `GetSecretAsync`, `DeleteSecretAsync` | a store in memory, per app run | `secret_get` reports presence and length, never the value |
 | `OpenPathAsync`, `RevealPathAsync` | the request is recorded (a missing path still throws `FileNotFoundException`); nothing is launched | `opened_files` lists `{action, path}`; `clear` empties it |
 
@@ -94,13 +94,19 @@ The browser build has no `AppShell`: a page keeps its own state with the browser
 
 `OpenPathAsync(path)` opens a file with its default application (a folder in the file manager); `RevealPathAsync(path)` shows it selected in the file manager. A missing path faults with `FileNotFoundException`, no handler or file manager (and a phone) with `ShellUnavailableException`, and a program chooser the person dismissed (Linux portal) with `OperationCanceledException`. Opening starts whatever program the system maps to the file, so give it files the user chose or the app made. `AppHost.OpenUrl("file:///…")` does the same as `OpenPathAsync` for a local `file:` address, and its later failures, dismissal included, go to `AppHost.LinkOpenFailed`; a link in a page never does (`AppHost.LinkOpenFailed` gets an `ArgumentException`).
 
+## Linux global menu
+
+`Shell.SetMenuBar([new MenuBarMenu("File", menu), ...])` puts the menus in the desktop's global menu: KDE Plasma's Global Menu widget in a panel, or the menu button in the window's titlebar. The menus are served on the session bus as a `com.canonical.dbusmenu` object, and the desktop is told where it is through `org_kde_kwin_appmenu` on Wayland, or the `_KDE_NET_WM_APPMENU_*` window properties and `com.canonical.AppMenu.Registrar` on X11. An item's shortcut, check mark, enabled state and label travel with it, and choosing an item runs the same callback as a click on the app's own strip and on the macOS and Windows bars. Calling `SetMenuBar` again with changed items updates the open menu in place.
+
+The call never throws for lack of a global menu. `Shell.IsMenuBarShown` says whether the menus are in one right now (always true on macOS and Windows) and `Shell.GlobalMenu` says why not (`NoMenuHost`: no program that draws global menus is running, as on GNOME or a Plasma panel without the widget; `WindowCannotCarryAddress`: the compositor lacks the appmenu protocol or the window is a popup). The app draws its own strip while it is false and hides it when `Shell.MenuBarShownChanged` reports true; the event also fires, with the strip needed again, when the widget is removed or the session's menu service restarts. `AppShell.HasMenuBar` stays a statement about the operating system (macOS and Windows), so it is false on Linux whatever the desktop is running. The ShellDemo sample does this.
+
 ## macOS
 
 The same `AppHost` runs on Apple silicon macOS: pages draw through OneGpu's Metal backend into Cocoa windows, and `OpenWindow`, overlays and `ShowMenu` use OnePlatform's Cocoa windows (see its desktop-windows notes). The desktop services map to AppKit and friends and run on the main thread, which is the UI thread. They are OnePlatform's `MacDesktop` (see its `macos-shell.md`); `AppShell` maps its own types onto it. `ShellUnavailableException` is OnePlatform's (`OnePlatform.Shell`).
 
 | You call | macOS API | Notes |
 |---|---|---|
-| `Shell.SetMenuBar([new MenuBarMenu("File", menu), ...])` | `NSMenu` set on `NSApp.mainMenu`, after the application menu | `Shortcut` strings use Command for `Ctrl`, Option for `Alt`, Control for `MacCtrl`; an item without a callback is greyed out. `AppShell.HasMenuBar` tells where it exists; elsewhere it throws `ShellUnavailableException` |
+| `Shell.SetMenuBar([new MenuBarMenu("File", menu), ...])` | `NSMenu` set on `NSApp.mainMenu`, after the application menu | `Shortcut` strings use Command for `Ctrl`, Option for `Alt`, Control for `MacCtrl`; an item without a callback is greyed out. `AppShell.HasMenuBar` is true on macOS and Windows |
 | (nothing) | the application menu: Hide, Full Screen, Quit | made by the platform layer and named with `CFBundleName` (`Quit Shell Demo`); Quit raises the quit request, so `ExitPolicy` and `CloseRequested` apply |
 | `ShowTrayAsync(title, icon, items)` | `NSStatusItem` with an `NSMenu` | `icon` is an image file path, an `NSImage` name, or else the app's own icon, drawn 18 points high; with no image the title is shown |
 | `OpenFilesAsync`, `OpenFolderAsync`, `SaveFileAsync` | `NSOpenPanel`, `NSSavePanel` (not modal, so the loop keeps running) | filters must be `*.ext` patterns (`ArgumentException` otherwise); `Parent` is ignored: the panel is its own window |
