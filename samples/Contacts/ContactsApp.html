@@ -2,6 +2,7 @@
   <div class="shell" id="app">
     <header class="bar">
       <h1 id="title">{Title}</h1>
+      <input id="search" class="search" type="text" placeholder="Search" aria-label="Search" />
       <div class="actions">
         <button id="mode-list" type="button" class="tab" class:on='{Mode == "list"}' on:click="ShowList">List</button>
         <button id="mode-variable" type="button" class="tab" class:on='{Mode == "variable"}' on:click="ShowVariable">Variable</button>

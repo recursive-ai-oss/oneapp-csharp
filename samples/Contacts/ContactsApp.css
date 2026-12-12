@@ -7,3 +7,4 @@ h1 { margin: 0; font-size: 18px; line-height: 28px; font-weight: 600; white-spac
 .tab.on { background-color: var(--primary); color: var(--primary-foreground); }
 .body { flex: 1; min-height: 0; }
 .plain { box-sizing: border-box; height: 100%; overflow: auto; border: 1px solid var(--border); border-radius: var(--radius-md); }
+.search { height: 28px; box-sizing: border-box; width: 180px; padding: 0 8px; border: 1px solid var(--border); border-radius: var(--radius-md); background-color: var(--background); color: var(--foreground); font-family: inherit; font-size: 13px; }
