@@ -647,7 +647,9 @@ internal sealed partial class PageScreen
             _changed = true;
         }
 
-        if ((outcome & (InputOutcome.Relaid | InputOutcome.EditChanged)) != 0)
+        var selectionRepaint = _selectionRepaint;
+        _selectionRepaint = false;
+        if ((outcome & (InputOutcome.Relaid | InputOutcome.EditChanged)) != 0 || selectionRepaint)
         {
             page.Repaint(_painter, _list, _paint);
         }

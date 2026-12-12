@@ -90,11 +90,17 @@ public sealed class PageSelectionTests
         return (a.X + 11, a.Y + 20, b.X + b.W - 1, b.Y + 20);
     }
 
-    private static int Highlight(CapturedFrame f)
+    private static int Highlight(CapturedFrame f, float fromY = 0, float toY = float.MaxValue)
     {
         var n = 0;
         for (var i = 0; i + 3 < f.Rgba.Length; i += 4)
         {
+            var row = i / 4 / f.Width;
+            if (row < fromY || row >= toY)
+            {
+                continue;
+            }
+
             // Selection blue over white is a light blue (more blue than red); white, grey text and its edges have equal channels.
             if (f.Rgba[i + 2] >= 200 && f.Rgba[i + 2] - f.Rgba[i] >= 30 && f.Rgba[i + 1] > f.Rgba[i])
             {
@@ -377,25 +383,12 @@ public sealed class PageSelectionTests
         Chord(host, CommandKey, Key.A);
         var screen = host.Windows[0].Screen;
         Assert.Contains("four", screen.SelectedText());
-        var overlay = screen.Overlay!;
         var box = Box(host, "box");
-        var lowest = 0f;
-        var boxBottom = box.Y + box.H;
-        for (var i = 0; i < overlay.Count; i++)
-        {
-            var r = overlay[i].Rect;
-            if (r.Y < boxBottom - 0.5f)
-            {
-                lowest = Math.Max(lowest, r.Y + r.Height);
-            }
-        }
-
-        Assert.True(lowest <= boxBottom + 0.5f, $"highlight reaches {lowest} in a box that ends at {boxBottom}");
-        for (var i = 0; i < overlay.Count; i++)
-        {
-            var r = overlay[i].Rect;
-            Assert.True(r.Y >= boxBottom - 0.5f || r.Y + r.Height <= boxBottom + 0.5f, $"a highlight rectangle {r} straddles the box edge");
-        }
+        var frame = host.CaptureRasterized();
+        // The text scrolled out of the box is not drawn: the rows between the box's end and the next line hold only that line's highlight, and the
+        // rows after it are empty again.
+        Assert.True(Highlight(frame, box.Y, box.Y + box.H) > 0, "the visible lines of the box are highlighted");
+        Assert.Equal(0, Highlight(frame, box.Y + box.H + 40, 260));
     }
 
     [Fact]
@@ -546,5 +539,184 @@ public sealed class PageSelectionTests
         var own = Box(host, "own");
         Move(host, own.X + 20, own.Y + 10);
         Assert.Equal(OnePlatform.SystemCursor.Text, host.Window.Cursor);
+    }
+
+    // ---- ::selection ---------------------------------------------------------------------------------------------------------------
+
+    private static (byte R, byte G, byte B) PixelAt(CapturedFrame f, int x, int y)
+    {
+        var i = ((y * f.Width) + x) * 4;
+        return (f.Rgba[i], f.Rgba[i + 1], f.Rgba[i + 2]);
+    }
+
+    private static int Count(CapturedFrame f, Func<(byte R, byte G, byte B), bool> match)
+    {
+        var n = 0;
+        for (var i = 0; i + 3 < f.Rgba.Length; i += 4)
+        {
+            if (match((f.Rgba[i], f.Rgba[i + 1], f.Rgba[i + 2])))
+            {
+                n++;
+            }
+        }
+
+        return n;
+    }
+
+    [Fact]
+    public void ASelectionWithoutARuleIsTheEnginesBlueWithWhiteGlyphs()
+    {
+        using var host = Open();
+        host.Step(0);
+        var (x0, y0, x1, y1) = Across(host, "a", "b");
+        Drag(host, x0, y0, x1, y1);
+        var frame = host.CaptureRasterized();
+        var a = Box(host, "a");
+        Assert.True(Count(frame, p => p is { R: 51, G: 103, B: 209 }) > 1500, "the engine's default fill");
+        // White glyphs on the fill: inside the first line there are white pixels that the page's white background does not explain.
+        var white = 0;
+        for (var x = (int)a.X + 10; x < (int)a.X + 120; x++)
+        {
+            if (PixelAt(frame, x, (int)a.Y + 17) is { R: > 240, G: > 240, B: > 240 })
+            {
+                white++;
+            }
+        }
+
+        Assert.True(white > 0, "the selected glyphs are drawn white");
+    }
+
+    [Fact]
+    public void AnAuthorsSelectionColoursAppear()
+    {
+        const string html = "<body style='margin:0;background:#fff;font:16px/20px sans-serif;color:#000'>"
+            + "<style>::selection { color: gold; background-color: red }</style>"
+            + "<p id='a' style='margin:0;padding:10px 0 0 10px'>First paragraph here.</p>"
+            + "<p id='b' style='margin:0;padding:10px 0 0 10px'>Second paragraph there.</p></body>";
+        using var host = Open(html);
+        host.Step(0);
+        var (x0, y0, x1, y1) = Across(host, "a", "b");
+        Drag(host, x0, y0, x1, y1);
+        var frame = host.CaptureRasterized();
+        Assert.True(Count(frame, p => p is { R: 255, G: 0, B: 0 }) > 1500, "the red fill");
+        Assert.True(Count(frame, p => p is { R: 255, G: > 200, B: < 40 }) > 50, "the gold glyphs");
+        Assert.Equal(0, Highlight(frame));
+        Click(host, 480, 230);
+        Assert.Equal(0, Count(host.CaptureRasterized(), p => p is { R: 255, G: 0, B: 0 }));
+    }
+
+    [Fact]
+    public void FindHidesThePageSelectionHighlightAndClosingItBringsItBack()
+    {
+        using var host = Open();
+        host.Step(0);
+        var (x0, y0, x1, y1) = Across(host, "a", "b");
+        Drag(host, x0, y0, x1, y1);
+        var screen = host.Windows[0].Screen;
+        Assert.True(Highlight(host.CaptureRasterized()) > 1500);
+        Assert.True(screen.Find("Third") > 0);
+        Assert.Equal(0, Highlight(host.CaptureRasterized(), 0, 60));
+        screen.ClearFind();
+        Drag(host, x0, y0, x1, y1);
+        Assert.True(Highlight(host.CaptureRasterized()) > 1500);
+    }
+
+    [Fact]
+    public void TouchHandlesStillDrawOverASelectedWord()
+    {
+        double t = 0;
+        using var host = Open();
+        host.TimeSource = () => t;
+        host.Step(0);
+        var a = Box(host, "a");
+        var id = host.Window.Id;
+        Input(host).TouchDown(id, 1, a.X + 30, a.Y + 15);
+        host.Step(0);
+        t += 650;
+        host.Step(0);
+        Input(host).TouchUp(id, 1, a.X + 30, a.Y + 15);
+        host.Step(0);
+        host.Step(0);
+        var screen = host.Windows[0].Screen;
+        Assert.True(screen.TouchSelectionActive);
+        Assert.NotNull(screen.Overlay);
+        Assert.True(Highlight(host.CaptureRasterized()) > 100, "the selected word is filled");
+    }
+
+    // ---- scrollbars ----------------------------------------------------------------------------------------------------------------
+
+    private const string Scrolling = "<body style='margin:0;background:#fff;font:16px/20px sans-serif;color:#000;height:1200px'>"
+        + "<p id='a' style='margin:0;padding:10px 0 0 10px;width:250px'>First paragraph here.</p>"
+        + "<p id='b' style='margin:0;padding:10px 0 0 10px;width:250px'>Second paragraph there.</p>"
+        + "<div id='sc' style='position:absolute;left:280px;top:10px;width:200px;height:120px;overflow:auto;border:1px solid #888'>"
+        + "<p id='in' style='margin:0;height:600px;width:170px'>Inside the scroller, selectable text.</p></div>"
+        + "</body>";
+
+    private static double DocumentTop(AppHost host) => host.Page!.Layout.ScrollTop(host.Page.Page.Document.Root.QuerySelector("html"));
+
+    private static double ScrollerTop(AppHost host) => host.Page!.Layout.ScrollTop(host.Page.FindElement("sc"));
+
+    private static void SelectParagraphs(AppHost host)
+    {
+        var (x0, y0, x1, y1) = Across(host, "a", "b");
+        Drag(host, x0, y0, x1, y1);
+        Assert.Equal("First paragraph here.\n\nSecond paragraph there.", Selected(host));
+    }
+
+    public static TheoryData<string> ScrollbarSpots => new() { "document thumb", "document track", "scroller thumb", "scroller track" };
+
+    [Theory]
+    [MemberData(nameof(ScrollbarSpots))]
+    public void PressingAndDraggingAScrollbarLeavesTheSelectionAlone(string spot)
+    {
+        using var host = Open(Scrolling);
+        host.Step(0);
+        SelectParagraphs(host);
+        var before = Selected(host);
+        var sc = Box(host, "sc");
+        var document = spot.StartsWith("document");
+        var thumb = spot.EndsWith("thumb");
+        // The vertical scrollbar is 15 px wide at the right edge: the thumb sits at the top of the track, the empty track below it.
+        var x = document ? 512f : sc.X + sc.W - 8;
+        var top = document ? 0f : sc.Y;
+        var height = document ? 260f : sc.H;
+        var y = thumb ? top + 40 : top + height - 20;
+        var scrolled = document ? (Func<double>)(() => DocumentTop(host)) : () => ScrollerTop(host);
+        Assert.Equal(0, scrolled());
+
+        Drag(host, x, y, x, y + (thumb ? 30 : 0));
+        Assert.Equal(before, Selected(host));
+        Assert.True(scrolled() > 0, "the scrollbar did not scroll");
+
+        // Dragging on from the thumb over text must not extend a selection either.
+        Move(host, x, y);
+        Button(host, true);
+        Move(host, 20, 30);
+        Button(host, false);
+        Assert.Equal(before, Selected(host));
+    }
+
+    [Theory]
+    [MemberData(nameof(ScrollbarSpots))]
+    public void PressingAScrollbarSelectsNothing(string spot)
+    {
+        using var host = Open(Scrolling);
+        host.Step(0);
+        var sc = Box(host, "sc");
+        var document = spot.StartsWith("document");
+        var x = document ? 512f : sc.X + sc.W - 8;
+        var y = (document ? 0f : sc.Y) + (spot.EndsWith("thumb") ? 40 : (document ? 260f : sc.H) - 20);
+        Drag(host, x, y, 20, 30);
+        Assert.Equal("", Selected(host));
+    }
+
+    [Fact]
+    public void PressingTextInsideAScrollerStillSelects()
+    {
+        using var host = Open(Scrolling);
+        host.Step(0);
+        var sc = Box(host, "sc");
+        Drag(host, sc.X + 3, sc.Y + 10, sc.X + 150, sc.Y + 10);
+        Assert.NotEqual("", Selected(host));
     }
 }

@@ -21,6 +21,8 @@ internal sealed partial class PageScreen
 
         var count = page.FindText(query);
         _findShown = count > 0;
+        // A find in progress makes the active match the selection and paints it itself (orange); the selection colour over it would muddy it.
+        SetPageHighlight(page, !_findShown);
         Shown();
         return count;
     }
@@ -45,9 +47,12 @@ internal sealed partial class PageScreen
         {
             page.ClearFind();
             _findShown = false;
+            SetPageHighlight(page, true);
             Shown();
         }
     }
+
+    private static void SetPageHighlight(OneRender.Interaction.InteractivePage page, bool on) => page.HighlightSelection = on;
 
     // The search moved the selection and may have scrolled: paint it all again.
     private void Shown()
@@ -56,3 +61,4 @@ internal sealed partial class PageScreen
         Apply(OneRender.Interaction.InputOutcome.Relaid | OneRender.Interaction.InputOutcome.Scrolled);
     }
 }
+
