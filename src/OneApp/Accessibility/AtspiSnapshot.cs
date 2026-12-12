@@ -161,6 +161,9 @@ internal sealed class AtspiNode
 
     /// <summary>The spans as the markup gives them; <see cref="RowSpan"/> is that cut to the rows the table has.</summary>
     public int RawRowSpan = 1;
+
+    /// <summary>The cell says <c>rowspan="0"</c> (or <c>aria-rowspan="0"</c>): it covers the rest of its row group. <see cref="RawRowSpan"/> stays 1, the AT-SPI grid cuts spans itself.</summary>
+    public bool RowSpanToEnd;
     public int RawColumnSpan = 1;
     public AtspiNode? Caption;
 
@@ -251,6 +254,7 @@ internal sealed class AtspiNode
         RowSpan = 1;
         ColumnSpan = 1;
         RawRowSpan = 1;
+        RowSpanToEnd = false;
         RawColumnSpan = 1;
         Url = null;
         Live = 0;
@@ -380,10 +384,8 @@ internal sealed partial class AtspiSnapshot
         return n;
     }
 
-    // An element the picture shows no object for, its children standing in its parent's list. A picture made for a platform client also passes through a
-    // table's row groups: that client counts a table's rows by their position among the table's children, and a row group between would hide them.
-    private bool PassesThrough(AxNode ax) =>
-        ax.IsIgnored || ax.Kind == AxNodeKind.Generated || (_lazy && ax.Kind == AxNodeKind.Element && ax.Role == "rowgroup");
+    // An element the picture shows no object for, its children standing in its parent's list.
+    private static bool PassesThrough(AxNode ax) => ax.IsIgnored || ax.Kind == AxNodeKind.Generated;
 
     // ---- Children made as they are asked for ----
 
@@ -450,7 +452,7 @@ internal sealed partial class AtspiSnapshot
     }
 
     // Whether a node of the accessibility tree has at least <paramref name="need"/> children the picture would show under it.
-    private bool ExposesAtLeast(AxNode e, ref int need)
+    private static bool ExposesAtLeast(AxNode e, ref int need)
     {
         foreach (var child in e.Children)
         {
@@ -1031,6 +1033,7 @@ internal sealed partial class AtspiSnapshot
             n.ColumnSpan = Span(c.Page, dom, "colspan", "aria-colspan");
             n.RowSpan = Span(c.Page, dom, "rowspan", "aria-rowspan");
             n.RawRowSpan = n.RowSpan;
+            n.RowSpanToEnd = SpanToEnd(c.Page, dom, "rowspan", "aria-rowspan");
             n.RawColumnSpan = n.ColumnSpan;
         }
 

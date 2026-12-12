@@ -27,6 +27,20 @@ internal sealed partial class AtspiSnapshot
         return 1;
     }
 
+    // A span written 0 covers the rest of the row group (HTML rowspan, ARIA aria-rowspan); a positive span in the first attribute that has one wins.
+    private static bool SpanToEnd(InteractivePage page, Node dom, string attribute, string aria)
+    {
+        foreach (var name in new[] { attribute, aria })
+        {
+            if (!dom.IsNull && page.GetAttribute(dom, name) is { } v && int.TryParse(v, NumberStyles.None, CultureInfo.InvariantCulture, out var n))
+            {
+                return n == 0;
+            }
+        }
+
+        return false;
+    }
+
     // WAI-ARIA 1.2 live regions: aria-live, with the implicit values of alert (assertive) and status and log (polite); aria-atomic, whose
     // default is true for alert and status; aria-relevant; aria-busy.
     private static void SetLive(AtspiNode n, AxNode ax, Context c)
