@@ -45,4 +45,4 @@ request headers on a WebSocket handshake, so send a token in the first message o
 | Preferences and small documents | `SettingsStore<T>` in a per-user file ([settings.md](settings.md)) | the same store over `LocalStorageSettingsStorage`: per origin, read synchronously, may be dropped in a private window |
 | Tokens and passwords | `SetSecretAsync` / `GetSecretAsync` in the system's secret store ([shell.md](shell.md#secrets)) | there is none: keep a session in an `HttpOnly` cookie the server sets, not in the page |
 | Files the person chooses | the file dialogs ([shell.md](shell.md)) | the page's file input |
-| Larger or structured data | a file under the app's folder (`AppOptions.StateDirectory`) or a database of your choosing | the server; the browser's storage quota is small and not yours |
+| Larger or structured data | an OneLite database in the per-user data folder (`SettingsLocation.DataDirectory`, [data.md](data.md)), or a file there | the same OneLite code over the page's private file system (OPFS, [data.md](data.md)) for what stays on this browser; the server for what must follow the person |
