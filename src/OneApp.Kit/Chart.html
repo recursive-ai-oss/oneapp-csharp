@@ -1,0 +1,72 @@
+<div forward-attrs class="chart" data-slot="chart" role="group" aria-label="{AriaLabel}" aria-describedby="{TableId}" ref="{Root}" class:pie="{IsPie}">
+  <window on:resize="Resized" />
+  <div class="fill">
+  <template if="{IsPie}">
+    <div class="pie-box">
+      <svg class="pie" viewBox="-1 -1 2 2" aria-hidden="true" on:pointerleave="Hide">
+        <template each="{L.Slices}" item="s" key="{s.Key}"><path d="{s.Path}" style:--c="{s.Color}" on:pointermove="{SliceMoved(e, s.Key)}" /></template>
+      </svg>
+      <template if="{CenterValue is not null}">
+        <div class="center" aria-hidden="true"><div class="center-value">{CenterValue}</div><template if="{CenterLabel is not null}"><div class="center-label">{CenterLabel}</div></template></div>
+      </template>
+    </div>
+  </template>
+  <template else>
+    <div class="body">
+      <template if="{ShowYAxis}">
+        <div class="yaxis" aria-hidden="true"><template each="{L.YTicks}" item="t" key="{t.Key}"><span class="ytick" style:bottom="{t.Pos}">{t.Text}</span></template></div>
+      </template>
+      <div class="plot-col">
+        <div class="plot" ref="{Plot}" tabindex="0" on:pointermove="Moved" on:pointerleave="Hide" on:keydown="Key" on:blur="Hide" class:inset="{IsCurve}">
+          <template if="{ShowGrid}">
+            <template each="{L.YTicks}" item="t" key="{t.Key}"><div class="grid" aria-hidden="true" style:bottom="{t.Pos}"></div></template>
+          </template>
+          <template if="{IsBar && Active >= 0}"><div class="band" aria-hidden="true" style:left="{ColumnLeft}" style:width="{ColumnWidth}"></div></template>
+          <template if="{IsCurve}">
+            <svg class="shapes" viewBox="{ViewBox}" preserveAspectRatio="none" aria-hidden="true">
+              <template each="{L.Shapes}" item="s" key="{s.Key}">
+                <template if="{Kind == ChartKind.Area}"><path class="area" d="{s.AreaPath}" style:--c="{s.Color}" /></template>
+                <path class="line" d="{s.LinePath}" style:--c="{s.Color}" />
+              </template>
+            </svg>
+            <template if="{Active >= 0}"><div class="cursor" aria-hidden="true" style:left="{CursorLeft}"></div></template>
+            <template each="{L.Dots}" item="d" key="{d.Key}">
+              <template if="{ShowDots || d.Category == Active}"><div class="dot" aria-hidden="true" style:left="{d.Left}" style:bottom="{d.Bottom}" style:background-color="{d.Color}" class:active="{d.Category == Active}"></div></template>
+            </template>
+          </template>
+          <template if="{IsBar}">
+            <div class="columns" aria-hidden="true">
+              <template each="{L.Columns}" item="c" key="{c.Key}">
+                <div class="column"><div class="bars">
+                  <template each="{c.Bars}" item="b" key="{b.Key}"><div class="bar" class:stacked="{b.Stacked}" class:top="{b.Top}" style:height="{b.Height}" style:bottom="{b.Bottom}" style:background-color="{b.Color}"></div></template>
+                </div></div>
+              </template>
+            </div>
+          </template>
+        </div>
+        <template if="{ShowXAxis}">
+          <div class="xaxis" aria-hidden="true" class:inset="{IsCurve}">
+            <template each="{L.XTicks}" item="t" key="{t.Key}"><span class="xtick" style:left="{t.Pos}">{t.Text}</span></template>
+          </div>
+        </template>
+      </div>
+    </div>
+  </template>
+  <template if="{ShowLegend}">
+    <div class="legend" aria-hidden="true"><template each="{L.Legend}" item="i" key="{i.Key}"><span class="legend-item"><span class="swatch" style:background-color="{i.Color}"></span>{i.Label}</span></template></div>
+  </template>
+  <template if="{Active >= 0 && ShowTooltip}">
+    <div class="tip" role="tooltip" aria-hidden="true" class:flip="{TipFlip}" style:left="{TipLeft}" style:top="{TipTop}">
+      <template if="{TipTitle is not null}"><div class="tip-title">{TipTitle}</div></template>
+      <template each="{TipRows}" item="r" key="{r.Key}">
+        <div class="tip-row"><span class="swatch" style:background-color="{r.Color}"></span><span class="tip-label">{r.Label}</span><span class="tip-value">{r.Value}</span></div>
+      </template>
+    </div>
+  </template>
+  <table class="sr-only" id="{TableId}">
+    <caption>{AriaLabel}</caption>
+    <thead><tr><th scope="col">Category</th><template each="{Series}" item="s" key="{s.Key}"><th scope="col">{s.Label}</th></template></tr></thead>
+    <tbody><template each="{TableRows}" item="r" key="{r.Key}"><tr><th scope="row">{r.Name}</th><template each="{r.Cells}" item="c" key="{c.Key}"><td>{c.Text}</td></template></tr></template></tbody>
+  </table>
+  </div>
+</div>

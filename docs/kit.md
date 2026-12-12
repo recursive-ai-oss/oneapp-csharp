@@ -403,6 +403,50 @@ The table is a `grid` with `role="row"` rows, `columnheader` headings and `gridc
 - Cells are a CSS grid of divs with ARIA roles, not a `table`: an element tree of a hundred thousand `tr`s is what this component avoids, and the scrolling rows are positioned boxes.
 - No column resizing, no pagination and no checkbox column yet.
 
+## Layout, forms and charts
+
+Each is a markup component with `forward-attrs` (`class`, `style`, `data-*`, `aria-*`, native attributes and `on:` events reach the element you expect). Kinds of demo for all of them are on `KitGallery`'s layout page (`KitLayout` natively, `<oneui-layout>` in the browser).
+
+| Components | Parameters | Behaviour |
+|---|---|---|
+| `Kbd`, `KbdGroup` | | A keycap and a row of them. |
+| `Empty`, `EmptyHeader`, `EmptyMedia`, `EmptyTitle`, `EmptyDescription`, `EmptyContent` | `EmptyMedia.Variant` (`Default`, `Icon`) | The "nothing here yet" panel. |
+| `Item` and `ItemMedia`, `ItemContent`, `ItemTitle`, `ItemDescription`, `ItemActions`, `ItemHeader`, `ItemFooter`, `ItemSeparator`, `ItemGroup` | `Item`: `Variant` (`Default`, `Outline`, `Muted`), `Size`, `Interactive` | A row with media, text and actions. |
+| `ButtonGroup`, `ButtonGroupSeparator`, `ButtonGroupText` | `Orientation` | `role="group"`; joins the buttons' borders and radii. Groups nest. |
+| `InputGroup` with `InputGroupAddon`, `InputGroupInput`, `InputGroupTextarea`, `InputGroupButton`, `InputGroupText` | | A field with addons inside its border; focus rings the whole group. |
+| `Field` with `FieldLabel`, `FieldLegend`, `FieldGroup`, `FieldSet`, `FieldContent`, `FieldTitle`, `FieldDescription`, `FieldSeparator`, `FieldError` | `Field`: `Orientation`, `Invalid`, `Disabled` | Lays out a label, a control, a description and an error. |
+| `NativeSelect` | `Value`, `OnValueChange`, `Size`, `Id`, `Name`, `AriaLabel`, `Disabled`, `Required`, `Invalid` | The system's own `select` in the kit's look (on a phone, its picker). |
+| `AspectRatio` | `Ratio` | A box that keeps its width-to-height ratio. |
+| `InputOTP` | `Length`, `Value`, `Pattern`, `Groups`, `OnValueChange`, `OnComplete`, `Invalid`, `Disabled` | One real input (so paste, `autocomplete="one-time-code"` and assistive technology work) drawn as boxes. Typing appends, Backspace removes the last, a paste keeps what matches `Pattern`. |
+| `ResizablePanelGroup`, `ResizablePanel`, `ResizableHandle`, `ResizableModel` | `Orientation`, `DefaultSize`, `MinSize`, `MaxSize`, `WithHandle` | The WAI-ARIA window splitter: a handle is `role="separator"` with `aria-valuenow`; arrow keys move it 5 %, Home and End go to the limits, dragging resizes. |
+| `Carousel`, `CarouselContent`, `CarouselItem`, `CarouselPrevious`, `CarouselNext`, `CarouselModel` | `Orientation`, `Loop`, `SlidesToShow` | Previous and Next buttons and the arrow keys; no drag or autoplay. |
+| `Chart`, `ChartSeries` | `Kind` (`Area`, `Bar`, `Line`, `Pie`, `Donut`), `Categories`, `Series`, `Stacked`, `Curve`, `ShowGrid`, `ShowTooltip`, `ShowLegend`, `CenterValue`, `CenterLabel` | SVG charts coloured by `--chart-1`…`--chart-5`. Hover shows a tooltip; the data is also in a visually hidden table. |
+| `SidebarProvider`, `Sidebar`, `SidebarModel` and its parts (`SidebarHeader`, `SidebarContent`, `SidebarFooter`, `SidebarGroup`, `SidebarMenu`, `SidebarMenuButton`, `SidebarMenuSub`, `SidebarTrigger`, `SidebarRail`, `SidebarInset`…) | `Sidebar`: `Side`, `Variant`, `Collapsible` (`Offcanvas`, `Icon`, `None`); `SidebarProvider`: `Width`, `WidthIcon`, `ShortcutKey` ("b"), `MobileBreakpoint` (768) | Collapsible navigation. The trigger and Ctrl or Cmd with the shortcut key toggle it; below the breakpoint it opens as a modal `Sheet`. `new SidebarModel(open)` and `OpenChanged` let an app keep the state in its settings. It is positioned inside its provider, not fixed to the window. |
+| `Typography*` (headings, `TypographyP`, `TypographyBlockquote`, lists, inline code, lead, large, small, muted, table) | | The type scale as components. |
+
+### Conversation and agent parts
+
+| Components | Parameters | Behaviour |
+|---|---|---|
+| `Bubble`, `BubbleContent`, `BubbleButton`, `BubbleReactions`, `BubbleGroup` | `Bubble`: `Variant` (`Default`, `Secondary`, `Muted`, `Tinted`, `Outline`, `Ghost`, `Destructive`), `Align`; `BubbleReactions`: `Side`, `Align` | A bubble sizes to its text up to 80 % of the row; `Ghost` takes the row. `BubbleButton` is a real button for suggested replies. Reactions are `role="img"`: give them an `aria-label`. |
+| `Message`, `MessageGroup`, `MessageAvatar`, `MessageContent`, `MessageHeader`, `MessageFooter` | `Message`: `Align` | A chat row with an avatar, a name, the surface and a footer; `End` mirrors the row. Presentational: put `role="log"` on the container. |
+| `Marker`, `MarkerIcon`, `MarkerContent` | `Variant` (`Default`, `Border`, `Separator`) | An inline note, a bordered row or a labelled divider. Add `role="status"` for streaming text. |
+| `Attachment`, `AttachmentMedia`, `AttachmentContent`, `AttachmentTitle`, `AttachmentDescription`, `AttachmentActions`, `AttachmentAction`, `AttachmentTrigger`, `AttachmentGroup` | `Attachment`: `State` (`Idle`, `Uploading`, `Processing`, `Error`, `Done`), `Size`, `Orientation` | A file card. The trigger covers the card behind the actions so both stay clickable. |
+| `Trace`, `TraceLine`, `TraceDescription`, `TraceCollapsible` | `TraceLine`: `Status` (`Done`, `Running`, `Error`, `Pending`), `Title`; `TraceCollapsible`: `Title`, `Status`, `Open`, `OnOpenChange` | A list of agent steps with a status icon; a collapsible step is a disclosure button (`aria-expanded`) with its detail hanging under it. |
+| `CodeBlock` | `Code`, `Title`, `Language`, `LineNumbers`, `Wrap`, `Small`, `CanCopy`, `OnCopy` | Monospaced text on the muted surface with a copy button that calls `OnCopy` (the kit does not use the clipboard; the app does). No syntax colours. |
+| `MessageScroller` | `FollowOutput`, `ButtonLabel`, `AriaLabel`; `ScrollToEnd()`, `ContentChanged()` | A `role="log"` viewport that stays at the end while output streams in, leaves the reader where they scrolled, and shows a scroll-to-latest button. |
+| `Questionnaire`, `QuestionnaireQuestion`, `QuestionnaireChoice` | `Questions`, `OnSubmit`, `SubmitLabel`, `AriaLabel` | One question at a time: single or multiple choice, freeform text, skipping, required questions, letter shortcuts (A, B, C). Reports a dictionary of question name to the values chosen. |
+| `DirectionProvider` | `Direction` (`Ltr`, `Rtl`) | Sets `dir` for what is inside. |
+
+### Differences from shadcn/ui
+
+- The renderer has no logical CSS properties (`margin-inline-start`, `inset-inline`…), so the kit's parts use left and right: in a `DirectionProvider` with `Rtl` text and flex rows reverse, but spacing that is written as left or right does not.
+- `Chart` draws its lines in measured pixels (no `vector-effect`), has no horizontal bars, radar or radial charts, and its default colours are the published neutral theme's (orange and teal), not the site's blue.
+- `Sidebar` is positioned inside its provider; it has no cookie, and no resize rail drag. `Resizable` has no collapsible panels. `Carousel` has no drag, swipe or autoplay.
+- `CodeBlock` does not highlight syntax; `MessageScroller` is told about new content with `ContentChanged()` instead of watching it; `Questionnaire` takes its questions as data instead of composed parts.
+- `TraceLine` is not interactive; use `TraceCollapsible` for a step that expands, or put your own button around a line.
+- `InputOTP` is one input with `Groups` (sizes) instead of `InputOTPGroup` and `InputOTPSlot` children.
+
 ## Differences from shadcn/ui
 
 - The date picker's panel opens with focus on the chosen day (or today), as the WAI-ARIA date picker dialog asks; ui.shadcn.com's opens with focus on its previous-month button. The calendar is built from `div`s with grid roles, not a `table`, and has no month and year drop-down caption yet.

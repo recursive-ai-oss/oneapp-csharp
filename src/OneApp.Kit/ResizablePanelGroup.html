@@ -1,0 +1,2 @@
+<div forward-attrs class="group" data-slot="resizable-panel-group" data-panel-group-direction='{Orientation == Orientation.Vertical ? "vertical" : "horizontal"}' ref="{Root}"
+  class:vertical="{Orientation == Orientation.Vertical}" class:dragging="{Dragging}" on:pointermove="Move" on:pointerup="Up" on:pointercancel="Up"><slot /></div>

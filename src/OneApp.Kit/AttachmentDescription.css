@@ -1,0 +1,2 @@
+.attachment-description { display: block; max-width: 100%; margin-top: 2px; color: var(--muted-foreground); font-size: 12px; line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+:global(.attachment.error) .attachment-description { color: var(--destructive); }

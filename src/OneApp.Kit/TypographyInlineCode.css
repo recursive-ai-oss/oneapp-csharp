@@ -1,0 +1,1 @@
+.typo-inlinecode { color: var(--foreground); font-family: var(--font-sans); padding: 3.2px 4.8px; border-radius: var(--radius-sm); background-color: var(--muted); font-family: var(--font-mono); font-size: 14px; font-weight: 600; line-height: 20px; }

@@ -39,6 +39,10 @@ public partial class Tooltip
     [Param]
     public partial bool Open { get; set; }
 
+    /// <summary>Whether the tooltip is switched off: it never shows, though the wrapped element is still there. Default false.</summary>
+    [Param]
+    public partial bool Disabled { get; set; }
+
     [State]
     private partial bool Shown { get; set; }
 
@@ -66,7 +70,7 @@ public partial class Tooltip
         Align = OverlayAlign.Center;
     }
 
-    private bool Visible => Open || (Shown && !Dismissed);
+    private bool Visible => !Disabled && (Open || (Shown && !Dismissed));
 
     private void Entered()
     {

@@ -1,0 +1,2 @@
+.input-group-text { display: flex; align-items: center; gap: 8px; color: var(--muted-foreground); font-size: 14px; line-height: 20px; }
+.input-group-text svg { flex-shrink: 0; width: 16px; height: 16px; }

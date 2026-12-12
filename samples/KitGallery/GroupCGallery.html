@@ -1,0 +1,329 @@
+<div class="group-c">
+  <template if="{Shows("kbd")}">
+    <div class="demo" data-demo="kbd">
+      <KbdGroup><Kbd>⌘</Kbd><Kbd>⇧</Kbd><Kbd>⌥</Kbd><Kbd>⌃</Kbd></KbdGroup>
+      <KbdGroup><Kbd>Ctrl</Kbd><span>+</span><Kbd>B</Kbd></KbdGroup>
+    </div>
+  </template>
+
+  <template if="{Shows("empty")}">
+    <div class="demo" data-demo="empty">
+      <Empty>
+        <EmptyHeader>
+          <EmptyMedia Variant="{EmptyMediaVariant.Icon}"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" /></svg></EmptyMedia>
+          <EmptyTitle>No Projects Yet</EmptyTitle>
+          <EmptyDescription>You haven't created any projects yet. Get started by creating your first project.</EmptyDescription>
+        </EmptyHeader>
+        <EmptyContent>
+          <div class="row"><Button>Create Project</Button><Button Variant="{ButtonVariant.Outline}">Import Project</Button></div>
+        </EmptyContent>
+        <Button Variant="{ButtonVariant.Link}" Size="{ButtonSize.Sm}">Learn More ↗</Button>
+      </Empty>
+    </div>
+  </template>
+
+  <template if="{Shows("button-group")}">
+    <div class="demo" data-demo="button-group">
+      <ButtonGroup>
+        <ButtonGroup><Button Variant="{ButtonVariant.Outline}" Size="{ButtonSize.Icon}" AriaLabel="Go Back"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 19-7-7 7-7M19 12H5" /></svg></Button></ButtonGroup>
+        <ButtonGroup><Button Variant="{ButtonVariant.Outline}">Archive</Button><Button Variant="{ButtonVariant.Outline}">Report</Button></ButtonGroup>
+        <ButtonGroup><Button Variant="{ButtonVariant.Outline}">Snooze</Button><Button Variant="{ButtonVariant.Outline}" Size="{ButtonSize.Icon}" AriaLabel="More Options"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /><circle cx="5" cy="12" r="1" /></svg></Button></ButtonGroup>
+      </ButtonGroup>
+    </div>
+  </template>
+
+  <template if="{Shows("input-group")}">
+    <div class="demo" data-demo="input-group">
+      <div style="width: 320px;">
+        <InputGroup>
+          <InputGroupAddon><svg class="icon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" /></svg></InputGroupAddon>
+          <InputGroupInput Placeholder="Search..." AriaLabel="Search" Value="{Search}" OnValueChange="{v => Search = v}" />
+          <InputGroupAddon Align="{InputGroupAlign.InlineEnd}">12 results</InputGroupAddon>
+        </InputGroup>
+      </div>
+    </div>
+  </template>
+
+  <template if="{Shows("item")}">
+    <div class="demo" data-demo="item">
+      <div style="display: flex; flex-direction: column; gap: 24px; width: 448px;">
+        <Item Variant="{ItemVariant.Outline}">
+          <ItemContent><ItemTitle>Basic Item</ItemTitle><ItemDescription>A simple item with title and description.</ItemDescription></ItemContent>
+          <ItemActions><Button Variant="{ButtonVariant.Outline}" Size="{ButtonSize.Sm}">Action</Button></ItemActions>
+        </Item>
+        <Item Variant="{ItemVariant.Outline}" Size="{ItemSize.Sm}" Interactive="{true}">
+          <ItemMedia><svg class="icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76Z" /><path d="m9 12 2 2 4-4" /></svg></ItemMedia>
+          <ItemContent><ItemTitle>Your profile has been verified.</ItemTitle></ItemContent>
+          <ItemActions><svg class="icon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg></ItemActions>
+        </Item>
+      </div>
+    </div>
+  </template>
+
+  <template if="{Shows("native-select")}">
+    <div class="demo" data-demo="native-select">
+      <NativeSelect AriaLabel="Status" Value="{Status}" OnValueChange="{v => Status = v}">
+        <option value="">Select status</option>
+        <option value="todo">Todo</option>
+        <option value="in-progress">In Progress</option>
+        <option value="done">Done</option>
+        <option value="cancelled">Cancelled</option>
+      </NativeSelect>
+    </div>
+  </template>
+
+  <template if="{Shows("input-otp")}">
+    <div class="demo" data-demo="input-otp">
+      <div class="otp-row">
+        <InputOTP Length="{6}" AriaLabel="Verification code" Value="{Code}" OnValueChange="{v => Code = v}" OnComplete="{v => Done++}" />
+        <InputOTP Length="{6}" Groups="{new[] { 3, 3 }}" AriaLabel="Backup code" Value="123" />
+      </div>
+    </div>
+  </template>
+
+  <template if="{Shows("aspect-ratio")}">
+    <div class="demo" data-demo="aspect-ratio">
+      <div class="shot"><AspectRatio Ratio="{16.0 / 9}"><div style="width: 100%; height: 100%; border-radius: 10px; background-color: var(--muted);"></div></AspectRatio></div>
+    </div>
+  </template>
+
+  <template if="{Shows("resizable")}">
+    <div class="demo" data-demo="resizable">
+      <div class="box">
+        <ResizablePanelGroup Model="{Outer}">
+          <ResizablePanel Model="{Outer}" DefaultSize="{50}"><div class="cell">One</div></ResizablePanel>
+          <ResizableHandle Model="{Outer}" WithHandle="{true}" AriaLabel="Resize panels" />
+          <ResizablePanel Model="{Outer}" DefaultSize="{50}">
+            <ResizablePanelGroup Model="{Inner}" Orientation="{Orientation.Vertical}">
+              <ResizablePanel Model="{Inner}" DefaultSize="{25}"><div class="cell">Two</div></ResizablePanel>
+              <ResizableHandle Model="{Inner}" WithHandle="{true}" AriaLabel="Resize rows" />
+              <ResizablePanel Model="{Inner}" DefaultSize="{75}"><div class="cell">Three</div></ResizablePanel>
+            </ResizablePanelGroup>
+          </ResizablePanel>
+        </ResizablePanelGroup>
+      </div>
+    </div>
+  </template>
+
+  <template if="{Shows("carousel")}">
+    <div class="demo" data-demo="carousel">
+      <div class="carousel-box">
+        <Carousel Model="{Slides}" AriaLabel="Slides">
+          <CarouselContent Model="{Slides}">
+            <CarouselItem Model="{Slides}"><div class="slide-pad"><Card><div class="slide-card">1</div></Card></div></CarouselItem>
+            <CarouselItem Model="{Slides}"><div class="slide-pad"><Card><div class="slide-card">2</div></Card></div></CarouselItem>
+            <CarouselItem Model="{Slides}"><div class="slide-pad"><Card><div class="slide-card">3</div></Card></div></CarouselItem>
+            <CarouselItem Model="{Slides}"><div class="slide-pad"><Card><div class="slide-card">4</div></Card></div></CarouselItem>
+            <CarouselItem Model="{Slides}"><div class="slide-pad"><Card><div class="slide-card">5</div></Card></div></CarouselItem>
+          </CarouselContent>
+          <CarouselPrevious Model="{Slides}" />
+          <CarouselNext Model="{Slides}" />
+        </Carousel>
+      </div>
+    </div>
+  </template>
+
+  <template if="{Shows("field")}">
+    <div class="demo" data-demo="field">
+      <div class="fieldbox">
+        <FieldGroup>
+          <FieldSet>
+            <FieldLegend>Payment Method</FieldLegend>
+            <FieldDescription>All transactions are secure and encrypted</FieldDescription>
+            <FieldGroup>
+              <Field><FieldLabel For="f-name">Name on Card</FieldLabel><Input Id="f-name" Placeholder="Evil Rabbit" /></Field>
+              <Field><FieldLabel For="f-card">Card Number</FieldLabel><Input Id="f-card" Placeholder="1234 5678 9012 3456" AriaDescribedBy="f-card-hint" /><FieldDescription id="f-card-hint">Enter your 16-digit card number</FieldDescription></Field>
+              <Field Orientation="{FieldOrientation.Horizontal}"><Switch AriaLabel="Remember" /><FieldContent><FieldLabel>Remember this card</FieldLabel></FieldContent></Field>
+              <Field Invalid="{true}"><FieldLabel For="f-cvv">CVV</FieldLabel><Input Id="f-cvv" Placeholder="123" Invalid="{true}" AriaDescribedBy="f-cvv-error" /><FieldError Id="f-cvv-error">Enter the 3 digits on the back.</FieldError></Field>
+            </FieldGroup>
+          </FieldSet>
+          <FieldSeparator>Or</FieldSeparator>
+          <Field Orientation="{FieldOrientation.Horizontal}"><Button>Submit</Button><Button Variant="{ButtonVariant.Outline}">Cancel</Button></Field>
+        </FieldGroup>
+      </div>
+    </div>
+  </template>
+
+  <template if="{Shows("typography")}">
+    <div class="demo" data-demo="typography">
+      <div class="typo">
+        <TypographyH1>The Joke Tax Chronicles</TypographyH1>
+        <TypographyLead>A modal dialog that interrupts the user with important content and expects a response.</TypographyLead>
+        <TypographyH2>The People of the Kingdom</TypographyH2>
+        <TypographyP>The king, seeing how much happier his subjects were, realized the error of his ways and repealed the joke tax.</TypographyP>
+        <TypographyH3>The Joke Tax</TypographyH3>
+        <TypographyBlockquote>"After all," he said, "everyone enjoys a good joke."</TypographyBlockquote>
+        <TypographyH4>People stopped telling jokes</TypographyH4>
+        <TypographyList><li>1st level of puns: 5 gold coins</li><li>2nd level of jokes: 10 gold coins</li></TypographyList>
+        <div><TypographyLarge>Are you absolutely sure?</TypographyLarge><TypographySmall>Email address</TypographySmall><TypographyMuted>Enter your email address.</TypographyMuted><TypographyP>Run <TypographyInlineCode>npm install</TypographyInlineCode> first.</TypographyP></div>
+      </div>
+    </div>
+  </template>
+
+  <template if="{Shows("chart-area")}">
+    <div class="demo" data-demo="chart-area">
+      <Card style="width: 560px;"><CardHeader><CardTitle>Area Chart - Stacked</CardTitle><CardDescription>Showing total visitors for the last 6 months</CardDescription></CardHeader>
+        <CardContent><Chart Kind="{ChartKind.Area}" Curve="{ChartCurve.Smooth}" Stacked="{true}" Categories="{Months}" Series="{Visitors}" ShowLegend="{true}" AriaLabel="Visitors by month" style="aspect-ratio: 2 / 1;" /></CardContent></Card>
+    </div>
+  </template>
+  <template if="{Shows("chart-bar")}">
+    <div class="demo" data-demo="chart-bar">
+      <Card style="width: 560px;"><CardHeader><CardTitle>Bar Chart</CardTitle><CardDescription>January - June</CardDescription></CardHeader>
+        <CardContent><Chart Kind="{ChartKind.Bar}" Categories="{Months}" Series="{Visitors}" ShowYAxis="{true}" ShowLegend="{true}" AriaLabel="Visitors by month" style="aspect-ratio: 2 / 1;" /></CardContent></Card>
+    </div>
+  </template>
+  <template if="{Shows("chart-line")}">
+    <div class="demo" data-demo="chart-line">
+      <Card style="width: 560px;"><CardHeader><CardTitle>Line Chart</CardTitle><CardDescription>January - June</CardDescription></CardHeader>
+        <CardContent><Chart Kind="{ChartKind.Line}" Curve="{ChartCurve.Smooth}" ShowDots="{true}" Categories="{Months}" Series="{Visitors}" AriaLabel="Visitors by month" style="aspect-ratio: 2 / 1;" /></CardContent></Card>
+    </div>
+  </template>
+  <template if="{Shows("chart-pie")}">
+    <div class="demo" data-demo="chart-pie">
+      <Card style="width: 560px;"><CardHeader><CardTitle>Pie Chart - Donut with Text</CardTitle><CardDescription>January - June</CardDescription></CardHeader>
+        <CardContent><Chart Kind="{ChartKind.Pie}" InnerRadius="{0.6}" Categories="{Browsers}" Series="{Share}" ShowLegend="{true}" CenterValue="1,000" CenterLabel="Visitors" AriaLabel="Visitors by browser" style="height: 250px;" /></CardContent></Card>
+    </div>
+  </template>
+
+  <template if="{Shows("sidebar") || Shows("sidebar-icon")}">
+    <div class="demo wide" data-demo="sidebar">
+      <div class="app">
+        <SidebarProvider Model="{Nav}">
+          <Sidebar Model="{Nav}" Collapsible="{SidebarCollapsible.Icon}">
+            <SidebarHeader>
+              <SidebarMenu><SidebarMenuItem><SidebarMenuButton Model="{Nav}" Size="{SidebarButtonSize.Lg}" TooltipText="Acme Inc"><div class="brand-icon">A</div><span class="brand">Acme Inc</span></SidebarMenuButton></SidebarMenuItem></SidebarMenu>
+            </SidebarHeader>
+            <SidebarContent>
+              <SidebarGroup>
+                <SidebarGroupLabel>Platform</SidebarGroupLabel>
+                <SidebarGroupContent>
+                  <SidebarMenu>
+                    <SidebarMenuItem><SidebarMenuButton id="nav-dashboard" Model="{Nav}" Active="{Page == "Dashboard"}" TooltipText="Dashboard" on:click="{Page = "Dashboard"}"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="9" /><rect x="14" y="3" width="7" height="5" /><rect x="14" y="12" width="7" height="9" /><rect x="3" y="16" width="7" height="5" /></svg><span>Dashboard</span></SidebarMenuButton></SidebarMenuItem>
+                    <SidebarMenuItem><SidebarMenuButton id="nav-inbox" Model="{Nav}" Active="{Page == "Inbox"}" TooltipText="Inbox" on:click="{Page = "Inbox"}"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12h-6l-2 3h-4l-2-3H2" /><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11Z" /></svg><span>Inbox</span></SidebarMenuButton><SidebarMenuBadge>24</SidebarMenuBadge></SidebarMenuItem>
+                    <SidebarMenuItem><SidebarMenuButton id="nav-calendar" Model="{Nav}" Active="{Page == "Calendar"}" TooltipText="Calendar" on:click="{Page = "Calendar"}"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 2v4M16 2v4" /><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M3 10h18" /></svg><span>Calendar</span></SidebarMenuButton></SidebarMenuItem>
+                  </SidebarMenu>
+                </SidebarGroupContent>
+              </SidebarGroup>
+              <SidebarGroup>
+                <SidebarGroupLabel>Projects</SidebarGroupLabel>
+                <SidebarGroupContent>
+                  <SidebarMenu>
+                    <SidebarMenuItem><SidebarMenuButton Model="{Nav}" TooltipText="Design" on:click="{Page = "Design"}"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /></svg><span>Design</span></SidebarMenuButton>
+                      <SidebarMenuSub><SidebarMenuSubItem><SidebarMenuSubButton>Tokens</SidebarMenuSubButton></SidebarMenuSubItem><SidebarMenuSubItem><SidebarMenuSubButton>Components</SidebarMenuSubButton></SidebarMenuSubItem></SidebarMenuSub></SidebarMenuItem>
+                    <SidebarMenuItem><SidebarMenuSkeleton ShowIcon="{true}" TextWidth="{60}" /></SidebarMenuItem>
+                  </SidebarMenu>
+                </SidebarGroupContent>
+              </SidebarGroup>
+            </SidebarContent>
+            <SidebarFooter><SidebarMenu><SidebarMenuItem><SidebarMenuButton Model="{Nav}" TooltipText="Settings"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3" /></svg><span>Settings</span></SidebarMenuButton></SidebarMenuItem></SidebarMenu></SidebarFooter>
+            <SidebarRail Model="{Nav}" />
+          </Sidebar>
+          <SidebarInset>
+            <div class="page-head"><SidebarTrigger Model="{Nav}" /><Separator Orientation="{Orientation.Vertical}" style="height: 16px;" /><span>{Page}</span></div>
+            <div class="page-body"><div class="tiles"><div class="tile"></div><div class="tile"></div><div class="tile"></div></div><div class="tile" style="height: 240px;"></div></div>
+          </SidebarInset>
+        </SidebarProvider>
+      </div>
+    </div>
+  </template>
+
+  <template if="{Shows("bubble")}">
+    <div class="demo" data-demo="bubble">
+      <div class="thread">
+        <BubbleGroup>
+          <Bubble Variant="{BubbleVariant.Muted}"><BubbleContent>Hey! Want to see chat bubbles?</BubbleContent></Bubble>
+          <Bubble Variant="{BubbleVariant.Muted}"><BubbleContent>I can group messages, switch sides, and keep the whole thread easy to scan.</BubbleContent><BubbleReactions aria-label="Reactions: thumbs up">👍</BubbleReactions></Bubble>
+        </BubbleGroup>
+        <Bubble Variant="{BubbleVariant.Default}" Align="{ConversationAlign.End}"><BubbleContent>Sure. Hit me with your best demo.</BubbleContent></Bubble>
+        <Bubble Variant="{BubbleVariant.Secondary}"><BubbleContent>Secondary</BubbleContent></Bubble>
+        <Bubble Variant="{BubbleVariant.Tinted}"><BubbleContent>Tinted</BubbleContent></Bubble>
+        <Bubble Variant="{BubbleVariant.Outline}"><BubbleContent>Outline</BubbleContent></Bubble>
+        <Bubble Variant="{BubbleVariant.Destructive}"><BubbleContent>Failed to run the command.</BubbleContent></Bubble>
+        <Bubble Variant="{BubbleVariant.Muted}"><BubbleButton on:click="{Status = "reply"}">I forgot my password</BubbleButton></Bubble>
+        <Bubble Variant="{BubbleVariant.Ghost}"><BubbleContent>Ghost bubbles take the whole row, for text that should not be framed.</BubbleContent></Bubble>
+      </div>
+    </div>
+  </template>
+
+  <template if="{Shows("message")}">
+    <div class="demo" data-demo="message">
+      <div class="thread">
+        <Message Align="{ConversationAlign.End}"><MessageAvatar><Avatar Fallback="CN" /></MessageAvatar><MessageContent><Bubble><BubbleContent>Deploying to prod real quick.</BubbleContent></Bubble></MessageContent></Message>
+        <MessageGroup>
+          <Message><MessageAvatar /><MessageContent><MessageHeader>Olivia</MessageHeader><Bubble Variant="{BubbleVariant.Secondary}"><BubbleContent>I already checked the logs.</BubbleContent></Bubble></MessageContent></Message>
+          <Message><MessageAvatar><Avatar Fallback="OL" /></MessageAvatar><MessageContent><Bubble Variant="{BubbleVariant.Secondary}"><BubbleContent>Send the report to the team.</BubbleContent></Bubble><MessageFooter>Read Yesterday</MessageFooter></MessageContent></Message>
+        </MessageGroup>
+      </div>
+    </div>
+  </template>
+
+  <template if="{Shows("marker")}">
+    <div class="demo" data-demo="marker">
+      <div class="thread">
+        <Marker><MarkerIcon><svg width="16" height="16" viewBox="0 0 24 24"><circle cx="6" cy="6" r="2" /><circle cx="18" cy="18" r="2" /><path d="M6 8v4a4 4 0 0 0 4 4h6" /></svg></MarkerIcon><MarkerContent>Switched to a new branch</MarkerContent></Marker>
+        <Marker role="status"><MarkerIcon><Spinner /></MarkerIcon><MarkerContent>Thinking...</MarkerContent></Marker>
+        <Marker Variant="{MarkerVariant.Border}"><MarkerContent>A border marker for row boundaries.</MarkerContent></Marker>
+        <Marker Variant="{MarkerVariant.Separator}"><MarkerContent>Today</MarkerContent></Marker>
+      </div>
+    </div>
+  </template>
+
+  <template if="{Shows("attachment")}">
+    <div class="demo" data-demo="attachment">
+      <div class="thread">
+        <Attachment><AttachmentMedia><svg width="20" height="20" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6" /></svg></AttachmentMedia><AttachmentContent><AttachmentTitle>sales-dashboard.pdf</AttachmentTitle><AttachmentDescription>PDF · 2.4 MB</AttachmentDescription></AttachmentContent>
+          <AttachmentActions><AttachmentAction AriaLabel="Remove sales-dashboard.pdf" on:click="{Status = "removed"}"><svg width="14" height="14" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12" /></svg></AttachmentAction></AttachmentActions>
+          <AttachmentTrigger AriaLabel="Open sales-dashboard.pdf" on:click="{Status = "opened"}" /></Attachment>
+        <Attachment State="{AttachmentState.Uploading}"><AttachmentMedia><svg width="20" height="20" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /></svg></AttachmentMedia><AttachmentContent><AttachmentTitle>design-system.zip</AttachmentTitle><AttachmentDescription>Uploading · 64%</AttachmentDescription></AttachmentContent></Attachment>
+        <Attachment State="{AttachmentState.Error}"><AttachmentMedia><svg width="20" height="20" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /></svg></AttachmentMedia><AttachmentContent><AttachmentTitle>financial-model.xlsx</AttachmentTitle><AttachmentDescription>Upload failed. Try again.</AttachmentDescription></AttachmentContent></Attachment>
+        <div class="row"><Attachment Size="{AttachmentSize.Sm}"><AttachmentMedia><svg width="16" height="16" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /></svg></AttachmentMedia><AttachmentContent><AttachmentTitle>Small</AttachmentTitle><AttachmentDescription>PDF · 2.4 MB</AttachmentDescription></AttachmentContent></Attachment>
+          <Attachment Size="{AttachmentSize.Xs}"><AttachmentMedia><svg width="14" height="14" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /></svg></AttachmentMedia><AttachmentContent><AttachmentTitle>Extra small</AttachmentTitle></AttachmentContent></Attachment></div>
+      </div>
+    </div>
+  </template>
+
+  <template if="{Shows("trace")}">
+    <div class="demo" data-demo="trace">
+      <div class="thread">
+        <Trace>
+          <TraceLine Title="Created branch fix/frozen-lockfile" />
+          <TraceLine Title="Ran pnpm install"><TraceDescription>14s</TraceDescription></TraceLine>
+          <TraceLine Status="{TraceStatus.Error}" Title="Failed to run pnpm lint" />
+          <TraceLine Status="{TraceStatus.Running}" Title="Running pnpm build" />
+          <TraceLine Status="{TraceStatus.Pending}" Title="Run pnpm test" />
+          <TraceCollapsible Title="Ran git diff --stat" Open="{TraceOpen}" OnOpenChange="{v => TraceOpen = v}"><CodeBlock Small="{true}" CanCopy="{false}" Code="package.json | 2 +-&#10; 1 file changed" /></TraceCollapsible>
+        </Trace>
+      </div>
+    </div>
+  </template>
+
+  <template if="{Shows("code-block")}">
+    <div class="demo" data-demo="code-block">
+      <div class="thread"><CodeBlock Title="route.ts" Language="typescript" Code="{Sample}" OnCopy="{c => Copied = c}" LineNumbers="{true}" /></div>
+    </div>
+  </template>
+
+  <template if="{Shows("direction")}">
+    <div class="demo" data-demo="direction">
+      <DirectionProvider Direction="{TextDirection.Rtl}"><div class="thread" style="gap: 8px;"><Label>البريد الإلكتروني</Label><Input Placeholder="m@example.com" /><Button>تسجيل الدخول</Button></div></DirectionProvider>
+    </div>
+  </template>
+
+  <template if="{Shows("message-scroller")}">
+    <div class="demo" data-demo="message-scroller">
+      <div class="thread" style="height: 240px; border: 1px solid var(--border); border-radius: 12px;">
+        <MessageScroller>
+          <template each="{Months}" item="m" key="{m}"><Message><MessageContent><Bubble Variant="{BubbleVariant.Muted}"><BubbleContent>Message for {m}</BubbleContent></Bubble></MessageContent></Message></template>
+          <template each="{Months}" item="m" key="{m}"><Message Align="{ConversationAlign.End}"><MessageContent><Bubble><BubbleContent>Reply about {m}</BubbleContent></Bubble></MessageContent></Message></template>
+        </MessageScroller>
+      </div>
+    </div>
+  </template>
+
+  <template if="{Shows("questionnaire")}">
+    <div class="demo" data-demo="questionnaire">
+      <Questionnaire Questions="{Quiz}" OnSubmit="{Reported}" SubmitLabel="Save plan" />
+      <div class="answers" data-slot="answers">{Answers}</div>
+    </div>
+  </template>
+</div>

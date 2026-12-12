@@ -1,0 +1,13 @@
+<template if="{Sheeted}">
+  <Sheet Open="{SheetOpen}" OnOpenChange="{SheetChanged}" Side="{SheetEdge}" ShowCloseButton="{false}" MaxWidth="18rem" AriaLabel="{AriaLabel}" Id="sidebar-sheet">
+    <div class="sb-mobile" data-slot="sidebar" data-mobile="true"><div class="inner" data-sidebar="sidebar"><slot /></div></div>
+  </Sheet>
+</template>
+<template else>
+  <div forward-attrs class="sidebar" data-slot="sidebar" data-state="{StateName}" data-collapsible="{CollapsibleName}" data-variant='{Variant == SidebarVariant.Floating ? "floating" : (Variant == SidebarVariant.Inset ? "inset" : "sidebar")}'
+    data-side='{Side == SidebarSide.Right ? "right" : "left"}' aria-label="{AriaLabel}" class:closed="{Closed}" class:icon="{Collapsible == SidebarCollapsible.Icon}" class:floating="{Variant == SidebarVariant.Floating}"
+    class:inset="{Variant == SidebarVariant.Inset}" class:right="{Side == SidebarSide.Right}" class:fixed-open="{Collapsible == SidebarCollapsible.None}">
+    <div class="gap" data-slot="sidebar-gap"></div>
+    <div class="container" data-slot="sidebar-container"><div class="inner" data-sidebar="sidebar" data-slot="sidebar-inner"><slot /></div></div>
+  </div>
+</template>

@@ -1,0 +1,8 @@
+.line { box-sizing: border-box; display: flex; align-items: center; gap: 4px; max-width: 100%; min-width: 0; margin: 0; padding: 0; border: 0; border-radius: 10px; background: transparent; color: var(--muted-foreground); font: inherit; font-size: 14px; line-height: 20px; text-align: start; }
+.line.running { color: var(--foreground); }
+.line.error { color: var(--destructive); }
+.line.pending { opacity: 0.6; }
+.icon { display: flex; flex: none; align-items: center; justify-content: center; width: 16px; height: 16px; }
+.icon :global(svg), .chevron { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.dot { width: 6px; height: 6px; border-radius: 9999px; background-color: currentColor; }
+.title { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

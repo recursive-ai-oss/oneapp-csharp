@@ -1,0 +1,26 @@
+.item {
+  box-sizing: border-box;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-lg);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.item.outline { border-color: var(--border); }
+.item.muted { background-color: color-mix(in oklab, var(--muted) 50%, transparent); }
+.item.sm { gap: 8px; padding: 8px 12px; }
+.item.interactive { cursor: pointer; }
+.item.interactive:hover { background-color: color-mix(in oklab, var(--accent) 50%, transparent); }
+.item.interactive:focus-visible { border-color: var(--ring); box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent); outline: none; }
+
+/* Items in a group sit 0 apart and separate with an ItemSeparator, as a list; outline and muted ones need a gap. */
+:global(.item-group > .item.outline), :global(.item-group > .item.muted) { margin-bottom: 0; }

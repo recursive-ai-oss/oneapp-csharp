@@ -1,0 +1,16 @@
+.code-block { box-sizing: border-box; position: relative; display: flex; flex-direction: column; min-width: 0; border-radius: 14px; background-color: var(--muted); color: var(--foreground); box-shadow: 0 0 0 1px color-mix(in oklab, var(--foreground) 10%, transparent); overflow: hidden; }
+.header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 8px 0 12px; }
+.title { min-width: 0; color: var(--muted-foreground); font-family: var(--font-sans); font-size: 12px; line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.actions { display: flex; flex: none; align-items: center; gap: 4px; }
+.copy { box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: var(--radius-md); background: transparent; color: var(--muted-foreground); cursor: pointer; }
+.copy:hover { background-color: var(--accent); color: var(--accent-foreground); }
+.copy:focus-visible { outline: none; box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent); }
+.copy svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.copy.float { position: absolute; top: 8px; right: 8px; z-index: 1; }
+.content { box-sizing: border-box; margin: 0; padding: 12px; overflow: auto; color: var(--foreground); font-family: var(--font-mono); font-size: 12px; line-height: 19.5px; tab-size: 2; }
+.code-block.sm .content { padding: 8px 12px; }
+.content:focus-visible { outline: none; }
+.code { display: block; font-family: inherit; }
+.line { display: block; min-height: 19.5px; white-space: pre; }
+.content.wrap .line { white-space: pre-wrap; overflow-wrap: anywhere; }
+.num { display: inline-block; min-width: 2em; margin-right: 12px; color: var(--muted-foreground); text-align: end; user-select: none; }

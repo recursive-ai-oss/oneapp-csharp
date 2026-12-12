@@ -1,0 +1,10 @@
+<div forward-attrs class="otp" data-slot="input-otp" class:disabled="{Disabled}" class:invalid="{Invalid}">
+  <div class="cells" aria-hidden="true">
+    <template each="{Cells}" item="c" key="{c.Key}">
+      <template if="{c.SeparatorBefore}"><div class="sep" data-slot="input-otp-separator" role="separator">-</div></template>
+      <div class="slot" data-slot="input-otp-slot" data-active="{c.Active ? "true" : null}" class:first="{c.First}" class:last="{c.Last}" class:active="{c.Active}">{c.Text}</div>
+    </template>
+  </div>
+  <input class="control" type="text" inputmode="{InputMode}" autocomplete="one-time-code" id="{Id}" name="{Name}" aria-label="{AriaLabel}" aria-invalid='{Invalid ? "true" : null}'
+    maxlength="{Capacity}" disabled="{Disabled}" bind:value="Value" on:beforeinput="Before" on:input="Changed" on:paste="Pasted" on:focus="FocusIn" on:blur="FocusOut" />
+</div>

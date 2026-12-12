@@ -1,0 +1,2 @@
+.sb-group-label { box-sizing: border-box; display: flex; flex-shrink: 0; align-items: center; height: 32px; padding: 0 8px; border-radius: var(--radius-md); color: color-mix(in oklab, var(--sidebar-foreground) 70%, transparent); font-size: 12px; font-weight: 500; line-height: 16px; outline: none; transition: margin 200ms linear, opacity 200ms linear; }
+:global(.sidebar.icon.closed .sb-group-label) { margin-top: -32px; opacity: 0; }

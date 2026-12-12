@@ -1,0 +1,2 @@
+.message-content { display: flex; flex-direction: column; gap: 4px; min-width: 0; max-width: 100%; flex: 1 1 auto; }
+:global(.message.end) .message-content { align-items: flex-end; }

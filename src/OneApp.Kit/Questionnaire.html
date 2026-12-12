@@ -1,0 +1,31 @@
+<div forward-attrs class="questionnaire" role="group" aria-label="{AriaLabel}" data-slot="questionnaire" on:keydown="Key">
+  <template if="{Current != null}">
+    <div class="progress" role="progressbar" aria-label="Questionnaire progress" aria-valuemin="1" aria-valuemax="{Count}" aria-valuenow="{Index + 1}" aria-valuetext="{Progress}" data-slot="questionnaire-progress">{Progress}</div>
+    <fieldset class="item" data-slot="questionnaire-item" data-name="{Current.Name}">
+      <legend class="title" data-slot="questionnaire-title">{Current.Title}</legend>
+      <template if="{Current.Description != null}"><div class="description" data-slot="questionnaire-description">{Current.Description}</div></template>
+      <template if="{HasChoices}">
+        <div class="choices" role='{Current.Multiple ? "group" : "radiogroup"}' aria-label="{Current.Title}" data-slot="questionnaire-choices">
+          <template each="{Rows}" item="row" key="{row.Value}">
+            <button class="choice" type="button" role="{Role}" aria-checked='{row.Checked ? "true" : "false"}' data-slot="questionnaire-choice" data-value="{row.Value}" class:checked="{row.Checked}" on:click="{Pick(row)}">
+              <span class="mark" class:square="{Current.Multiple}" aria-hidden="true"><template if="{row.Checked}"><svg width="12" height="12" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></svg></template></span>
+              <span class="body"><span class="label">{row.Label}</span><template if="{row.Description != null}"><span class="sub">{row.Description}</span></template></span>
+              <kbd class="shortcut" aria-hidden="true">{row.Letter}</kbd>
+            </button>
+          </template>
+        </div>
+      </template>
+      <template if="{Current.Freeform}">
+        <input class="free" type="text" aria-label="Your own answer" placeholder="{Current.Placeholder}" data-slot="questionnaire-input" value="{FreeText}" on:input="TextChanged" />
+      </template>
+    </fieldset>
+    <template if="{Error != null}"><div class="error" role="alert" data-slot="questionnaire-error">{Error}</div></template>
+    <template else><div class="hint" data-slot="questionnaire-hint">{Hint}</div></template>
+    <div class="actions" data-slot="questionnaire-actions">
+      <button class="btn outline" type="button" data-slot="questionnaire-previous" disabled="{IsFirst}" on:click="Previous">Previous</button>
+      <template if="{!Current.Required}"><button class="btn ghost" type="button" data-slot="questionnaire-skip" on:click="Skip">Skip</button></template>
+      <template if="{!IsLast}"><button class="btn primary" type="button" data-slot="questionnaire-next" on:click="Next">Next</button></template>
+      <template else><button class="btn primary" type="button" data-slot="questionnaire-submit" on:click="Submit">{SubmitLabel}</button></template>
+    </div>
+  </template>
+</div>

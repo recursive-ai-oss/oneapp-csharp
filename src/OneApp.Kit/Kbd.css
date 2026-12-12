@@ -1,0 +1,22 @@
+.kbd {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 4px;
+  border-radius: var(--radius-sm);
+  background-color: var(--muted);
+  color: var(--muted-foreground);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  white-space: nowrap;
+  user-select: none;
+}
+
+/* Inside a tooltip the keycap is drawn for a dark surface. */
+:global(.tooltip .kbd) { background-color: color-mix(in oklab, var(--background) 20%, transparent); color: var(--background); }

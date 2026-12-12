@@ -1,0 +1,2 @@
+.field-legend { margin: 0 0 6px; padding: 0; color: var(--foreground); font-family: var(--font-sans); font-size: 16px; font-weight: 500; line-height: 24px; }
+.field-legend.label { font-size: 14px; line-height: 20px; }

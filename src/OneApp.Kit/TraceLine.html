@@ -1,0 +1,5 @@
+<div forward-attrs class="line" data-slot="trace-line" data-status="{StatusName}"
+  class:running="{Status == TraceStatus.Running}" class:error="{Status == TraceStatus.Error}" class:pending="{Status == TraceStatus.Pending}">
+  <span class="icon" data-slot="trace-icon" aria-hidden="true"><slot name="icon"><template if="{Status == TraceStatus.Error}"><svg width="16" height="16" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /><path d="M12 8v4M12 16h.01" /></svg></template><template else-if="{Status == TraceStatus.Running}"><Spinner /></template><template else-if="{Status == TraceStatus.Pending}"><svg width="16" height="16" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /></svg></template><template else><svg width="16" height="16" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /><path d="m9 12 2 2 4-4" /></svg></template></slot></span>
+  <span class="title" data-slot="trace-title">{Title}</span><slot />
+</div>

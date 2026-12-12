@@ -1,0 +1,23 @@
+.input-group {
+  box-sizing: border-box;
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  height: 32px;
+  border: 1px solid var(--input);
+  border-radius: var(--radius-lg);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.input-group:has(> :global(.input-group-control:focus-visible)) { border-color: var(--ring); box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent); }
+.input-group:has(> :global(.input-group-control[aria-invalid="true"])) { border-color: var(--destructive); box-shadow: 0 0 0 3px color-mix(in oklab, var(--destructive) 20%, transparent); }
+.input-group:has(> :global(.input-group-control:disabled)) { background-color: color-mix(in oklab, var(--input) 50%, transparent); opacity: 0.5; }
+.input-group:has(> :global(textarea.input-group-control)), .input-group:has(> :global(.input-group-addon.block-start)), .input-group:has(> :global(.input-group-addon.block-end)) { flex-direction: column; align-items: stretch; height: auto; }
+.input-group:has(> :global(textarea.input-group-control)) { min-height: 64px; }
+
+.dark .input-group { background-color: color-mix(in oklab, var(--input) 30%, transparent); }

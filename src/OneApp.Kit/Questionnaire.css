@@ -1,0 +1,29 @@
+.questionnaire { display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: 480px; font-family: var(--font-sans); font-size: 14px; line-height: 20px; color: var(--foreground); }
+.progress { color: var(--muted-foreground); font-size: 12px; line-height: 16px; }
+.item { display: flex; flex-direction: column; gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.title { padding: 0; font-size: 16px; font-weight: 500; line-height: 24px; }
+.description { color: var(--muted-foreground); }
+.choices { display: flex; flex-direction: column; gap: 8px; }
+.choice { box-sizing: border-box; display: flex; align-items: flex-start; gap: 10px; width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: transparent; color: var(--foreground); font: inherit; text-align: start; cursor: pointer; }
+.choice:hover { background-color: var(--accent); }
+.choice:focus-visible { outline: none; border-color: var(--ring); box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent); }
+.choice.checked { border-color: var(--primary); background-color: color-mix(in oklab, var(--primary) 5%, transparent); }
+.mark { box-sizing: border-box; display: flex; flex: none; align-items: center; justify-content: center; width: 16px; height: 16px; margin-top: 2px; border: 1px solid var(--input); border-radius: 9999px; }
+.mark.square { border-radius: 4px; }
+.choice.checked .mark { border-color: var(--primary); background-color: var(--primary); color: var(--primary-foreground); }
+.mark svg { fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.body { display: flex; flex: 1 1 0%; flex-direction: column; min-width: 0; }
+.label { font-weight: 500; }
+.sub { color: var(--muted-foreground); }
+.shortcut { flex: none; min-width: 20px; padding: 0 4px; border-radius: var(--radius-sm); background-color: var(--muted); color: var(--muted-foreground); font-family: var(--font-sans); font-size: 12px; line-height: 20px; text-align: center; }
+.free { box-sizing: border-box; width: 100%; height: 36px; padding: 4px 12px; border: 1px solid var(--input); border-radius: var(--radius-lg); background: transparent; color: var(--foreground); font: inherit; outline: none; }
+.free:focus-visible { border-color: var(--ring); box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent); }
+.hint { color: var(--muted-foreground); font-size: 12px; line-height: 16px; }
+.error { color: var(--destructive); font-size: 12px; line-height: 16px; }
+.actions { display: flex; align-items: center; gap: 8px; }
+.btn { box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; height: 32px; padding: 0 12px; border: 1px solid transparent; border-radius: var(--radius-lg); background: transparent; color: var(--foreground); font: inherit; font-weight: 500; cursor: pointer; }
+.btn.outline { border-color: var(--border); background-color: var(--background); }
+.btn.outline:hover, .btn.ghost:hover { background-color: var(--accent); }
+.btn.primary { margin-left: auto; background-color: var(--primary); color: var(--primary-foreground); }
+.btn:disabled { opacity: 0.5; pointer-events: none; }
+.btn:focus-visible { outline: none; box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent); }

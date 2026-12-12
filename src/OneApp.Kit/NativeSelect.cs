@@ -29,6 +29,10 @@ public partial class NativeSelect
     [Param]
     public partial string? AriaLabel { get; set; }
 
+    /// <summary>The height of the list: <see cref="ControlSize.Default"/> (32 px) or <see cref="ControlSize.Sm"/> (28 px).</summary>
+    [Param]
+    public partial ControlSize Size { get; set; }
+
     /// <summary>Whether the list is dimmed and takes no input.</summary>
     [Param]
     public partial bool Disabled { get; set; }

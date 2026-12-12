@@ -1,0 +1,20 @@
+.input-group-addon {
+  box-sizing: border-box;
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 6px 8px;
+  color: var(--muted-foreground);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  user-select: none;
+}
+
+.input-group-addon:not(.inline-end):not(.block-start):not(.block-end) { order: -1; padding-right: 0; }
+.input-group-addon.inline-end { order: 99; padding-left: 0; }
+.input-group-addon.block-start { order: -1; width: 100%; justify-content: flex-start; padding: 8px 10px 0; }
+.input-group-addon.block-end { order: 99; width: 100%; justify-content: flex-start; padding: 0 10px 8px; }
+.input-group-addon svg { flex-shrink: 0; width: 16px; height: 16px; }

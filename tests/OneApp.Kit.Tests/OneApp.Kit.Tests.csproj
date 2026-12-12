@@ -19,4 +19,10 @@
     <AdditionalFiles Include="../../samples/KitGallery/KitGallery.html;../../samples/KitGallery/KitGallery.css;../../samples/KitGallery/OverlayGallery.html;../../samples/KitGallery/OverlayGallery.css;../../samples/KitGallery/DataGallery.html;../../samples/KitGallery/DataGallery.css;../../samples/KitGallery/GroupBGallery.html;../../samples/KitGallery/GroupBGallery.css" Link="Gallery/%(Filename)%(Extension)" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- The sidebar, resizable, carousel, chart, input OTP and form layout components' gallery page. -->
+    <Compile Include="../../samples/KitGallery/GroupCGallery.cs;../../samples/KitGallery/GroupCPage.cs" Link="Gallery/%(Filename)%(Extension)" />
+    <AdditionalFiles Include="../../samples/KitGallery/GroupCGallery.html;../../samples/KitGallery/GroupCGallery.css;../../samples/KitGallery/GroupCPage.html;../../samples/KitGallery/GroupCPage.css" Link="Gallery/%(Filename)%(Extension)" />
+  </ItemGroup>
+
 </Project>

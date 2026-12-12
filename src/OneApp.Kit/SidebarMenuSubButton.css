@@ -1,0 +1,6 @@
+.sb-sub-button { box-sizing: border-box; display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; height: 28px; margin: 0; padding: 0 8px; overflow: hidden; border: 0; border-radius: var(--radius-md); background-color: transparent; color: var(--sidebar-foreground); font-family: var(--font-sans); font-size: 12px; line-height: 16px; text-align: left; white-space: nowrap; outline: none; }
+.sb-sub-button.medium { font-size: 14px; line-height: 20px; }
+.sb-sub-button:hover { background-color: var(--sidebar-accent); color: var(--sidebar-accent-foreground); }
+.sb-sub-button:focus-visible { box-shadow: 0 0 0 2px var(--sidebar-ring); }
+.sb-sub-button.active { background-color: var(--sidebar-accent); color: var(--sidebar-accent-foreground); }
+.sb-sub-button svg { flex-shrink: 0; width: 16px; height: 16px; }

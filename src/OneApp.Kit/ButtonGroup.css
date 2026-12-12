@@ -1,0 +1,11 @@
+.button-group { display: flex; align-items: stretch; width: fit-content; }
+.button-group.vertical { flex-direction: column; }
+.button-group:has(> :global(.button-group)) { gap: 8px; }
+
+/* The children are other components' elements, so the rules reach them through :global. */
+:global(.button-group:not(.vertical) > :not(:first-child)) { border-top-left-radius: 0; border-bottom-left-radius: 0; border-left-width: 0; }
+:global(.button-group:not(.vertical) > :not(:last-child)) { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+:global(.button-group.vertical > :not(:first-child)) { border-top-left-radius: 0; border-top-right-radius: 0; border-top-width: 0; }
+:global(.button-group.vertical > :not(:last-child)) { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+:global(.button-group > .input) { flex: 1 1 0%; }
+:global(.button-group > :focus-visible) { position: relative; z-index: 1; }

@@ -31,4 +31,10 @@
     <AdditionalFiles Include="../KitGallery/EdgeDemo.html;../KitGallery/EdgeDemo.css;../KitGallery/CalendarGallery.html;../KitGallery/CalendarGallery.css;../KitGallery/GroupBGallery.html;../KitGallery/GroupBGallery.css;../KitGallery/GroupBPage.html;../KitGallery/GroupBPage.css;../Styled/StyledPage.html;../Styled/StyledPage.css;../KitGallery/ControlsGallery.html;../KitGallery/ControlsGallery.css" LinkBase="Shared" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- The sidebar, resizable panels, carousel, charts, input OTP and form layout components' gallery page. -->
+    <Compile Include="../KitGallery/GroupCGallery.cs;../KitGallery/GroupCPage.cs" LinkBase="Shared" />
+    <AdditionalFiles Include="../KitGallery/GroupCGallery.html;../KitGallery/GroupCGallery.css;../KitGallery/GroupCPage.html;../KitGallery/GroupCPage.css" LinkBase="Shared" />
+  </ItemGroup>
+
 </Project>

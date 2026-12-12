@@ -1,0 +1,4 @@
+.field-separator { position: relative; height: 20px; margin: -8px 0; font-size: 14px; line-height: 20px; }
+.line { position: absolute; top: 9px; right: 0; left: 0; height: 1px; background-color: var(--border); }
+.content { position: relative; display: block; width: fit-content; margin: 0 auto; padding: 0 8px; background-color: var(--background); color: var(--muted-foreground); }
+.content:empty { display: none; }

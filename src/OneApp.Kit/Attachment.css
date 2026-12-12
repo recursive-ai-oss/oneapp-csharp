@@ -1,0 +1,5 @@
+.attachment { box-sizing: border-box; position: relative; display: flex; flex: none; align-items: center; gap: 8px; max-width: 100%; padding: 8px; border: 1px solid var(--border); border-radius: 18px; background-color: var(--card); color: var(--foreground); font-family: var(--font-sans); font-size: 14px; line-height: 17.5px; }
+.attachment.vertical { flex-direction: column; flex-wrap: wrap; align-items: stretch; width: 120px; }
+.attachment.sm { gap: 6px; padding: 6px; border-radius: 14px; }
+.attachment.xs { gap: 6px; padding: 4px; border-radius: 12px; }
+.attachment.error { border-color: color-mix(in oklab, var(--destructive) 40%, transparent); }
