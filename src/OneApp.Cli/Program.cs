@@ -52,8 +52,8 @@ internal static class Program
           oneapp wait --text T | --contains T | --ms N
           oneapp <verb> [--name value ...] [JSON]      every other verb the app offers ('oneapp tools' lists them with their arguments), with dashes or underscores:
                                            a11y, selection, find, wheel, resize, window-state, windows, displays, clipboard, zoom, print, drag, focus, element, layout, computed-style, fonts, page-text, component,
-                                           appearance, media, route, reload, close-window, keep-above, quit, menu-bar, native-dialog, press-hotkey, notifications, opened-urls, opened-files, url-open, secret-get,
-                                           lifecycle, taskbar-status, permission, autostart, power, speech, spelling, update, double-click, long-press, pen, pinch, touchpad, compose, cursor, edit-menu,
+                                           appearance, media, route, reload, close-window, keep-above, quit, menu-bar, native-dialog, press-hotkey, notifications, opened-urls, opened-files, url-open, document-open, secret-get,
+                                           lifecycle, taskbar-status, permission, autostart, power, speech, spelling, update, memory, double-click, long-press, pen, pinch, touchpad, compose, cursor, edit-menu,
                                            os-drop, os-drag-out, layout-check, gpu-simulate-loss.
                                            Each argument the verb lists is an option typed from its schema (true/false as --visible true; arrays and objects as JSON); or give one JSON object.
                                            Example: oneapp window-state --state maximized      oneapp find --query Notes      oneapp wheel --selector '#list' --dy 300
