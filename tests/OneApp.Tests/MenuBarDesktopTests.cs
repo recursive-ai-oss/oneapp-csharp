@@ -5,7 +5,7 @@ using OnePlatform;
 namespace OneApp.Tests;
 
 /// <summary>
-/// The app's menu bar on the desktops whose menu bar is always there (macOS and Windows): <c>SetMenuBar</c> puts the menus in the system's bar, the
+/// The app's menu bar on the desktops whose menu bar is always there (Windows): <c>SetMenuBar</c> puts the menus in the system's bar, the
 /// in-page strip is never wanted (<c>IsMenuBarShown</c>), and the Edit menu's Undo and Redo rows follow the history and run it.
 /// </summary>
 [Collection("Harness listeners")]
@@ -20,7 +20,9 @@ public sealed class MenuBarDesktopTests : IDisposable
     [Fact]
     public void TheMenusAreInTheSystemBarAndTheEditRowsRunTheHistory()
     {
-        Assert.SkipUnless(OperatingSystem.IsMacOS() || OperatingSystem.IsWindows(), "macOS and Windows keep the menu bar in the system; Linux has the global menu tests");
+        // The system menu bar is the window's own. Cocoa creates its windows only on the process's main thread, which a test runner's threads are not, so macOS
+        // is driven through a running app instead; Linux has the global menu tests.
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "the system menu bar is read on Windows; see the comment");
         using var host = AppHost.Create(new AppOptions("<p>x</p>")
         {
             // A real window of the system's own backend: the menu bar belongs to it.
