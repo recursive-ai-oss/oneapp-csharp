@@ -67,6 +67,14 @@ Ctrl and F (Command and F on macOS) open a find bar in the window's top right co
 
 A page keeps memory only to make its next change fast: the layout before the current one, the painter's working arrays and the hit-test index. After `AppOptions.IdleTrim` (default five seconds; `AppWindowOptions.IdleTrim` per window) without a change the page frees them and the collector compacts and releases the pages, so a large page's resident size drops. The loop is not woken for this on a timer of its own: the page reports the time and the loop sleeps until then like any other wake-up. A minimized or hidden window, and an app that goes to the background on a phone or tablet, trim at once. The first change after a trim lays out and paints the whole page again (about 0.9 s at 20,000 list rows, nothing noticeable on a small page). `IdleTrim = TimeSpan.Zero` turns the trim off, for a page that must answer its first change at once whatever its size.
 
+### What a GPU window costs
+
+A window drawn on the GPU carries the graphics driver, which is not the app's: on a Linux desktop with an NVIDIA card a 640x480 window of a small page is about 265 MB resident, of which roughly 160 MB are the driver's libraries mapped from files (shared with other programs, counted once by the system) and 25-30 MB the driver's mappings for the window's images and upload buffers; the same page on the CPU presenter is about 115 MB and headless 100 MB. The app's own part is the managed heap and the page (a 50,000-row dashboard: about 40 MB of heap and 20 MB of page data on top of that). What the app can steer:
+
+- `AppOptions.GpuSwapchainImages` is 2 by default: an app draws on change, so a second image is enough and each image costs about 13 bytes per window pixel. Set 3 when a measurement shows the window waiting for an image during continuous animation.
+- The trim that follows `IdleTrim` also hands the GPU's idle upload and readback blocks back to the driver, and so does a window capture (`CaptureWindow`, the harness's `capture`), which would otherwise leave a window-sized readback block mapped until the app drew a lot more. The next frame allocates what it needs again.
+- Measure with `tools/DashFootprint/measure.sh` (the harness's `memory` verb gives the same split).
+
 ## Browser
 
 In the browser the browser owns zoom and printing: `BrowserHost.DevicePixelRatio` reports the display scale times the zoom the person set (there is no setter), and `BrowserHost.Print()` is `window.print()`. See [printing.md](printing.md).

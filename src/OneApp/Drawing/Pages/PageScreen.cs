@@ -835,11 +835,16 @@ internal sealed partial class PageScreen
     // The trim only drops references; the process keeps the pages until the collector has run and compacted, so a trim that never collects leaves the
     // resident size where it was, and a collection that does not decommit leaves the freed pages mapped. Once, on the way into idle, a blocking
     // aggressive collection (it compacts and releases what it frees) is cheap next to the memory it hands back.
-    private static void ReturnMemory()
+    private void ReturnMemory()
     {
         System.Runtime.GCSettings.LargeObjectHeapCompactionMode = System.Runtime.GCLargeObjectHeapCompactionMode.CompactOnce;
         GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, blocking: true, compacting: true);
+        // The GPU keeps upload and readback blocks for the next change too; the device frees the ones nothing uses.
+        GpuTrim?.Invoke();
     }
+
+    /// <summary>Gives the GPU device's idle memory back; set by the drawer that owns the device, null on the CPU path.</summary>
+    internal Action? GpuTrim { get; set; }
 
     /// <summary>Dispatches an event that bubbles from the document to the window, such as <c>visibilitychange</c> or <c>fullscreenchange</c>, and lets the page settle what its listeners changed.</summary>
     internal void DispatchDocumentEvent(string type)

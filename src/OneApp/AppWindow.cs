@@ -1028,6 +1028,12 @@ public sealed partial class AppWindow
         }
 
         swapchain.Present();
+        if (grab is not null)
+        {
+            // A readback leaves a staging block the size of the window mapped; an app that only looks once should not keep it.
+            device.TrimMemory();
+        }
+
         PresentedFrames++;
         FrameDone();
         SyncTextInput();
@@ -1153,7 +1159,7 @@ public sealed partial class AppWindow
         // Wayland's own vsync (FIFO) waits inside the present for a frame callback that a covered or minimized window never gets, which
         // would park the loop. Presenting without waiting, and pacing by the window's frame callbacks instead, never blocks.
         var mode = h.Kind == NativeWindowKind.Wayland ? PresentMode.LowLatency : PresentMode.Vsync;
-        return _swapchain = device.CreateSwapchain(source, new SwapchainDesc((uint)Window.Width, (uint)Window.Height) { Srgb = true, PresentMode = mode });
+        return _swapchain = device.CreateSwapchain(source, new SwapchainDesc((uint)Window.Width, (uint)Window.Height) { Srgb = true, PresentMode = mode, ImageCount = _host.Options.GpuSwapchainImages });
     }
 
     // Tells the window system whether a text field has focus and where its caret is, so input methods can place their popup.
