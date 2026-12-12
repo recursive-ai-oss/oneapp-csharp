@@ -175,6 +175,30 @@ public sealed class MediaPlaybackTests : IDisposable
     }
 
     [Fact]
+    public void APausedElementGivesTheSoundDeviceBackAndPlaysAgain()
+    {
+        using var host = Open("<audio id=a src='tone.mp3' controls></audio>");
+        host.Step(0);
+        var a = Media(host, "a");
+        Until(host, () => a.ReadyState >= MediaReadyState.EnoughData, "the file to load");
+        a.Play();
+        Until(host, () => a.CurrentTime > 0.05, "playback");
+        var player = host.Media.Players.Single();
+        var hadDevice = player.HoldsDevice;
+        a.Pause();
+        var held = a.CurrentTime;
+
+        // An open device keeps a service thread waking for as long as it is open, so a page left paused lets it go.
+        Until(host, () => !player.HoldsDevice, "the device to be given back", seconds: 6);
+        Assert.True(player.UsesDevice == hadDevice, "the player still says whether it plays through a device");
+        Assert.Equal(held, a.CurrentTime, 0.05);
+
+        a.Play();
+        Until(host, () => a.CurrentTime > held + 0.1, "playback from the held position");
+        Assert.Equal(hadDevice, player.HoldsDevice);
+    }
+
+    [Fact]
     public void AnIdlePausedElementCostsNothing()
     {
         using var host = Open("<audio id=a src='tone.mp3' controls></audio>");

@@ -473,16 +473,31 @@ public sealed partial class AppWindow
             DrawPending = true;
             // Layout, scroll, a class or style edit or a transition can put different content under a pointer that did not move, and what a
             // screen reader describes. A caret blink changes none of that, and on a page of tens of thousands of elements the hit test and the
-            // accessibility tree's rebuild each cost more than the blink itself.
+            // accessibility tree's rebuild each cost more than the blink itself. A running animation of transforms and opacities (a spinner,
+            // possibly scrolled out of view) steps every frame and leaves the tree as it was; it can move a box under the pointer, which a
+            // browser notices on a timer, not on every frame.
             if (!_screen.CaretOnlyFrame)
             {
-                _host.NoteAccessibilityChange();
-                UpdateCursor();
+                var animationOnly = _screen.AnimationOnlyFrame;
+                if (!animationOnly)
+                {
+                    _host.NoteAccessibilityChange();
+                }
+
+                if (!animationOnly || now - _cursorCheckedAt >= CursorRecheckMilliseconds)
+                {
+                    _cursorCheckedAt = now;
+                    UpdateCursor();
+                }
             }
         }
     }
 
     // ---- cursor ---------------------------------------------------------------------------------------------------------------------
+
+    private const double CursorRecheckMilliseconds = 100;
+
+    private double _cursorCheckedAt = double.NegativeInfinity;
 
     /// <summary>How many times the page was asked what cursor is under the pointer; a test reads it to see that a caret blink does not ask.</summary>
     internal int CursorHitTests { get; private set; }

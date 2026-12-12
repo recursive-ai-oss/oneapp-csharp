@@ -60,4 +60,34 @@ public sealed class BlinkTests
         host.Step(0);
         Assert.True(window.CursorHitTests > hitTests);
     }
+
+    [Fact]
+    public void ARunningAnimationDoesNotAskForTheCursorAtEveryFrame()
+    {
+        var rows = string.Concat(Enumerable.Range(0, 3000).Select(i => $"<p style=\"margin:0\">Row {i}</p>"));
+        var html = "<style>@keyframes s{from{transform:rotate(0)}to{transform:rotate(360deg)}}</style>" +
+                   $"<body style=\"margin:0\"><div>{rows}</div><div style=\"width:20px;height:20px;animation:s 1s linear infinite\"></div></body>";
+        using var host = AppHost.Create(new AppOptions(html) { Backend = PlatformBackendKind.Headless, UseGpu = false, Width = 400, Height = 300 });
+        double now = 0;
+        host.TimeSource = () => now;
+        host.Step(0);
+        var id = host.Window.Id;
+        host.Platform.Injector.PointerMove(id, 50, 50);
+        host.Step(0);
+        var window = host.MainWindow;
+        var hitTests = window.CursorHitTests;
+        for (var i = 0; i < 60; i++)
+        {
+            now += 16;
+            host.Step(0);
+        }
+
+        // About a second of frames at sixty a second: the pointer was looked at on a timer (ten times), not at each frame.
+        Assert.InRange(window.CursorHitTests - hitTests, 0, 12);
+
+        // A pointer move still asks at once.
+        host.Platform.Injector.PointerMove(id, 60, 60);
+        host.Step(0);
+        Assert.True(window.CursorHitTests > hitTests);
+    }
 }
