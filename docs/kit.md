@@ -358,7 +358,7 @@ with the row a markup component of its own:
 | `Model` | `VirtualListModel` | Required. |
 | `ItemTemplate` | `Func<int, Component>` | Required. `model.Template(item => new Row { Item = item })` builds it from a function of an item. |
 | `RowHeight`, `Variable` | pixels, bool | A fixed height (default 36), or with `Variable` the height assumed for a row until it is built and measured. The scroll bar settles as rows are met; the rows on screen stay where they are when a row above them turns out taller or shorter. |
-| `Overscan` | rows (6) | Rows built beyond each edge of the view. |
+| `Overscan` | rows (6) | Rows always built beyond each edge of the view. While the list is scrolled it builds more in the direction of travel, so most wheel steps change nothing but the scroll offset. |
 | `Height`, `Width` | CSS lengths | The list needs a height: 24 rem unless set, or `100%` in a box that has one. At most 400 rows are ever built, so a list with no height does not build its whole data. |
 | `Bordered`, `AriaLabel` | | As `ScrollArea`. |
 | `Highlight` | bool | Tint the row under the pointer when the list is not selectable (selectable lists always do). |

@@ -7,4 +7,6 @@
 /* The heading sits above the scrolling box rather than in it: it keeps its place without sticky positioning, its right padding is the scroll bar's width so the columns line up with the rows, and it follows sideways scrolling. */
 .header { flex-shrink: 0; box-sizing: border-box; width: 100%; overflow: hidden; background-color: var(--background); }
 .header-inner { box-sizing: border-box; width: auto; }
-.sizer { position: relative; box-sizing: border-box; width: 100%; }
+.sizer { display: flow-root; box-sizing: border-box; width: 100%; }
+/* Rows of measured heights are placed by offset inside it; rows of a fixed height follow one another in the flow, which keeps them in the scroll box's own scrolling picture. */
+.sizer.placed { position: relative; }

@@ -38,6 +38,9 @@ public partial class VirtualList
     private readonly List<VirtualRow> _unmeasured = [];
     private int _pinned = -1;
     private int _generation;
+    private bool _sized;
+    private int _direction;
+    private int _lastFirst;
     private int _windowLo = -1;
     private int _windowHi = -2;
     private (int Index, ScrollAlignment Align)? _pendingScroll;
@@ -61,7 +64,7 @@ public partial class VirtualList
     [Param]
     public partial bool Variable { get; set; }
 
-    /// <summary>How many rows are built beyond each edge of the view, so a short scroll finds them ready. The default is 6.</summary>
+    /// <summary>How many rows are always built beyond each edge of the view, so a short scroll finds them ready; while the list is scrolled it builds further ahead in the direction of travel. The default is 6.</summary>
     [Param]
     public partial int Overscan { get; set; }
 
@@ -265,7 +268,8 @@ public partial class VirtualList
 
     private double ViewHeight => Math.Max(1, _clientHeight);
 
-    private (int Lo, int Hi) ComputeWindow()
+    // The rows that must be built: the visible ones and Overscan beyond each edge. Also publishes what is visible to the model.
+    private (int Lo, int Hi) ComputeWindow(bool ahead = false)
     {
         int n = _layout.Count;
         if (n == 0)
@@ -286,13 +290,28 @@ public partial class VirtualList
             hi = lo + MaxRendered - 1;
         }
 
+        if (ahead && _direction != 0)
+        {
+            // Build a couple of screens further in the direction of travel, so the rows that scrolling meets next already exist: while they do, a wheel step moves
+            // the scroll offset and nothing else, and the page scrolls the pixels it has instead of laying out new rows.
+            int extra = Math.Max(over * 4, (last - first + 1) * 2);
+            if (_direction > 0)
+            {
+                hi = Math.Min(n - 1, Math.Min(hi + extra, lo + MaxRendered - 1));
+            }
+            else
+            {
+                lo = Math.Max(Math.Max(0, hi - MaxRendered + 1), lo - extra);
+            }
+        }
+
         return (lo, hi);
     }
 
     private void Rebuild()
     {
         _dirty = false;
-        (int lo, int hi) = ComputeWindow();
+        (int lo, int hi) = ComputeWindow(ahead: true);
         _windowLo = lo;
         _windowHi = hi;
         VirtualListModel m = Model;
@@ -301,6 +320,7 @@ public partial class VirtualList
         var rows = new List<VirtualRowView>(Math.Max(0, hi - lo + 2));
         var live = new Dictionary<object, VirtualRowView>(rows.Capacity);
         double? fixedHeight = _layout.Variable ? null : _layout.Estimate;
+        double bottom = 0;
         int active = m.ActiveIndex;
         var mode = new VirtualRowMode(RowRole, m.Count, m.Selection != ListSelection.None, Highlight || m.Selection != ListSelection.None, IsGrid, HasHeader ? 1 : 0);
         if (pinned >= 0 && pinned < lo)
@@ -334,7 +354,9 @@ public partial class VirtualList
                 generation = ++_generation;
             }
 
-            var view = new VirtualRowView(key, i, _layout.Offset(i), fixedHeight, content, m.IsSelected(i), i == active, generation, mode);
+            double top = _layout.Offset(i);
+            var view = new VirtualRowView(key, i, top, fixedHeight, content, m.IsSelected(i), i == active, generation, mode, fixedHeight is null ? 0 : top - bottom);
+            bottom = top + (fixedHeight ?? 0);
             live[key] = view;
             rows.Add(view);
         }
@@ -378,6 +400,13 @@ public partial class VirtualList
 
         if (_viewport.GetScrollMetrics() is { } sm)
         {
+            if (!_sized)
+            {
+                // The first real height replaces the guess the first window was built from.
+                _sized = true;
+                MarkDirty();
+            }
+
             _scrollTop = sm.ScrollTop;
             _clientHeight = sm.ClientHeight > 0 ? sm.ClientHeight : _clientHeight;
             if (HasHeader && _viewport.GetBoundingClientRect() is { } box)
@@ -412,7 +441,15 @@ public partial class VirtualList
     private void UpdateWindow()
     {
         (int lo, int hi) = ComputeWindow();
-        if (lo != _windowLo || hi != _windowHi)
+        int first = Model.FirstVisible;
+        if (first != _lastFirst)
+        {
+            _direction = first > _lastFirst ? 1 : -1;
+            _lastFirst = first;
+        }
+
+        // The built rows may reach further than the minimum; only a view that has outrun them needs a new window.
+        if (_dirty || lo < _windowLo || hi > _windowHi)
         {
             MarkDirty();
         }
@@ -843,7 +880,8 @@ public partial class VirtualList
 /// <param name="Active">Whether the keys are on the row.</param>
 /// <param name="Mode">What the list as a whole says about its rows; part of the view so a change of mode, or of the row count, reaches rows that were otherwise left alone.</param>
 /// <param name="Generation">Counts how often the row's content was created, so changed content replaces the row.</param>
-internal sealed record VirtualRowView(object Key, int Index, double Top, double? Height, Component Content, bool Selected, bool Active, int Generation, VirtualRowMode Mode)
+/// <param name="Gap">For rows of a fixed height, which sit one after the other in the page's normal flow: the space above the row, from the bottom of the row built before it (from the top of the rows for the first). Unused when the row is positioned by <paramref name="Top"/>.</param>
+internal sealed record VirtualRowView(object Key, int Index, double Top, double? Height, Component Content, bool Selected, bool Active, int Generation, VirtualRowMode Mode, double Gap = 0)
 {
     /// <summary>What the list's keyed block tells rows apart by: the row's key and which build of its content this is, so rebuilt content is a new row.</summary>
     public (object Key, int Generation) Identity => (Key, Generation);
