@@ -113,6 +113,12 @@ internal sealed partial class AtspiSnapshot
 
     private void Finish()
     {
+        if (_lazy)
+        {
+            // What a platform's accessibility service reads is on the objects themselves; grids, selection, links and relations serve AT-SPI.
+            return;
+        }
+
         BuildRelations();
         foreach (var n in _order)
         {

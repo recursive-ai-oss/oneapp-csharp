@@ -5,10 +5,39 @@ namespace OneApp.Accessibility;
 /// <summary>Turns one node of the picture of a page into the platform-neutral <see cref="AccessibleNode"/> a window's provider hands out.</summary>
 internal static class AccessibilityMap
 {
+    // A platform client finds a table's row by its position among the table's children (a grid pattern's row 5 is the fifth child), so a caption, which the
+    // page lists first, is offered after the rows: the rows then stand where their numbers say, and the caption's text is the table's name anyway.
+    internal static bool CaptionFirst(AtspiNode n) => n.Role == Atspi.Table && n.ChildCount > 1 && n.ChildAt(0) is { Role: Atspi.Caption };
+
+    /// <summary>The place in the picture's list of the child a client counts at <paramref name="at"/>.</summary>
+    internal static int PictureIndex(AtspiNode n, int at) => CaptionFirst(n) ? (at == n.ChildCount - 1 ? 0 : at + 1) : at;
+
+    /// <summary>The place a client counts for the child at <paramref name="picture"/> in the picture's list.</summary>
+    internal static int ClientIndex(AtspiNode n, int picture) => CaptionFirst(n) ? (picture == 0 ? n.ChildCount - 1 : picture - 1) : picture;
+
+    /// <summary>The ids of a node's children as a view over the picture's own list, so describing a table does not copy a list of its rows or make them all.</summary>
+    private sealed class ChildIds(AtspiNode parent) : IReadOnlyList<int>
+    {
+        public int this[int index] => parent.ChildAt(PictureIndex(parent, index))?.Id ?? throw new ArgumentOutOfRangeException(nameof(index));
+
+        public int Count => parent.ChildCount;
+
+        public IEnumerator<int> GetEnumerator()
+        {
+            for (var i = 0; i < Count; i++)
+            {
+                yield return this[i];
+            }
+        }
+
+        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
+    }
+
     public static AccessibleNode ToNode(AtspiNode n)
     {
         var role = RoleOf(n);
         var hasRange = (n.Interfaces & AtspiInterfaces.Value) != 0;
+        var isCell = role is AccessibleRole.Cell or AccessibleRole.ColumnHeader or AccessibleRole.RowHeader;
         return new AccessibleNode
         {
             Id = n.Id,
@@ -24,7 +53,13 @@ internal static class AccessibilityMap
             States = StatesOf(n),
             Actions = ActionsOf(n),
             Bounds = new AccessibleRect(n.Box.X, n.Box.Y, n.Box.W, n.Box.H),
-            Children = n.Children.Select(c => c.Id).ToArray(),
+            Children = new ChildIds(n),
+            RowCount = n.TreeRowCount > 0 && role == AccessibleRole.Table ? n.TreeRowCount : -1,
+            ColumnCount = n.TreeColumnCount > 0 && role == AccessibleRole.Table ? n.TreeColumnCount : -1,
+            RowIndex = n.TreeRowIndex > 0 && (isCell || role == AccessibleRole.Row) ? n.TreeRowIndex - 1 : -1,
+            ColumnIndex = n.TreeColumnIndex > 0 && isCell ? n.TreeColumnIndex - 1 : -1,
+            RowSpan = isCell ? Math.Max(1, n.RawRowSpan) : 1,
+            ColumnSpan = isCell ? Math.Max(1, n.RawColumnSpan) : 1,
             Level = n.Level,
             Live = LiveOf(n),
             Text = (n.IsTextControl || n.IsEditingHost) ? AtspiBridge.TextOf(n) : null,

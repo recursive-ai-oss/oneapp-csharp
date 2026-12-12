@@ -5,7 +5,7 @@ namespace OneApp.Accessibility;
 /// what changed is something it can follow object by object (form text, focus, edits OneHtml reports as changes of the accessibility tree) and
 /// builds it afresh otherwise; either way the changes are noted for the bridge to announce, which is what a screen reader hears.
 /// </summary>
-internal sealed class AtspiLive(AppHost host, string appName, Func<string, int> idOf)
+internal sealed class AtspiLive(AppHost host, string appName, Func<string, int> idOf, bool lazy = false, int lazyMinimum = AtspiSnapshot.DefaultLazyMinimum)
 {
     private AtspiChangeLog? _pending;
 
@@ -54,6 +54,13 @@ internal sealed class AtspiLive(AppHost host, string appName, Func<string, int> 
         }
 
         var next = Build();
+        if (lazy)
+        {
+            // Two pictures are compared object by object, so both have all their objects.
+            Current.MakeAllObjects();
+            next.MakeAllObjects();
+        }
+
         _pending = AtspiChangeLog.Between(Current, log, next);
         Current = next;
         LastRebuildReason = reason;
@@ -62,7 +69,7 @@ internal sealed class AtspiLive(AppHost host, string appName, Func<string, int> 
 
     private AtspiSnapshot Build()
     {
-        var s = AtspiSnapshot.Build(host, appName, idOf);
+        var s = AtspiSnapshot.Build(host, appName, idOf, lazy, lazyMinimum);
         Rebuilds++;
         ObjectsBuilt += s.ObjectsBuilt;
         return s;

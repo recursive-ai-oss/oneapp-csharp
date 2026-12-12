@@ -87,10 +87,18 @@ function Find($name, $type) {
   $main.FindFirst($TS::Children, $c)
 }
 function Last { $w = [System.Windows.Automation.TreeWalker]::ControlViewWalker; $k = $w.GetLastChild($main); $k.Current.ControlType.ProgrammaticName + " '" + $k.Current.Name + "' (last child of the page)"; if (-not $k.Current.Name) { $c = $w.GetFirstChild($k); if ($c) { "  inside it: " + $c.Current.ControlType.ProgrammaticName + " '" + $c.Current.Name + "'" } } }
-function Table { Find 'Orders' ([System.Windows.Automation.ControlType]::Table) }
+function Table {
+  # An action that takes the page seconds (a table of 100000 rows laid out again) can leave the next question unanswered for a while, as it does a person's screen reader: ask again.
+  for ($i = 0; $i -lt 30; $i++) {
+    try { $t = Find 'Orders' ([System.Windows.Automation.ControlType]::Table); if ($t) { if ($i) { "(table answered after $i retries)" | Out-Host }; return $t } } catch { }
+    if ($i -eq 2) { try { "(children of the page: " + (($main.FindAll($TS::Children, [System.Windows.Automation.Condition]::TrueCondition) | ForEach-Object { $_.Current.ControlType.ProgrammaticName + " '" + $_.Current.Name + "'" }) -join ', ') + ")" | Out-Host } catch { "(children of the page: $($_.Exception.GetType().Name))" | Out-Host } }
+    Start-Sleep 1
+  }
+}
 function CellOf($row) { $w = [System.Windows.Automation.TreeWalker]::ControlViewWalker; $c = $w.GetFirstChild($row); if ($c) { $c.Current.ControlType.ProgrammaticName + " '" + $c.Current.Name + "'" } else { 'NONE' } }
-function FirstRow { $w = [System.Windows.Automation.TreeWalker]::ControlViewWalker; $t = Table; $k = $w.GetFirstChild($t); $k = $w.GetNextSibling($k); $w.GetNextSibling($k) }
-function LastRow { [System.Windows.Automation.TreeWalker]::ControlViewWalker.GetLastChild((Table)) }
+# The table's children are its rows, the header row first and the caption last, so that the nth row is the nth child.
+function FirstRow { $w = [System.Windows.Automation.TreeWalker]::ControlViewWalker; $t = Table; $w.GetNextSibling($w.GetFirstChild($t)) }
+function LastRow { $w = [System.Windows.Automation.TreeWalker]::ControlViewWalker; $t = Table; $w.GetPreviousSibling($w.GetLastChild($t)) }
 function Work { $s = (O status | ConvertFrom-Json); $a = $s.accessibility; "bridge: state=$($a.state) patches=$($a.patches) rebuilds=$($a.rebuilds) objectsBuilt=$($a.objectsBuilt) $($a.lastRebuild)" }
 $script:last = $null
 function Step($title, [scriptblock]$act) {
@@ -105,19 +113,41 @@ function Step($title, [scriptblock]$act) {
   [UiaListen]::Snapshot() | Select-Object -First 25 | ForEach-Object { "  $_" }
   Write-Output ("--- cost of this step: patches +{0} rebuilds +{1} objectsBuilt +{2} {3}" -f ($a.patches - $b.patches), ($a.rebuilds - $b.rebuilds), ($a.objectsBuilt - $b.objectsBuilt), $a.lastRebuild)
 }
-function Press($name) { $e = Find $name ([System.Windows.Automation.ControlType]::Button); if ($e) { $e.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke() } else { "(button '$name' not found)" } }
+function Press($name) {
+  $e = Find $name ([System.Windows.Automation.ControlType]::Button)
+  if (-not $e) { "(button '$name' not found)"; return }
+  $sw = [Diagnostics.Stopwatch]::StartNew()
+  try { $e.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(); "invoked '$name' in {0:0} ms" -f $sw.Elapsed.TotalMilliseconds }
+  catch { "invoking '$name' failed after {0:0} ms: {1}" -f $sw.Elapsed.TotalMilliseconds, $_.Exception.InnerException.GetType().Name }
+}
 
 Write-Output "=== rows=$Rows pid=$($p.Id)"
 if (-not $Quick) { Write-Output "=== the tree as first read"; Dump $rootEl 0 5 | Select-Object -First 70 }
 [void][UiaListen]::Snapshot()
 Write-Output (Work)
 
+function Timed($label, [scriptblock]$b) { $sw = [Diagnostics.Stopwatch]::StartNew(); $r = & $b; "{0}: {1} ({2:0} ms)" -f $label, $r, $sw.Elapsed.TotalMilliseconds }
+Step 'read the table through the Grid, Table, GridItem and TableItem patterns' {
+  $t = Table; if (-not $t) { '(table not found)'; return }
+  $g = $t.GetCurrentPattern([System.Windows.Automation.GridPattern]::Pattern)
+  "grid: $($g.Current.RowCount) rows x $($g.Current.ColumnCount) columns"
+  $tp = $t.GetCurrentPattern([System.Windows.Automation.TablePattern]::Pattern)
+  "column headers: " + (($tp.Current.GetColumnHeaders() | ForEach-Object { "'" + $_.Current.Name + "'" }) -join ', ') + " row or column major: $($tp.Current.RowOrColumnMajor)"
+  foreach ($rc in @(@(1, 1), @(([int]($g.Current.RowCount / 2)), 0), @(($g.Current.RowCount - 1), 1))) {
+    Timed "GetItem($($rc[0]),$($rc[1]))" {
+      $c = $g.GetItem($rc[0], $rc[1]); $gi = $c.GetCurrentPattern([System.Windows.Automation.GridItemPattern]::Pattern)
+      $ti = $c.GetCurrentPattern([System.Windows.Automation.TableItemPattern]::Pattern)
+      "'" + $c.Current.Name + "' row=" + $gi.Current.Row + " col=" + $gi.Current.Column + " span=" + $gi.Current.RowSpan + "x" + $gi.Current.ColumnSpan + " header='" + (($ti.Current.GetColumnHeaderItems() | ForEach-Object { $_.Current.Name }) -join ',') + "' grid=" + $gi.Current.ContainingGrid.Current.Name
+    }
+  }
+}
 Step 'focus the name field through UIA, then type "ab" with real keys' {
   $f = Find 'Name' ([System.Windows.Automation.ControlType]::Edit); if (-not $f) { "(field not found)"; return }
   $f.SetFocus(); Start-Sleep -Milliseconds 500
   [RealInput]::Letters('ab')
   Start-Sleep -Milliseconds 500
   "field value now: '" + $f.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value + "'"
+  "Text pattern: '" + $f.GetCurrentPattern([System.Windows.Automation.TextPattern]::Pattern).DocumentRange.GetText(-1) + "'"
 }
 Step 'move focus with Shift+Tab (real key)' {
   [RealInput]::Chord(0x10, 0x09)

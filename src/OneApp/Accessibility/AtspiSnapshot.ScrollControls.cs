@@ -142,7 +142,7 @@ internal sealed partial class AtspiSnapshot
 
         foreach (var child in node.Children)
         {
-            if (child.IsIgnored || child.Kind == AxNodeKind.Generated)
+            if (PassesThrough(child))
             {
                 ExposeIn(child, c, into);
             }

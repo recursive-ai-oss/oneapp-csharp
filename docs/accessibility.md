@@ -112,9 +112,13 @@ On macOS, when a window has no platform bridge (the headless backend), `Accessib
 
 **Limits.** The macOS provider does not yet use the relations, tables, selection, live regions or text attributes that the Linux bridge exports from the same tree. Password fields are reported masked. VoiceOver itself was not run for this work, because it speaks aloud; the `AXUIElement` client in `tools/AxProbe` stands in for it.
 
+**Big pages.** The picture a platform client reads is made for one question at a time: an object with 256 or more children (looking through the elements the picture leaves out) does not make them until they are asked for, by position (`GetChildCount`, `GetChildId`, `GetIndexInParent`), so the first look at a page with a hundred thousand rows makes a few objects and costs the accessibility tree the engine builds, not three hundred thousand more. What a client reads from an object is what it would read if every object were made; an edit that changes the list of such an object (a row added, removed or moved) keeps the objects already made, and an edit inside a row nobody asked for needs no work, since the row is made from the page as it is when it is asked for. Anything that has to see every object (building the picture again after a wide change, an id handed out before that the new picture does not have yet) makes them all, once. The tables, selection, links and relations that only the AT-SPI bridge reads are not worked out for this picture.
+
+**Tables.** A table's row, column and span numbers come from the page's accessibility tree (`aria-rowindex`, `aria-rowcount` and the HTML table rules), and the picture is shaped for clients that find the row they want by counting children: a table's row groups (`thead`, `tbody`, `tfoot`) are passed through, so its rows are its children in order, and a caption is listed last. A text field's or editing host's text and selection are what the Text pattern and the AX text attributes read.
+
 ## Trying it on macOS
 
-`tools/AxProbe` is a small `AXUIElement` client: `AxProbe <pid> tree watch press:Add set:... wait:1 notes`. The program that runs it needs the Accessibility permission. It touches only the pid it is given. The in-process tests (`tests/OneApp.Tests/PlatformAccessibilityTests.cs`) drive the provider directly and run everywhere.
+`tools/AxProbe` is a small `AXUIElement` client: `AxProbe <pid> tree watch press:Add set:... wait:1 notes`; `rows:AXTable/Orders` reads a table by ranges as a screen reader does (`AXRows` count, `AXVisibleRows`, rows and cells by position). The program that runs it needs the Accessibility permission. It touches only the pid it is given. The in-process tests (`tests/OneApp.Tests/PlatformAccessibilityTests.cs`) drive the provider directly and run everywhere.
 
 ## Windows (UI Automation)
 

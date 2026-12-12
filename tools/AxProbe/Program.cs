@@ -19,6 +19,7 @@ using System.Text;
 //   wait:<seconds>       run the run loop, delivering notifications
 //   notes                print the notifications received so far
 //   kids:<label>         print how many children the element has and how long asking took (milliseconds, all of them, whatever AXPROBE_FANOUT says)
+//   rows:<label>         read a table the way a screen reader does: how many AXRows it counts, AXColumns, AXVisibleRows, and by ranges the first and last rows with their cells (how long each took)
 //   front                make the app frontmost and raise its first window (AXFrontmost, AXRaise)
 //   type:<text>          type the text with real key events, only while the app is frontmost (nothing is typed otherwise)
 //
@@ -42,6 +43,8 @@ internal sealed unsafe partial class Ax
     [LibraryImport(AS)] private static partial nint AXUIElementCreateApplication(int pid);
     [LibraryImport(AS)] private static partial int AXUIElementCopyAttributeValue(nint el, nint attr, out nint value);
     [LibraryImport(AS)] private static partial int AXUIElementSetAttributeValue(nint el, nint attr, nint value);
+    [LibraryImport(AS)] private static partial int AXUIElementGetAttributeValueCount(nint el, nint attr, out nint count);
+    [LibraryImport(AS)] private static partial int AXUIElementCopyAttributeValues(nint el, nint attr, nint index, nint maxValues, out nint values);
     [LibraryImport(AS)] private static partial int AXUIElementCopyActionNames(nint el, out nint names);
     [LibraryImport(AS)] private static partial int AXUIElementPerformAction(nint el, nint action);
     [LibraryImport(AS)] private static partial int AXUIElementCopyElementAtPosition(nint app, float x, float y, out nint el);
@@ -170,6 +173,8 @@ internal sealed unsafe partial class Ax
                 var code = AXUIElementCopyAttributeValue(target, S("AXChildren"), out var all);
                 Console.WriteLine($"   children={(all != 0 && CFGetTypeID(all) == CFArrayGetTypeID() ? CFArrayGetCount(all) : -1)} status={code} in {clock.Elapsed.TotalMilliseconds:0} ms");
                 return all != 0;
+            case "rows":
+                return Rows(Find(arg));
             case "front":
                 var fr = AXUIElementSetAttributeValue(_app, S("AXFrontmost"), CFBooleanTrue());
                 foreach (var w in Windows().Take(1))
@@ -209,6 +214,46 @@ internal sealed unsafe partial class Ax
             default:
                 throw new InvalidOperationException("unknown step " + verb);
         }
+    }
+
+    // The ranged reads a client uses on a table too big to list: counts first, then a few rows and their cells by position.
+    private bool Rows(nint table)
+    {
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        string Count(string attr)
+        {
+            clock.Restart();
+            var code = AXUIElementGetAttributeValueCount(table, S(attr), out var n);
+            return $"{attr}={(code == 0 ? n.ToString(CultureInfo.InvariantCulture) : "error " + code)} ({clock.Elapsed.TotalMilliseconds:0.0} ms)";
+        }
+
+        Console.WriteLine("   " + Count("AXRows") + " " + Count("AXColumns") + " " + Count("AXVisibleRows") + " " + Count("AXChildren"));
+        Console.WriteLine($"   AXRowCount={Describe(Attr(table, "AXRowCount"))} AXColumnCount={Describe(Attr(table, "AXColumnCount"))}");
+        if (AXUIElementGetAttributeValueCount(table, S("AXRows"), out var rows) != 0 || rows == 0)
+        {
+            return false;
+        }
+
+        var ok = true;
+        foreach (var at in new[] { 0, 1, rows / 2, rows - 2, rows - 1 }.Distinct().Where(i => i >= 0 && i < rows))
+        {
+            clock.Restart();
+            var code = AXUIElementCopyAttributeValues(table, S("AXRows"), at, 1, out var list);
+            if (code != 0 || list == 0 || CFArrayGetCount(list) == 0)
+            {
+                Console.WriteLine($"   row {at}: error {code}");
+                ok = false;
+                continue;
+            }
+
+            var row = CFArrayGetValueAtIndex(list, 0);
+            var took = clock.Elapsed.TotalMilliseconds;
+            var cellCode = AXUIElementCopyAttributeValues(row, S("AXChildren"), 1, 1, out var cells);
+            var cell = cellCode == 0 && cells != 0 && CFArrayGetCount(cells) > 0 ? CFArrayGetValueAtIndex(cells, 0) : 0;
+            Console.WriteLine($"   row {at}: role={Str(Attr(row, "AXRole"))} AXIndex={Describe(Attr(row, "AXIndex"))} in {took:0.0} ms; second cell role={(cell == 0 ? "-" : Str(Attr(cell, "AXRole")))} title={(cell == 0 ? "-" : Describe(Attr(cell, "AXTitle")))} value={(cell == 0 ? "-" : Describe(Attr(cell, "AXValue")))} rows={(cell == 0 ? "-" : Describe(Attr(cell, "AXRowIndexRange")))}");
+        }
+
+        return ok;
     }
 
     private static bool Report(int status)
