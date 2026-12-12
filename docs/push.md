@@ -64,6 +64,19 @@ Push = new PushConfiguration
 },
 ```
 
+Give the values once, at build time, in the project, so a process that a message starts for a stopped app has them before any of your code runs:
+
+```xml
+<OneAppFirebaseConfig>google-services.json</OneAppFirebaseConfig>   <!-- path from the project folder; the client for OneAppId is used -->
+<!-- or each value, which also overrides the file's: -->
+<OneAppFirebaseApplicationId>1:123456789012:android:abc...</OneAppFirebaseApplicationId>
+<OneAppFirebaseApiKey>AIza...</OneAppFirebaseApiKey>
+<OneAppFirebaseProjectId>my-project</OneAppFirebaseProjectId>
+<OneAppFirebaseSenderId>123456789012</OneAppFirebaseSenderId>   <!-- optional: the project number inside the application id -->
+```
+
+The packager writes them into the package as the string resources Firebase starts itself from (`google_app_id`, `google_api_key`, `gcm_defaultSenderId`, `project_id`, `google_storage_bucket`). With them, `PushConfiguration` needs no Firebase values; values it does carry still work. Without them at build time a notification message cannot start a stopped app (Firebase logs that the default app has no options and shows nothing), so the build prints a warning, and `RegisterForPushAsync` throws `PushException` with `PushFailure.NotConfigured` unless `PushConfiguration` has the values. Values given in part, a file that is missing, not JSON or not a `google-services.json`, or one with no client for the app's package name stop the build with `firebase_values_incomplete`, `firebase_config_missing`, `firebase_config_malformed`, `firebase_config_package` or `firebase_values_malformed`.
+
 `oneapp package --format apk|aab` and `oneapp run|install --android` notice the reference (the project's `OnePlatformFirebaseLibrary` items), so it implies `OneAppPush` on Android. They run the adapter's `OnePlatformFirebase` build target: it fetches the pinned Firebase libraries from Google's Maven repository and Maven Central (each checked against its SHA-256; they are not redistributed, since several carry Google's Android SDK licence), dexes them, merges their manifest entries into the app's, and links their resources. The package then holds those dex files beside the platform's, and the manifest has no `OnePlatformPushReceiver` of ours: Firebase's own receiver takes the messages and hands them over. The build needs the Android SDK's build-tools and a JDK (17 or newer) for the resource classes, and network access the first time; the downloads are kept with the NuGet packages.
 
 - A notification message that arrives while the app runs is `PushReceived`. While the app is away or stopped, Firebase shows the notification itself and does not hand it to the app; tapping it raises `PushOpened`, also when the tap starts the process. The tap carries only the message's `Data`: the title and body Firebase showed are not in the intent that opens the app, so `PushOpened` has them null. Put what the app needs on a tap in `data`.
