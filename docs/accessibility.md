@@ -60,7 +60,9 @@ Compared after each change the page shows (and after window, focus and input eve
 
 `StateChanged` (focused, active, checked, sensitive, expanded, showing, …), the legacy `Focus:Focus`, `Window:Create`/`Destroy`/`Activate`/`Deactivate`, `ChildrenChanged` (add and remove, with the child's reference), `PropertyChange` (`accessible-name`, `accessible-description`, `accessible-role`, `accessible-value`), `TextChanged` (insert and delete, with the text), `SelectionChanged` (of a selection container), `Announcement` (live regions), `TextCaretMoved` and `TextSelectionChanged` for the focused text field. An idle app sends nothing and does no work.
 
-The tree is rebuilt in full when something changed and the two pictures are compared, so only the differences are announced; the cost is one accessibility-tree build per visible change, and only while the bridge is active. OneHtml's incremental tree update works from an edit of an immutable document, and the live page the app draws exposes no feed of its edits, so the bridge cannot use it yet.
+The picture of the app's objects is kept between looks and brought up to date in place. A look that finds the page changed only in what it keeps beside its document (form text, the caret, a checkbox, the focus, a popover) builds again just the objects that can change that way, so a typed character costs the same on a page of a hundred thousand elements as on a small one. A look that finds the page's document edited asks OneHtml what changed in its accessibility tree (`AccessibilityTree.UpdateWithChanges`: nodes added, removed and changed) and builds again only those objects and the child lists they sit in; the work of OneHtml's update itself still grows with the page, since the engine takes a new snapshot of the document for each commit. What changed is noted as the objects' earlier state, and the bridges announce from that: children added and removed, name, description, role, state, value and text changes and caret moves for AT-SPI; structure, name, value and state notifications for UI Automation and NSAccessibility. Boxes are read from the page's layout when asked, so scrolling or a relayout that touches no object costs no look.
+
+The whole picture is built again, and the look is counted as a rebuild (`AppHost.AccessibilityWork` in tests, with the reason), when the change is one the patch cannot follow object by object: a window opening or closing or changing focus or scale, the find bar being open, a table, selection container or link changing or being added or removed, an object with relations (a label, `aria-labelledby`) appearing or going away or having them changed, an object moving to another parent, an element's `id` changing, a change that restyles hundreds of elements, or a page whose document is not a mutable document. A look that patches costs the objects it builds; a rebuild costs the page.
 
 ## Doing things
 
@@ -83,7 +85,7 @@ Messages from the bus are checked against the interface signatures; a malformed 
 
 - Not exported: `Collection`, `Document`, `Selection` on the document, `Text` bounds-changed events, `aria-owns` as relations, column selection in tables, and `Value` writes. Text attributes are per run, not per style change inside a text field.
 - A live region is compared by what it says, so changing its text to the same words is not announced.
-- Child lists of windows with a very large number of elements are rebuilt in full for each change.
+- A change to the children of one element with a very large number of children works out that element's child list again, so it costs the number of its children (not of the page).
 
 ## macOS (NSAccessibility)
 

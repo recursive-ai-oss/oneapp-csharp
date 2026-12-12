@@ -18,8 +18,8 @@ internal sealed class PlatformAccessibility : IDisposable
     private readonly Dictionary<string, int> _ids = [];
     private readonly Dictionary<int, WindowProvider> _providers = [];
     private int _nextId = 1;
-    private AtspiSnapshot? _snap;
-    private AtspiSnapshot? _announced;
+    private readonly AtspiLive _live;
+    private bool _announcedReady;
     private bool _dirty = true;
     private bool _disposed;
 
@@ -29,6 +29,7 @@ internal sealed class PlatformAccessibility : IDisposable
         _mode = mode;
         _appName = appName;
         _requireSupport = requireSupport;
+        _live = new AtspiLive(host, appName, IdOf);
         Status = mode == AccessibilityMode.Off
             ? new AccessibilityStatus(AccessibilityState.Off, AccessibilityReason.Disabled, "AppOptions.Accessibility is Off.")
             : mode == AccessibilityMode.On
@@ -96,30 +97,31 @@ internal sealed class PlatformAccessibility : IDisposable
 
         if (!AnyActive())
         {
-            // Nobody is looking: drop the pictures so the next client gets a fresh one, and compare nothing.
-            _snap = null;
-            _announced = null;
+            // Nobody is looking: drop the picture so the next client gets a fresh one, and compare nothing.
+            _live.Reset();
+            _announcedReady = false;
             _dirty = true;
             return;
         }
 
-        // A client's own question may already have built the newer picture; what clients were last told about is kept apart, so that
-        // change is still announced.
-        if (!_dirty && ReferenceEquals(_snap, _announced))
+        // A client's own question may already have brought the picture up to date; what clients were last told about is kept apart (the change
+        // log), so that change is still announced.
+        if (!_dirty && !_live.HasChanges)
         {
             return;
         }
 
-        var prev = _announced;
         var next = Snapshot;
-        _announced = next;
-        if (prev is null)
+        if (!_announcedReady)
         {
+            _announcedReady = true;
+            _live.TakeChanges();
             return;
         }
 
+        var log = _live.TakeChanges();
         var touched = new HashSet<WindowProvider>();
-        foreach (var change in AccessibilityDiff.Compare(prev, next))
+        foreach (var change in AccessibilityDiff.Compare(log, next))
         {
             if (change.Window is null || !_providers.TryGetValue(change.Window.Window.Id, out var p))
             {
@@ -168,11 +170,20 @@ internal sealed class PlatformAccessibility : IDisposable
         }
 
         _providers.Clear();
-        _snap = null;
-        _announced = null;
+        _live.Reset();
     }
 
-    internal AtspiSnapshot Snapshot => _snap is null || _dirty ? Rebuild() : _snap;
+    internal AtspiSnapshot Snapshot => _live.Current is null || _dirty ? Rebuild() : _live.Current;
+
+    /// <summary>What changed in the picture since the last call, after bringing it up to date (for tests; announcing is <see cref="Flush"/>'s).</summary>
+    internal AtspiChangeLog TakeChanges()
+    {
+        _ = Snapshot;
+        return _live.TakeChanges();
+    }
+
+    /// <summary>What looking at the pages cost so far (for tests): looks that patched the picture, looks that built it, objects worked out, and why the last build was needed.</summary>
+    internal (int Patches, int Rebuilds, long ObjectsBuilt, string Reason) Work => (_live.Patches, _live.Rebuilds, _live.ObjectsBuilt, _live.LastRebuildReason);
 
     // Numbers are handed out once per key and never reused, so an id a client holds never starts to mean another node.
     internal int IdOf(string key)
@@ -202,15 +213,16 @@ internal sealed class PlatformAccessibility : IDisposable
             }
         }
 
-        _snap = AtspiSnapshot.Build(_host, _appName, IdOf);
+        var snap = _live.Refresh();
 
         // The first picture a client sees is the one later changes are compared with.
-        if (_announced is null && AnyActive())
+        if (!_announcedReady && AnyActive())
         {
-            _announced = _snap;
+            _announcedReady = true;
+            _live.TakeChanges();
         }
 
-        return _snap;
+        return snap;
     }
 
     private bool AnyActive()

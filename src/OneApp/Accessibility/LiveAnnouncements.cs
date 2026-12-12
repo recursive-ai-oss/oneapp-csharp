@@ -7,18 +7,19 @@ namespace OneApp.Accessibility;
 /// </summary>
 internal static class LiveAnnouncements
 {
-    public static List<(AtspiNode Region, string Text)> Compute(AtspiSnapshot prev, AtspiSnapshot next)
+    public static List<(AtspiNode Region, string Text)> Compute(AtspiChangeLog log, AtspiSnapshot next)
     {
         var said = new List<(AtspiNode, string)>();
-        foreach (var r in next.ById.Values.OrderBy(n => n.Id))
+        var ids = log.Before.Keys.Concat(log.Added.Keys).OrderBy(id => id);
+        foreach (var id in ids)
         {
-            if (r.Live == 0 || r.LiveBusy || HasLiveAncestor(r))
+            if (!next.ById.TryGetValue(id, out var r) || r.Live == 0 || r.LiveBusy || HasLiveAncestor(r))
             {
                 continue;
             }
 
             string say;
-            if (prev.ById.TryGetValue(r.Id, out var old))
+            if (log.Before.TryGetValue(id, out var old))
             {
                 if (old.Live == 0 || old.Spoken == r.Spoken)
                 {

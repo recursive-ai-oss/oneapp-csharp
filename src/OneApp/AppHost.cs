@@ -1055,6 +1055,9 @@ public sealed partial class AppHost : IDisposable
     // How many times the bridge has looked at the pages again (for tests: an idle app must not).
     internal int AccessibilityLooks => (_a11y?.Looks ?? 0) + (_ax?.Looks ?? 0);
 
+    // What the looks cost: how many patched the picture, how many built all of it, how many objects were worked out from the page, and why the latest build was needed.
+    internal (int Patches, int Rebuilds, long ObjectsBuilt, string Reason) AccessibilityWork => _a11y?.Work ?? _ax?.Work ?? (0, 0, 0, "");
+
     internal void NoteAccessibilityChange()
     {
         _a11y?.MarkDirty();
