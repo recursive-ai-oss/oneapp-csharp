@@ -13,6 +13,13 @@
     <RuntimeHostConfigurationOption Condition="'$(OneAppHarness)' == 'true'" Include="OneApp.Source.Project" Value="$(MSBuildProjectFullPath)" />
   </ItemGroup>
 
+  <!-- Apps run by the JIT (a plain build or publish, not NativeAOT) start with tiered profile-guided optimisation off: the instrumentation it adds to
+       every hot method costs more than it returns in an app that is mostly idle, and a large page builds 10 to 25 percent faster from a cold start
+       without it. A NativeAOT app has no JIT to tune. The app's own TieredPGO (true or false, in the project file or on the command line) wins. -->
+  <PropertyGroup>
+    <TieredPGO Condition="'$(TieredPGO)' == '' and '$(PublishAot)' != 'true'">false</TieredPGO>
+  </PropertyGroup>
+
   <!-- Hot reload of markup and styles while the app runs (the app watches its own project's sources; see docs/hot-reload.md). OneAppHotReload is
        true for Debug builds of an executable that is not a test project, and false otherwise unless the app sets it. False removes the watcher, the
        build runner and the restart code from a trimmed or NativeAOT app, and nothing at run time can turn them back on. The project's path is

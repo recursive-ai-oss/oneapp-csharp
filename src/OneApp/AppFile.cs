@@ -19,11 +19,18 @@ public sealed class AppFile : OneApp.Device.DeviceFile
 
     internal AppFile(PickedFile picked) => _picked = picked;
 
-    internal AppFile(string path, bool folder)
+    internal AppFile(string path, bool folder, string relativePath = "")
     {
         _path = path;
         _folder = folder;
+        RelativePath = relativePath;
     }
+
+    /// <summary>
+    /// For a file a page's <c>&lt;input type=file webkitdirectory&gt;</c> took from a folder, its path below the picked folder's parent, starting with the folder's own name and
+    /// separated by <c>/</c> (<c>photos/2024/a.jpg</c>): what <c>File.webkitRelativePath</c> reports. Empty for every other item.
+    /// </summary>
+    public string RelativePath { get; } = "";
 
     /// <summary>The display name without a directory.</summary>
     public override string Name => _picked is { } p ? p.Name : System.IO.Path.GetFileName(_path!.TrimEnd(System.IO.Path.DirectorySeparatorChar, System.IO.Path.AltDirectorySeparatorChar));
@@ -39,6 +46,15 @@ public sealed class AppFile : OneApp.Device.DeviceFile
 
     /// <summary>The document's address: <c>content://</c> on Android, a <c>file://</c> address on iOS and desktops. Use it to name the item (a saved list of recent files), not to open it.</summary>
     public string Uri => _picked is { } p ? p.Uri : new Uri(System.IO.Path.GetFullPath(_path!)).AbsoluteUri;
+
+    /// <summary>
+    /// The address to save so <see cref="AppShell.ReopenAsync"/> can open this item after a restart, or null: the pick did not ask for lasting access
+    /// (<see cref="FileDialogOptions.Persist"/>), could not keep it (<see cref="PersistProblem"/> says why), or this is a desktop path, which needs none. Opaque and safe to store.
+    /// </summary>
+    public string? PersistentAddress => _picked?.PersistentAddress;
+
+    /// <summary>Why lasting access that was asked for could not be kept (<see cref="PersistedAccessProblem.LimitReached"/> or <see cref="PersistedAccessProblem.NotSupported"/>), else null. The item stays readable until the app ends.</summary>
+    public PersistedAccessProblem? PersistProblem => _picked?.PersistProblem;
 
     internal PickedFile? Picked => _picked;
 

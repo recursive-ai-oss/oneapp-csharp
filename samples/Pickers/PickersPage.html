@@ -13,6 +13,8 @@
   <div class="row">
     <button id="persist" type="button" on:click="{OpenPersisted()}">Open + keep</button>
     <button id="forget" type="button" on:click="{Forget()}">Forget</button>
+    <button id="reopen" type="button" on:click="{Reopen()}">Reopen</button>
+    <button id="listkept" type="button" on:click="{ListKept()}">List</button>
   </div>
   <div class="row">
     <button id="photo" type="button" on:click="{Photo()}">Photo</button>
@@ -38,6 +40,10 @@
   <div class="row">
     <label for="in-img">Images</label>
     <input id="in-img" type="file" accept="image/*" on:change="{ChangedImage()}">
+  </div>
+  <div class="row">
+    <label for="in-dir">Folder</label>
+    <input id="in-dir" type="file" webkitdirectory on:change="{ChangedFolder()}">
   </div>
   <pre id="log">{Log}</pre>
 </main>

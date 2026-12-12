@@ -3,6 +3,7 @@ using System.Globalization;
 using System.IO.Compression;
 using System.Security;
 using System.Text;
+using System.Text.Json;
 
 namespace OneApp.Cli.Android;
 
@@ -98,10 +99,12 @@ internal static class AndroidPackager
             log($"warning: the icon is {sz.Width}x{sz.Height}; a square PNG of 432 px or more is sharp on every screen.");
         }
 
+        // The adapter's package shows in the project's items only once the project is restored, which the publish below does; restore now so the manifest knows.
+        var firebase = Declarations.Firebase(p) || await UsesFirebaseAsync(project, projectDir).ConfigureAwait(false);
         var manifest = Path.Combine(work, "AndroidManifest.xml");
         var internet = debuggable || string.Equals(p.GetValueOrDefault("OneAppAndroidInternet"), "true", StringComparison.OrdinalIgnoreCase);
         var permissions = (p.GetValueOrDefault("OneAppAndroidPermissions") ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        await File.WriteAllTextAsync(manifest, Manifest(package, label, library, debuggable, internet, [.. permissions, .. Declarations.AndroidPermissions(Declarations.Usage(p))], p.GetValueOrDefault("OneAppAndroidOrientation") is { Length: > 0 } o ? o : "unspecified", icon is not null, Declarations.Schemes(p), Declarations.Push(p))).ConfigureAwait(false);
+        await File.WriteAllTextAsync(manifest, Manifest(package, label, library, debuggable, internet, [.. permissions, .. Declarations.AndroidPermissions(Declarations.Usage(p))], p.GetValueOrDefault("OneAppAndroidOrientation") is { Length: > 0 } o ? o : "unspecified", icon is not null, Declarations.Schemes(p), Declarations.Push(p) || firebase, firebase)).ConfigureAwait(false);
 
         var res = Path.Combine(work, "res");
         string? resources = null;
@@ -110,6 +113,13 @@ internal static class AndroidPackager
             WriteIconResources(res, icon, p.GetValueOrDefault("OneAppAndroidIconBackground") is { Length: > 0 } bg ? bg : "#FFFFFF");
             resources = Path.Combine(work, "resources.zip");
             await Tool(sdk.BuildTool("aapt2"), ["compile", "--dir", res, "-o", resources], work, "aapt2_failed").ConfigureAwait(false);
+        }
+
+        // Firebase Messaging, when the app references the adapter: the libraries' dex, resources and manifest entries, fetched and checked by the adapter's own build target.
+        var fb = firebase ? await FirebaseAsync(project, package, manifest, work, configuration, sdk).ConfigureAwait(false) : null;
+        if (fb is not null)
+        {
+            manifest = fb.Manifest;
         }
 
         var baseApk = Path.Combine(work, "base.apk");
@@ -121,12 +131,24 @@ internal static class AndroidPackager
             link.Add("--proto-format");
         }
 
+        if (fb is not null)
+        {
+            // The libraries read their resources through R classes of their own packages; the link generates them, and they are compiled and dexed below.
+            link.AddRange(["--non-final-ids", "--java", fb.RJava, "--extra-packages", fb.ResourcePackages]);
+        }
+
         if (resources is not null)
         {
             link.Add(resources);
         }
 
+        if (fb is not null)
+        {
+            link.AddRange(fb.Resources);
+        }
+
         await Tool(sdk.BuildTool("aapt2"), link, work, "aapt2_failed").ConfigureAwait(false);
+        var moreDex = fb is null ? [] : await fb.AllDexAsync(sdk, work).ConfigureAwait(false);
 
         var libraries = new List<(string Abi, string File)>();
         foreach (var abi in abis)
@@ -153,7 +175,7 @@ internal static class AndroidPackager
             var aab = Path.Combine(Path.GetFullPath(output), $"{assembly}-{versionName}-android.aab");
             Directory.CreateDirectory(Path.GetDirectoryName(aab)!);
             var bcert = signing.IsDebugKey ? ApkSigner.DebugKey(out _) : ApkSigner.LoadKeyStore(signing.KeyStore!, signing.Password);
-            var bsha = BundleWriter.Write(baseApk, dex, libraries, library, aab, bcert, assets);
+            var bsha = BundleWriter.Write(baseApk, dex, libraries, library, aab, bcert, assets, moreDex);
             bcert.Dispose();
             DeleteWork(work);
             return new ApkResult(aab, package, library, versionName, versionCode, abis, debuggable, signing.IsDebugKey ? "debug key" : "release key", bsha, new FileInfo(aab).Length);
@@ -164,6 +186,11 @@ internal static class AndroidPackager
         using (var zip = ZipFile.Open(withLibs, ZipArchiveMode.Update))
         {
             zip.CreateEntryFromFile(dex, "classes.dex", CompressionLevel.Optimal);
+            for (var i = 0; i < moreDex.Count; i++)
+            {
+                zip.CreateEntryFromFile(moreDex[i], $"classes{i + 2}.dex", CompressionLevel.Optimal);
+            }
+
             foreach (var (name, file) in assets)
             {
                 // The platform layer unpacks these (listed in assets/oneplatform-content.txt) into the app's working folder at start, which is its content root.
@@ -188,6 +215,71 @@ internal static class AndroidPackager
         cert.Dispose();
         DeleteWork(work);
         return new ApkResult(apk, package, library, versionName, versionCode, abis, debuggable, describe, sha, new FileInfo(apk).Length);
+    }
+
+    private static async Task<bool> UsesFirebaseAsync(string project, string projectDir)
+    {
+        await Tool(DotnetHost.Path(), ["restore", project, "-nologo", "-v:q", "-p:OneAppSiblingSources=" + (Environment.GetEnvironmentVariable("OneAppSiblingSources") ?? "false")], projectDir, "restore_failed").ConfigureAwait(false);
+        return Declarations.Firebase(await Installer.ReadProperties(project).ConfigureAwait(false));
+    }
+
+    /// <summary>What the Firebase adapter's build target produced for one package.</summary>
+    private sealed record FirebaseParts(string Manifest, IReadOnlyList<string> Dex, IReadOnlyList<string> Resources, string ResourcePackages, string RJava)
+    {
+        /// <summary>The libraries' and glue's dex files, then the dex of the R classes the resource link generated.</summary>
+        internal async Task<List<string>> AllDexAsync(AndroidSdk sdk, string work)
+        {
+            var javac = sdk.Javac ?? throw new CliException("jdk_missing", "Firebase Messaging needs a JDK (17 or newer) to compile its resource classes. Install one and set JAVA_HOME.", 2);
+            var classes = Path.Combine(work, "firebase-rclasses");
+            var dexDir = Path.Combine(work, "firebase-rdex");
+            Directory.CreateDirectory(classes);
+            Directory.CreateDirectory(dexDir);
+            var sources = Directory.GetFiles(RJava, "*.java", SearchOption.AllDirectories);
+            var all = new List<string>(Dex);
+            if (sources.Length > 0)
+            {
+                await Tool(javac, [.. new[] { "--release", "8", "-Xlint:-options", "-g:none", "-cp", sdk.AndroidJar!, "-d", classes }, .. sources], work, "javac_failed").ConfigureAwait(false);
+                var files = Directory.GetFiles(classes, "*.class", SearchOption.AllDirectories);
+                await Tool(sdk.BuildTool("d8"), [.. new[] { "--release", "--min-api", MinSdk.ToString(CultureInfo.InvariantCulture), "--lib", sdk.AndroidJar!, "--output", dexDir }, .. files], work, "d8_failed",
+                    new() { ["PATH"] = Path.GetDirectoryName(javac)! + Path.PathSeparator + Environment.GetEnvironmentVariable("PATH") }).ConfigureAwait(false);
+                all.Add(Path.Combine(dexDir, "classes.dex"));
+            }
+
+            return all;
+        }
+    }
+
+    // Runs the adapter's OnePlatformFirebase target on the app's project (the package's targets are imported by its reference): it fetches the pinned libraries,
+    // checks their hashes, dexes them and merges their manifest entries into ours. Needs the project restored, as every other read of it does.
+    private static async Task<FirebaseParts> FirebaseAsync(string project, string package, string manifest, string work, string configuration, AndroidSdk sdk)
+    {
+        var outDir = Path.Combine(work, "firebase");
+        Directory.CreateDirectory(outDir);
+        var env = new Dictionary<string, string>();
+        if (sdk.Javac is { } javac)
+        {
+            env["PATH"] = Path.GetDirectoryName(javac)! + Path.PathSeparator + Environment.GetEnvironmentVariable("PATH");
+        }
+
+        var json = await Tool(DotnetHost.Path(), ["msbuild", project, "-t:OnePlatformFirebase", "-nologo", "-v:q", "-p:Configuration=" + configuration, "-p:OnePlatformApplicationId=" + package,
+            "-p:OnePlatformBaseManifest=" + manifest, "-p:OnePlatformFirebaseOut=" + outDir, "-p:OnePlatformAndroidHome=" + sdk.Home,
+            "-p:OneAppSiblingSources=" + (Environment.GetEnvironmentVariable("OneAppSiblingSources") ?? "false"),
+            "-getItem:OnePlatformFirebaseDex,OnePlatformFirebaseResource", "-getProperty:OnePlatformMergedManifest,OnePlatformFirebaseResourcePackages"], Path.GetDirectoryName(project)!, "firebase_failed", env).ConfigureAwait(false);
+        using var doc = JsonDocument.Parse(json[json.IndexOf('{', StringComparison.Ordinal)..]);
+        var root = doc.RootElement;
+        static List<string> Files(JsonElement root, string name) => root.TryGetProperty("Items", out var items) && items.TryGetProperty(name, out var list)
+            ? [.. list.EnumerateArray().Select(i => i.GetProperty("FullPath").GetString() ?? "").Where(f => f.Length > 0)]
+            : [];
+        var props = root.GetProperty("Properties");
+        var merged = props.GetProperty("OnePlatformMergedManifest").GetString();
+        if (string.IsNullOrEmpty(merged) || !File.Exists(merged))
+        {
+            throw new CliException("firebase_failed", "The Firebase adapter's build step produced no merged manifest.", 1);
+        }
+
+        var rjava = Path.Combine(work, "firebase-rjava");
+        Directory.CreateDirectory(rjava);
+        return new FirebaseParts(merged, Files(root, "OnePlatformFirebaseDex"), Files(root, "OnePlatformFirebaseResource"), props.GetProperty("OnePlatformFirebaseResourcePackages").GetString() ?? "", rjava);
     }
 
     // The build's scratch folder (the publishes, the unpacked resources) sits beside the package until the package is written; after that it is only clutter
@@ -284,7 +376,7 @@ internal static class AndroidPackager
     }
 
     /// <summary>The manifest text: one launcher activity, the platform's activity class (a NativeActivity), loading the app's library.</summary>
-    internal static string Manifest(string package, string label, string library, bool debuggable, bool internet, string[] permissions, string orientation, bool icon, IReadOnlyList<string>? schemes = null, bool push = false)
+    internal static string Manifest(string package, string label, string library, bool debuggable, bool internet, string[] permissions, string orientation, bool icon, IReadOnlyList<string>? schemes = null, bool push = false, bool firebase = false)
     {
         static string X(string s) => SecurityElement.Escape(s) ?? "";
         var sb = new StringBuilder();
@@ -331,8 +423,9 @@ internal static class AndroidPackager
         sb.Append("      <intent-filter><action android:name='android.intent.action.MAIN'/><category android:name='android.intent.category.LAUNCHER'/></intent-filter>\n");
         sb.Append(Declarations.AndroidIntentFilters(schemes ?? []));
         sb.Append("    </activity>\n");
-        if (push)
+        if (push && !firebase)
         {
+            // With the Firebase adapter its own receiver takes the messages, and the merged manifest brings it in.
             sb.Append($"    <receiver android:name='{PushReceiverClass}' android:exported='true' android:permission='com.google.android.c2dm.permission.SEND'>\n");
             sb.Append("      <intent-filter>\n        <action android:name='com.google.android.c2dm.intent.RECEIVE'/>\n        <action android:name='com.google.android.c2dm.intent.REGISTRATION'/>\n");
             sb.Append($"        <category android:name='{X(package)}'/>\n      </intent-filter>\n    </receiver>\n");

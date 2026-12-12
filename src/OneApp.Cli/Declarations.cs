@@ -27,6 +27,15 @@ internal static class Declarations
     /// <summary>True when the project asks for push: iOS gets the <c>aps-environment</c> entitlement and the <c>remote-notification</c> background mode, Android the receiver and its permissions.</summary>
     internal static bool Push(IReadOnlyDictionary<string, string> p) => string.Equals(p.GetValueOrDefault(PushProperty)?.Trim(), "true", StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>
+    /// The key <see cref="Installer.ReadProperties"/> sets to <c>true</c> when the project references <c>RecursiveAI.OnePlatform.Firebase</c> (its libraries are declared as
+    /// <c>OnePlatformFirebaseLibrary</c> items): the Android package then carries Firebase Messaging, and push needs no other setup.
+    /// </summary>
+    internal const string FirebaseKey = "OnePlatformFirebase";
+
+    /// <summary>True when the project references the Firebase adapter.</summary>
+    internal static bool Firebase(IReadOnlyDictionary<string, string> p) => p.GetValueOrDefault(FirebaseKey) == "true";
+
     /// <summary>The key under which <see cref="Installer.ReadProperties"/> returns the usage items, one <c>Kind=Description</c> per line.</summary>
     internal const string UsageKey = "OneAppPermissionUsage";
 

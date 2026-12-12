@@ -120,27 +120,34 @@ public sealed partial class AppWindow
 
         private async Task ChooseFilesAsync(InteractivePage page, MutableNode handle, FileChooserRequest request)
         {
-            IReadOnlyList<string> paths;
+            IReadOnlyList<HostFile> files;
             try
             {
-                // A phone's picker shows photos and documents; webkitdirectory asks for a folder, whose files all fill the input.
-                // An input with capture (HTML Media Capture) opens the camera instead on a phone, where there is one to open.
-                paths = AppShell.OnPhone && page.GetAttribute(request.Input, "webkitdirectory") is not null
-                    ? await window._host.Shell.PhonePickFolderFilesAsync(CancellationToken.None).ConfigureAwait(true)
-                    : AppShell.OnPhone && page.GetAttribute(request.Input, "capture") is { } capture
-                    ? await window._host.Shell.CaptureForInputAsync(request.Accept, capture).ConfigureAwait(true)
-                    : await window._host.Shell.OpenFilesAsync(new FileDialogOptions
-                    {
-                        Multiple = request.Multiple,
-                        Filters = FiltersOf(request.Accept),
-                        Parent = window,
-                    }).ConfigureAwait(true);
+                // webkitdirectory asks for a folder, whose files all fill the input, each with its path below the folder's parent (File.webkitRelativePath).
+                // A phone's picker shows photos and documents. An input with capture (HTML Media Capture) opens the camera instead on a phone, where
+                // there is one to open.
+                if (request.Directory)
+                {
+                    files = await PickFolderFilesAsync().ConfigureAwait(true);
+                }
+                else
+                {
+                    var paths = AppShell.OnPhone && page.GetAttribute(request.Input, "capture") is { } capture
+                        ? await window._host.Shell.CaptureForInputAsync(request.Accept, capture).ConfigureAwait(true)
+                        : await window._host.Shell.OpenFilesAsync(new FileDialogOptions
+                        {
+                            Multiple = request.Multiple,
+                            Filters = FiltersOf(request.Accept),
+                            Parent = window,
+                        }).ConfigureAwait(true);
+                    files = [.. paths.Select(p => HostFileOf(p))];
+                }
             }
             catch (Exception e) when (e is ShellUnavailableException or OperationCanceledException or PlatformException or OneApp.Device.DeviceUnavailableException)
             {
                 // No chooser on this system (a session with no portal): the page sees a cancelled chooser, not a hang, and the app hears why.
                 window._host.ReportServiceFailure(e);
-                paths = [];
+                files = [];
             }
 
             if (window.IsClosed)
@@ -149,15 +156,110 @@ public sealed partial class AppWindow
             }
 
             window._screen.Complete(page, p => Resolve(p, handle) is not { IsNull: false } input ? InputOutcome.None
-                : paths.Count == 0 ? p.CancelFileChooser(input) : p.ChooseFiles(input, [.. paths.Select(HostFileOf)]));
+                : files.Count == 0 ? p.CancelFileChooser(input) : p.ChooseFiles(input, files));
         }
 
-        private static HostFile HostFileOf(string path)
+        // The folder's files with their paths below the folder's parent, starting with the folder's own name. On a phone the folder's content is copied
+        // into the cache first, with its layout kept, since a document has no path.
+        private async Task<IReadOnlyList<HostFile>> PickFolderFilesAsync()
+        {
+            string root;
+            IReadOnlyList<string> paths;
+            if (AppShell.OnPhone)
+            {
+                (root, paths) = await window._host.Shell.PhonePickFolderFilesAsync(CancellationToken.None).ConfigureAwait(true);
+                if (paths.Count == 0)
+                {
+                    return [];
+                }
+            }
+            else
+            {
+                var folder = await window._host.Shell.OpenFolderAsync(new FileDialogOptions { Parent = window }).ConfigureAwait(true);
+                if (folder is null)
+                {
+                    return [];
+                }
+
+                var full = Path.GetFullPath(folder);
+                root = Path.GetDirectoryName(full.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)) ?? full;
+                paths = await Task.Run(() => FilesBelow(full)).ConfigureAwait(true);
+            }
+
+            var list = new List<HostFile>(paths.Count);
+            foreach (var path in paths)
+            {
+                var relative = Path.GetRelativePath(root, path).Replace(Path.DirectorySeparatorChar, '/');
+                try
+                {
+                    list.Add(HostFileOf(path, relative));
+                }
+                catch (ArgumentException)
+                {
+                    // A name the page's File API cannot carry (a backslash in a Linux file name): left out rather than failing the pick.
+                }
+            }
+
+            return list;
+        }
+
+        private const int MaxFolderDepth = 32;
+        private const int MaxFolderFiles = 20_000;
+
+        // Every file below a folder, in a stable order. Symbolic links are not followed: a link could lead out of the folder the user chose or loop.
+        private static List<string> FilesBelow(string folder)
+        {
+            var found = new List<string>();
+            Walk(folder, 0, found);
+            return found;
+
+            static void Walk(string dir, int depth, List<string> found)
+            {
+                if (depth > MaxFolderDepth)
+                {
+                    return;
+                }
+
+                IEnumerable<FileSystemInfo> entries;
+                try
+                {
+                    entries = new DirectoryInfo(dir).EnumerateFileSystemInfos().OrderBy(e => e.Name, StringComparer.Ordinal).ToList();
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                {
+                    return;
+                }
+
+                foreach (var entry in entries)
+                {
+                    if (found.Count >= MaxFolderFiles)
+                    {
+                        return;
+                    }
+
+                    if (entry.Attributes.HasFlag(FileAttributes.ReparsePoint) || entry.LinkTarget is not null)
+                    {
+                        continue;
+                    }
+
+                    if (entry is DirectoryInfo)
+                    {
+                        Walk(entry.FullName, depth + 1, found);
+                    }
+                    else
+                    {
+                        found.Add(entry.FullName);
+                    }
+                }
+            }
+        }
+
+        private static HostFile HostFileOf(string path, string relativePath = "")
         {
             var info = new FileInfo(path);
             var exists = info.Exists;
             return new HostFile(info.Name, exists ? info.Length : 0, MediaTypes.Of(info.Name),
-                exists ? new DateTimeOffset(info.LastWriteTimeUtc).ToUnixTimeMilliseconds() : 0, path);
+                exists ? new DateTimeOffset(info.LastWriteTimeUtc).ToUnixTimeMilliseconds() : 0, path, relativePath);
         }
     }
 
