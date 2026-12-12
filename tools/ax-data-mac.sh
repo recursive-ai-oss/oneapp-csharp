@@ -27,9 +27,12 @@ i=0; until [ -s "$INFO" ]; do i=$((i + 1)); [ $i -lt 120 ] || { echo "app did no
 sleep 2
 # The first look builds the whole picture; on a page of tens of thousands of rows it outlasts the system's six-second wait for an answer, so ask again until one comes.
 if [ "$ROWS" -gt 10 ]; then
+    t0=$(python3 -c 'import time; print(time.time())')
     i=0; until "$PROBE" "$PID" show:Data 2>&1 | grep -q 'role=AXHeading'; do i=$((i + 1)); [ $i -lt 60 ] || break; sleep 3; done
-    echo "first read answered after $i retries"
+    echo "first read answered after $i retries, $(python3 -c "import time; print('%.1f' % (time.time() - $t0))") s after the first ask"
 fi
+# On a table this big a row edit takes the app longer than the system waits for an action to answer (it then reports error -25204 though the action ran), so wait for the page to settle before reading.
+SETTLE=1; if [ "$ROWS" -ge 50000 ]; then SETTLE=8; fi
 status() { "$CLI" status --app "$INFO" | python3 -c 'import json,sys; a=json.load(sys.stdin)["accessibility"]; print("patches=%d rebuilds=%d objectsBuilt=%d %s" % (a.get("patches",0), a.get("rebuilds",0), a.get("objectsBuilt",0), a.get("lastRebuild","")))'; }
 count() { "$CLI" status --app "$INFO" | python3 -c 'import json,sys; a=json.load(sys.stdin)["accessibility"]; print(a.get("patches",0), a.get("rebuilds",0), a.get("objectsBuilt",0))'; }
 step() { # <title> <probe steps...>
@@ -58,9 +61,9 @@ after=$(count); set -- $before $after
 echo "--- cost of this step: patches +$(($4 - $1)) rebuilds +$(($5 - $2)) objectsBuilt +$(($6 - $3))"
 
 step 'move focus with Shift+Tab (the key through AXProbe is not available: press the Edit cell button, which takes focus)' press:"Edit cell" focused
-step 'edit a table cell (press "Edit cell")' press:"Edit cell" wait:1 show:"Apricot 2"
-step 'add a row (press "Add row")' press:"Add row" wait:1 show:"Row added" show:"Plum" wait:3 show:"Plum"
-step 'remove a row (press "Remove row")' press:"Remove row" wait:1 show:"Row removed"
+step 'edit a table cell (press "Edit cell")' press:"Edit cell" wait:$SETTLE show:"Apricot 2"
+step 'add a row (press "Add row")' press:"Add row" wait:$SETTLE show:"Row added" show:"Plum" wait:3 show:"Plum"
+step 'remove a row (press "Remove row")' press:"Remove row" wait:$SETTLE show:"Row removed"
 step 'add a link (press "Add link")' press:"Add link" wait:1 show:"link $((ROWS + 2))"
 step 'rename the label (press "Rename label")' press:"Rename label" wait:1 show:"Full name"
 echo; echo "=== the tree after all steps"
