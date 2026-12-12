@@ -323,17 +323,27 @@ public sealed partial class AppHost : IDisposable
     {
         var pending = new ConcurrentQueue<ActivationRequest>();
         AppHost? host = null;
-        var local = LocalSingleInstance.Acquire(options.AppId, arguments, request =>
+        LocalSingleInstance local;
+        try
         {
-            if (host is { } h)
+            local = LocalSingleInstance.Acquire(options.AppId, arguments, request =>
             {
-                h.Post(() => h.HandleActivation(request));
-            }
-            else
-            {
-                pending.Enqueue(request);
-            }
-        });
+                if (host is { } h)
+                {
+                    h.Post(() => h.HandleActivation(request));
+                }
+                else
+                {
+                    pending.Enqueue(request);
+                }
+            });
+        }
+        catch (ArgumentOutOfRangeException)
+        {
+            // The socket's path is longer than the system allows (a very long TMPDIR): the app still runs, as its own copy, rather than ending at start-up.
+            return WithLaunch(new AppHost(options, null, null), arguments);
+        }
+
         if (!local.IsPrimary)
         {
             local.Dispose();

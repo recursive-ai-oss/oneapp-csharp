@@ -215,7 +215,7 @@ public sealed partial class AppHost
     public void RegisterDocumentTypes()
     {
         RequireDocumentTypes();
-        DocumentTypes.Register(new DocumentTypeRegistration { AppId = _options.AppId, Name = _options.DisplayName ?? _options.Title, Types = _options.DocumentTypes });
+        DocumentTypes.Register(new DocumentTypeRegistration { AppId = _options.AppId, Name = _options.DisplayName ?? _options.Title, Types = [.. _options.DocumentTypes.Select(t => t.Extension.StartsWith('.') ? t : t with { Extension = "." + t.Extension })] });
     }
 
     /// <summary>Takes back what <see cref="RegisterDocumentTypes"/> wrote.</summary>

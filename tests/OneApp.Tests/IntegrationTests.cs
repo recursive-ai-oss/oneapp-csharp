@@ -74,7 +74,7 @@ public sealed class IntegrationTests
     [Fact]
     public void FileTypesOfAHeadlessAppAreOnlyDeclaredAndRecentListsAreLeftAlone()
     {
-        var options = new AppOptions(Page) { Backend = PlatformBackendKind.Headless, UseGpu = false, Width = 100, Height = 100, AppId = "dev.example.docs", OpenDocuments = true, DocumentTypes = [new DocumentType { Extension = ".note", MimeType = "application/x-example-note" }] };
+        var options = new AppOptions(Page) { Backend = PlatformBackendKind.Headless, UseGpu = false, Width = 100, Height = 100, AppId = "dev.example.docs", OpenDocuments = true, DocumentTypes = [new DocumentType { Extension = "note", MimeType = "application/x-example-note" }] };
         using var host = AppHost.Create(options);
         Assert.Single(options.DocumentTypes);
         // Stand-ins never write to the machine: the recent list is not touched either.

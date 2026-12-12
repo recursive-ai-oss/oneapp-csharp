@@ -13,7 +13,7 @@ namespace NotesApp;
 /// </summary>
 public static class Program
 {
-    private static readonly DocumentType Note = new() { Extension = ".note", MimeType = "application/x-oneapp-note", Description = "OneApp note", DefinesMimeType = true };
+    private static readonly DocumentType Note = new() { Extension = "note", MimeType = "application/x-oneapp-note", Description = "OneApp note", DefinesMimeType = true };
 
     /// <summary>The entry point; on Android the activity calls it on the app's own thread.</summary>
     public static int Main(string[] args)
