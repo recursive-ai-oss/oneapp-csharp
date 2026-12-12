@@ -8,6 +8,8 @@ using OnePlatform;
 //   BigPage --rows 100000     how many rows the page has (20000 by default)
 //   BigPage --headless        no window or GPU; drive it through the development listener (`oneapp type`, `hover`, `status`)
 //   BigPage --no-hover        leave out the row hover style, so a pointer move changes nothing the page shows
+//   BigPage --accessibility   offer the page to assistive technology (AT-SPI, UI Automation, NSAccessibility) and focus the field, to watch a screen reader follow typing
+//   BigPage --cpu             draw without the GPU
 //   BigPage --probe           headless: print what a typed character, a backspace, a pointer move, a caret blink and ten idle seconds cost
 int rows = 20_000;
 int at = Array.IndexOf(args, "--rows");
@@ -16,7 +18,7 @@ if (at >= 0 && at + 1 < args.Length && int.TryParse(args[at + 1], NumberStyles.N
     rows = n;
 }
 
-var html = new StringBuilder("<!DOCTYPE html><style>.r{margin:0}" + (args.Contains("--no-hover") ? "" : ".r:hover{background:#eee}") + "</style><body style=\"margin:0;font:14px/20px sans-serif\"><input id=\"f\" value=\"hello\" style=\"width:300px;height:24px;box-sizing:border-box\"><div>");
+var html = new StringBuilder("<!DOCTYPE html><style>.r{margin:0}" + (args.Contains("--no-hover") ? "" : ".r:hover{background:#eee}") + "</style><body style=\"margin:0;font:14px/20px sans-serif\"><input id=\"f\"" + (args.Contains("--accessibility") ? " autofocus" : "") + " value=\"hello\" style=\"width:300px;height:24px;box-sizing:border-box\"><div>");
 for (int i = 0; i < rows; i++)
 {
     html.Append(CultureInfo.InvariantCulture, $"<p class=\"r\">row {i}</p>");
@@ -32,7 +34,8 @@ using var host = AppHost.Create(new AppOptions(html.ToString())
     Width = 960,
     Height = 700,
     Backend = headless ? PlatformBackendKind.Headless : PlatformBackendKind.Auto,
-    UseGpu = !headless,
+    UseGpu = !headless && !args.Contains("--cpu"),
+    Accessibility = args.Contains("--accessibility") ? AccessibilityMode.On : AccessibilityMode.Auto,
 });
 if (probe)
 {
