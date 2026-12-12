@@ -1,0 +1,8 @@
+<span class="hover-card" ref="{Wrapper}" on:mouseenter="Entered" on:mouseleave="Left" on:focusin="FocusedIn" on:focusout="FocusedOut" on:keydown="Keys">
+  <span class="trigger" data-state='{Visible ? "open" : "closed"}'><slot name="trigger" /></span>
+  <template if="{Visible}">
+    <Anchored Side="{Side}" Align="{Align}" Offset="{SideOffset}" Anchor="{Wrapper}">
+      <div class="panel" forward-attrs id="{Id}" data-slot="hover-card-content" style:width="{Width}"><slot /></div>
+    </Anchored>
+  </template>
+</span>

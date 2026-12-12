@@ -19,6 +19,14 @@ BrowserApp.Define("oneui-calendars", _ => new CalendarGallery(), o =>
     o.StringParam("show", (c, v) => c.Show = v);
 });
 
+// <oneui-menus> shows the sheet, drawer, hover card, context menu, menubar, navigation menu, command palette and combobox on a themed page.
+BrowserApp.Define("oneui-menus", _ => new GroupBPage(), o =>
+{
+    o.ShadowDom = false;
+    o.BoolParam("dark", (c, v) => c.Dark = v);
+    o.StringParam("show", (c, v) => c.Show = v);
+});
+
 // <oneui-styled> shows kit components sized and hooked by their caller, on a short page whose dark theme fills the document (light DOM, so the
 // page behind it is the document's).
 BrowserApp.Define("oneui-styled", _ => new Styled.StyledPage(), o =>

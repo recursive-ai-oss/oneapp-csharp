@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <link rel="icon" href="data:,">
+  <title>oneui-menus</title>
+  <style>body { margin: 0; font-family: system-ui, sans-serif; }</style>
+</head>
+<body>
+  <oneui-menus id="menus"></oneui-menus>
+  <script type="module">
+    import { boot } from './oneui-browser.js';
+    // ?dark and ?show=sheet|drawer|hover-card|context-menu|menubar|navigation-menu|command|command-dialog|combobox set the element's attributes before it starts.
+    const query = new URLSearchParams(location.search);
+    const element = document.getElementById('menus');
+    if (query.has('dark')) element.setAttribute('dark', '');
+    if (query.get('show')) element.setAttribute('show', query.get('show'));
+    await boot();
+    window.ready = true;
+  </script>
+</body>
+</html>

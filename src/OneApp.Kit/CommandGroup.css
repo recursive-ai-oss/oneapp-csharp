@@ -1,0 +1,3 @@
+.group { box-sizing: border-box; padding: 4px; overflow: hidden; }
+.group[hidden] { display: none; }
+.heading { padding: 6px 8px; color: var(--muted-foreground); font-family: var(--font-sans); font-size: 12px; font-weight: 500; line-height: 16px; }

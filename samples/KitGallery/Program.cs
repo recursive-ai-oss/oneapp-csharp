@@ -20,6 +20,11 @@ else if (show.StartsWith("table", StringComparison.Ordinal) || show.StartsWith("
     // One data demo on its own page.
     ctx.Mount(new DataPage { Dark = dark, Show = show });
 }
+else if (show is "sheet" or "drawer" or "hover-card" or "context-menu" or "menubar" or "navigation-menu" or "command" or "command-dialog" or "combobox")
+{
+    // One of the menus, sheets or palettes, already open, on its own page.
+    ctx.Mount(new GroupBPage { Dark = dark, Show = show });
+}
 else
 {
     // One overlay, already open, on its own page.

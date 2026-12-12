@@ -1,0 +1,159 @@
+<div class="group-b">
+  <template if="{Shows("sheet")}">
+    <div class="demo" data-demo="sheet">
+      <Sheet Open="{SheetOpen}" OnOpenChange="{v => SheetOpen = v}" Id="edit-profile-sheet">
+        <template slot="trigger"><Button Variant="{ButtonVariant.Outline}">Open</Button></template>
+        <SheetHeader>
+          <SheetTitle SheetId="edit-profile-sheet">Edit profile</SheetTitle>
+          <SheetDescription SheetId="edit-profile-sheet">Make changes to your profile here. Click save when you're done.</SheetDescription>
+        </SheetHeader>
+        <div class="fields">
+          <div class="field"><Label For="sh-name">Name</Label><Input Id="sh-name" Value="Pedro Duarte" /></div>
+          <div class="field"><Label For="sh-user">Username</Label><Input Id="sh-user" Value="@peduarte" /></div>
+        </div>
+        <SheetFooter>
+          <Button OnClick="{() => SheetOpen = false}">Save changes</Button>
+          <Button Variant="{ButtonVariant.Outline}" OnClick="{() => SheetOpen = false}">Close</Button>
+        </SheetFooter>
+      </Sheet>
+    </div>
+  </template>
+
+  <template if="{Shows("drawer")}">
+    <div class="demo" data-demo="drawer">
+      <Drawer Open="{DrawerOpen}" OnOpenChange="{v => DrawerOpen = v}" Id="move-goal">
+        <template slot="trigger"><Button Variant="{ButtonVariant.Outline}">Open Drawer</Button></template>
+        <SheetHeader>
+          <SheetTitle SheetId="move-goal">Move Goal</SheetTitle>
+          <SheetDescription SheetId="move-goal">Set your daily activity goal.</SheetDescription>
+        </SheetHeader>
+        <div class="drawer-body"></div>
+        <SheetFooter>
+          <Button OnClick="{() => DrawerOpen = false}">Submit</Button>
+          <Button Variant="{ButtonVariant.Outline}" OnClick="{() => DrawerOpen = false}">Cancel</Button>
+        </SheetFooter>
+      </Drawer>
+    </div>
+  </template>
+
+  <template if="{Shows("hover-card")}">
+    <div class="demo" data-demo="hover-card">
+      <HoverCard Open="{HoverOpen}" Id="nextjs-card">
+        <template slot="trigger"><Button Variant="{ButtonVariant.Link}" AriaDescribedBy="nextjs-card">@nextjs</Button></template>
+        <div class="card-body">
+          <div class="card-title">@nextjs</div>
+          <div class="card-text">The React Framework – created and maintained by @vercel.</div>
+          <div class="card-meta">Joined December 2021</div>
+        </div>
+      </HoverCard>
+    </div>
+  </template>
+
+  <template if="{Shows("context-menu")}">
+    <div class="demo" data-demo="context-menu">
+      <ContextMenu Model="{Surface}" Id="page-menu" Width="12rem">
+        <template slot="trigger"><div class="drop-area" tabindex="0">Right click here</div></template>
+        <DropdownMenuItem Model="{Surface}" TextValue="Back" OnSelect="{() => LastAction = "back"}">Back<DropdownMenuShortcut>⌘[</DropdownMenuShortcut></DropdownMenuItem>
+        <DropdownMenuItem Model="{Surface}" TextValue="Forward" Disabled="true">Forward<DropdownMenuShortcut>⌘]</DropdownMenuShortcut></DropdownMenuItem>
+        <DropdownMenuItem Model="{Surface}" TextValue="Reload" OnSelect="{() => LastAction = "reload"}">Reload<DropdownMenuShortcut>⌘R</DropdownMenuShortcut></DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuCheckboxItem Model="{Surface}" TextValue="Show Bookmarks" Checked="{Bookmarks}" OnCheckedChange="{v => Bookmarks = v}" CloseOnSelect="{false}">Show Bookmarks</DropdownMenuCheckboxItem>
+        <DropdownMenuCheckboxItem Model="{Surface}" TextValue="Show Full URLs" Checked="{FullUrls}" OnCheckedChange="{v => FullUrls = v}" CloseOnSelect="{false}">Show Full URLs</DropdownMenuCheckboxItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuLabel>People</DropdownMenuLabel>
+        <DropdownMenuRadioItem Model="{Surface}" TextValue="Pedro Duarte" Checked='{Person == "pedro"}' OnSelect='{() => Person = "pedro"}' CloseOnSelect="{false}">Pedro Duarte</DropdownMenuRadioItem>
+        <DropdownMenuRadioItem Model="{Surface}" TextValue="Colm Tuite" Checked='{Person == "colm"}' OnSelect='{() => Person = "colm"}' CloseOnSelect="{false}">Colm Tuite</DropdownMenuRadioItem>
+      </ContextMenu>
+      <span class="last" data-demo="last-action">{LastAction}</span>
+    </div>
+  </template>
+
+  <template if="{Shows("menubar")}">
+    <div class="demo bar" data-demo="menubar">
+      <Menubar AriaLabel="Application">
+        <MenubarMenu Bar="{Bar}" Model="{FileMenu}" Label="File" Id="file-menu">
+          <DropdownMenuItem Model="{FileMenu}" TextValue="New Tab" OnSelect="{() => LastAction = "new-tab"}">New Tab<DropdownMenuShortcut>⌘T</DropdownMenuShortcut></DropdownMenuItem>
+          <DropdownMenuItem Model="{FileMenu}" TextValue="New Window">New Window<DropdownMenuShortcut>⌘N</DropdownMenuShortcut></DropdownMenuItem>
+          <DropdownMenuItem Model="{FileMenu}" TextValue="New Incognito Window" Disabled="true">New Incognito Window</DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem Model="{FileMenu}" TextValue="Print">Print...<DropdownMenuShortcut>⌘P</DropdownMenuShortcut></DropdownMenuItem>
+        </MenubarMenu>
+        <MenubarMenu Bar="{Bar}" Model="{EditMenu}" Label="Edit" Id="edit-menu">
+          <DropdownMenuItem Model="{EditMenu}" TextValue="Undo">Undo<DropdownMenuShortcut>⌘Z</DropdownMenuShortcut></DropdownMenuItem>
+          <DropdownMenuItem Model="{EditMenu}" TextValue="Redo">Redo<DropdownMenuShortcut>⇧⌘Z</DropdownMenuShortcut></DropdownMenuItem>
+        </MenubarMenu>
+        <MenubarMenu Bar="{Bar}" Model="{ViewMenu}" Label="View" Id="view-menu">
+          <DropdownMenuCheckboxItem Model="{ViewMenu}" TextValue="Always Show Bookmarks Bar" Checked="{Bookmarks}" OnCheckedChange="{v => Bookmarks = v}" CloseOnSelect="{false}">Always Show Bookmarks Bar</DropdownMenuCheckboxItem>
+          <DropdownMenuCheckboxItem Model="{ViewMenu}" TextValue="Always Show Full URLs" Checked="{FullUrls}" OnCheckedChange="{v => FullUrls = v}" CloseOnSelect="{false}">Always Show Full URLs</DropdownMenuCheckboxItem>
+        </MenubarMenu>
+      </Menubar>
+      <span class="last" data-demo="last-action">{LastAction}</span>
+    </div>
+  </template>
+
+  <template if="{Shows("navigation-menu")}">
+    <div class="demo nav" data-demo="navigation-menu">
+      <NavigationMenu AriaLabel="Main">
+        <NavigationMenuItem Model="{Nav}" Label="Getting started">
+          <NavigationMenuLink Href="#introduction"><div class="nav-title">Introduction</div><div class="nav-description">Re-usable components built with Tailwind CSS.</div></NavigationMenuLink>
+          <NavigationMenuLink Href="#installation"><div class="nav-title">Installation</div><div class="nav-description">How to install dependencies and structure your app.</div></NavigationMenuLink>
+          <NavigationMenuLink Href="#typography"><div class="nav-title">Typography</div><div class="nav-description">Styles for headings, paragraphs, lists...etc</div></NavigationMenuLink>
+        </NavigationMenuItem>
+        <NavigationMenuItem Model="{Nav}" Label="Components" ContentWidth="32rem">
+          <NavigationMenuLink Href="#alert-dialog"><div class="nav-title">Alert Dialog</div><div class="nav-description">A modal dialog that interrupts the user with important content.</div></NavigationMenuLink>
+          <NavigationMenuLink Href="#hover-card"><div class="nav-title">Hover Card</div><div class="nav-description">For sighted users to preview content available behind a link.</div></NavigationMenuLink>
+        </NavigationMenuItem>
+        <NavigationMenuItem Model="{Nav}" Label="Docs" Href="#docs" OnSelect="{() => LastAction = "docs"}" />
+      </NavigationMenu>
+      <span class="last" data-demo="last-action">{LastAction}</span>
+    </div>
+  </template>
+
+  <template if="{Shows("command")}">
+    <div class="demo palette" data-demo="command">
+      <div class="palette-box">
+        <Command>
+          <CommandInput Model="{Palette}" Placeholder="Type a command or search..." />
+          <CommandList Model="{Palette}" AriaLabel="Suggestions">
+            <CommandEmpty Model="{Palette}">No results found.</CommandEmpty>
+            <CommandGroup Model="{Palette}" Heading="Suggestions">
+              <CommandItem Model="{Palette}" Group="Suggestions" Value="Calendar" Id="cmd-calendar" OnSelect="{v => LastAction = v}">Calendar</CommandItem>
+              <CommandItem Model="{Palette}" Group="Suggestions" Value="Search Emoji" Id="cmd-search-emoji" OnSelect="{v => LastAction = v}">Search Emoji</CommandItem>
+              <CommandItem Model="{Palette}" Group="Suggestions" Value="Calculator" Disabled="true">Calculator</CommandItem>
+            </CommandGroup>
+            <CommandSeparator Model="{Palette}" />
+            <CommandGroup Model="{Palette}" Heading="Settings">
+              <CommandItem Model="{Palette}" Group="Settings" Value="Profile" Id="cmd-profile" OnSelect="{v => LastAction = v}">Profile<CommandShortcut>⌘P</CommandShortcut></CommandItem>
+              <CommandItem Model="{Palette}" Group="Settings" Value="Billing" Id="cmd-billing" OnSelect="{v => LastAction = v}">Billing<CommandShortcut>⌘B</CommandShortcut></CommandItem>
+              <CommandItem Model="{Palette}" Group="Settings" Value="Settings" Id="cmd-settings" OnSelect="{v => LastAction = v}">Settings<CommandShortcut>⌘S</CommandShortcut></CommandItem>
+            </CommandGroup>
+          </CommandList>
+        </Command>
+      </div>
+      <span class="last" data-demo="last-action">{LastAction}</span>
+    </div>
+  </template>
+
+  <template if="{Shows("command-dialog")}">
+    <div class="demo" data-demo="command-dialog">
+      <CommandDialog Open="{PaletteOpen}" OnOpenChange="{v => PaletteOpen = v}" Model="{Spotlight}">
+        <template slot="trigger"><Button Variant="{ButtonVariant.Outline}">Open Command Palette</Button></template>
+        <CommandInput Model="{Spotlight}" Placeholder="Type a command or search..." />
+        <CommandList Model="{Spotlight}">
+          <CommandEmpty Model="{Spotlight}">No results found.</CommandEmpty>
+          <CommandGroup Model="{Spotlight}" Heading="Suggestions">
+            <CommandItem Model="{Spotlight}" Group="Suggestions" Value="Calendar" OnSelect="{v => { LastAction = v; PaletteOpen = false; }}">Calendar</CommandItem>
+            <CommandItem Model="{Spotlight}" Group="Suggestions" Value="Search Emoji" OnSelect="{v => { LastAction = v; PaletteOpen = false; }}">Search Emoji</CommandItem>
+          </CommandGroup>
+        </CommandList>
+      </CommandDialog>
+      <span class="last" data-demo="last-action">{LastAction}</span>
+    </div>
+  </template>
+
+  <template if="{Shows("combobox")}">
+    <div class="demo" data-demo="combobox">
+      <Combobox Options="{Frameworks}" Value="{Framework}" OnValueChange="{v => Framework = v}" Open="{ComboOpen}" OnOpenChange="{v => ComboOpen = v}" Placeholder="Select a framework" Width="16rem" Id="framework" />
+    </div>
+  </template>
+</div>

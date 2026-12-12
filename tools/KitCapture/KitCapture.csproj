@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>KitCapture</RootNamespace>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+    <!-- The gallery's components are compiled in, so the capture shows exactly what the kit produces. -->
+    <OneUIMarkupGlob>false</OneUIMarkupGlob>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/OneApp/OneApp.csproj" />
+    <ProjectReference Include="../../src/OneApp.Kit/OneApp.Kit.csproj" />
+    <ProjectReference Condition="'$(OneAppSiblingSources)' == 'true'" Include="../../../oneui-csharp/src/OneUI/OneUI.csproj" />
+    <PackageReference Include="RecursiveAI.OneUI" Condition="'$(OneAppSiblingSources)' != 'true'" />
+    <ProjectReference Condition="'$(OneAppSiblingSources)' == 'true'" Include="../../../oneui-csharp/src/OneUI.Generators/OneUI.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <Compile Include="../../samples/KitGallery/*.cs" Exclude="../../samples/KitGallery/Program.cs" Link="Gallery/%(Filename)%(Extension)" />
+    <AdditionalFiles Include="../../samples/KitGallery/*.html;../../samples/KitGallery/*.css" Link="Gallery/%(Filename)%(Extension)" />
+  </ItemGroup>
+
+</Project>

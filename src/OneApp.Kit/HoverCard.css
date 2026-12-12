@@ -1,0 +1,16 @@
+.hover-card { position: relative; display: inline-flex; }
+.trigger { display: inline-flex; }
+
+.panel {
+  box-sizing: border-box;
+  max-width: calc(100vw - 16px);
+  padding: 10px;
+  border-radius: var(--radius-lg);
+  background-color: var(--popover);
+  color: var(--popover-foreground);
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--foreground) 10%, transparent), 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 20px;
+  outline: none;
+}

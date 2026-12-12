@@ -1,0 +1,17 @@
+<li class="item" forward-attrs data-slot="navigation-menu-item" ref="{Wrapper}" on:mouseenter="Entered" on:mouseleave="Left" on:focusout="WrapperFocusOut">
+  <template if="{IsLink}">
+    <a class="trigger" href="{Href}" data-slot="navigation-menu-link" aria-current='{Active ? "page" : null}' class:disabled="{Disabled}" data-active='{Active ? "true" : null}' ref="{Trigger}" on:click="LinkClicked" on:keydown="EntryKeys">{Label}</a>
+  </template>
+  <template else>
+    <button class="trigger" type="button" data-slot="navigation-menu-trigger" data-state='{Open ? "open" : "closed"}' disabled="{Disabled}" aria-expanded='{Open ? "true" : "false"}' aria-controls="{PanelId}" ref="{Trigger}" on:click="TriggerClicked" on:keydown="TriggerKeysOpen">{Label}<svg class="chevron" class:open="{Open}" width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg></button>
+    <template if="{Open}">
+      <div class="catcher" on:click="Dismiss"></div>
+      <Anchored Side="{OverlaySide.Bottom}" Align="{OverlayAlign.Start}" Offset="{8}" Anchor="{Wrapper}">
+        <div class="panel" id="{PanelId}" ref="{Panel}" data-slot="navigation-menu-content" style:width="{ContentWidth}" on:keydown="PanelKeys" on:focusin="PanelFocused">
+          <ul class="links"><slot /></ul>
+          <FocusScope OnEnter="{PanelShown}" OnExit="{PanelHidden}" />
+        </div>
+      </Anchored>
+    </template>
+  </template>
+</li>

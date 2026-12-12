@@ -1,0 +1,19 @@
+.item {
+  box-sizing: border-box;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  color: var(--popover-foreground);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 20px;
+  outline: none;
+  user-select: none;
+}
+.item[hidden] { display: none; }
+.item[data-selected="true"] { background-color: var(--muted); color: var(--foreground); }
+.item.disabled { opacity: 0.5; pointer-events: none; }
+:global(.item svg) { flex-shrink: 0; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }

@@ -1,0 +1,19 @@
+.entry { display: list-item; list-style: none; }
+.link {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px;
+  border-radius: var(--radius-md);
+  color: var(--popover-foreground);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 20px;
+  text-decoration: none;
+  outline: none;
+}
+.link:hover, .link:focus, .link[data-active="true"] { background-color: var(--muted); }
+.link:focus-visible { box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent); }
+:global(.link .nav-title) { font-weight: 500; line-height: 14px; }
+:global(.link .nav-description) { color: var(--muted-foreground); }

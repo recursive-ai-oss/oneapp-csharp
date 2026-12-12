@@ -1,0 +1,4 @@
+<Dialog Open="{Open}" OnOpenChange="{Changed}" AriaLabel="{AriaLabel}" ShowCloseButton="{false}" MaxWidth="{MaxWidth}" Palette="{true}">
+  <template slot="trigger"><slot name="trigger" /></template>
+  <Command><slot /><FocusScope OnEnter="{Opened}" /></Command>
+</Dialog>

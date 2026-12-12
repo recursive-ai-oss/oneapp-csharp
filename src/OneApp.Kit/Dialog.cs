@@ -20,6 +20,7 @@ public partial class Dialog
     private int _opener;
     private int _returnTo;
     private int _lastInside;
+    private int _triggerFirst;
 
     /// <summary>Whether the dialog is showing.</summary>
     [Param]
@@ -59,6 +60,26 @@ public partial class Dialog
     /// <summary>The element that gets focus when the dialog opens, bound with <c>ref</c> in the declaring component's template; unbound or null means the dialog itself.</summary>
     [Param]
     public partial ElementRef? InitialFocus { get; set; }
+
+    /// <summary>The window edge a sheet or drawer is attached to; null for a centred dialog. Set by <see cref="Sheet"/> and <see cref="Drawer"/>.</summary>
+    [Param]
+    internal partial SheetSide? Edge { get; set; }
+
+    /// <summary>Whether the panel floats 8 px off the window's edges with large rounded corners, as a drawer does.</summary>
+    [Param]
+    internal partial bool Floating { get; set; }
+
+    /// <summary>Whether a grab handle is drawn at the top of the panel, as a drawer does.</summary>
+    [Param]
+    internal partial bool Handle { get; set; }
+
+    /// <summary>Whether the panel has no padding and sits in the upper third of the window, as a command palette does. Set by <see cref="CommandDialog"/>.</summary>
+    [Param]
+    internal partial bool Palette { get; set; }
+
+    private string OverlaySlot => Edge is null ? "dialog-overlay" : Floating ? "drawer-overlay" : "sheet-overlay";
+
+    private string ContentSlot => Edge is null ? "dialog-content" : Floating ? "drawer-content" : "sheet-content";
 
     private ElementRef Content { get; } = new();
 
@@ -183,6 +204,8 @@ public partial class Dialog
             }
         }
 
+        // Where to return when nothing else is known: the trigger's first control, found now because focus queries are not allowed while the dialog is being removed.
+        _triggerFirst = Trigger.IsBound && Context.HasQueries && Trigger.GetTabbableNodes() is { Count: > 0 } first ? first[0] : 0;
         if (InitialFocus is { IsBound: true })
         {
             InitialFocus.Focus();
@@ -201,11 +224,12 @@ public partial class Dialog
         {
             Context.Focus(target);
         }
-        else if (Trigger.IsBound && Context.HasQueries)
+        else if (_triggerFirst != 0)
         {
-            Trigger.FocusFirstTabbable();
+            Context.Focus(_triggerFirst);
         }
 
         _returnTo = 0;
+        _triggerFirst = 0;
     }
 }

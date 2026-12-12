@@ -1,0 +1,48 @@
+.item { position: relative; display: list-item; list-style: none; }
+
+.catcher { position: fixed; inset: 0; z-index: 49; }
+
+.trigger {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 36px;
+  margin: 0;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: var(--radius-lg);
+  background-color: transparent;
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  text-decoration: none;
+  white-space: nowrap;
+  outline: none;
+  user-select: none;
+  position: relative;
+  z-index: 50;
+}
+.trigger:hover, .trigger:focus, .trigger[data-state="open"], .trigger[data-active="true"] { background-color: var(--muted); }
+.trigger:focus-visible { box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent); }
+.trigger:disabled, .trigger.disabled { opacity: 0.5; pointer-events: none; }
+
+.chevron { position: relative; top: 1px; flex-shrink: 0; margin-left: 4px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.chevron.open { transform: rotate(180deg); }
+
+/* The panel is the same sheet as a popover's: ring, soft shadow and rounded corners. Its width is the links' width plus its own padding. */
+.panel {
+  box-sizing: content-box;
+  padding: 4px;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  background-color: var(--popover);
+  color: var(--popover-foreground);
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--foreground) 10%, transparent), 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 20px;
+}
+.links { margin: 0; padding: 0; list-style: none; }
