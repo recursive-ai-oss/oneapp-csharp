@@ -36,7 +36,13 @@ internal partial class VirtualRow
 
     private string Id => IdPrefix + "-" + View.Index.ToString(CultureInfo.InvariantCulture);
 
-    private string Top => Px(View.Top);
+    // Rows of a fixed height sit in the normal flow, each after the one before it with a gap where rows were not built, so a scroll moves them all
+    // by the same amount and the painter can move the pixels it already has. Rows of measured heights are placed by their offset.
+    private bool Flow => View.Height is not null;
+
+    private string? Top => Flow ? null : Px(View.Top);
+
+    private string? Gap => Flow ? Px(View.Gap) : null;
 
     private string? HeightPx => View.Height is { } h ? Px(h) : null;
 

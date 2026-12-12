@@ -234,6 +234,30 @@ public sealed class CpuRegionPaintTests
         return NestedPage.Replace("%INNER%", inner).Replace("%ROWS%", rows);
     }
 
+    // The shape of the kit's virtual list: a bordered, rounded box around a scroller whose rows follow one another in the flow after a spacer gap, with a
+    // tint under the pointer. A wheel step moves the pixels and redraws only the rows whose tint changed.
+    [Fact]
+    public void AScrollOverRowsWithAHoverTintIsACopyAndTheFrameStaysEqualToAFullRepaint()
+    {
+        var rows = string.Concat(Enumerable.Range(0, 120).Select(i => $"<div class=r style='height:40px;box-sizing:border-box;border-bottom:1px solid #ddd;{(i == 0 ? "margin-top:400px" : "")}'>row {i}</div>"));
+        var html = "<body style='margin:0;background:#fff;font:14px sans-serif'><style>.r:hover{background:#eee}</style>" +
+            "<div style='display:flex;flex-direction:column;height:250px;margin:8px;border:1px solid #888;border-radius:6px;overflow:hidden'>" +
+            "<div style='flex:1;min-height:0;overflow:auto'><div style='display:flow-root;height:8000px'>" + rows + "</div></div></div></body>";
+        using var r = new Run(html, 400, 300);
+        r.Screen.Pointer(PointerAction.Move, 100, 100, 0);
+        r.Sync();
+        for (var i = 0; i < 10; i++)
+        {
+            r.Screen.Wheel(100, 100, 0, i < 6 ? 30 : -30);
+            // The pointer has not moved but the row under it has: the tint follows, as a window's hover refresh does.
+            r.Screen.Pointer(PointerAction.Move, 100, 100 + (i % 2), 0);
+            r.Sync();
+            r.ExpectEqualToFullPaint("hover wheel " + i);
+        }
+
+        Assert.True(r.Moved >= 8, "scrolls should leave a copy: moved " + r.Moved + ", partial " + r.Partial + ", full " + r.Full);
+    }
+
     [Theory]
     [InlineData(1f)]
     [InlineData(1.5f)]

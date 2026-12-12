@@ -1,4 +1,5 @@
 .row { position: absolute; left: 0; right: 0; box-sizing: border-box; min-width: inherit; }
+.row.flow { position: static; }
 .row.selectable { cursor: default; }
 .row.hoverable:hover { background-color: color-mix(in oklab, var(--muted) 50%, transparent); }
 .row.selected, .row.selected:hover { background-color: var(--muted); }
