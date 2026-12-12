@@ -1,6 +1,6 @@
 #!/bin/bash
 # Installs samples/Share on the simulator (run setup.sh first for the tool and the touch runner, or let this build them) and drives the
-# activity sheet with real touches: text with an address (dismissed, then copied), and two files. Prints PASS/FAIL per expectation;
+# activity sheet with real touches: text with an address (dismissed by a tap above the sheet, then copied), and two files. Prints PASS/FAIL per expectation;
 # screenshots go to $T/out/shots/<case>/.
 set -u
 . "$(dirname "$0")/env.sh"
@@ -30,10 +30,10 @@ dotnet build src/OneApp.Cli/OneApp.Cli.csproj -c Release -m:4 -v q -clp:NoSummar
 xcrun simctl uninstall "$DEVICE" $BID 2> /dev/null
 dotnet "$T/art/bin/OneApp.Cli/release/oneapp.dll" install samples/Share --ios --simulator "$DEVICE" --no-harness > "$T/out/install.json" 2> "$T/out/install.err" || { tail -20 "$T/out/install.err"; exit 1; }
 
-echo "== text and an address: dismissed"; fresh; drive textclose "tap $B_TEXT; wait 3; shot sheet; tapl Close; wait 2; shot after"
+echo "== text and an address: dismissed"; fresh; drive textclose "tap $B_TEXT; wait 3; shot sheet; tap 195,440; wait 2; shot after"
 expect "a dismissed sheet is Cancelled" "share Cancelled"
 echo "== text and an address: copied"; fresh; drive textcopy "tap $B_TEXT; wait 3; tapl Copy; wait 2; shot after"
 expect "an activity that ran is Completed" "share Completed"
-echo "== two files"; fresh; drive files "tap $B_FILES; wait 3; shot sheet; tapl Close; wait 2; shot after"
+echo "== two files"; fresh; drive files "tap $B_FILES; wait 3; shot sheet; tap 195,440; wait 2; shot after"
 expect "the files' sheet was dismissed" "share Cancelled"
 echo "failed: $fails"
