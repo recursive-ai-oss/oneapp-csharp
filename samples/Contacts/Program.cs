@@ -7,6 +7,7 @@ using OnePlatform;
 //   Contacts                       open the window
 //   Contacts --rows 20000          how many people (100000 by default)
 //   Contacts --mode table          start on list, table, variable (rows of different heights) or plain (every row built, for comparison)
+//   Contacts --cpu                 draw with the CPU rasterizer instead of the GPU
 //   Contacts --headless            no window or GPU; drive it through the development listener
 /// <summary>The entry point is a method, not top-level statements, so the phone hosts can call it.</summary>
 internal static class Program
@@ -23,7 +24,7 @@ internal static class Program
             Width = 900,
             Height = 640,
             Backend = headless ? PlatformBackendKind.Headless : PlatformBackendKind.Auto,
-            UseGpu = !headless,
+            UseGpu = !headless && !args.Contains("--cpu"),
         });
         host.Run();
         return 0;
