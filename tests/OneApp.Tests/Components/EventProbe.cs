@@ -41,6 +41,8 @@ public partial class EventProbe
         }
     }
 
+    private void OnInput(InputEvent e) => Log.Add($"input:{e.InputType}:{e.Data}:composing={e.IsComposing}");
+
     private void OnKey(KeyboardEvent e) => Log.Add($"keydown:{e.Key}:composing={e.IsComposing}:loc={(int)e.Location}");
 
     private void OnComposition(CompositionEvent e) => Log.Add($"{e.Type}:{e.Data}");

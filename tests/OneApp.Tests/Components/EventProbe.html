@@ -1,6 +1,6 @@
 <div id="root">
   <input id="field" type="text"
-    on:paste="OnPaste" on:beforeinput="OnBeforeInput" on:keydown="OnKey"
+    on:paste="OnPaste" on:beforeinput="OnBeforeInput" on:input="OnInput" on:keydown="OnKey"
     on:compositionstart="OnComposition" on:compositionupdate="OnComposition" on:compositionend="OnComposition" />
   <div id="box" on:wheel="OnWheel" on:pointerdown="OnPointer" on:pointerup="OnPointer" on:click="OnClick">
     <div id="wide">wide content that is much wider than the box so it scrolls sideways</div>

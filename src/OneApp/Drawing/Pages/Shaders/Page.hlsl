@@ -118,6 +118,26 @@ float Cover(float d)
     return saturate(0.5 - d / w);
 }
 
+// Coverage of the pixel under p by a box. A box with square corners that the page draws without rotation or skew covers each pixel by the
+// area they share, so an edge that lands on whole device pixels is exact (as every browser draws it) and corners add no fringe; the distance
+// ramp, whose slope is measured across a 2x2 pixel quad, tints the pixels around a corner. Rounded and turned boxes keep the ramp.
+float BoxCover(float2 p, float4 rect, float4 rx, float4 ry)
+{
+    float2 gx = ddx(p);
+    float2 gy = ddy(p);
+    float2 e = float2(abs(gx.x), abs(gy.y));
+    bool square = all(rx == 0.0) && all(ry == 0.0) && abs(gx.y) + abs(gy.x) < 1e-4 * (e.x + e.y) && e.x > 1e-7 && e.y > 1e-7;
+    if (!square)
+    {
+        return Cover(RoundedBox(p, rect, rx, ry));
+    }
+
+    float2 lo = max(p - e * 0.5, rect.xy);
+    float2 hi = min(p + e * 0.5, rect.xy + rect.zw);
+    float2 share = saturate((hi - lo) / e);
+    return share.x * share.y;
+}
+
 float ClipCover(float2 dev, uint id)
 {
     float c = 1.0;
@@ -135,7 +155,7 @@ float ClipCover(float2 dev, uint id)
         float4 m = Clips[b + 3u];
         float4 t = Clips[b + 4u];
         float2 local = float2(dev.x * m.x + dev.y * m.z + t.x, dev.x * m.y + dev.y * m.w + t.y);
-        c *= Cover(RoundedBox(local, rect, rx, ry));
+        c *= BoxCover(local, rect, rx, ry);
         id = (uint)t.z;
     }
 
@@ -275,11 +295,11 @@ float4 BorderPixel(PageOut i)
     float4 orx, ory, irx, iry;
     float4 outer = BorderInset(i, a, orx, ory);
     float4 inner = BorderInset(i, b, irx, iry);
-    float cov = Cover(RoundedBox(i.Local, outer, orx, ory));
+    float cov = BoxCover(i.Local, outer, orx, ory);
     bool hasHole = inner.z > 0.0 && inner.w > 0.0;
     if (hasHole)
     {
-        cov *= 1.0 - Cover(RoundedBox(i.Local, inner, irx, iry));
+        cov *= 1.0 - BoxCover(i.Local, inner, irx, iry);
     }
 
     if (side < 4u)
@@ -369,7 +389,7 @@ float4 PSMain(PageOut i) : SV_Target
     float4 outc;
     if (kind == 0u)
     {
-        float cov = Cover(RoundedBox(i.Local, i.Rect, i.Radii, i.RadiiY));
+        float cov = BoxCover(i.Local, i.Rect, i.Radii, i.RadiiY);
         float4 col = i.Flags.y == 0u ? Premul(i.C0) : GradientColor(i);
         outc = col * cov;
     }
@@ -385,7 +405,7 @@ float4 PSMain(PageOut i) : SV_Target
     {
         float2 f = saturate((i.Local - i.Rect.xy) / max(i.Rect.zw, 1e-5));
         float2 uv = clamp(i.Uv.xy + i.Uv.zw * f, i.RadiiY.xy, i.RadiiY.zw);
-        float cov = Cover(RoundedBox(i.Local, i.Rect, float4(0, 0, 0, 0), float4(0, 0, 0, 0)));
+        float cov = BoxCover(i.Local, i.Rect, float4(0, 0, 0, 0), float4(0, 0, 0, 0));
         outc = Tex.Sample(Samp, uv) * cov;
     }
     else if (kind == 4u)

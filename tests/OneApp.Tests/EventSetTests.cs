@@ -207,6 +207,9 @@ public sealed class EventSetTests
         host.Step(0);
         inj.Composition(host.Window.Id, "");
         host.Step(0);
+        // The end waits a moment in case the commit's text follows in a later turn.
+        Thread.Sleep(120);
+        host.Step(0);
         Assert.Equal("compositionend:", probe.Log.Last(l => l.StartsWith("composition", StringComparison.Ordinal)));
         Assert.Equal("", Value(host));
         inj.Text(host.Window.Id, "a");
@@ -372,5 +375,57 @@ public sealed class EventSetTests
         Click(host, "box");
         Click(host, "box");
         Assert.Equal(4, probe.Hits);
+    }
+
+    [Fact]
+    public void ACommitIsOneInputAndTheCompositionEndsWithTheCommittedText()
+    {
+        // UI Events: compositionstart, compositionupdate with the preedit, then for the commit compositionupdate and compositionend both carry the
+        // committed string, with one beforeinput and one input between them (isComposing true: they belong to the composition) and nothing after.
+        var probe = new EventProbe();
+        using var host = Open(probe);
+        host.Step(0);
+        Click(host, "field");
+        var inj = host.Platform.Injector;
+        inj.Composition(host.Window.Id, "ni");
+        host.Step(0);
+        inj.Composition(host.Window.Id, "");
+        inj.Text(host.Window.Id, "你好");
+        host.Step(0);
+        var events = probe.Log.Where(l => l.StartsWith("composition", StringComparison.Ordinal) || l.StartsWith("input:", StringComparison.Ordinal) || l.StartsWith("beforeinput:", StringComparison.Ordinal)).ToList();
+        Assert.Equal(
+            [
+                "compositionstart:",
+                "compositionupdate:ni",
+                "beforeinput:insertCompositionText:ni",
+                "input:insertCompositionText:ni:composing=True",
+                "compositionupdate:你好",
+                "beforeinput:insertCompositionText:你好",
+                "input:insertCompositionText:你好:composing=True",
+                "compositionend:你好",
+            ],
+            events);
+        Assert.Equal("你好", Value(host));
+    }
+
+    [Fact]
+    public void ACommitWhoseClearedPreeditArrivedInAnEarlierTurnStillEndsWithTheText()
+    {
+        // Wayland sends the cleared preedit and the commit in one `done`, but the app may take them in two turns of its loop.
+        var probe = new EventProbe();
+        using var host = Open(probe);
+        host.Step(0);
+        Click(host, "field");
+        var inj = host.Platform.Injector;
+        inj.Composition(host.Window.Id, "ni");
+        host.Step(0);
+        inj.Composition(host.Window.Id, "");
+        host.Step(0);
+        inj.Text(host.Window.Id, "你好");
+        host.Step(0);
+        Assert.Equal("compositionend:你好", probe.Log.Last(l => l.StartsWith("composition", StringComparison.Ordinal)));
+        Assert.Equal(1, probe.Log.Count(l => l.StartsWith("input:insertCompositionText:你好", StringComparison.Ordinal)));
+        Assert.DoesNotContain(probe.Log, l => l.StartsWith("input:insertText", StringComparison.Ordinal));
+        Assert.Equal("你好", Value(host));
     }
 }

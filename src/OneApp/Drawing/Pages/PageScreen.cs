@@ -237,9 +237,19 @@ internal sealed partial class PageScreen
     /// visible changed), each with a pixel of margin, apart from each other and ordered as found. Either way the damage is consumed.
     /// </summary>
     /// <param name="regions">Receives the rectangles; cleared first.</param>
-    internal bool TakePaintRegions(List<RectI> regions)
+    internal bool TakePaintRegions(List<RectI> regions) => TakePaintRegions(regions, out _);
+
+    /// <summary>
+    /// As <see cref="TakePaintRegions(List{RectI})"/>, and when a scroll left a move in the damage (the pixels of one container shifted by whole
+    /// device pixels) also says which pixels of the frame the window already shows, so the presenter copies them and draws only the rest of the
+    /// areas.
+    /// </summary>
+    /// <param name="regions">Receives the rectangles; cleared first.</param>
+    /// <param name="copy">The copy to make before drawing the areas; <see cref="PixelCopy.IsEmpty"/> when there is none.</param>
+    internal bool TakePaintRegions(List<RectI> regions, out PixelCopy copy)
     {
         regions.Clear();
+        copy = default;
         var full = _fullPaint || Interactive is null || Bar is not null || Overlay is not null || OriginX != 0 || OriginY != 0 || FrameSize != (_width, _height);
         _fullPaint = false;
         if (!full)
@@ -254,6 +264,19 @@ internal sealed partial class PageScreen
                 if (x1 > x0 && y1 > y0)
                 {
                     regions.Add(new RectI(x0, y0, x1 - x0, y1 - y0));
+                }
+            }
+
+            if (_pending.MoveCount > 0 && _pending.GetMove(0).TryToDevicePixels(_scale, out var dst, out var dx, out var dy))
+            {
+                // The part of the destination whose source is also in the frame.
+                var x0 = Math.Max(Math.Max(dst.X, 0), dx);
+                var y0 = Math.Max(Math.Max(dst.Y, 0), dy);
+                var x1 = Math.Min(Math.Min(dst.Right, _width), _width + dx);
+                var y1 = Math.Min(Math.Min(dst.Bottom, _height), _height + dy);
+                if (x1 > x0 && y1 > y0)
+                {
+                    copy = new PixelCopy(new RectI(x0, y0, x1 - x0, y1 - y0), dx, dy);
                 }
             }
 
@@ -371,7 +394,7 @@ internal sealed partial class PageScreen
         }
 
         // A drag in progress repeats dragover every 350 ms while the pointer is still (HTML 6.11.5), so the clock has to run for it.
-        var wake = Math.Min(TouchWake(now), OtherAnimating(p) ? now + 16 : p.NextCaretBlinkTime(now));
+        var wake = Math.Min(Math.Min(TouchWake(now), ComposeEndWake), OtherAnimating(p) ? now + 16 : p.NextCaretBlinkTime(now));
         // Animated images ask for a frame only when one is due, so a GIF at ten frames a second wakes the loop ten times a second, not sixty.
         wake = Math.Min(wake, p.NextImageFrameTime);
         // The page trims inside Advance once it has been still for IdleTrim; asking for that time here is what keeps the loop from needing a timer of its own.
@@ -1075,13 +1098,21 @@ internal sealed partial class PageScreen
     }
 
     // An empty preedit while composing ends the composition, but whether it was cancelled or committed is told by the text event that may
-    // follow it, so the end waits for the next event (or the next frame) to find out.
+    // follow it. Input methods send the two together, yet the system may hand them to the app in separate turns, so the end waits a short
+    // while for the text (a cancel shows its end that much later) and ends at once on any event that is not text.
     private bool _composeEndPending;
+    private double _composeEndDue;
 
-    /// <summary>Ends a composition whose preedit was cleared and for which no committed text followed: the input method cancelled it.</summary>
-    internal void EndPendingComposition()
+    /// <summary>How long a cleared preedit waits for the text that may commit it, in milliseconds.</summary>
+    internal const double ComposeEndGrace = 50;
+
+    /// <summary>
+    /// Ends a composition whose preedit was cleared and for which no committed text followed: the input method cancelled it.
+    /// </summary>
+    /// <param name="force">End it now; false ends it only once the grace for the text has passed.</param>
+    internal void EndPendingComposition(bool force = true)
     {
-        if (!_composeEndPending)
+        if (!_composeEndPending || (!force && _now < _composeEndDue))
         {
             return;
         }
@@ -1092,6 +1123,9 @@ internal sealed partial class PageScreen
             Apply(p.CompositionEnd("", _now));
         }
     }
+
+    /// <summary>When a cleared preedit gives up waiting for its text, or infinity when none waits.</summary>
+    internal double ComposeEndWake => _composeEndPending ? _composeEndDue : double.PositiveInfinity;
 
     /// <summary>Starts or updates an input-method preedit in the focused text field. True when one had focus.</summary>
     internal bool Compose(string preedit, int cursorStart, int cursorEnd)
@@ -1108,9 +1142,10 @@ internal sealed partial class PageScreen
 
         if (string.IsNullOrEmpty(preedit))
         {
-            if (p.IsComposing)
+            if (p.IsComposing && !_composeEndPending)
             {
                 _composeEndPending = true;
+                _composeEndDue = _now + ComposeEndGrace;
             }
 
             return true;
