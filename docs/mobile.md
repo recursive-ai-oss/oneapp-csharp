@@ -70,6 +70,21 @@ Declare what the app uses in the project: `<OneAppPermissionUsage Include="Camer
 
 `samples/Pickers` has a button for each, and `samples/Device.Browser` and `tools/web/run-device.mjs` do the same in the browser.
 
+## Forms on a phone
+
+A page's form controls behave as a phone user expects:
+
+| Control | What a tap does |
+|---|---|
+| `<input type=text|email|tel|url|number|search|password>` | the soft keyboard with the layout `inputmode`, `type` and `enterkeyhint` ask for (a number pad for `type=number`, `@` and `.` keys for `email`) |
+| `<input type=date|time|datetime-local|month|week>` | opens the page's calendar or time list under the field; the whole field is the button, since a finger cannot aim at the desktop control's small segments. No keyboard appears. The chosen value lands in `value` (and a bound state property) as `1970-01-15`, `01:00` and so on |
+| `<select>` | opens the page's option list under the control; the choice reaches `value` and an `input` handler as the option's `value` |
+| `<input type=file>` | the photo library or document picker (`accept`, `capture` and `multiple` as above) |
+
+The pickers for dates, times and `select` are drawn by the page, not by the system, so they look the same on every platform and follow the kit's theme; a native `UIDatePicker` or `DatePickerDialog` is not used yet. A field that should not open a picker is `readonly`.
+
+`RecursiveAI.OneApp.Kit` fields are the phone-sized form controls: `Input` takes `Type="number"`, `"date"`, `"time"`, `"file"` and the rest, plus `inputmode` and `enterkeyhint` as plain attributes, and its text is 16 px below 768 px wide, as shadcn/ui's is (which also keeps a phone's browser from zooming in on focus). `NativeSelect` is the system's `<select>` in the kit's look. `samples/PhoneForms` has one control of each kind and prints each chosen value.
+
 ## Push notifications
 
 `AppShell.RegisterForPushAsync` registers the phone and gives a token for the app's server; `PushTokenChanged`, `PushReceived` and `PushOpened` deliver refreshes, messages that arrive while the app runs, and the notification the user tapped (also the one that started the app). Setting `<OneAppPush>true</OneAppPush>` in the project makes the packager add what each phone needs: on iOS the `aps-environment` entitlement and the `remote-notification` background mode, on Android the receiver and its permissions. Android token registration needs the optional Firebase adapter; the browser has none yet. See [push.md](push.md); `samples/Push` logs every event.

@@ -1,0 +1,26 @@
+<Theme>
+  <main class="page" id="page">
+    <h1>Sign up</h1>
+    <Label For="name">Name</Label>
+    <Input Id="name" Placeholder="Full name" Value="{Name}" OnValueChange="{v => { Name = v; Report(); }}" />
+    <Label For="email">Email</Label>
+    <Input Id="email" Type="email" Value="{Email}" OnValueChange="{v => { Email = v; Report(); }}" />
+    <Label For="age">Age</Label>
+    <Input Id="age" Type="number" min="0" max="120" Value="{Age}" OnValueChange="{v => { Age = v; Report(); }}" />
+    <Label For="birthday">Birthday</Label>
+    <Input Id="birthday" Type="date" Value="{Birthday}" OnValueChange="{v => { Birthday = v; Report(); }}" />
+    <Label For="alarm">Alarm</Label>
+    <Input Id="alarm" Type="time" Value="{Alarm}" OnValueChange="{v => { Alarm = v; Report(); }}" />
+    <Label For="plan">Plan</Label>
+    <NativeSelect Id="plan" Value="{Plan}" OnValueChange="{v => { Plan = v; Report(); }}">
+      <option value="free">Free</option>
+      <option value="pro">Pro</option>
+      <option value="team">Team</option>
+    </NativeSelect>
+    <Label For="accent">Accent colour</Label>
+    <Input Id="accent" Type="color" Value="{Accent}" OnValueChange="{v => { Accent = v; Report(); }}" />
+    <Label For="photo">Photo</Label>
+    <Input Id="photo" Type="file" accept="image/*" Value="{Photo}" OnValueChange="{v => { Photo = v; Report(); }}" />
+    <p id="values" role="status">{Summary}</p>
+  </main>
+</Theme>

@@ -101,8 +101,9 @@ the Tab order. Focus is a 3 px ring of `--ring` at 50 % (`:focus-visible`). An i
 |---|---|---|
 | `Theme` | `Dark` | Root of a themed subtree; the page behind it takes the background and `color-scheme` too, so a short page fills the window. |
 | `Button` | `Variant` (`Default`, `Secondary`, `Destructive`, `Outline`, `Ghost`, `Link`), `Size` (`Default`, `Xs`, `Sm`, `Lg`, `Icon`, `IconXs`, `IconSm`, `IconLg`), `Disabled`, `Type`, `Id`, `AriaLabel`, `OnClick` | The content is the label. An icon size needs `AriaLabel`. |
-| `Input` | `Value`, `Type`, `Placeholder`, `Id`, `Name`, `AriaLabel`, `Disabled`, `ReadOnly`, `Required`, `Invalid`, `OnValueChange` | Two-way: pass `Value` and `OnValueChange`. |
+| `Input` | `Value`, `Type` (`text`, `email`, `password`, `search`, `url`, `tel`, `number`, `date`, `time`, `datetime-local`, `month`, `week`, `file`), `Placeholder`, `Id`, `Name`, `AriaLabel`, `Disabled`, `ReadOnly`, `Required`, `Invalid`, `OnValueChange` | Two-way: pass `Value` and `OnValueChange`. |
 | `Textarea` | as `Input`, without `Type` | At least 64 px high. |
+| `NativeSelect` | `Value`, `Id`, `Name`, `AriaLabel`, `Disabled`, `Required`, `Invalid`, `OnValueChange`; `<option>` and `<optgroup>` inside | The system's `<select>` in the kit's look (32 px, rounded border, chevron). Two-way: pass `Value` and `OnValueChange`. Attributes go to the `select`. |
 | `Label` | `For` | A `label` element. |
 | `Checkbox` | `Checked`, `Disabled`, `Invalid`, `Id`, `AriaLabel`, `OnCheckedChange` | A `button` with `role="checkbox"`; click and Space request the opposite value. With `OnCheckedChange` set it is controlled (shows only `Checked`, so a parent can refuse); without one it keeps its own state. |
 | `Switch` | `Checked`, `Disabled`, `Size` (`Default`, `Sm`), `Id`, `AriaLabel`, `OnCheckedChange` | A `button` with `role="switch"`; controlled like `Checkbox`. |

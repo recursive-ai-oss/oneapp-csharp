@@ -135,7 +135,7 @@ internal static class SfntFile
             return null;
         }
 
-        (long Offset, long Length)? name = null, os2 = null, head = null;
+        (long Offset, long Length)? name = null, os2 = null, head = null, post = null;
         for (int i = 0; i < numTables; i++)
         {
             var rec = dir.AsSpan(i * 16, 16);
@@ -152,6 +152,7 @@ internal static class SfntFile
                 case 0x6E616D65: name = (o, l); break; // name
                 case 0x4F532F32: os2 = (o, l); break; // OS/2
                 case 0x68656164: head = (o, l); break; // head
+                case 0x706F7374: post = (o, l); break; // post
             }
         }
 
@@ -200,6 +201,30 @@ internal static class SfntFile
             {
                 italic = (BinaryPrimitives.ReadUInt16BigEndian(mac) & 2) != 0;
                 weight = (BinaryPrimitives.ReadUInt16BigEndian(mac) & 1) != 0 ? 700 : 400;
+            }
+        }
+
+        // Some families leave the OS/2 italic bit clear on faces that are italic in every other way (iOS's Helvetica Neue Medium Italic and Thin Italic):
+        // the head table's macStyle italic bit, a non-zero post italic angle, or the style name ("Medium Italic") say so. Without them such a face looks
+        // like an upright one of the same weight and can be picked for upright text.
+        if (!italic && os2 is not null)
+        {
+            if (head is { } hd2 && hd2.Length >= 46)
+            {
+                Span<byte> mac = stackalloc byte[2];
+                italic = RandomAccess.Read(handle, mac, hd2.Offset + 44) == 2 && (BinaryPrimitives.ReadUInt16BigEndian(mac) & 2) != 0;
+            }
+
+            if (!italic && post is { } pt && pt.Length >= 8)
+            {
+                Span<byte> angle = stackalloc byte[4];
+                italic = RandomAccess.Read(handle, angle, pt.Offset + 4) == 4 && BinaryPrimitives.ReadInt32BigEndian(angle) != 0;
+            }
+
+            if (!italic)
+            {
+                var style = names.GetValueOrDefault(17) ?? names.GetValueOrDefault(2);
+                italic = style is not null && (style.EndsWith("Italic", StringComparison.OrdinalIgnoreCase) || style.EndsWith("Oblique", StringComparison.OrdinalIgnoreCase));
             }
         }
 
@@ -257,7 +282,7 @@ internal static class SfntFile
             int id = BinaryPrimitives.ReadUInt16BigEndian(table[(p + 6)..]);
             int len = BinaryPrimitives.ReadUInt16BigEndian(table[(p + 8)..]);
             int off = BinaryPrimitives.ReadUInt16BigEndian(table[(p + 10)..]);
-            if (id is not (1 or 4 or 6 or 16) || (long)storage + off + len > table.Length)
+            if (id is not (1 or 2 or 4 or 6 or 16 or 17) || (long)storage + off + len > table.Length)
             {
                 continue;
             }

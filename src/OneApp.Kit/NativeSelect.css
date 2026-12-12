@@ -1,0 +1,27 @@
+.native-select { position: relative; display: block; width: 100%; }
+.select {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  height: 32px;
+  margin: 0;
+  padding: 4px 32px 4px 10px;
+  border: 1px solid var(--input);
+  border-radius: var(--radius-lg);
+  background-color: transparent;
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 20px;
+  outline: none;
+  appearance: none;
+}
+
+.chevron { position: absolute; top: 8px; right: 10px; width: 16px; height: 16px; fill: none; stroke: var(--muted-foreground); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.select:focus-visible { border-color: var(--ring); box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent); }
+.select:disabled { opacity: 0.5; pointer-events: none; }
+.select[aria-invalid="true"] { border-color: var(--destructive); box-shadow: 0 0 0 3px color-mix(in oklab, var(--destructive) 20%, transparent); }
+
+.dark .select { background-color: color-mix(in oklab, var(--input) 30%, transparent); }
+.dark .select[aria-invalid="true"] { border-color: color-mix(in oklab, var(--destructive) 50%, transparent); box-shadow: 0 0 0 3px color-mix(in oklab, var(--destructive) 40%, transparent); }

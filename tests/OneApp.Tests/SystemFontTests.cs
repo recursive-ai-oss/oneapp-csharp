@@ -164,6 +164,27 @@ public sealed class SystemFontTests : IDisposable
     }
 
     [Fact]
+    public void AFaceWhoseOnlyItalicMarkIsTheHeadTablesIsItalic()
+    {
+        // iOS's Helvetica Neue Medium Italic carries the italic bit in head.macStyle but not in OS/2; read as upright it would be chosen for upright medium text.
+        Write("m.ttc", TestFonts.Collection(new("Fam Med", Latin, Weight: 500), new("Fam Med", Latin, Weight: 500, HeadItalicOnly: true)));
+        var faces = new SystemFontIndex([_dir]).GetFaces("Fam Med");
+        Assert.Equal(2, faces.Count);
+        Assert.Equal(OneRender.Style.FontStyleKind.Normal, faces[0].Style);
+        Assert.Equal(OneRender.Style.FontStyleKind.Italic, faces[1].Style);
+    }
+
+    [Fact]
+    public void AFaceWhoseOnlyItalicMarkIsItsStyleNameIsItalic()
+    {
+        // iOS's Helvetica Neue Medium Italic has no italic bit in OS/2 or head and no italic angle; only the name says "Medium Italic".
+        Write("n.ttc", TestFonts.Collection(new("Fam Name", Latin, Weight: 500, StyleName: "Medium"), new("Fam Name", Latin, Weight: 500, StyleName: "Medium Italic")));
+        var faces = new SystemFontIndex([_dir]).GetFaces("Fam Name");
+        Assert.Equal(OneRender.Style.FontStyleKind.Normal, faces[0].Style);
+        Assert.Equal(OneRender.Style.FontStyleKind.Italic, faces[1].Style);
+    }
+
+    [Fact]
     public void FallbackSearchesByCoverageWhenNoKnownFamilyIsInstalled()
     {
         Write("a.ttf", TestFonts.Font(new("Odd Face Alpha", [(0x0900, 0x097F)])));

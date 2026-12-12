@@ -24,3 +24,12 @@
 .dark .input { background-color: color-mix(in oklab, var(--input) 30%, transparent); }
 .dark .input:disabled { background-color: color-mix(in oklab, var(--input) 80%, transparent); }
 .dark .input[aria-invalid="true"] { border-color: color-mix(in oklab, var(--destructive) 50%, transparent); box-shadow: 0 0 0 3px color-mix(in oklab, var(--destructive) 40%, transparent); }
+
+/* Below shadcn/ui's md breakpoint (768px) the field's text is 16px, which is also what keeps a phone's browser from zooming in on focus. */
+@media (max-width: 767.98px) {
+  .input { font-size: 16px; line-height: 24px; }
+}
+
+/* A file input: the button is plain text next to the file name, as in shadcn/ui's file input. */
+.input[type="file"] { padding: 4px 10px; color: var(--muted-foreground); }
+.input[type="file"]::file-selector-button { margin: 0 4px 0 0; border: 0; background-color: transparent; color: var(--foreground); font-family: var(--font-sans); font-size: 14px; font-weight: 500; }
