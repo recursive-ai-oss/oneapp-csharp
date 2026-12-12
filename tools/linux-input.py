@@ -5,6 +5,8 @@ The compositor hands that interface only to programs a desktop entry names, matc
   linux-input.py grant                 write the desktop entry and the minimal applications menu under $XDG_DATA_HOME / $XDG_CONFIG_HOME
   linux-input.py offered               exit 0 when the compositor offers fake input to this interpreter
   linux-input.py move X Y | click [left|right]
+  linux-input.py key COMBO...          press each combo such as ctrl+alt+d, Return, Escape, Tab (evdev keys, delivered to the focused window)
+  linux-input.py type TEXT             type letters, digits and common punctuation
   linux-input.py output                print the output's size in pixels
   linux-input.py origin APP_INFO ONEAPP   find where the window's page starts on the output (by moving over it, read back through the harness's hovered flag) and print "X Y"
   linux-input.py click-on APP_INFO ONEAPP SELECTOR   move to the centre of the selector's element and press the left button there
@@ -78,7 +80,8 @@ class Wl:
             n, = struct.unpack('<I', b[:4]); ln, = struct.unpack('<I', b[4:8])
             if b[8:8 + ln - 1].decode() == IFACE:
                 v, = struct.unpack('<I', b[8 + ((ln + 3) & ~3):][:4])
-                self.send(2, 0, struct.pack('<I', n) + self.string(IFACE) + struct.pack('<II', min(v, 4), self.nid))
+                self.send(2, 0, struct.pack('<I', n) + self.string(IFACE) + struct.pack('<II', min(v, 5), self.nid))
+                self.version = min(v, 5)
                 self.fi = self.nid; self.nid += 1
                 self.send(self.fi, 0, self.string('oneapp update proof') + self.string('drives the nested session'))
                 self.roundtrip()
@@ -101,11 +104,44 @@ class Wl:
         return None
 
     def move(self, x, y):
-        self.send(self.fi, 9, struct.pack('<ii', int(round(x * 256)), int(round(y * 256)))); self.roundtrip()
+        if self.version >= 5:
+            self.send(self.fi, 9, struct.pack('<ii', int(round(x * 256)), int(round(y * 256)))); self.roundtrip()
+            return
+        # Older compositors (KWin 5.27 offers version 4) have no absolute motion: run into the top-left corner, then move relatively.
+        for dx, dy in ((-4000, -4000), (x, y)):
+            self.send(self.fi, 1, struct.pack('<ii', int(round(dx * 256)), int(round(dy * 256)))); self.roundtrip()
 
     def click(self, btn=0x110):
         self.send(self.fi, 2, struct.pack('<II', btn, 1)); self.roundtrip(); time.sleep(0.06)
         self.send(self.fi, 2, struct.pack('<II', btn, 0)); self.roundtrip()
+
+
+# Linux evdev key codes (input-event-codes.h); keyboard_key takes these, not X keysyms.
+KEYS = {'esc': 1, 'escape': 1, 'minus': 12, 'backspace': 14, 'tab': 15, 'return': 28, 'enter': 28, 'ctrl': 29, 'shift': 42, 'slash': 53, 'period': 52,
+        'comma': 51, 'alt': 56, 'space': 57, 'meta': 125, 'super': 125, 'up': 103, 'down': 108, 'left': 105, 'right': 106, 'home': 102, 'end': 107, 'delete': 111}
+for _i, _c in enumerate('qwertyuiop'): KEYS[_c] = 16 + _i
+for _i, _c in enumerate('asdfghjkl'): KEYS[_c] = 30 + _i
+for _i, _c in enumerate('zxcvbnm'): KEYS[_c] = 44 + _i
+for _i, _c in enumerate('1234567890'): KEYS[_c] = 2 + _i
+for _i in range(12): KEYS['f%d' % (_i + 1)] = 59 + _i if _i < 10 else 87 + _i - 10
+_PUNCT = {'/': 'slash', '.': 'period', ',': 'comma', '-': 'minus', ' ': 'space', '\n': 'return'}
+
+
+def key_combo(w, combo):
+    """Press the modifiers and the key in order, release in reverse."""
+    codes = [KEYS[n.lower()] for n in combo.split('+')]
+    for c in codes:
+        w.send(w.fi, 10, struct.pack('<II', c, 1)); w.roundtrip(); time.sleep(0.03)
+    for c in reversed(codes):
+        w.send(w.fi, 10, struct.pack('<II', c, 0)); w.roundtrip(); time.sleep(0.03)
+
+
+def type_text(w, text):
+    for ch in text:
+        if ch.isupper(): key_combo(w, 'shift+' + ch.lower())
+        elif ch == '_': key_combo(w, 'shift+minus')
+        elif ch in _PUNCT: key_combo(w, _PUNCT[ch])
+        else: key_combo(w, ch)
 
 
 def connect():
@@ -176,6 +212,9 @@ def main():
     w = connect()
     if cmd == 'move': w.move(float(sys.argv[2]), float(sys.argv[3]))
     elif cmd == 'click': w.click({'left': 0x110, 'right': 0x111}[sys.argv[2] if len(sys.argv) > 2 else 'left'])
+    elif cmd == 'key':
+        for combo in sys.argv[2:]: key_combo(w, combo)
+    elif cmd == 'type': type_text(w, sys.argv[2])
     elif cmd == 'output': print(*(w.output_size() or ()))
     elif cmd == 'origin': print(*find_origin(w, sys.argv[2], sys.argv[3]))
     elif cmd == 'click-on':
