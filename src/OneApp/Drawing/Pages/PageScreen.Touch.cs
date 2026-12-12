@@ -224,10 +224,16 @@ internal sealed partial class PageScreen
         }
 
         // The window asks on every turn of its loop, and finding the tag walks the whole document, so a page of tens of thousands of elements
-        // would pay for it at every caret blink. The answer only changes when the page is edited.
-        if (!ReferenceEquals(p, _viewportFitPage) || p.Generation != _viewportFitGeneration || p.HasPendingChanges)
+        // would pay for it at every caret blink and every keystroke. The answer only changes when the document is edited (typing in a field
+        // changes page state, not the document), so it is kept for as long as the page, its document and the document's version are the same.
+        var document = p.Page.Document;
+        var version = p.MutableDocument?.Version ?? -1;
+        if (!ReferenceEquals(p, _viewportFitPage) || !ReferenceEquals(document, _viewportFitDocument) || version != _viewportFitVersion
+            || (version < 0 && p.Generation != _viewportFitGeneration) || p.HasPendingChanges)
         {
             _viewportFitPage = p;
+            _viewportFitDocument = document;
+            _viewportFitVersion = version;
             _viewportFitGeneration = p.Generation;
             ViewportFitScans++;
             _viewportFitCover = FindViewportFit(p);
@@ -241,6 +247,8 @@ internal sealed partial class PageScreen
 
     private InteractivePage? _viewportFitPage;
     private int _viewportFitGeneration;
+    private Document? _viewportFitDocument;
+    private long _viewportFitVersion = -1;
     private bool? _viewportFitCover;
 
     private static bool? FindViewportFit(InteractivePage p)
