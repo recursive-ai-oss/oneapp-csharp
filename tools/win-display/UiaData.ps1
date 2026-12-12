@@ -96,11 +96,10 @@ function Table {
   }
 }
 function CellOf($row) { $w = [System.Windows.Automation.TreeWalker]::ControlViewWalker; $c = $w.GetFirstChild($row); if ($c) { $c.Current.ControlType.ProgrammaticName + " '" + $c.Current.Name + "'" } else { 'NONE' } }
-# The table's children are its rows, the header row first and the caption last, so that the nth row is the nth child.
-# The table's children are what the page has: the caption, the head group and the body group; the rows to read are the body's.
-function Body { $w = [System.Windows.Automation.TreeWalker]::ControlViewWalker; $w.GetLastChild((Table)) }
-function FirstRow { $w = [System.Windows.Automation.TreeWalker]::ControlViewWalker; $w.GetFirstChild((Body)) }
-function LastRow { $w = [System.Windows.Automation.TreeWalker]::ControlViewWalker; $w.GetLastChild((Body)) }
+# The table's children are what the page has: the caption, the head's row group, then the rows (an implicit body is no object of its own). The last child is
+# a row; the first row is the first child of the same type.
+function LastRow { [System.Windows.Automation.TreeWalker]::ControlViewWalker.GetLastChild((Table)) }
+function FirstRow { $w = [System.Windows.Automation.TreeWalker]::ControlViewWalker; $t = Table; $last = $w.GetLastChild($t); $k = $w.GetFirstChild($t); while ($k -and $k.Current.ControlType.Id -ne $last.Current.ControlType.Id) { $k = $w.GetNextSibling($k) }; $k }
 function Work { $s = (O status | ConvertFrom-Json); $a = $s.accessibility; "bridge: state=$($a.state) patches=$($a.patches) rebuilds=$($a.rebuilds) objectsBuilt=$($a.objectsBuilt) $($a.lastRebuild)" }
 $script:last = $null
 function Step($title, [scriptblock]$act) {
