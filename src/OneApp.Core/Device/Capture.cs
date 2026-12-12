@@ -50,6 +50,31 @@ public abstract class DeviceFile : IDisposable
     {
         GC.SuppressFinalize(this);
     }
+
+    /// <summary>A file made of bytes the app holds, for sharing generated content.</summary>
+    /// <param name="name">The file name the receiver sees; any folder in it is dropped.</param>
+    /// <param name="mimeType">The media type, <c>type/subtype</c>.</param>
+    /// <param name="data">The content. It is copied.</param>
+    /// <returns>A file whose streams read the copy. Disposing it does nothing.</returns>
+    /// <exception cref="ArgumentException">The name or media type is empty.</exception>
+    public static DeviceFile FromBytes(string name, string mimeType, ReadOnlySpan<byte> data)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        ArgumentException.ThrowIfNullOrWhiteSpace(mimeType);
+        var slash = name.LastIndexOfAny(['/', '\\']);
+        return new MemoryFile(slash >= 0 ? name[(slash + 1)..] : name, mimeType.Trim(), data.ToArray());
+    }
+
+    private sealed class MemoryFile(string name, string type, byte[] bytes) : DeviceFile
+    {
+        public override string Name => name;
+
+        public override long? Length => bytes.Length;
+
+        public override string? MimeType => type;
+
+        public override Stream OpenRead() => new MemoryStream(bytes, writable: false);
+    }
 }
 
 /// <summary>The answer of a "confirm it's you" request. It is a yes-or-no answer to the app, never the user's biometric data.</summary>

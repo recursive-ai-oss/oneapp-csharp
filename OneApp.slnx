@@ -54,6 +54,8 @@
     <Project Path="samples/Push/Push.csproj" />
     <Project Path="samples/SafeArea/SafeArea.csproj" />
     <Project Path="samples/ShellDemo/ShellDemo.csproj" />
+    <Project Path="samples/Share/Share.csproj" />
+    <Project Path="samples/Share.Browser/Share.Browser.csproj" />
     <Project Path="samples/Canvas.Browser/Canvas.Browser.csproj" />
     <Project Path="samples/FocusRemoval.Browser/FocusRemoval.Browser.csproj" />
     <Project Path="samples/Device.Browser/Device.Browser.csproj" />

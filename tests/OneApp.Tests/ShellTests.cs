@@ -193,6 +193,27 @@ public sealed class ShellTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public async Task ASharePassesItsContentCheckAndAnswersNotAvailableWhereThereIsNoShareUi()
+    {
+        using var host = Host();
+        var ct = TestContext.Current.CancellationToken;
+        await Assert.ThrowsAsync<ArgumentException>(() => host.Shell.ShareAsync(new OneApp.Device.ShareContent(), null, ct));
+        await Assert.ThrowsAsync<ArgumentException>(() => host.Shell.ShareAsync(new OneApp.Device.ShareContent { Url = "ftp://x/y" }, null, ct));
+        var files = new OneApp.Device.ShareContent { Text = "t", Url = "https://example.com/", Files = [OneApp.Device.DeviceFile.FromBytes("a.txt", "text/plain", "x"u8)] };
+        var done = host.Shell.ShareAsync(files, null, ct);
+        var clock = Stopwatch.StartNew();
+        while (!done.IsCompleted && clock.Elapsed < TimeSpan.FromSeconds(10))
+        {
+            host.Step(5);
+        }
+
+        var reply = await done;
+        Assert.Equal(OneApp.Device.ShareOutcome.NotAvailable, reply.Outcome);
+        Assert.False(string.IsNullOrEmpty(reply.Reason));
+        Assert.True(host.Shell.ShareAsync(files, null, new CancellationToken(true)).IsCanceled);
+    }
+
+    [Fact]
     public void ACanceledTokenStopsEveryShellCallBeforeItStarts()
     {
         using var host = Host();

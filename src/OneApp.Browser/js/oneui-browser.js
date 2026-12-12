@@ -706,6 +706,40 @@ function takeCapture(id) {
   return b;
 }
 
+/**
+ * Sharing through the Web Share API. Files arrive one call at a time (shareStage) so their bytes cross the boundary once, then shareStaged
+ * asks the browser. Answers "ok", "cancelled" (the person closed the sheet: AbortError) or "na:" and the reason (no API, an insecure page,
+ * content the browser will not share, or no user activation).
+ */
+let shareFiles = [];
+function shareStage(first, name, type, view) {
+  if (first) shareFiles = [];
+  shareFiles.push(new File([view.slice()], name, { type }));
+}
+async function shareStaged(title, text, url) {
+  const files = shareFiles;
+  shareFiles = [];
+  if (typeof navigator.share !== 'function') {
+    return 'na:' + (window.isSecureContext ? 'this browser has no Web Share API' : 'the Web Share API needs a secure page (https or localhost)');
+  }
+  const data = {};
+  if (title) data.title = title;
+  if (text) data.text = text;
+  if (url) data.url = url;
+  if (files.length) data.files = files;
+  if (typeof navigator.canShare === 'function' && !navigator.canShare(data)) {
+    return 'na:this browser cannot share ' + (files.length ? 'these files' : 'this content');
+  }
+  try {
+    await navigator.share(data);
+    return 'ok';
+  } catch (e) {
+    if (e && e.name === 'AbortError') return 'cancelled';
+    if (e && e.name === 'NotAllowedError') return 'na:the browser shares only from a click or key press';
+    return 'na:' + ((e && (e.message || e.name)) || 'the browser refused to share');
+  }
+}
+
 /** Whether the browser has a platform authenticator that verifies the user (fingerprint, face, PIN): "success" or "unavailable". */
 async function presenceAvailable() {
   try {
@@ -1196,7 +1230,7 @@ export async function boot(options = {}) {
   const { dotnet: loader } = await import(url);
   const runtime = await loader.create();
   runtime.setModuleImports('oneui-bridge', {
-    define, apply, canvasFrame, canvasMeasure, canvasPixels, canvasDataUrl, canvasBlob, mediaState, mediaSource, mediaCanPlay, mediaControl, emit, emitJson, hostFetch, nodeOf, hostElement, hostRoot, hasNode, isFullscreen, setFullscreen, printPage, devicePixelRatio, takeFile, geoCurrent, geoWatch, geoClear, captureFile, takeCapture, presenceAvailable, presenceConfirm, queryRect, queryViewport, queryScroll, queryTabbable, queryActive, queryContains, queryInert, queryElementState, startTimer, stopTimer, reloadPage, historyLocation, historyPush, historyReplace, historyGo, historyListen, setTitle, storageGet, storageSet,
+    define, apply, canvasFrame, canvasMeasure, canvasPixels, canvasDataUrl, canvasBlob, mediaState, mediaSource, mediaCanPlay, mediaControl, emit, emitJson, hostFetch, nodeOf, hostElement, hostRoot, hasNode, isFullscreen, setFullscreen, printPage, devicePixelRatio, takeFile, geoCurrent, geoWatch, geoClear, captureFile, takeCapture, shareStage, shareStaged, presenceAvailable, presenceConfirm, queryRect, queryViewport, queryScroll, queryTabbable, queryActive, queryContains, queryInert, queryElementState, startTimer, stopTimer, reloadPage, historyLocation, historyPush, historyReplace, historyGo, historyListen, setTitle, storageGet, storageSet,
   });
   const exports = await runtime.getAssemblyExports('OneApp.Browser.dll');
   dotnet = exports.OneApp.Browser.Internal.Exports;

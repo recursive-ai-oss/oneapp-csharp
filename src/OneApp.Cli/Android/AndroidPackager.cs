@@ -32,6 +32,7 @@ internal static class AndroidPackager
     /// <summary>The activity class the platform package ships (OnePlatform.MobileHosting.AndroidActivityClass), and the configuration changes it handles itself.</summary>
     internal const string ActivityClass = "dev.oneplatform.OnePlatformActivity";
     internal const string PushReceiverClass = "dev.oneplatform.OnePlatformPushReceiver";
+    internal const string ShareProviderClass = "dev.oneplatform.OnePlatformShareProvider";
 
     private const string ConfigChanges = "orientation|screenSize|smallestScreenSize|screenLayout|density|keyboard|keyboardHidden|navigation|uiMode|fontScale|locale|layoutDirection|colorMode";
 
@@ -430,6 +431,8 @@ internal static class AndroidPackager
             sb.Append("    <meta-data android:name='oneplatform.persistOpenedDocuments' android:value='true'/>\n");
         }
 
+        // Serves the files an app shares (AppShell.ShareAsync): the receiving app opens a content address here under a read grant the chooser gives it.
+        sb.Append($"    <provider android:name='{ShareProviderClass}' android:authorities='{X(package)}.oneplatform.share' android:exported='false' android:grantUriPermissions='true'/>\n");
         if (push && !firebase)
         {
             // With the Firebase adapter its own receiver takes the messages, and the merged manifest brings it in.

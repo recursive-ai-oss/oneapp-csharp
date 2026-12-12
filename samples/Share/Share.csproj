@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>ShareSample</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <PublishAot>true</PublishAot>
+    <IsAotCompatible>true</IsAotCompatible>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <!-- What `oneapp run`, `oneapp install` and `oneapp package` need for the launcher entry and the bundle. -->
+    <OneAppId Condition="'$(OneAppId)' == ''">dev.recursiveai.oneapp.share</OneAppId>
+    <OneAppName Condition="'$(OneAppName)' == ''">OneApp Share</OneAppName>
+    <OneAppVersion>0.1.0</OneAppVersion>
+    <OneAppIcon>../../assets/icon.png</OneAppIcon>
+    <!-- Android and iOS call this method. -->
+    <OneAppMain>ShareSample.Program.Main</OneAppMain>
+    <IosOrientation>portrait</IosOrientation>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The app is also a share target for text and csv files, so the files the other button sends can be received by a second copy. -->
+    <OneAppDocumentType Include=".txt" MimeType="text/plain" Description="Text" Role="Viewer" />
+    <OneAppDocumentType Include=".csv" MimeType="text/csv" Description="Table" Role="Viewer" />
+    <ProjectReference Include="../../src/OneApp/OneApp.csproj" />
+    <ProjectReference Condition="'$(OneAppSiblingSources)' == 'true'" Include="../../../oneui-csharp/src/OneUI/OneUI.csproj" />
+    <PackageReference Include="RecursiveAI.OneUI" Condition="'$(OneAppSiblingSources)' != 'true'" />
+    <ProjectReference Condition="'$(OneAppSiblingSources)' == 'true'" Include="../../../oneui-csharp/src/OneUI.Generators/OneUI.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+  <Import Condition="'$(OneAppSiblingSources)' == 'true'" Project="../../../oneui-csharp/src/OneUI/build/RecursiveAI.OneUI.targets" />
+
+</Project>

@@ -158,6 +158,15 @@ internal static partial class Interop
     [return: JSMarshalAs<JSType.Array<JSType.Number>>]
     internal static partial byte[] TakeCapture(int id);
 
+    /// <summary>Hands one file's bytes to the bridge for the next <see cref="ShareStaged"/>.</summary>
+    [JSImport("shareStage", Module)]
+    internal static partial void ShareStage(bool first, string name, string type, [JSMarshalAs<JSType.MemoryView>] Span<byte> data);
+
+    /// <summary>Calls <c>navigator.share</c> with the staged files: <c>ok</c>, <c>cancelled</c> or <c>na:</c> and a reason.</summary>
+    [JSImport("shareStaged", Module)]
+    [return: JSMarshalAs<JSType.Promise<JSType.String>>]
+    internal static partial Task<string> ShareStaged(string title, string text, string url);
+
     /// <summary>Whether the browser can verify the user: <c>success</c> or <c>unavailable</c>.</summary>
     [JSImport("presenceAvailable", Module)]
     [return: JSMarshalAs<JSType.Promise<JSType.String>>]
