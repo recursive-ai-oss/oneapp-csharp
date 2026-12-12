@@ -439,7 +439,7 @@ Each is a markup component with `forward-attrs` (`class`, `style`, `data-*`, `ar
 
 ### Differences from shadcn/ui
 
-- The renderer has no logical CSS properties (`margin-inline-start`, `inset-inline`…), so the kit's parts use left and right: in a `DirectionProvider` with `Rtl` text and flex rows reverse, but spacing that is written as left or right does not.
+- The kit's parts use logical CSS properties (`margin-inline-start`, `inset-inline-end`, `border-start-start-radius`, `text-align: start`), so inside a `DirectionProvider` with `Rtl` spacing, offsets, corners and text alignment mirror as in the browser. Centring, symmetric boxes, popup placement, charts and the sidebar's `side` stay physical.
 - `Chart` draws its lines in measured pixels (no `vector-effect`), has no horizontal bars, radar or radial charts, and its default colours are the published neutral theme's (orange and teal), not the site's blue.
 - `Sidebar` is positioned inside its provider; it has no cookie, and no resize rail drag. `Resizable` has no collapsible panels. `Carousel` has no drag, swipe or autoplay.
 - `CodeBlock` does not highlight syntax; `MessageScroller` is told about new content with `ContentChanged()` instead of watching it; `Questionnaire` takes its questions as data instead of composed parts.

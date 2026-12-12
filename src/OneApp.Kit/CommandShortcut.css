@@ -1,1 +1,1 @@
-.shortcut { margin-left: auto; color: var(--muted-foreground); font-family: var(--font-sans); font-size: 12px; line-height: 16px; letter-spacing: 0.1em; }
+.shortcut { margin-inline-start: auto; color: var(--muted-foreground); font-family: var(--font-sans); font-size: 12px; line-height: 16px; letter-spacing: 0.1em; }

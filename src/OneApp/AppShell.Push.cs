@@ -8,6 +8,26 @@ public sealed partial class AppShell
 {
     private PushService? _push;
     private PushToken? _pushToken;
+    private Func<PushMessage, bool>? _showPushInForeground;
+
+    /// <summary>
+    /// Chooses, for each push message with a title or body that arrives while the app is in front, whether the system shows it as a notification too:
+    /// return true to show it, false to keep it to <see cref="PushReceived"/>. Null (the default) leaves each phone's own behaviour: iOS shows its
+    /// banner, Android shows nothing. Called on the UI thread just before <see cref="PushReceived"/>. A message that arrives while the app is away is
+    /// always shown by the system. Set it before or after the first registration; it applies from the next message.
+    /// </summary>
+    public Func<PushMessage, bool>? ShowPushInForeground
+    {
+        get => _showPushInForeground;
+        set
+        {
+            _showPushInForeground = value;
+            if (_push is { } service)
+            {
+                service.ShowInForeground = value;
+            }
+        }
+    }
 
     /// <summary>True on Android and iOS, where the system can deliver push messages to the app.</summary>
     public static bool PushSupported => PushService.IsSupported;
@@ -90,6 +110,7 @@ public sealed partial class AppShell
     private PushService OpenPush()
     {
         var service = PushService.Open(_host.Options.Push);
+        service.ShowInForeground = _showPushInForeground;
         service.TokenChanged += t => _host.Post(() => DeliverPushToken(t));
         service.MessageReceived += m => _host.Post(() => PushReceived?.Invoke(m));
         service.MessageOpened += m => _host.Post(() => PushOpened?.Invoke(m));

@@ -12,4 +12,4 @@ button.line { cursor: pointer; }
 button.line:hover { color: var(--foreground); }
 button.line:focus-visible { outline: none; box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent); }
 .collapsible { display: flex; flex-direction: column; min-width: 0; }
-.inner { margin: 8px 0 4px 7px; padding: 0 4px 0 16px; border-left: 1px solid var(--border); color: var(--muted-foreground); font-size: 14px; line-height: 22.75px; }
+.inner { margin: 8px 0 4px 7px; padding: 0 4px 0 16px; border-inline-start: 1px solid var(--border); color: var(--muted-foreground); font-size: 14px; line-height: 22.75px; }

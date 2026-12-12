@@ -1,1 +1,1 @@
-.bar { display: flex; justify-content: center; width: 100%; margin-left: auto; margin-right: auto; font-family: var(--font-sans); }
+.bar { display: flex; justify-content: center; width: 100%; margin-inline-start: auto; margin-inline-end: auto; font-family: var(--font-sans); }

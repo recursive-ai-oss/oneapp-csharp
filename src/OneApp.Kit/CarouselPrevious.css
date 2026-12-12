@@ -2,7 +2,7 @@
   box-sizing: border-box;
   position: absolute;
   top: 50%;
-  left: -48px;
+  inset-inline-start: -48px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -24,3 +24,4 @@
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; border: 0; white-space: nowrap; clip: rect(0, 0, 0, 0); }
 .dark .nav { border-color: var(--input); background-color: color-mix(in oklab, var(--input) 30%, transparent); }
 .dark .nav:hover { background-color: color-mix(in oklab, var(--input) 50%, transparent); }
+:global([dir="rtl"] .nav:not(.vertical) svg) { transform: rotate(180deg); }

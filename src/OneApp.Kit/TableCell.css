@@ -1,4 +1,4 @@
 .table-cell { box-sizing: border-box; padding: 8px; vertical-align: middle; white-space: nowrap; }
 .table-cell.align-center { text-align: center; }
-.table-cell.align-end { text-align: right; }
+.table-cell.align-end { text-align: end; }
 .table-cell.medium { font-weight: 500; }

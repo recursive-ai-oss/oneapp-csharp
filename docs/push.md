@@ -21,6 +21,16 @@ var token = await host.Shell.RegisterForPushAsync();              // asks for th
 - `PushMessage` is the same on both phones: `Title`, `Body`, `Data` (the app's own keys), `Badge` and `Sound` (iOS), `CollapseKey`, `MessageId`, `IsSilent`, `RawJson`. Which event fires when, and the failures `RegisterForPushAsync` throws (`NotificationPermissionException`, `PushException` with `Failure`), are in the OnePlatform documentation of `PushService`, which this wraps.
 - The token is what the server gives `RecursiveAI.OneApp.Push`: `PushProvider.Apns` for `ApnsClient`, `PushProvider.Fcm` for `FcmClient`.
 
+### Whether a push shows while the app is in front
+
+By default each phone does what it always did for a message that arrives while the app is in front: iOS shows its banner, Android shows nothing. `AppShell.ShowPushInForeground` lets the app choose per message:
+
+```csharp
+host.Shell.ShowPushInForeground = m => m.Data.ContainsKey("urgent");   // true shows it too, false keeps it to PushReceived
+```
+
+It is called on the UI thread just before `PushReceived`, only for messages with a title or body, and applies from the next message whether set before or after the first registration. On Android a message shown this way is an ordinary notification of the app: choosing it brings the app up but does not raise `PushOpened`. A message that arrives while the app is away is always shown by the system. A desktop notification has the same choice for macOS: `AppNotification.ShowWhileAppInFront` (default true); false keeps it out of sight while the app is in front, and Linux and Windows, which show a notification whatever the app is doing, ignore it.
+
 ### What the project declares
 
 One property does the packaging work for both phones:

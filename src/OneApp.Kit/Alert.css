@@ -15,7 +15,7 @@
   font-family: var(--font-sans);
   font-size: 14px;
   line-height: 20px;
-  text-align: left;
+  text-align: start;
 }
 
 .alert.with-icon { grid-template-columns: 16px 1fr; column-gap: 8px; }

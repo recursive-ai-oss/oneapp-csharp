@@ -2,7 +2,7 @@
   box-sizing: border-box;
   position: absolute;
   bottom: -6px;
-  right: 10px;
+  inset-inline-end: 10px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -16,4 +16,4 @@
   box-shadow: 0 0 0 3px var(--background);
 }
 .reactions.top { bottom: auto; top: -6px; }
-.reactions.start { right: auto; left: 10px; }
+.reactions.start { inset-inline-end: auto; inset-inline-start: 10px; }

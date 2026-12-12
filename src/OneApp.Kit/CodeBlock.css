@@ -6,11 +6,11 @@
 .copy:hover { background-color: var(--accent); color: var(--accent-foreground); }
 .copy:focus-visible { outline: none; box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent); }
 .copy svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.copy.float { position: absolute; top: 8px; right: 8px; z-index: 1; }
+.copy.float { position: absolute; top: 8px; inset-inline-end: 8px; z-index: 1; }
 .content { box-sizing: border-box; margin: 0; padding: 12px; overflow: auto; color: var(--foreground); font-family: var(--font-mono); font-size: 12px; line-height: 19.5px; tab-size: 2; }
 .code-block.sm .content { padding: 8px 12px; }
 .content:focus-visible { outline: none; }
 .code { display: block; font-family: inherit; }
 .line { display: block; min-height: 19.5px; white-space: pre; }
 .content.wrap .line { white-space: pre-wrap; overflow-wrap: anywhere; }
-.num { display: inline-block; min-width: 2em; margin-right: 12px; color: var(--muted-foreground); text-align: end; user-select: none; }
+.num { display: inline-block; min-width: 2em; margin-inline-end: 12px; color: var(--muted-foreground); text-align: end; user-select: none; }

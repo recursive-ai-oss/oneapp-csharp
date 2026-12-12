@@ -28,6 +28,13 @@ public partial class PushPage
         _host = host;
         host.Shell.PushTokenChanged += t => Say("token " + t.Provider + " " + t.Value);
         host.Shell.PushReceived += m => Say($"received title={m.Title ?? "-"} body={m.Body ?? "-"} silent={m.IsSilent} data={Data(m)}");
+        // A message whose data says fg=0 is kept to the page's log while the app is in front; any other shows its banner too.
+        host.Shell.ShowPushInForeground = m =>
+        {
+            bool show = !(m.Data.TryGetValue("fg", out var fg) && fg == "0");
+            Say("foreground-choice show=" + show);
+            return show;
+        };
         host.Shell.PushOpened += m => Say($"opened title={m.Title ?? "-"} body={m.Body ?? "-"} data={Data(m)}");
     }
 

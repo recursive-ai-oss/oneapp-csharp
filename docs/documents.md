@@ -62,7 +62,7 @@ A program started from `dotnet run` is not installed, so the system does not kno
 
 `AddRecentDocument(path, mimeType)` and `ClearRecentDocuments()` keep the system's recent-documents list (Linux `recently-used.xbel`, the Windows shell's recent items, macOS's recent documents). Phones have none and the calls do nothing; so do headless apps, which never write to the machine.
 
-On Windows the shell decides what its list keeps: a file in the user's temporary folder (`%TEMP%`) is not listed, a file in the profile (documents, desktop, a project folder) is, as a shortcut in `%APPDATA%\Microsoft\Windows\Recent` and an entry in the app's jump list. `ClearRecentDocuments()` clears the app's own jump-list entries; the Recent-folder shortcuts it added stay, since that folder is the person's.
+On Windows the shell decides what its list keeps: a file in the user's temporary folder (`%TEMP%`) is not listed, a file in the profile (documents, desktop, a project folder) is, as a shortcut in `%APPDATA%\Microsoft\Windows\Recent` and an entry in the app's jump list. `ClearRecentDocuments()` removes only this program's entries: its jump-list entries and the Recent-folder shortcuts it added, never another program's. On Linux it removes only the entries this program registered in `recently-used.xbel`, and on macOS the app's own recent-documents list.
 
 ## Tests
 

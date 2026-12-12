@@ -39,7 +39,7 @@
 
 /* Without spacing the items form one bar: square inner corners and one rule between neighbours. */
 .item.joined { border-radius: 0; box-shadow: none; }
-.item.joined:first-child { border-top-left-radius: var(--radius-lg); border-bottom-left-radius: var(--radius-lg); }
-.item.joined:last-child { border-top-right-radius: var(--radius-lg); border-bottom-right-radius: var(--radius-lg); }
-.item.joined.variant-outline:not(:first-child) { border-left-width: 0; }
-.item.joined:focus-visible { position: relative; border-left-width: 1px; }
+.item.joined:first-child { border-start-start-radius: var(--radius-lg); border-end-start-radius: var(--radius-lg); }
+.item.joined:last-child { border-start-end-radius: var(--radius-lg); border-end-end-radius: var(--radius-lg); }
+.item.joined.variant-outline:not(:first-child) { border-inline-start-width: 0; }
+.item.joined:focus-visible { position: relative; border-inline-start-width: 1px; }

@@ -48,7 +48,7 @@ Each call returns a task that completes on the UI thread. A service the session 
 
 | Call | Service | Notes |
 |---|---|---|
-| `NotifyAsync(AppNotification)` | `org.freedesktop.portal.Notification`, else `org.freedesktop.Notifications` | buttons and the default click are callbacks |
+| `NotifyAsync(AppNotification)` | `org.freedesktop.portal.Notification`, else `org.freedesktop.Notifications` | buttons and the default click are callbacks; `ShowWhileAppInFront = false` keeps it out of sight while the app is in front on macOS and iOS |
 | `OpenFilesAsync`, `OpenFolderAsync`, `SaveFileAsync` | `org.freedesktop.portal.FileChooser` | paths, or empty / null when cancelled. The dialog names the window in `FileDialogOptions.Parent` (the main window when null) as its parent: on Wayland the window's exported handle (xdg-foreign), on X11 its id, so the desktop keeps the dialog on top of it. File inputs and colour inputs in a page pass their own window |
 | `PickFilesAsync`, `PickFolderAsync`, `PickSaveFileAsync` | the same pickers as the three above | `AppFile` items read and written through streams, with no path needed; on a phone the only way to use a folder or a save target (see `mobile.md`) |
 | `ShowTrayAsync(title, icon, items)` | `org.kde.StatusNotifierItem` with a dbusmenu | needs a StatusNotifierWatcher (Plasma's tray has one) |

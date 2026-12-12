@@ -24,6 +24,6 @@
 .btn { box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; height: 32px; padding: 0 12px; border: 1px solid transparent; border-radius: var(--radius-lg); background: transparent; color: var(--foreground); font: inherit; font-weight: 500; cursor: pointer; }
 .btn.outline { border-color: var(--border); background-color: var(--background); }
 .btn.outline:hover, .btn.ghost:hover { background-color: var(--accent); }
-.btn.primary { margin-left: auto; background-color: var(--primary); color: var(--primary-foreground); }
+.btn.primary { margin-inline-start: auto; background-color: var(--primary); color: var(--primary-foreground); }
 .btn:disabled { opacity: 0.5; pointer-events: none; }
 .btn:focus-visible { outline: none; box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent); }

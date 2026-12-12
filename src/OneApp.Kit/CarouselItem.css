@@ -1,2 +1,2 @@
-.item { box-sizing: border-box; flex: 0 0 auto; min-width: 0; padding-left: 16px; }
-.item.vertical { padding-top: 16px; padding-left: 0; }
+.item { box-sizing: border-box; flex: 0 0 auto; min-width: 0; padding-inline-start: 16px; }
+.item.vertical { padding-top: 16px; padding-inline-start: 0; }

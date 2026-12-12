@@ -1,2 +1,2 @@
 .label { box-sizing: border-box; display: block; padding: 4px 6px; color: var(--muted-foreground); font-family: var(--font-sans); font-size: 12px; font-weight: 500; line-height: 16px; }
-.label.inset { padding-left: 32px; }
+.label.inset { padding-inline-start: 32px; }

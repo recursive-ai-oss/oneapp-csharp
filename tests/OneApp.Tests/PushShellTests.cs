@@ -61,4 +61,16 @@ public sealed class PushShellTests
         Assert.Equal("A", received!.Title);
         Assert.Equal("B", opened!.Title);
     }
+
+    [Fact]
+    public void ForegroundChoiceIsKeptAndCanBeChanged()
+    {
+        using var host = Start();
+        Assert.Null(host.Shell.ShowPushInForeground);
+        Func<PushMessage, bool> never = _ => false;
+        host.Shell.ShowPushInForeground = never;
+        Assert.Same(never, host.Shell.ShowPushInForeground);
+        host.Shell.ShowPushInForeground = null;
+        Assert.Null(host.Shell.ShowPushInForeground);
+    }
 }

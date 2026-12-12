@@ -339,6 +339,39 @@
     </div>
   </template>
 
+  <template if="{Shows("rtl-controls")}">
+    <div class="demo wide" data-demo="rtl-controls">
+      <DirectionProvider Direction="{TextDirection.Rtl}">
+        <div class="thread" style="width: 560px; gap: 16px;">
+          <div class="otp-row"><InputOTP Length="{6}" Groups="{new[] { 3, 3 }}" AriaLabel="رمز التحقق" Value="123" /></div>
+          <div class="carousel-box">
+            <Carousel Model="{Slides}" AriaLabel="الشرائح">
+              <CarouselContent Model="{Slides}">
+                <CarouselItem Model="{Slides}"><div class="slide-pad"><Card><div class="slide-card">1</div></Card></div></CarouselItem>
+                <CarouselItem Model="{Slides}"><div class="slide-pad"><Card><div class="slide-card">2</div></Card></div></CarouselItem>
+                <CarouselItem Model="{Slides}"><div class="slide-pad"><Card><div class="slide-card">3</div></Card></div></CarouselItem>
+              </CarouselContent>
+              <CarouselPrevious Model="{Slides}" />
+              <CarouselNext Model="{Slides}" />
+            </Carousel>
+          </div>
+          <ToggleGroup Model="{RtlGroup}" aria-label="التنسيق">
+            <ToggleGroupItem Model="{RtlGroup}" Value="bold" aria-label="عريض"><b>B</b></ToggleGroupItem>
+            <ToggleGroupItem Model="{RtlGroup}" Value="italic" aria-label="مائل"><i>I</i></ToggleGroupItem>
+            <ToggleGroupItem Model="{RtlGroup}" Value="underline" aria-label="مسطر"><u>U</u></ToggleGroupItem>
+          </ToggleGroup>
+          <Table>
+            <TableHeader><TableRow><TableHead>الفاتورة</TableHead><TableHead>الحالة</TableHead><TableHead Align="{CellAlign.End}">المبلغ</TableHead></TableRow></TableHeader>
+            <TableBody>
+              <TableRow><TableCell Medium="true">INV001</TableCell><TableCell>مدفوعة</TableCell><TableCell Align="{CellAlign.End}">$250.00</TableCell></TableRow>
+              <TableRow><TableCell Medium="true">INV002</TableCell><TableCell>قيد الانتظار</TableCell><TableCell Align="{CellAlign.End}">$150.00</TableCell></TableRow>
+            </TableBody>
+          </Table>
+        </div>
+      </DirectionProvider>
+    </div>
+  </template>
+
   <template if="{Shows("direction")}">
     <div class="demo" data-demo="direction">
       <DirectionProvider Direction="{TextDirection.Rtl}"><div class="thread" style="gap: 8px;"><Label>البريد الإلكتروني</Label><Input Placeholder="m@example.com" /><Button>تسجيل الدخول</Button></div></DirectionProvider>

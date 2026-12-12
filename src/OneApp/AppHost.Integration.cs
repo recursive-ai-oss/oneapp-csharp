@@ -248,7 +248,7 @@ public sealed partial class AppHost
         }
     }
 
-    /// <summary>Removes this app's entries from the system's recent-documents list.</summary>
+    /// <summary>Removes this program's entries from the system's recent-documents list, never another program's.</summary>
     public void ClearRecentDocuments()
     {
         if (!Shell.IsSimulated && RecentDocuments.IsSupported)
