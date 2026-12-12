@@ -29,7 +29,7 @@ internal sealed class PlatformAccessibility : IDisposable
         _mode = mode;
         _appName = appName;
         _requireSupport = requireSupport;
-        _live = new AtspiLive(host, appName, IdOf);
+        _live = new AtspiLive(host, appName, IdOf, lazy: true);
         Status = mode == AccessibilityMode.Off
             ? new AccessibilityStatus(AccessibilityState.Off, AccessibilityReason.Disabled, "AppOptions.Accessibility is Off.")
             : mode == AccessibilityMode.On
@@ -259,9 +259,31 @@ internal sealed class PlatformAccessibility : IDisposable
 
         public int RootId => owner.IdOf("w" + Window.Window.Id + "/doc");
 
+        // An object by its number. A number handed out before that the picture does not have may be a child not made yet (the picture was built again
+        // since): every child is made then, once, and the number is looked up again.
+        private AtspiNode? Find(int id)
+        {
+            var snap = owner.Snapshot;
+            if (snap.ById.TryGetValue(id, out var n))
+            {
+                return n;
+            }
+
+            if (!snap.HasLazy || id <= 0 || id >= owner._nextId)
+            {
+                return null;
+            }
+
+            snap.MakeAllObjects();
+            return snap.ById.GetValueOrDefault(id);
+        }
+
+        private AtspiNode? Live(int id) =>
+            !Window.IsClosed && Find(id) is { } n && n.Window == Window && !n.IsFrame && !n.IsApplication ? n : null;
+
         public AccessibleNode? GetNode(int id)
         {
-            if (Window.IsClosed || !owner.Snapshot.ById.TryGetValue(id, out var n) || n.Window != Window || n.IsFrame || n.IsApplication)
+            if (Live(id) is not { } n)
             {
                 return null;
             }
@@ -278,6 +300,66 @@ internal sealed class PlatformAccessibility : IDisposable
             return n == FindBar() ? node with { ParentId = RootId } : node;
         }
 
+        public int GetChildCount(int id) => Live(id) is { } n ? n.ChildCount + (id == RootId && FindBar() is not null ? 1 : 0) : 0;
+
+        public int GetChildId(int id, int index)
+        {
+            if (Live(id) is not { } n || index < 0)
+            {
+                return 0;
+            }
+
+            if (n.ChildAt(index) is { } child)
+            {
+                return child.Id;
+            }
+
+            return index == n.ChildCount && id == RootId && FindBar() is { } bar ? bar.Id : 0;
+        }
+
+        // A client walks siblings in order, so a made child knows its place, and any other is found by a search that starts where the last one was.
+        private AtspiNode? _hintParent;
+        private int _hintIndex;
+
+        public int GetIndexInParent(int id)
+        {
+            if (id == RootId || Live(id) is not { } n)
+            {
+                return -1;
+            }
+
+            if (FindBar() is { } bar && n == bar)
+            {
+                return GetChildCount(RootId) - 1;
+            }
+
+            var parent = n.Parent;
+            if (parent is null)
+            {
+                return -1;
+            }
+
+            if (parent.Lazy is not null && n.LazyIndex >= 0)
+            {
+                return n.LazyIndex;
+            }
+
+            if (_hintParent == parent)
+            {
+                for (var d = 0; d < 3; d++)
+                {
+                    var i = _hintIndex + (d == 0 ? 0 : d == 1 ? 1 : -1);
+                    if (parent.ChildAt(i) == n)
+                    {
+                        return _hintIndex = i;
+                    }
+                }
+            }
+
+            _hintParent = parent;
+            return _hintIndex = parent.Children.IndexOf(n);
+        }
+
         private AtspiNode? FindBar() =>
             owner.Snapshot.ById.TryGetValue(owner.IdOf("w" + Window.Window.Id + "/find"), out var bar) && bar.Window == Window ? bar : null;
 
@@ -285,12 +367,12 @@ internal sealed class PlatformAccessibility : IDisposable
 
         public int HitTest(float x, float y) =>
             (FindBar() is { } bar ? Deepest(bar, x, y) : null)?.Id
-            ?? (owner.Snapshot.ById.TryGetValue(RootId, out var root) ? Deepest(root, x, y)?.Id : null)
+            ?? (Find(RootId) is { } root ? Deepest(root, x, y)?.Id : null)
             ?? 0;
 
         public bool Perform(int id, AccessibleAction action, in AccessibleActionArgs args)
         {
-            if (Window.IsClosed || !owner.Snapshot.ById.TryGetValue(id, out var n) || n.Window != Window || n.IsFrame)
+            if (Window.IsClosed || Find(id) is not { } n || n.Window != Window || n.IsFrame)
             {
                 return false;
             }
@@ -316,11 +398,51 @@ internal sealed class PlatformAccessibility : IDisposable
             }
         }
 
+        // Children of an object with very many are mostly laid out one after another, so the one at a point is found by halving the list on their
+        // tops, which makes only the few it looks at. When that finds none (the children overlap or are not in order) the caller looks at all of them.
+        private static AtspiNode? ChildAtPoint(AtspiNode n, float x, float y)
+        {
+            int lo = 0, hi = n.ChildCount - 1, at = -1;
+            while (lo <= hi)
+            {
+                var mid = lo + (hi - lo) / 2;
+                if (n.ChildAt(mid) is not { } m)
+                {
+                    return null;
+                }
+
+                if (m.Box.Y <= y)
+                {
+                    at = mid;
+                    lo = mid + 1;
+                }
+                else
+                {
+                    hi = mid - 1;
+                }
+            }
+
+            for (var i = at; i >= 0 && i > at - 3; i--)
+            {
+                if (n.ChildAt(i) is { } c && x >= c.Box.X && y >= c.Box.Y && x < c.Box.X + c.Box.W && y < c.Box.Y + c.Box.H)
+                {
+                    return c;
+                }
+            }
+
+            return null;
+        }
+
         private static AtspiNode? Deepest(AtspiNode n, float x, float y)
         {
             if (x < n.Box.X || y < n.Box.Y || x >= n.Box.X + n.Box.W || y >= n.Box.Y + n.Box.H)
             {
                 return null;
+            }
+
+            if (n.Lazy is not null && ChildAtPoint(n, x, y) is { } found)
+            {
+                return Deepest(found, x, y) ?? n;
             }
 
             for (var i = n.Children.Count - 1; i >= 0; i--)

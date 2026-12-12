@@ -208,6 +208,15 @@ internal sealed partial class AtspiSnapshot
 
         // Focus and scale of the window: what they reach is the focus mark of one object (the state pass below) and the boxes, which are asked for when read.
         ws.Context = ws.Context with { FocusCounts = plan.FocusCounts, Scale = plan.Scale };
+
+        // Children not made yet are made from the page as it is, so from here on they are looked up in the tree and styles of now.
+        if (plan.Changes is { } early && plan.To is { } nowSnap && plan.Restyle is { } earlyStyles)
+        {
+            ws.Tree = early.After;
+            ws.Snapshot = nowSnap;
+            ws.Context = ws.Context with { Styles = earlyStyles.Styles };
+        }
+
         log.Touch(ws.Frame);
         log.Touch(ws.Document);
         if (plan.Find)
@@ -238,6 +247,7 @@ internal sealed partial class AtspiSnapshot
 
             // An object the picture does not have yet (it is about to be made by its own parent's rebuild) leaves the work to the nearest one that has.
             AtspiNode? holder = null;
+            var climbed = false;
             while (exposed is not null)
             {
                 holder = exposed.Kind == AxNodeKind.Document ? ws.Document : ById.GetValueOrDefault(_idOf(ElementKey(exposed, ctx)));
@@ -246,12 +256,19 @@ internal sealed partial class AtspiSnapshot
                     break;
                 }
 
+                climbed = true;
                 exposed = exposed.Parent is null ? null : ExposedAncestor(exposed.Parent);
             }
 
             if (exposed is null || holder is null)
             {
                 throw new PatchFailed("an object that holds a change is not in the picture");
+            }
+
+            // Under a holder whose children are not all made, a change in a child that is not made yet needs no work: it is made from the page as it is.
+            if (climbed && holder.Lazy is not null)
+            {
+                return;
             }
 
             parents[holder] = exposed;
@@ -384,9 +401,6 @@ internal sealed partial class AtspiSnapshot
             }
         }
 
-        ws.Tree = tree;
-        ws.Snapshot = to;
-        ws.Context = ctx;
 
         // What was made or built again just now was worked out from the new tree already.
         foreach (var f in _patchFilled)
@@ -677,7 +691,7 @@ internal sealed partial class AtspiSnapshot
                 continue;
             }
 
-            foreach (var c in n.Children)
+            foreach (var c in n.Lazy is { } lazy ? lazy.Made() : n.Children)
             {
                 stack.Push(c);
             }
@@ -732,6 +746,11 @@ internal sealed partial class AtspiSnapshot
         AtspiNode? now = null;
         foreach (var (w, ws) in Windows)
         {
+            if (ws.Context.FocusCounts && w.Page is { } fp && !fp.FocusedElement.IsNull && !w.IsClosed)
+            {
+                MakeFor(w, fp.FocusedElement);
+            }
+
             if (ws.Context.FocusCounts && w.Page is { } page && !page.FocusedElement.IsNull && !w.IsClosed
                 && _byDom.TryGetValue((w, SourceKey(w, page.FocusedElement)), out var f) && f.Window == w)
             {
@@ -787,6 +806,11 @@ internal sealed partial class AtspiSnapshot
 
     private void Rederive()
     {
+        if (_lazy)
+        {
+            return;
+        }
+
         var added = new HashSet<AtspiNode>(_patchAdded.Where(Alive));
         var touched = new HashSet<AtspiNode>(added);
         foreach (var f in _patchFilled)
