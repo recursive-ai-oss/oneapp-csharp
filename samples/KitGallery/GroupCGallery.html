@@ -339,6 +339,26 @@
     </div>
   </template>
 
+  <template if="{Shows("rtl-nav")}">
+    <div class="demo wide" data-demo="rtl-nav">
+      <DirectionProvider Direction="{TextDirection.Rtl}">
+        <div class="thread" style="width: 560px; gap: 24px;">
+          <Tabs Model="{RtlTab}">
+            <TabsList Model="{RtlTab}">
+              <TabsTrigger Model="{RtlTab}" Value="overview">نظرة عامة</TabsTrigger>
+              <TabsTrigger Model="{RtlTab}" Value="analytics">التحليلات</TabsTrigger>
+              <TabsTrigger Model="{RtlTab}" Value="reports">التقارير</TabsTrigger>
+            </TabsList>
+            <TabsContent Model="{RtlTab}" Value="overview">أجرِ التغييرات على حسابك هنا.</TabsContent>
+            <TabsContent Model="{RtlTab}" Value="analytics">تتبع التحليلات هنا.</TabsContent>
+            <TabsContent Model="{RtlTab}" Value="reports">اقرأ التقارير هنا.</TabsContent>
+          </Tabs>
+          <PaginationBar Model="{RtlPager}" />
+        </div>
+      </DirectionProvider>
+    </div>
+  </template>
+
   <template if="{Shows("rtl-controls")}">
     <div class="demo wide" data-demo="rtl-controls">
       <DirectionProvider Direction="{TextDirection.Rtl}">

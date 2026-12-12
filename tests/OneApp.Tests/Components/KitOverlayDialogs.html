@@ -1,0 +1,17 @@
+<Theme>
+  <Dialog Open="{DialogOpen}" OnOpenChange="{v => DialogOpen = v}" Id="dlg">
+    <template slot="trigger"><Button Id="open-dialog">Dialog</Button></template>
+    <DialogHeader><DialogTitle DialogId="dlg">Dialog</DialogTitle><DialogDescription DialogId="dlg">Overlays inside.</DialogDescription></DialogHeader>
+    <KitOverlayBench Prefix="d" />
+  </Dialog>
+  <AlertDialog Open="{AlertOpen}" OnOpenChange="{v => AlertOpen = v}" Id="alert">
+    <template slot="trigger"><Button Id="open-alert">Alert</Button></template>
+    <DialogHeader><DialogTitle DialogId="alert">Alert</DialogTitle><DialogDescription DialogId="alert">Overlays inside.</DialogDescription></DialogHeader>
+    <KitOverlayBench Prefix="a" />
+  </AlertDialog>
+  <Sheet Open="{SheetOpen}" OnOpenChange="{v => SheetOpen = v}" Id="sheet">
+    <template slot="trigger"><Button Id="open-sheet">Sheet</Button></template>
+    <SheetHeader><SheetTitle SheetId="sheet">Sheet</SheetTitle><SheetDescription SheetId="sheet">Overlays inside.</SheetDescription></SheetHeader>
+    <KitOverlayBench Prefix="s" />
+  </Sheet>
+</Theme>

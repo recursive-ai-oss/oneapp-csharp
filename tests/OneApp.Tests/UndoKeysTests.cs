@@ -16,6 +16,11 @@ public sealed class UndoKeysTests
         + "<div id='guard' tabindex='0' style='position:absolute;left:10px;top:60px;width:160px;height:30px'>guard</div>"
         + "</body>";
 
+    // Command on macOS, Control elsewhere: the modifier the platform's undo chord uses.
+    private static readonly bool Mac = OperatingSystem.IsMacOS();
+    private static readonly Key Mod = Mac ? Key.LeftMeta : Key.LeftControl;
+    private static readonly Key Other = Mac ? Key.LeftControl : Key.LeftMeta;
+
     private static AppHost Open(Action<OneRender.Interaction.InteractivePage>? setup = null)
     {
         var host = AppHost.Create(new AppOptions(Page) { Backend = PlatformBackendKind.Headless, UseGpu = false, Width = 300, Height = 140, Setup = setup });
@@ -55,13 +60,21 @@ public sealed class UndoKeysTests
         Focus(host, "guard");
         host.Step(0);
 
-        Chord(host, Key.LeftControl, Key.Z);
+        Chord(host, Mod, Key.Z);
         Assert.Equal(1, n);
-        Chord(host, Key.LeftControl, Key.Z);
+        Chord(host, Mod, Key.Z);
         Assert.Equal(0, n);
-        Chord(host, Key.LeftControl, Key.Y);
+        if (Mac)
+        {
+            Chord(host, Mod, Key.LeftShift, Key.Z);
+        }
+        else
+        {
+            Chord(host, Mod, Key.Y);
+        }
+
         Assert.Equal(1, n);
-        Chord(host, Key.LeftControl, Key.LeftShift, Key.Z);
+        Chord(host, Mod, Key.LeftShift, Key.Z);
         Assert.Equal(2, n);
         Assert.Equal("2/0", Edits(h));
     }
@@ -77,22 +90,22 @@ public sealed class UndoKeysTests
         host.Step(0);
 
         // Nothing typed yet: the field has no history, so the app's history gets the key.
-        Chord(host, Key.LeftControl, Key.Z);
+        Chord(host, Mod, Key.Z);
         Assert.Equal(1, n);
-        Chord(host, Key.LeftControl, Key.Y);
+        Chord(host, Mod, Key.LeftShift, Key.Z);
         Assert.Equal(2, n);
 
         // After typing, the field's own undo runs first and the app's history is untouched.
         host.Platform.Injector.Text(host.Window.Id, "abc");
         host.Step(0);
         Assert.Equal("abc", host.Page!.GetValue(host.Page.FindElement("field")));
-        Chord(host, Key.LeftControl, Key.Z);
+        Chord(host, Mod, Key.Z);
         Assert.Equal("", host.Page.GetValue(host.Page.FindElement("field")));
         Assert.Equal(2, n);
         Assert.Equal("1/0", Edits(h));
 
         // The field has nothing more to undo: the next key is the app's.
-        Chord(host, Key.LeftControl, Key.Z);
+        Chord(host, Mod, Key.Z);
         Assert.Equal(1, n);
     }
 
@@ -104,7 +117,7 @@ public sealed class UndoKeysTests
         host.MainWindow.UndoHistory.Do("inc", () => n++, () => n--);
         Focus(host, "guard");
         host.Step(0);
-        Chord(host, Key.LeftControl, Key.Z);
+        Chord(host, Mod, Key.Z);
         Assert.Equal(2, n);
     }
 
@@ -123,8 +136,8 @@ public sealed class UndoKeysTests
         Assert.Equal("Undo rename note", rows[0].Label);
         Assert.True(rows[0].Enabled);
         Assert.False(rows[1].Enabled);
-        Assert.Equal("Ctrl+Z", rows[0].Shortcut);
-        Assert.Equal("Ctrl+Shift+Z", rows[1].Shortcut);
+        Assert.Equal(Mac ? "Cmd+Z" : "Ctrl+Z", rows[0].Shortcut);
+        Assert.Equal(Mac ? "Cmd+Shift+Z" : "Ctrl+Shift+Z", rows[1].Shortcut);
 
         rows[0].Click!();
         Assert.Equal(0, n);
@@ -142,5 +155,19 @@ public sealed class UndoKeysTests
         host.MainWindow.UndoHistory = shared;
         Assert.Same(shared, host.MainWindow.UndoHistory);
         Assert.Throws<ArgumentNullException>(() => host.MainWindow.UndoHistory = null!);
+    }
+
+    [Fact]
+    public void TheOtherPlatformsModifierDoesNotUndo()
+    {
+        using var host = Open();
+        var n = 1;
+        host.MainWindow.UndoHistory.Do("inc", () => n++, () => n--);
+        Focus(host, "guard");
+        host.Step(0);
+        Chord(host, Other, Key.Z);
+        Assert.Equal(2, n);
+        Chord(host, Mod, Key.Z);
+        Assert.Equal(1, n);
     }
 }
