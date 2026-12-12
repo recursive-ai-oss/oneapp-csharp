@@ -110,7 +110,7 @@ sets, and its `ValueChanged` or `Changed` event tells the app what the person di
 |---|---|---|
 | `RadioGroup`, `RadioGroupItem`, `RadioGroupModel` | `RadioGroup`: `Model`, `AriaLabel`, `Orientation` (`Vertical` by default); `RadioGroupItem`: `Model`, `Value`, `Disabled`, `Invalid`, `Id`, `AriaLabel`; model: `Value`, `Disabled`, `ValueChanged` | `role="radiogroup"` and `role="radio"` with `aria-checked`. One radio is in the Tab order (the chosen one, else the first enabled); Up, Left, Down and Right move the choice and focus and wrap over disabled radios. |
 | `Slider` | `Value`, `Min` (0), `Max` (100), `Step` (1), `Disabled`, `AriaLabel`, `Id`, `OnValueChange` | One thumb, horizontal. `role="slider"` with `aria-valuemin`, `aria-valuemax` and `aria-valuenow`. Click or drag the track; arrow keys step, Page Up and Page Down take ten steps, Home and End go to the ends. Controlled when `OnValueChange` is set, like `Switch`. |
-| `Progress` | `Value` (`double?`, null is indeterminate), `Max` (100), `AriaLabel` | `role="progressbar"`; an indeterminate bar has no `aria-valuenow` and sweeps a segment along the track. |
+| `Progress` | `Value` (`double?`, null is indeterminate), `Max` (100), `AriaLabel` | `role="progressbar"`; an indeterminate bar has no `aria-valuenow` and fades in and out. |
 | `Alert`, `AlertTitle`, `AlertDescription` | `Alert`: `Variant` (`Default`, `Destructive`), `HasIcon` | `role="alert"`. The icon goes in the `icon` slot, a 16 px `<svg>` drawn with `currentColor`. |
 | `Skeleton` | none | A pulsing box; size it with `style` or `class` on the tag. Hidden from assistive technology. |
 | `Spinner` | `Label` ("Loading") | `role="status"`, 16 px, current text colour; resize with `style` on the tag. |
@@ -126,7 +126,7 @@ sets, and its `ValueChanged` or `Changed` event tells the app what the person di
 
 - `AccordionItem` takes its header text as `Title` (or the `title` slot) instead of a separate trigger and content part; `Breadcrumb` is shadcn/ui's `Breadcrumb` and `BreadcrumbList` in one; `PaginationLink` has a `Kind` where shadcn/ui has `PaginationPrevious` and `PaginationNext`.
 - `Slider` has one thumb and no vertical orientation yet. The pointer drags only while it is over the slider's own box, because the page has no pointer capture.
-- Nothing animates apart from the spinner, the skeleton's pulse and the indeterminate progress bar: accordions and collapsibles open and close at once.
+- The spinner is eight spokes that fade in turn and the indeterminate bar fades, not a turning ring and a sweeping segment: the renderer fails when several transform animations run in one page, so only opacity animates. Nothing else animates apart from the skeleton's pulse: accordions and collapsibles open and close at once.
 - Where the kit's font is not installed the text falls back to the system sans; the sizes, spacing, radii and colours are shadcn/ui's, the glyph weights differ with the font.
 
 ## Overlays

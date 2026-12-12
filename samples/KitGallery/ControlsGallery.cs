@@ -21,6 +21,9 @@ public partial class ControlsGallery
     /// <summary>The chosen density.</summary>
     public RadioGroupModel Density { get; } = new("comfortable");
 
+    /// <summary>A model on its own, for the radio drawn as invalid.</summary>
+    public RadioGroupModel Spare { get; } = new();
+
     /// <summary>A group that cannot be changed.</summary>
     public RadioGroupModel Locked { get; } = new("a") { Disabled = true };
 

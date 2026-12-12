@@ -6,7 +6,7 @@ namespace OneApp.Kit;
 /// <summary>A bar that shows how far a task has got.</summary>
 /// <remarks>
 /// It is a <c>role="progressbar"</c> with <c>aria-valuemin</c>, <c>aria-valuemax</c> and <c>aria-valuenow</c>. A null <see cref="Value"/> is an
-/// indeterminate bar: no <c>aria-valuenow</c> and a segment that sweeps along the track. Give the bar a name with <see cref="AriaLabel"/>. Set the
+/// indeterminate bar: no <c>aria-valuenow</c> and a bar that fades in and out. Give the bar a name with <see cref="AriaLabel"/>. Set the
 /// width with <c>style</c> or <c>class</c> on the tag (they go to the bar's element). All members are for the UI thread.
 /// </remarks>
 public partial class Progress
