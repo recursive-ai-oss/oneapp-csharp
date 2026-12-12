@@ -15,17 +15,13 @@ public sealed class ScrollControlsHarnessTests : IDisposable
 
     public void Dispose() => Directory.Delete(_dir, recursive: true);
 
-    private static string Page(string mode) => """
-        <!doctype html><html><head><style>
-        body{margin:0;font:14px/20px sans-serif}
-        #s{width:200px;height:100px;overflow:auto;scroll-marker-group:MODE}
-        #s::scroll-marker-group{display:flex;gap:4px;height:24px}
-        #s::scroll-button(block-end){content:"Down";width:40px;height:24px}
-        #s div{height:80px}
-        #s div::scroll-marker{display:block;min-width:20px;height:20px}
-        #s div:nth-child(1)::scroll-marker{content:"One"}#s div:nth-child(2)::scroll-marker{content:"Two"}
-        </style></head><body><div id="s"><div>a</div><div>b</div></div></body></html>
-        """.Replace("MODE", mode, StringComparison.Ordinal);
+    // One line of style: a raw string line that starts with # would read as a preprocessor directive in a build without the harness.
+    private static string Page(string mode) => ("<!doctype html><html><head><style>body{margin:0;font:14px/20px sans-serif}"
+        + "#s{width:200px;height:100px;overflow:auto;scroll-marker-group:MODE}#s::scroll-marker-group{display:flex;gap:4px;height:24px}"
+        + "#s::scroll-button(block-end){content:\"Down\";width:40px;height:24px}#s div{height:80px}#s div::scroll-marker{display:block;min-width:20px;height:20px}"
+        + "#s div:nth-child(1)::scroll-marker{content:\"One\"}#s div:nth-child(2)::scroll-marker{content:\"Two\"}"
+        + "</style></head><body><div id=\"s\"><div>a</div><div>b</div></div></body></html>")
+        .Replace("MODE", mode, StringComparison.Ordinal);
 
     private static IEnumerable<JsonElement> Walk(JsonElement node)
     {
