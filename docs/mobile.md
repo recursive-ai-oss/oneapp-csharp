@@ -12,6 +12,7 @@ A finger drives the page the way a touch browser does. `OneApp.AppHost` turns th
 | Move past 8 CSS px | `pointercancel`, then the box under the finger scrolls with it (scroll chains to the parent at the end, as wheel scrolling does) |
 | Lift while moving | a fling: the speed of the last 100 ms (50 to 8000 CSS px/s) decays with a 325 ms time constant and stops at the end of the box |
 | Touch during a fling | stops it, nothing else |
+| Press on a `resize` handle (a text area's corner), within about 31 CSS px of it | the box follows the finger until it lifts; the page's pointer is not cancelled and nothing scrolls |
 
 A fling draws frames only while it runs; an idle page stays at zero wakeups. The logic is `OneApp.Mobile.TouchGestures` and is tested without a window.
 
