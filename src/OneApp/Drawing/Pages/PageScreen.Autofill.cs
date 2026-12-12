@@ -216,12 +216,62 @@ internal sealed partial class PageScreen
         _ => AutofillFieldKind.Text,
     };
 
-    private static List<Node> ControlsOf(InteractivePage p, ulong scope)
+    // What a search of the whole document finds, kept while the document stays as it is: the form controls the system could fill, and each label's
+    // text by the control it names. Describing the form runs after every change a person makes, and on a page of tens of thousands of elements
+    // two document-wide searches per keystroke cost more than the keystroke. Typing changes a control's value, which is page state and not
+    // the document, so the same lists answer for as long as the page, its document and the document's version are the same.
+    private InteractivePage? _autofillCachePage;
+    private Document? _autofillCacheDocument;
+    private long _autofillCacheVersion = -1;
+    private List<Node> _autofillControlCache = [];
+    private Dictionary<string, string> _autofillLabelCache = [];
+
+    /// <summary>How many times the document was searched for the autofill lists, for tests.</summary>
+    internal int AutofillSearches { get; private set; }
+
+    private void RefreshAutofillCache(InteractivePage p)
     {
-        var all = new List<Node>();
+        var version = p.MutableDocument?.Version ?? -1;
+        var document = p.Page.Document;
+        if (ReferenceEquals(p, _autofillCachePage) && ReferenceEquals(document, _autofillCacheDocument) && version >= 0 && version == _autofillCacheVersion)
+        {
+            return;
+        }
+
+        AutofillSearches++;
+        _autofillCachePage = p;
+        _autofillCacheDocument = document;
+        _autofillCacheVersion = version;
+        var controls = new List<Node>();
         foreach (var n in p.Page.Document.Root.QuerySelectorAll("input,textarea,select"))
         {
-            if (IsAutofillControl(n) && !n.HasAttribute("disabled") && FormKey(p, n) == scope)
+            if (IsAutofillControl(n) && !n.HasAttribute("disabled"))
+            {
+                controls.Add(n);
+            }
+        }
+
+        var labels = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var l in p.Page.Document.Root.QuerySelectorAll("label"))
+        {
+            // The first label for a control that says something names it.
+            if (l.GetAttribute("for") is { Length: > 0 } target && !labels.ContainsKey(target) && p.GetTextContent(l).Trim() is { Length: > 0 } text)
+            {
+                labels[target] = text;
+            }
+        }
+
+        _autofillControlCache = controls;
+        _autofillLabelCache = labels;
+    }
+
+    private List<Node> ControlsOf(InteractivePage p, ulong scope)
+    {
+        RefreshAutofillCache(p);
+        var all = new List<Node>();
+        foreach (var n in _autofillControlCache)
+        {
+            if (FormKey(p, n) == scope)
             {
                 all.Add(n);
             }
@@ -285,22 +335,16 @@ internal sealed partial class PageScreen
         };
     }
 
-    private static string? LabelOf(InteractivePage p, Node n)
+    private string? LabelOf(InteractivePage p, Node n)
     {
         if (n.GetAttribute("aria-label") is { Length: > 0 } aria)
         {
             return aria;
         }
 
-        if (n.Id.Length > 0)
+        if (n.Id.Length > 0 && _autofillLabelCache.TryGetValue(n.Id, out var named))
         {
-            foreach (var l in p.Page.Document.Root.QuerySelectorAll("label"))
-            {
-                if (l.GetAttribute("for") == n.Id && p.GetTextContent(l).Trim() is { Length: > 0 } text)
-                {
-                    return text;
-                }
-            }
+            return named;
         }
 
         for (var a = n.Parent; !a.IsNull; a = a.Parent)

@@ -31,6 +31,9 @@ public sealed partial class AppWindow
     /// <summary>How many times the page was described to the system, for tests.</summary>
     internal int AutofillRuns { get; private set; }
 
+    /// <summary>How many times the document was searched to describe the page, for tests: typing must not search it.</summary>
+    internal int AutofillSearches => _screen.AutofillSearches;
+
     // Called after each frame and after the text input state: the fields of the form the person is in go to the system when they changed.
     private void SyncAutofill()
     {
