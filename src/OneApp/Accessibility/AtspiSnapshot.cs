@@ -57,6 +57,9 @@ internal sealed class AtspiNode
     public string AriaRole = "";
     public string Name = "";
     public string Description = "";
+
+    /// <summary>For a text field: the hint it shows while empty (<c>placeholder</c>, else <c>aria-placeholder</c>); empty for none.</summary>
+    public string Placeholder = "";
     public ulong States;
     public AtspiInterfaces Interfaces;
     public string Text = "";
@@ -339,6 +342,11 @@ internal sealed partial class AtspiSnapshot
         }
 
         n.Description = ax.Description.Value;
+        if (textControl && !dom.IsNull)
+        {
+            // HTML-AAM: a non-empty placeholder wins over aria-placeholder.
+            n.Placeholder = c.Page.GetAttribute(dom, "placeholder") is { Length: > 0 } ph ? ph : c.Page.GetAttribute(dom, "aria-placeholder") ?? "";
+        }
         n.Interfaces = AtspiInterfaces.Component;
         n.Level = st.Level ?? 0;
         n.PosInSet = st.PosInSet ?? 0;

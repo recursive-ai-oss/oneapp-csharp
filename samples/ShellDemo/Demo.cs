@@ -18,6 +18,10 @@ internal sealed class Demo
         ["hotkey"] = "Hotkey: starting",
         ["notice"] = "Notification: none sent",
         ["file"] = "File: none chosen",
+        ["folder"] = "Folder: none chosen",
+        ["save"] = "Save: none chosen",
+        ["url"] = "Link: none opened",
+        ["tray-pick"] = "Tray menu: nothing picked",
         ["shot"] = "Screenshot: none taken",
         ["menu"] = "Menu: nothing picked",
         ["dialog"] = "Dialog: closed",
@@ -48,6 +52,9 @@ internal sealed class Demo
           <button id="notify">Notify</button>
           <button id="notify-quiet">Notify (not while in front)</button>
           <button id="open-file">Open file…</button>
+          <button id="open-folder">Open folder…</button>
+          <button id="save-file">Save file…</button>
+          <button id="open-url">Open link</button>
           <button id="screenshot">Screenshot</button>
           <button id="keep-above">Keep on top</button>
         </div>
@@ -56,6 +63,10 @@ internal sealed class Demo
         <div class="status" id="s-menu">&nbsp;</div>
         <div class="status" id="s-notice">&nbsp;</div>
         <div class="status" id="s-file">&nbsp;</div>
+        <div class="status" id="s-folder">&nbsp;</div>
+        <div class="status" id="s-save">&nbsp;</div>
+        <div class="status" id="s-url">&nbsp;</div>
+        <div class="status" id="s-tray-pick">&nbsp;</div>
         <div class="status" id="s-shot">&nbsp;</div>
         <div class="status" id="s-tray">&nbsp;</div>
         <div class="status" id="s-hotkey">&nbsp;</div>
@@ -72,8 +83,8 @@ internal sealed class Demo
         .strip .menu { height: 28px; padding: 0 10px; background: transparent; color: #09090b; font-weight: 400; }
         .strip .menu:hover { background: #e4e4e7; }
         .sub { margin: 0 0 16px; color: #71717a; }
-        .row { margin-bottom: 8px; display: flex; gap: 8px; }
-        button { height: 36px; padding: 0 16px; border: 0; border-radius: 6px; background: #18181b; color: #fafafa; font-size: 14px; font-weight: 500; }
+        .row { margin-bottom: 8px; display: flex; flex-wrap: wrap; gap: 8px; }
+        button { height: 36px; padding: 0 16px; border: 0; border-radius: 6px; background: #18181b; color: #fafafa; font-size: 14px; font-weight: 500; white-space: nowrap; }
         button:hover { background: #3f3f46; }
         .status { margin-top: 6px; color: #3f3f46; }
         </style></head><body>{{body}}</body></html>
@@ -114,7 +125,11 @@ internal sealed class Demo
         }
 
         _ = Tray();
-        _ = Hotkey();
+        // SHELLDEMO_HOTKEY=0 leaves the shortcut unbound, for a check of the other services on a desktop that opens its shortcut settings for every bind.
+        if (Environment.GetEnvironmentVariable("SHELLDEMO_HOTKEY") != "0")
+        {
+            _ = Hotkey();
+        }
     }
 
     // The menus go to the system's menu bar where there is one: macOS, Windows, and a Linux desktop running a global menu. Where there is none the
@@ -165,6 +180,9 @@ internal sealed class Demo
         On(page, "notify", () => _ = Notify());
         On(page, "notify-quiet", () => _ = Notify(showInFront: false));
         On(page, "open-file", () => _ = OpenFile());
+        On(page, "open-folder", () => _ = OpenFolder());
+        On(page, "save-file", () => _ = SaveFile());
+        On(page, "open-url", OpenLink);
         On(page, "screenshot", () => _ = Screenshot());
         On(page, "keep-above", ToggleKeepAbove);
         if (_keepUnavailable is not null)
@@ -199,6 +217,12 @@ internal sealed class Demo
     private void Set(string key, string text)
     {
         _status[key] = text;
+        // SHELLDEMO_LOG names a file that gets every status change, for checking the app from outside its window.
+        if (Environment.GetEnvironmentVariable("SHELLDEMO_LOG") is { Length: > 0 } log)
+        {
+            File.AppendAllText(log, $"{DateTime.UtcNow:HH:mm:ss.fff} {key}: {text}\n");
+        }
+
         if (_host?.MainWindow is { IsClosed: false, Page: { } page })
         {
             var el = page.FindElement("s-" + key);
@@ -341,6 +365,48 @@ internal sealed class Demo
         }
     }
 
+    private async Task OpenFolder()
+    {
+        try
+        {
+            var folder = await _host!.Shell.OpenFolderAsync(new FileDialogOptions { Title = "Open a folder" });
+            Set("folder", folder is null ? "Folder: cancelled" : "Folder: " + folder);
+        }
+        catch (Exception ex)
+        {
+            Set("folder", "Folder dialog unavailable: " + ex.Message);
+        }
+    }
+
+    private async Task SaveFile()
+    {
+        try
+        {
+            var path = await _host!.Shell.SaveFileAsync(new FileDialogOptions { Title = "Save a file", SuggestedName = "shell-demo.txt" });
+            Set("save", path is null ? "Save: cancelled" : "Save: " + path);
+        }
+        catch (Exception ex)
+        {
+            Set("save", "Save dialog unavailable: " + ex.Message);
+        }
+    }
+
+    // The address comes from SHELLDEMO_URL so a check can point it at a server that is not there.
+    private void OpenLink()
+    {
+        var url = Environment.GetEnvironmentVariable("SHELLDEMO_URL") is { Length: > 0 } u ? u : "https://example.org/";
+        var started = Stopwatch.StartNew();
+        try
+        {
+            _host!.OpenUrl(url);
+            Set("url", $"Link: asked for {url} ({started.ElapsedMilliseconds} ms)");
+        }
+        catch (Exception ex)
+        {
+            Set("url", $"Link unavailable after {started.ElapsedMilliseconds} ms: {ex.GetType().Name}: {ex.Message}");
+        }
+    }
+
     private async Task Screenshot()
     {
         try
@@ -362,6 +428,7 @@ internal sealed class Demo
             [
                 new TrayMenuItem { Label = "Show window", Click = () => _host.MainWindow.Window.Restore() },
                 new TrayMenuItem { Label = "Open dialog", Click = OpenDialog },
+                new TrayMenuItem { Label = "Say hello", Click = () => Set("tray-pick", "Tray menu: Say hello") },
                 TrayMenuItem.Separator(),
                 new TrayMenuItem { Label = "Quit", Click = () => _host.Quit() },
             ]);

@@ -188,10 +188,11 @@ public sealed partial class AppHost : IDisposable
 
     /// <summary>
     /// The form-control look of the platform the app runs on: Chrome for Android draws date and time fields differently from a desktop's. Safari's look
-    /// has no theme in the pinned OneRender yet, so iOS keeps the desktop look; the one line to change is here.
+    /// is the iOS theme; every other system keeps the desktop look.
     /// </summary>
     private static OneRender.Forms.FormTheme PlatformFormTheme =>
-        OnePlatform.RunningOn.Android ? OneRender.Forms.FormTheme.Android : OneRender.Forms.FormTheme.Desktop;
+        OnePlatform.RunningOn.Android ? OneRender.Forms.FormTheme.Android
+        : OnePlatform.RunningOn.IOS ? OneRender.Forms.FormTheme.Ios : OneRender.Forms.FormTheme.Desktop;
 
     private static SystemFontIndex? SystemFontsFor(AppOptions options)
     {
@@ -633,6 +634,9 @@ public sealed partial class AppHost : IDisposable
         Components.ComponentHost? components = options.Root is { } root ? new Components.ComponentHost(root, new Components.HostScheduler(this), options.ElementInterop, _drawer.Fonts) : null;
         var scrollbars = RunningOn.Phone ? options.TouchScrollbars : options.Scrollbars;
         var formTheme = options.FormTheme ?? _options.FormTheme ?? PlatformFormTheme;
+        // Safari on iOS rounds a font's ascent and descent up to whole pixels, so its lines are taller than other engines'; the iOS form look is drawn with its metrics.
+        // The catalog is shared by the app's windows, so the last window created decides.
+        _drawer.Fonts.Catalog.RoundLineMetricsUp = formTheme == OneRender.Forms.FormTheme.Ios;
         var imageSource = options.ImageSource ?? _options.ImageSource;
         var sheets = StylesheetSource.For(options.BaseUrl ?? _options.BaseUrl, options.StylesheetBytes ?? _options.StylesheetBytes);
         if (components is not null)
