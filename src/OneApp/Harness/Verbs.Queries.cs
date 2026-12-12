@@ -11,13 +11,20 @@ internal sealed partial class Verbs
 {
     private Verb Query => new("query",
         "Finds elements by CSS selector. Returns the match count and, for the first 'limit' matches, tag, id, classes, text (a text control's value), attributes, bounds (CSS px), visible, hittable, focused, hovered, active, disabled, value and checked.",
-        Schema(Props(SelectorProp, Prop("limit", "integer", "Most matches to describe (default 20, at most 200).", ",\"minimum\":0,\"maximum\":200")), "\"selector\""),
+        Schema(Props(SelectorProp, Prop("limit", "integer", "Most matches to describe (default 20, at most 200).", ",\"minimum\":0,\"maximum\":200"),
+            Prop("hovered", "boolean", "Keep only the element under the pointer, wherever it is in document order (with selector * it tells whether the pointer is over the page at all).")), "\"selector\""),
         false,
         a =>
         {
             var selector = a.RequiredString("selector");
             var limit = a.Int("limit", 0, 200) ?? 20;
             var all = FindAll(selector);
+            if (a.Bool("hovered") ?? false)
+            {
+                var under = Page.HoveredElement;
+                all = all.FindAll(n => n == under);
+            }
+
             using var o = new JsonOut();
             var w = o.Writer;
             w.WriteStartObject();

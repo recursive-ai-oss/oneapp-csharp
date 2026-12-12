@@ -145,6 +145,12 @@ public sealed class HarnessTests : IDisposable
             Assert.True(m.GetProperty("visible").GetBoolean());
             Assert.Equal("Hello, Ada!", (await s.Call("page_text", """{"selector":"#echo"}""")).Json.GetProperty("text").GetString());
 
+            // The element under the pointer is found wherever it sits in document order, not only among the first described matches.
+            Assert.False((await s.Call("hover", """{"selector":"#echo"}""")).IsError);
+            var under = (await s.Call("query", """{"selector":"*","hovered":true,"limit":1}""")).Json;
+            Assert.Equal(1, under.GetProperty("count").GetInt32());
+            Assert.Equal("echo", under.GetProperty("matches")[0].GetProperty("id").GetString());
+
             var tree = (await s.Call("a11y")).Json.ToString();
             Assert.Contains("Clicked 3 times", tree);
             Assert.Contains("\"value\":\"Ada\"", tree);
