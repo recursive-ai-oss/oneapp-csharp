@@ -52,14 +52,20 @@ internal sealed partial class PageScreen
     internal void TouchCancel(int id) => Touches.Cancel(id);
 
     /// <summary>
-    /// The back gesture or button. When a dialog, menu or list box is open, the page gets Escape, which is what closes them for a keyboard
-    /// user too, and the result is true. False means nothing of the page's was open and the app may leave.
+    /// The back gesture or button. When a dialog or popover would answer a close request (HTML, close watchers) the engine gets one; when a menu
+    /// or list box is open, the page gets Escape, which is what closes them for a keyboard user too. Either way the result is true. False means nothing of the page's was open and the app may leave.
     /// </summary>
     internal bool Back()
     {
         if (Interactive is not { } p)
         {
             return false;
+        }
+
+        if (p.HasCloseWatcher)
+        {
+            Apply(p.RequestClose());
+            return true;
         }
 
         // A closed select or menu keeps its list in the page, hidden: only one that has a box is open.

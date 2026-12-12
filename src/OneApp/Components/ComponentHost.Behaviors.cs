@@ -22,7 +22,7 @@ internal sealed partial class ComponentHost
     private readonly Queue<Change> _commands = new();
 
     // Dialogs and popovers are the engine's (InteractivePage.ShowModal, ShowDialog, ShowPopover and the rest: beforetoggle and toggle, focus steps,
-    // inertness, Escape, light dismissal, popovertarget, method=dialog). What stays here is the returnValue a component set as a property, which the
+    // inertness, close requests with closedby, light dismissal, popovertarget, method=dialog). What stays here is the returnValue a component set as a property, which the
     // engine learns only when a close gives it one.
     private readonly Dictionary<ulong, MutableNode> _previousFocus = [];
     private readonly Queue<MutableNode> _restoreFocus = new();
@@ -44,84 +44,6 @@ internal sealed partial class ComponentHost
         // Bubbling listeners on the window run after the components' own handlers, so a handler that cancels the event keeps the default action away.
         _page.Events.AddEventListener(EventTarget.Window, "click", OnBehaviorClick);
         _page.Events.AddEventListener(EventTarget.Window, "close", OnDialogClosed, new EventListenerOptions { Capture = true });
-        _page.Events.AddEventListener(EventTarget.Window, "keydown", OnCloseRequestKey);
-    }
-
-    // The order non-modal dialogs were opened in, so Escape closes the newest first (HTML, close watchers).
-    private readonly Dictionary<ulong, long> _openedAt = [];
-    private long _openCounter;
-
-    // HTML, the dialog element's closedby attribute: "closerequest" and "any" make a close request (Escape) close the dialog, "none" keeps one from
-    // doing it, and "auto" (also a missing or unknown value) means a modal dialog answers it and a non-modal one does not. The engine closes modal
-    // dialogs and popovers itself; this adds the non-modal dialogs that ask for it and the modal ones that refuse.
-    private void OnCloseRequestKey(OneRender.Interaction.DomEvent e)
-    {
-        if (_page is null || e.DefaultPrevented || e is not OneRender.Interaction.KeyboardEvent { Key: "Escape", Repeat: false } k
-            || (k.Modifiers & (OneRender.Interaction.KeyModifiers.Control | OneRender.Interaction.KeyModifiers.Alt | OneRender.Interaction.KeyModifiers.Meta | OneRender.Interaction.KeyModifiers.Shift)) != 0)
-        {
-            return;
-        }
-
-        MutableNode newest = default;
-        var newestAt = -1L;
-        var engineHasOne = false;
-        var refusing = false;
-        var stack = new Stack<MutableNode>();
-        stack.Push(_body);
-        while (stack.Count > 0)
-        {
-            var n = stack.Pop();
-            if (n.Kind != NodeKind.Element)
-            {
-                continue;
-            }
-
-            if (n.LocalName == "dialog" && n.HasAttribute("open"))
-            {
-                var closedBy = n.GetAttribute("closedby")?.Trim().ToLowerInvariant();
-                if (_page.IsModalElement(_page.NodeOf(n)))
-                {
-                    refusing |= closedBy == "none";
-                    engineHasOne |= closedBy != "none";
-                }
-                else if (closedBy is "closerequest" or "any")
-                {
-                    var at = _openedAt.GetValueOrDefault(n.Key, 0L);
-                    if (at > newestAt)
-                    {
-                        newest = n;
-                        newestAt = at;
-                    }
-                }
-            }
-            else if (n.HasAttribute("popover") && IsShowing(n))
-            {
-                engineHasOne = true;
-            }
-
-            for (var c = n.FirstChild; !c.IsNull; c = c.NextSibling)
-            {
-                stack.Push(c);
-            }
-        }
-
-        if (engineHasOne)
-        {
-            // An open modal dialog or auto popover is the engine's to close; a non-modal dialog waits its turn.
-            return;
-        }
-
-        if (!newest.IsNull)
-        {
-            e.PreventDefault();
-            _ = _page.RequestCloseDialog(_page.NodeOf(newest));
-            Changed?.Invoke();
-        }
-        else if (refusing)
-        {
-            // A modal dialog with closedby="none" ignores the close request.
-            e.PreventDefault();
-        }
     }
 
     // A change to the open attribute of a details element is a toggle (HTML, "details notification task steps").
@@ -203,7 +125,6 @@ internal sealed partial class ComponentHost
         }
 
         var dialog = _page.MutableNodeOf(e.Target.Node);
-        _openedAt.Remove(dialog.Key);
         if (_previousFocus.Remove(dialog.Key, out var previous) && !previous.IsStale)
         {
             _restoreFocus.Enqueue(previous);
@@ -325,7 +246,6 @@ internal sealed partial class ComponentHost
             _previousFocus[dialog.Key] = previous;
         }
 
-        _openedAt[dialog.Key] = ++_openCounter;
 
         try
         {
