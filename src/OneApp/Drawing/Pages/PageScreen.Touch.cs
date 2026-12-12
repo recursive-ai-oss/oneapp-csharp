@@ -443,6 +443,23 @@ internal sealed partial class PageScreen
 
         public bool HandleAt(double x, double y) => screen.HandleHit(x, y);
 
+        public bool ResizeHandleAt(double x, double y) => screen.Interactive is { } p && FingerOnResizeHandle(p, x, y);
+
+        // The engine answers only for the pointer-sized square at a corner, while a finger takes a larger one (about 31 px): look for the corner
+        // a few pixels toward the box's bottom corner (the left one in a right-to-left box), which a touch within the finger's square reaches.
+        private static bool FingerOnResizeHandle(InteractivePage p, double x, double y)
+        {
+            for (var d = 0; d <= 16; d += 4)
+            {
+                if (p.IsOverResizeHandle(x + d, y + d) || p.IsOverResizeHandle(x - d, y + d))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         public void HandleGrabbed()
         {
             screen._touchMenuVisible = false;
