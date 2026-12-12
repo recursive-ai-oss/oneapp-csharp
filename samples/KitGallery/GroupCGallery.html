@@ -303,6 +303,42 @@
     </div>
   </template>
 
+  <template if="{Shows("rtl")}">
+    <div class="demo wide" data-demo="rtl">
+      <DirectionProvider Direction="{TextDirection.Rtl}">
+        <div class="thread" style="width: 560px;">
+          <Card>
+            <CardHeader><CardTitle>تسجيل الدخول إلى حسابك</CardTitle><CardDescription>أدخل بريدك الإلكتروني أدناه لتسجيل الدخول</CardDescription></CardHeader>
+            <CardContent>
+              <div class="thread" style="gap: 8px; width: auto;">
+                <Label>البريد الإلكتروني</Label>
+                <Input Placeholder="m@example.com" />
+                <Textarea Placeholder="اكتب رسالتك هنا." />
+                <Field Orientation="{FieldOrientation.Horizontal}"><Switch AriaLabel="تذكرني" /><FieldContent><FieldLabel>تذكرني</FieldLabel></FieldContent></Field>
+                <InputGroup><InputGroupAddon><svg class="icon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" /></svg></InputGroupAddon><InputGroupInput Placeholder="بحث..." /><InputGroupAddon Align="{InputGroupAlign.InlineEnd}">١٢ نتيجة</InputGroupAddon></InputGroup>
+                <NativeSelect AriaLabel="الحالة" Value="{Status}" OnValueChange="{v => Status = v}">
+                  <option value="active">نشط</option><option value="paused">متوقف</option>
+                </NativeSelect>
+                <Slider Value="40" AriaLabel="الصوت" />
+                <Progress Value="66" AriaLabel="التحميل" />
+                <ButtonGroup><Button Variant="{ButtonVariant.Outline}">السابق</Button><Button Variant="{ButtonVariant.Outline}">التالي</Button></ButtonGroup>
+              </div>
+            </CardContent>
+            <CardFooter><Button>تسجيل الدخول</Button><Badge>جديد</Badge></CardFooter>
+          </Card>
+          <Alert><AlertTitle>تنبيه!</AlertTitle><AlertDescription>يمكنك إضافة المكونات إلى تطبيقك.</AlertDescription></Alert>
+          <Breadcrumb>
+            <BreadcrumbItem><BreadcrumbLink Href="#">الرئيسية</BreadcrumbLink></BreadcrumbItem>
+            <BreadcrumbSeparator />
+            <BreadcrumbItem><BreadcrumbLink Href="#">المكونات</BreadcrumbLink></BreadcrumbItem>
+            <BreadcrumbSeparator />
+            <BreadcrumbItem><BreadcrumbPage>مسار التنقل</BreadcrumbPage></BreadcrumbItem>
+          </Breadcrumb>
+        </div>
+      </DirectionProvider>
+    </div>
+  </template>
+
   <template if="{Shows("direction")}">
     <div class="demo" data-demo="direction">
       <DirectionProvider Direction="{TextDirection.Rtl}"><div class="thread" style="gap: 8px;"><Label>البريد الإلكتروني</Label><Input Placeholder="m@example.com" /><Button>تسجيل الدخول</Button></div></DirectionProvider>

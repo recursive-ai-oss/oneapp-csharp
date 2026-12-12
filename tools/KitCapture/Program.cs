@@ -28,7 +28,7 @@ if (show is null)
 {
     ctx.Mount(new KitGallery { Dark = dark });
 }
-else if (show is "kbd" or "empty" or "button-group" or "input-group" or "item" or "native-select" or "input-otp" or "aspect-ratio" or "resizable" or "carousel" or "field" or "typography" or "chart-area" or "chart-bar" or "chart-line" or "chart-pie" or "sidebar" or "sidebar-icon" or "bubble" or "message" or "marker" or "attachment" or "trace" or "code-block" or "direction" or "message-scroller" or "questionnaire")
+else if (show is "kbd" or "empty" or "button-group" or "input-group" or "item" or "native-select" or "input-otp" or "aspect-ratio" or "resizable" or "carousel" or "field" or "typography" or "chart-area" or "chart-bar" or "chart-line" or "chart-pie" or "sidebar" or "sidebar-icon" or "bubble" or "message" or "marker" or "attachment" or "trace" or "code-block" or "direction" or "rtl" or "message-scroller" or "questionnaire")
 {
     ctx.Mount(new GroupCPage { Dark = dark, Show = show });
 }

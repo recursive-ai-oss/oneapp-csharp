@@ -8,7 +8,7 @@ namespace OneApp.Kit.Gallery;
 /// </summary>
 public partial class GroupCGallery
 {
-    /// <summary>The demo to show alone, or null for all: <c>kbd</c>, <c>empty</c>, <c>button-group</c>, <c>input-group</c>, <c>item</c>, <c>native-select</c>, <c>input-otp</c>, <c>aspect-ratio</c>, <c>resizable</c>, <c>carousel</c>, <c>field</c>, <c>typography</c>, <c>chart-area</c>, <c>chart-bar</c>, <c>chart-line</c>, <c>chart-pie</c>, <c>sidebar</c>, <c>sidebar-icon</c>.</summary>
+    /// <summary>The demo to show alone, or null for all: <c>kbd</c>, <c>empty</c>, <c>button-group</c>, <c>input-group</c>, <c>item</c>, <c>native-select</c>, <c>input-otp</c>, <c>aspect-ratio</c>, <c>resizable</c>, <c>carousel</c>, <c>field</c>, <c>typography</c>, <c>chart-area</c>, <c>chart-bar</c>, <c>chart-line</c>, <c>chart-pie</c>, <c>sidebar</c>, <c>sidebar-icon</c>, <c>direction</c>, <c>rtl</c>.</summary>
     [Param]
     public partial string? Show { get; set; }
 
