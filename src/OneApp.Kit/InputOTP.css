@@ -1,6 +1,6 @@
 .otp { position: relative; display: inline-flex; align-items: center; font-family: var(--font-sans); font-size: 14px; line-height: 20px; }
 .otp.disabled { opacity: 0.5; }
-.cells { display: flex; align-items: center; }
+.cells { display: flex; align-items: center; pointer-events: none; }
 .slot {
   box-sizing: border-box;
   position: relative;
@@ -23,5 +23,5 @@
 .sep { display: flex; align-items: center; justify-content: center; width: 24px; color: var(--muted-foreground); }
 .dark .slot { background-color: color-mix(in oklab, var(--input) 30%, transparent); }
 
-/* The real control covers the boxes: it takes the clicks and focus, and draws nothing itself. */
-.control { position: absolute; top: 0; left: 0; box-sizing: border-box; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; background: transparent; color: transparent; caret-color: transparent; opacity: 0; outline: none; }
+/* The real control covers the boxes: it takes the clicks and focus, and draws nothing itself (no opacity: 0, which hit testing skips natively; transparent text, border and background draw nothing either). */
+.control { position: absolute; top: 0; left: 0; box-sizing: border-box; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; background: transparent; color: transparent; caret-color: transparent; outline: none; z-index: 2; }

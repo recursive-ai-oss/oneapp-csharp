@@ -45,7 +45,7 @@ const previewBox = (sel) => b.evaluate(`(() => {
   root.scrollIntoView({ block: 'center' });
   const p = root.closest('[data-slot=preview]') ?? root.closest('[data-slot=component-preview]') ?? root;
   const r = p.getBoundingClientRect();
-  return { x: Math.max(0, r.x), y: Math.max(0, r.y), width: Math.min(r.width, 1100), height: Math.min(r.height, 760) };
+  return { x: Math.max(0, r.x + scrollX), y: Math.max(0, r.y + scrollY), width: Math.min(r.width, 1100), height: Math.min(r.height, 760) };
 })()`);
 
 const scenarios = {
