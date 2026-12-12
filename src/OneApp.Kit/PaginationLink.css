@@ -1,0 +1,37 @@
+.link {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 32px;
+  height: 32px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-lg);
+  background-color: transparent;
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  white-space: nowrap;
+  outline: none;
+  user-select: none;
+}
+
+.link.previous { padding: 0 10px 0 6px; }
+.link.next { padding: 0 6px 0 10px; }
+
+.link:hover { background-color: var(--muted); }
+.link.active { border-color: var(--border); background-color: var(--background); }
+.link:disabled { opacity: 0.5; pointer-events: none; }
+
+svg { display: block; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+.dark .link:hover { background-color: color-mix(in oklab, var(--muted) 50%, transparent); }
+.dark .link.active { border-color: var(--input); background-color: color-mix(in oklab, var(--input) 30%, transparent); }
+.dark .link.active:hover { background-color: color-mix(in oklab, var(--input) 50%, transparent); }
+
+.link:focus-visible, .dark .link:focus-visible { border-color: var(--ring); box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent); }

@@ -1,0 +1,25 @@
+.alert {
+  box-sizing: border-box;
+  position: relative;
+  display: grid;
+  grid-template-columns: 0 1fr;
+  align-items: start;
+  column-gap: 0;
+  row-gap: 2px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background-color: var(--card);
+  color: var(--card-foreground);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 20px;
+  text-align: left;
+}
+
+.alert.with-icon { grid-template-columns: 16px 1fr; column-gap: 8px; }
+
+.alert.destructive { color: var(--destructive); }
+
+.icon { grid-column: 1; grid-row: 1 / span 2; display: flex; width: 16px; height: 16px; margin-top: 2px; color: currentColor; }

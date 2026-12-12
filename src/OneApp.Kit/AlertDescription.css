@@ -1,0 +1,3 @@
+.alert-description { grid-column-start: 2; color: var(--muted-foreground); font-size: 14px; line-height: 20px; }
+
+.destructive .alert-description { color: color-mix(in oklab, var(--destructive) 90%, transparent); }

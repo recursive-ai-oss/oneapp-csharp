@@ -1,0 +1,12 @@
+<nav class="bar" role="navigation" data-slot="pagination" aria-label="{AriaLabel}" forward-attrs>
+  <PaginationContent>
+    <PaginationItem><PaginationLink Kind="{PaginationKind.Previous}" Disabled="{!CanPrevious}" on:click="Previous" /></PaginationItem>
+    <template each="{Entries}" item="entry" key="{entry.Key}">
+      <PaginationItem>
+        <template if="{entry.IsEllipsis}"><PaginationEllipsis /></template>
+        <template else><PaginationLink Active="{entry.Page == Current}" on:click="{Go(entry.Page)}">{entry.Page}</PaginationLink></template>
+      </PaginationItem>
+    </template>
+    <PaginationItem><PaginationLink Kind="{PaginationKind.Next}" Disabled="{!CanNext}" on:click="Next" /></PaginationItem>
+  </PaginationContent>
+</nav>

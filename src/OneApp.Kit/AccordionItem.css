@@ -1,0 +1,35 @@
+.item { display: block; border-bottom: 1px solid var(--border); }
+.item:last-child { border-bottom-width: 0; }
+
+.header { display: flex; margin: 0; font-size: 14px; font-weight: 500; line-height: 20px; }
+
+.trigger {
+  box-sizing: border-box;
+  display: flex;
+  flex: 1;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 0;
+  padding: 10px 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-lg);
+  background-color: transparent;
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  text-align: left;
+  outline: none;
+}
+
+.trigger:hover .label { text-decoration: underline; }
+.trigger:disabled { opacity: 0.5; pointer-events: none; }
+.trigger:focus-visible { border-color: var(--ring); box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent); }
+
+.chevron { flex-shrink: 0; width: 16px; height: 16px; color: var(--muted-foreground); fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.item.open .chevron { transform: rotate(180deg); }
+
+.panel { overflow: hidden; color: var(--foreground); font-size: 14px; line-height: 20px; }
+.panel-inner { padding: 0 0 10px; }
