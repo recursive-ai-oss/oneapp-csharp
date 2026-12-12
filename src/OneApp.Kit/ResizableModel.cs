@@ -52,12 +52,9 @@ public sealed class ResizableModel
     {
         _panels.Add(panel);
         _sizes = [];
-        if (_panels.Count > 1)
-        {
-            // Panels already drawn were sized for fewer panels.
-            Changed?.Invoke();
-        }
 
+        // Panels already drawn (this one included, whose first draw came before it registered) were sized for fewer panels.
+        Changed?.Invoke();
         return _panels.Count - 1;
     }
 
@@ -70,7 +67,12 @@ public sealed class ResizableModel
         Changed?.Invoke();
     }
 
-    internal int AddHandle() => _handles++;
+    internal int AddHandle()
+    {
+        int index = _handles++;
+        Changed?.Invoke();
+        return index;
+    }
 
     internal void RemoveHandle() => _handles = Math.Max(0, _handles - 1);
 
@@ -85,9 +87,9 @@ public sealed class ResizableModel
         return index >= 0 && index < _sizes.Length ? _sizes[index] : 0;
     }
 
-    internal double MinOf(int handle) => handle < _panels.Count ? _panels[handle].MinSize : 0;
+    internal double MinOf(int handle) => handle >= 0 && handle < _panels.Count ? _panels[handle].MinSize : 0;
 
-    internal double MaxOf(int handle) => handle < _panels.Count ? _panels[handle].MaxSize : 100;
+    internal double MaxOf(int handle) => handle >= 0 && handle < _panels.Count ? _panels[handle].MaxSize : 100;
 
     internal int PanelCount => _panels.Count;
 

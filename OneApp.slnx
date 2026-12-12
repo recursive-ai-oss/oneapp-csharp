@@ -22,6 +22,7 @@
     <Project Path="samples/Updatable/Updatable.csproj" />
     <Project Path="samples/KitGallery/KitGallery.csproj" />
     <Project Path="samples/KitControls/KitControls.csproj" />
+    <Project Path="samples/KitLayout/KitLayout.csproj" />
     <Project Path="samples/Canvas/Canvas.csproj" />
     <Project Path="samples/Drops/Drops.csproj" />
     <Project Path="samples/WindowEvents/WindowEvents.csproj" />

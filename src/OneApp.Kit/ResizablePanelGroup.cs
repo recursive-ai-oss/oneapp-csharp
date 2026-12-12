@@ -28,6 +28,8 @@ public partial class ResizablePanelGroup
     [State]
     private partial int Revision { get; set; }
 
+    private bool Dragging => Model.Dragging;
+
     /// <summary>Creates a horizontal group with a placeholder model; the parent's <c>Model</c> argument replaces it before the first build.</summary>
     public ResizablePanelGroup() => Model = new ResizableModel();
 

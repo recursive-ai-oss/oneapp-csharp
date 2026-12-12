@@ -29,6 +29,9 @@ public partial class CarouselNext
         _subscribed = Model;
         _modelChanged = () => Revision++;
         _subscribed.Changed += _modelChanged;
+
+        // Slides mounted before this part changed the model before it listened.
+        Revision++;
     }
 
     /// <inheritdoc />

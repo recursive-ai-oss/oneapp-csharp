@@ -1,8 +1,10 @@
 <div forward-attrs class="chart" data-slot="chart" role="group" aria-label="{AriaLabel}" aria-describedby="{TableId}" ref="{Root}" class:pie="{IsPie}">
+  <window on:resize="Resized" />
+  <div class="fill">
   <template if="{IsPie}">
     <div class="pie-box">
       <svg class="pie" viewBox="-1 -1 2 2" aria-hidden="true" on:pointerleave="Hide">
-        <template each="{L.Slices}" item="s" key="{s.Key}"><path d="{s.Path}" style:fill="{s.Color}" on:pointermove="{SliceMoved(e, s.Key)}" /></template>
+        <template each="{L.Slices}" item="s" key="{s.Key}"><path d="{s.Path}" style:--c="{s.Color}" on:pointermove="{SliceMoved(e, s.Key)}" /></template>
       </svg>
       <template if="{CenterValue is not null}">
         <div class="center" aria-hidden="true"><div class="center-value">{CenterValue}</div><template if="{CenterLabel is not null}"><div class="center-label">{CenterLabel}</div></template></div>
@@ -21,10 +23,10 @@
           </template>
           <template if="{IsBar && Active >= 0}"><div class="band" aria-hidden="true" style:left="{ColumnLeft}" style:width="{ColumnWidth}"></div></template>
           <template if="{IsCurve}">
-            <svg class="shapes" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+            <svg class="shapes" viewBox="{ViewBox}" preserveAspectRatio="none" aria-hidden="true">
               <template each="{L.Shapes}" item="s" key="{s.Key}">
-                <template if="{Kind == ChartKind.Area}"><path class="area" d="{s.AreaPath}" style:fill="{s.Color}" /></template>
-                <path class="line" d="{s.LinePath}" style:stroke="{s.Color}" />
+                <template if="{Kind == ChartKind.Area}"><path class="area" d="{s.AreaPath}" style:--c="{s.Color}" /></template>
+                <path class="line" d="{s.LinePath}" style:--c="{s.Color}" />
               </template>
             </svg>
             <template if="{Active >= 0}"><div class="cursor" aria-hidden="true" style:left="{CursorLeft}"></div></template>
@@ -66,4 +68,5 @@
     <thead><tr><th scope="col">Category</th><template each="{Series}" item="s" key="{s.Key}"><th scope="col">{s.Label}</th></template></tr></thead>
     <tbody><template each="{TableRows}" item="r" key="{r.Key}"><tr><th scope="row">{r.Name}</th><template each="{r.Cells}" item="c" key="{c.Key}"><td>{c.Text}</td></template></tr></template></tbody>
   </table>
+  </div>
 </div>

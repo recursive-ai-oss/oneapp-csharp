@@ -48,6 +48,10 @@ public partial class Sidebar
 
     private bool Sheeted => Model.IsMobile && Collapsible != SidebarCollapsible.None;
 
+    private bool SheetOpen => Model.OpenMobile;
+
+    private void SheetChanged(bool open) => Model.OpenMobile = open;
+
     private bool Closed => Collapsible != SidebarCollapsible.None && !Model.Open;
 
     private string StateName => Collapsible == SidebarCollapsible.None ? "expanded" : Model.State;

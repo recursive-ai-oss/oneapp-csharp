@@ -1,9 +1,7 @@
 .chart {
   box-sizing: border-box;
   position: relative;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
+  display: block;
   width: 100%;
   aspect-ratio: 16 / 9;
   color: var(--muted-foreground);
@@ -12,6 +10,9 @@
   line-height: 16px;
 }
 .chart.pie { aspect-ratio: 1 / 1; max-height: 250px; width: auto; margin-left: auto; margin-right: auto; }
+
+/* The content fills a block that gets its height from aspect-ratio. */
+.fill { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: flex; flex-direction: column; justify-content: center; }
 
 .body { display: flex; flex: 1 1 0%; min-height: 0; }
 .plot-col { display: flex; flex: 1 1 0%; flex-direction: column; min-width: 0; }
@@ -24,18 +25,18 @@
 
 .grid { position: absolute; right: 0; left: 0; height: 1px; background-color: var(--border); opacity: 0.7; }
 .shapes { position: absolute; top: 0; left: 0; width: 100%; height: 100%; overflow: visible; }
-.shapes .area { fill-opacity: 0.4; stroke: none; }
-.shapes .line { fill: none; stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; stroke-linecap: round; }
+.shapes .area { fill: var(--c); fill-opacity: 0.4; stroke: none; }
+.shapes .line { fill: none; stroke: var(--c); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .cursor { position: absolute; top: 0; bottom: 0; width: 1px; margin-left: 0; background-color: var(--border); }
 .dot { position: absolute; width: 6px; height: 6px; margin: 0 0 -3px -3px; border-radius: 9999px; }
 .dot.active { width: 10px; height: 10px; margin: 0 0 -5px -5px; border: 2px solid var(--background); box-sizing: border-box; }
 
 .band { position: absolute; top: 0; bottom: 0; background-color: color-mix(in oklab, var(--muted) 60%, transparent); }
 .columns { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: flex; }
-.column { position: relative; flex: 1 1 0%; padding: 0 10%; box-sizing: border-box; }
-.bars { position: relative; display: flex; height: 100%; gap: 4px; }
-.bar { position: relative; flex: 1 1 0%; border-radius: 4px; }
-.bar.stacked { position: absolute; bottom: 0; width: 100%; border-radius: 0; }
+.column { position: relative; flex: 1 1 0%; box-sizing: border-box; }
+.bars { position: absolute; top: 0; right: 10%; bottom: 0; left: 10%; display: flex; align-items: flex-end; gap: 4px; }
+.bar { flex: 1 1 0%; border-radius: 4px; }
+.bar.stacked { position: absolute; bottom: 0; left: 0; width: 100%; border-radius: 0; }
 .bar.stacked.top { border-top-left-radius: 4px; border-top-right-radius: 4px; }
 
 .xaxis { position: relative; height: 24px; margin-top: 4px; }
@@ -44,7 +45,7 @@
 
 .pie-box { position: relative; flex: 1 1 0%; min-height: 0; }
 .pie { display: block; width: 100%; height: 100%; }
-.pie path { stroke: var(--background); stroke-width: 0.01; }
+.pie path { fill: var(--c); stroke: var(--background); stroke-width: 0.01; }
 .center { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; }
 .center-value { color: var(--foreground); font-size: 30px; font-weight: 700; line-height: 36px; }
 .center-label { color: var(--muted-foreground); font-size: 12px; line-height: 16px; }

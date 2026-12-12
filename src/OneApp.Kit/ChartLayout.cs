@@ -85,7 +85,7 @@ internal sealed class ChartLayout
     public static string SliceColor(IReadOnlyList<string>? colors, int index) =>
         colors is { Count: > 0 } && index < colors.Count ? colors[index] : "var(--chart-" + ((index % 5) + 1).ToString(CultureInfo.InvariantCulture) + ")";
 
-    public static ChartLayout Build(ChartKind kind, IReadOnlyList<string> categories, IReadOnlyList<ChartSeries> series, bool stacked, ChartCurve curve, double inner, IReadOnlyList<string>? sliceColors, Func<double, string> format)
+    public static ChartLayout Build(ChartKind kind, IReadOnlyList<string> categories, IReadOnlyList<ChartSeries> series, bool stacked, ChartCurve curve, double inner, IReadOnlyList<string>? sliceColors, Func<double, string> format, double width, double height)
     {
         var l = new ChartLayout { Count = categories.Count };
         if (kind == ChartKind.Pie)
@@ -155,6 +155,8 @@ internal sealed class ChartLayout
             return l;
         }
 
+        double sx = (width > 0 ? width : 100) / 100;
+        double sy = (height > 0 ? height : 100) / 100;
         var shapes = new List<ChartShape>(series.Count);
         var dots = new List<ChartDot>();
         var below = new double[n];
@@ -167,8 +169,9 @@ internal sealed class ChartLayout
                 double v = i < series[k].Values.Count ? Math.Max(0, series[k].Values[i]) : 0;
                 double bottom = stacked ? below[i] : 0;
                 double x = l.X(kind, i);
-                upper.Add((x, 100 - ((bottom + v) * 100 / top)));
-                lower.Add((x, 100 - (bottom * 100 / top)));
+                // Coordinates are in the plot's own pixels (or percent before it is measured), so a stroke keeps its width however the plot is stretched.
+                upper.Add((x * sx, (100 - ((bottom + v) * 100 / top)) * sy));
+                lower.Add((x * sx, (100 - (bottom * 100 / top)) * sy));
                 dots.Add(new ChartDot { Key = series[k].Key + "-" + i.ToString(CultureInfo.InvariantCulture), Color = Color(series[k], k), Left = Pct(x), Bottom = Pct((bottom + v) * 100 / top), Category = i });
                 if (stacked)
                 {

@@ -1,5 +1,5 @@
 <template if="{Sheeted}">
-  <Sheet Open="{Model.OpenMobile}" OnOpenChange="{v => Model.OpenMobile = v}" Side="{SheetEdge}" ShowCloseButton="{false}" MaxWidth="18rem" AriaLabel="{AriaLabel}" Id="sidebar-sheet">
+  <Sheet Open="{SheetOpen}" OnOpenChange="{SheetChanged}" Side="{SheetEdge}" ShowCloseButton="{false}" MaxWidth="18rem" AriaLabel="{AriaLabel}" Id="sidebar-sheet">
     <div class="sb-mobile" data-slot="sidebar" data-mobile="true"><div class="inner" data-sidebar="sidebar"><slot /></div></div>
   </Sheet>
 </template>

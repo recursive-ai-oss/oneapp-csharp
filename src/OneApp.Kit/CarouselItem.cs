@@ -30,9 +30,9 @@ public partial class CarouselItem
     protected override void OnMounted()
     {
         _subscribed = Model;
-        _index = _subscribed.AddItem();
         _modelChanged = () => Revision++;
         _subscribed.Changed += _modelChanged;
+        _index = _subscribed.AddItem();
     }
 
     /// <inheritdoc />

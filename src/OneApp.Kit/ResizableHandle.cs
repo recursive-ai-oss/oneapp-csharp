@@ -32,6 +32,8 @@ public partial class ResizableHandle
     [State]
     private partial int Revision { get; set; }
 
+    private bool Dragging => Model.Dragging;
+
     /// <summary>Creates a handle with a placeholder model.</summary>
     public ResizableHandle() => Model = new ResizableModel();
 
@@ -49,9 +51,9 @@ public partial class ResizableHandle
     protected override void OnMounted()
     {
         _subscribed = Model;
-        _index = _subscribed.AddHandle();
         _modelChanged = () => Revision++;
         _subscribed.Changed += _modelChanged;
+        _index = _subscribed.AddHandle();
     }
 
     /// <inheritdoc />

@@ -28,6 +28,10 @@ if (show is null)
 {
     ctx.Mount(new KitGallery { Dark = dark });
 }
+else if (show is "kbd" or "empty" or "button-group" or "input-group" or "item" or "native-select" or "input-otp" or "aspect-ratio" or "resizable" or "carousel" or "field" or "typography" or "chart-area" or "chart-bar" or "chart-line" or "chart-pie" or "sidebar" or "sidebar-icon")
+{
+    ctx.Mount(new GroupCPage { Dark = dark, Show = show });
+}
 else if (show is "sheet" or "drawer" or "hover-card" or "context-menu" or "menubar" or "navigation-menu" or "command" or "command-dialog" or "combobox")
 {
     ctx.Mount(new GroupBPage { Dark = dark, Show = show });

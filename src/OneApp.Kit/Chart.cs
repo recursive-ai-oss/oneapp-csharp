@@ -93,6 +93,12 @@ public partial class Chart
     public partial string? AriaLabel { get; set; }
 
     [State]
+    private partial double PlotW { get; set; }
+
+    [State]
+    private partial double PlotH { get; set; }
+
+    [State]
     private partial int Active { get; set; }
 
     [State]
@@ -115,6 +121,62 @@ public partial class Chart
         Active = -1;
     }
 
+    private string ViewBox => "0 0 " + (PlotW > 0 ? PlotW : 100).ToString("0.##", CultureInfo.InvariantCulture) + " " + (PlotH > 0 ? PlotH : 100).ToString("0.##", CultureInfo.InvariantCulture);
+
+    /// <inheritdoc />
+    protected override void OnMounted()
+    {
+        if (!Measure())
+        {
+            // A native window lays the page out after its first frame: ask again shortly.
+            Retry(10);
+        }
+    }
+
+    private void Retry(int attempts)
+    {
+        if (attempts <= 0 || !Context.HasScheduler)
+        {
+            return;
+        }
+
+        SetTimeout(TimeSpan.FromMilliseconds(30), () =>
+        {
+            if (!Measure())
+            {
+                Retry(attempts - 1);
+            }
+        });
+    }
+
+    // The lines are drawn in the plot's pixels so their stroke is not stretched; the plot is measured here, on pointer and key use, and when the window resizes.
+    private bool Measure()
+    {
+        if (!IsCurve)
+        {
+            return true;
+        }
+
+        if (!Plot.IsBound || Plot.GetBoundingClientRect() is not { Width: > 0, Height: > 0 } box)
+        {
+            return false;
+        }
+
+        if (Math.Abs(box.Width - PlotW) > 0.5)
+        {
+            PlotW = box.Width;
+        }
+
+        if (Math.Abs(box.Height - PlotH) > 0.5)
+        {
+            PlotH = box.Height;
+        }
+
+        return true;
+    }
+
+    private void Resized() => _ = Measure();
+
     private bool IsPie => Kind == ChartKind.Pie;
 
     private bool IsBar => Kind == ChartKind.Bar;
@@ -129,10 +191,10 @@ public partial class Chart
     {
         get
         {
-            object?[] key = [Kind, Categories, Series, Stacked, Curve, InnerRadius, SliceColors, ValueFormat];
+            object?[] key = [Kind, Categories, Series, Stacked, Curve, InnerRadius, SliceColors, ValueFormat, PlotW, PlotH];
             if (_layout is null || !key.AsSpan().SequenceEqual(_layoutKey))
             {
-                _layout = ChartLayout.Build(Kind, Categories, Series, Stacked, Curve, InnerRadius, SliceColors, Format);
+                _layout = ChartLayout.Build(Kind, Categories, Series, Stacked, Curve, InnerRadius, SliceColors, Format, PlotW, PlotH);
                 _layoutKey = key;
             }
 
@@ -231,6 +293,7 @@ public partial class Chart
 
     private void Moved(PointerEvent e)
     {
+        _ = Measure();
         if (!Plot.IsBound || Plot.GetBoundingClientRect() is not { Width: > 0 } box)
         {
             return;

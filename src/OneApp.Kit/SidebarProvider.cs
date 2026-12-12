@@ -75,8 +75,14 @@ public partial class SidebarProvider
 
     private void Resized(ResizeEvent e) => Model.IsMobile = e.InnerWidth < MobileBreakpoint;
 
+    // The shortcut works wherever the focus is: a key pressed in the page reaches the document, and one pressed on an element inside the provider reaches the provider first.
     private void Key(KeyboardEvent e)
     {
+        if (e.DefaultPrevented)
+        {
+            return;
+        }
+
         if (!string.IsNullOrEmpty(ShortcutKey) && (e.CtrlKey || e.MetaKey) && !e.AltKey && !e.ShiftKey && string.Equals(e.Key, ShortcutKey, StringComparison.OrdinalIgnoreCase))
         {
             e.PreventDefault();
