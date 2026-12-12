@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using OneApp.Editing;
 using OnePlatform;
 using OneApp.Rendering;
@@ -1049,13 +1050,26 @@ public sealed partial class AppWindow
         RaiseBeforeFrame();
         Window.OnPresenting();
         var drawer = _host.Drawer;
-        drawer.Draw(_screen, backbuffer, _screen.Size.Scale);
+        var damage = DrawGpuFrame(device, swapchain, backbuffer, grab is not null);
+        GpuAfterDraw?.Invoke(device, backbuffer);
         if (grab is not null)
         {
             grab(new CapturedFrame((int)backbuffer.Width, (int)backbuffer.Height, drawer.Read(backbuffer), "window: " + device.Adapter.Name));
         }
 
-        swapchain.Present();
+        GpuSupportsDamage = swapchain.SupportsDamage;
+        var presentStart = Stopwatch.GetTimestamp();
+        if (damage.Length > 0 && swapchain.SupportsDamage)
+        {
+            swapchain.Present(damage);
+        }
+        else
+        {
+            swapchain.Present();
+        }
+
+        GpuLastPresentMs = Stopwatch.GetElapsedTime(presentStart).TotalMilliseconds;
+
         if (grab is not null)
         {
             // A readback leaves a staging block the size of the window mapped; an app that only looks once should not keep it.
@@ -1231,8 +1245,8 @@ public sealed partial class AppWindow
 
         // Wayland's own vsync (FIFO) waits inside the present for a frame callback that a covered or minimized window never gets, which
         // would park the loop. Presenting without waiting, and pacing by the window's frame callbacks instead, never blocks.
-        var mode = h.Kind == NativeWindowKind.Wayland ? PresentMode.LowLatency : PresentMode.Vsync;
-        return _swapchain = device.CreateSwapchain(source, new SwapchainDesc((uint)Window.Width, (uint)Window.Height) { Srgb = true, PresentMode = mode, ImageCount = _host.Options.GpuSwapchainImages });
+        var mode = GpuPresentModeOverride ?? (h.Kind == NativeWindowKind.Wayland ? PresentMode.LowLatency : PresentMode.Vsync);
+        return _swapchain = device.CreateSwapchain(source, new SwapchainDesc((uint)Window.Width, (uint)Window.Height) { Srgb = true, PresentMode = mode, ImageCount = _host.Options.GpuSwapchainImages, PreserveContents = true, ExtraUsage = TextureUsage.CopyDestination });
     }
 
     // Tells the window system whether a text field has focus and where its caret is, so input methods can place their popup.

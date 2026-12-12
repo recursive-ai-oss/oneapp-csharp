@@ -14,7 +14,8 @@ namespace OneApp.Rendering;
 /// <param name="FrameNumber">A number that grows with every frame, shared with the UI renderer's atlas bookkeeping (<c>Renderer2D.FrameNumber</c>).</param>
 /// <param name="Layer">The host-scope layer to draw: pages draw their own content as layer 0 and any <see cref="PageScopes.Layer"/> subtree in its layer.</param>
 /// <param name="Clear">Clear the target to this linear colour first, or <see langword="null"/> to draw over what is there.</param>
-internal readonly record struct PageFrame(int Width, int Height, float Scale, int FrameNumber, int Layer = 0, Vector4? Clear = null);
+/// <param name="Damage">Draw only what touches these device rectangles and present only inside them, keeping the rest of the target. Needs <paramref name="Clear"/> opaque.</param>
+internal readonly record struct PageFrame(int Width, int Height, float Scale, int FrameNumber, int Layer = 0, Vector4? Clear = null, RectI[]? Damage = null);
 
 /// <summary>What the last <see cref="PageRenderer.AddPasses(RenderGraph, GraphTexture, IReadOnlyList{PageScreen}, PageScopes, in PageFrame)"/> did.</summary>
 internal readonly record struct PageStats(int Passes, int Instances, int Layers, int Dropped, int MissingImages, int RefusedGlyphs, int PathBitmaps, int ArtPages, int GlyphPages);
@@ -102,6 +103,9 @@ internal sealed class PageRenderer : IDisposable
     /// <summary>What the most recent call drew.</summary>
     public PageStats Stats { get; private set; }
 
+    /// <summary>True when the last frame was drawn only inside its <see cref="PageFrame.Damage"/>; false when it was drawn whole (no damage given, or the page reads outside it).</summary>
+    public bool DamageHonoured { get; private set; }
+
     /// <summary>
     /// Adds the passes that draw one layer of the screens onto <paramref name="target"/>, in the order given. Without <see cref="PageFrame.Clear"/> the
     /// target must already have been written by an earlier pass.
@@ -167,11 +171,35 @@ internal sealed class PageRenderer : IDisposable
         plan.Reset(frame.Width, frame.Height);
         plan.Root = plan.NewSlot();
         plan.RootClear = frame.Clear is { W: >= 1f } c0 ? new Vector4(LinearToEncoded(c0.X), LinearToEncoded(c0.Y), LinearToEncoded(c0.Z), 1f) : default;
-        for (var i = 0; i < draws.Count; i++)
+        var damage = frame.Damage is { Length: > 0 } && frame.Clear is { W: >= 1f } ? frame.Damage : null;
+        for (var attempt = 0; ; attempt++)
         {
-            _walker.Walk(plan, draws[i].List, draws[i].Images, scopes, frame.Scale, frame.Layer, draws[i].OriginX, draws[i].OriginY, draws[i].ClipWidth, draws[i].ClipHeight);
-            plan.Root = _walker.Cur;
+            _walker.Damage = damage;
+            for (var i = 0; i < draws.Count; i++)
+            {
+                _walker.Walk(plan, draws[i].List, draws[i].Images, scopes, frame.Scale, frame.Layer, draws[i].OriginX, draws[i].OriginY, draws[i].ClipWidth, draws[i].ClipHeight);
+                if (_walker.NeedsFullFrame)
+                {
+                    break;
+                }
+
+                plan.Root = _walker.Cur;
+            }
+
+            if (!_walker.NeedsFullFrame)
+            {
+                break;
+            }
+
+            // Something in the page reads outside the damage: start again and draw the whole frame.
+            damage = null;
+            plan.Reset(frame.Width, frame.Height);
+            plan.Root = plan.NewSlot();
+            plan.RootClear = frame.Clear is { W: >= 1f } c1 ? new Vector4(LinearToEncoded(c1.X), LinearToEncoded(c1.Y), LinearToEncoded(c1.Z), 1f) : default;
         }
+
+        _walker.Damage = null;
+        DamageHonoured = damage is not null;
 
         Textures.Sync();
         if (plan.StepCount == 0 || !plan.SlotWritten[plan.Root])
@@ -212,6 +240,7 @@ internal sealed class PageRenderer : IDisposable
 
         var present = RentPass();
         present.Set(this, plan, -1, target, frame.Clear);
+        present.Damage = damage;
         present.PresentInstance = presentIndex;
         graph.AddPass(present);
 
@@ -411,6 +440,8 @@ internal sealed class PageRenderer : IDisposable
 
         public int PresentInstance { get; set; }
 
+        public RectI[]? Damage { get; set; }
+
         public string Name { get; private set; } = "page";
 
         public void Set(PageRenderer owner, PagePlan? plan, int step, GraphTexture target, Vector4? clear)
@@ -420,6 +451,7 @@ internal sealed class PageRenderer : IDisposable
             _step = step;
             _target = target;
             _clear = clear;
+            Damage = null;
             Name = step >= 0 && plan is not null ? plan.Steps[step].Name : "page.present";
         }
 
@@ -436,7 +468,7 @@ internal sealed class PageRenderer : IDisposable
             if (_step < 0)
             {
                 builder.Read(plan.Handles[plan.Root]);
-                if (_clear is { } c)
+                if (_clear is { } c && Damage is null)
                 {
                     builder.ColorTarget(_target, LoadOp.Clear, c.X, c.Y, c.Z, c.W);
                 }
@@ -482,6 +514,25 @@ internal sealed class PageRenderer : IDisposable
             {
                 pass.SetPipeline(gpu.Present);
                 pass.SetBindGroup(1, gpu.Sampled(context.Texture(plan.Handles[plan.Root])));
+                if (Damage is { } rects)
+                {
+                    // The kept pixels outside the rectangles stay as they are.
+                    foreach (var r in rects)
+                    {
+                        var x0 = Math.Max(r.X, 0);
+                        var y0 = Math.Max(r.Y, 0);
+                        var x1 = Math.Min(r.Right, plan.Width);
+                        var y1 = Math.Min(r.Bottom, plan.Height);
+                        if (x1 > x0 && y1 > y0)
+                        {
+                            pass.SetScissor(x0, y0, (uint)(x1 - x0), (uint)(y1 - y0));
+                            pass.Draw(6, 1, 0, (uint)PresentInstance);
+                        }
+                    }
+
+                    return;
+                }
+
                 pass.SetScissor(0, 0, (uint)plan.Width, (uint)plan.Height);
                 pass.Draw(6, 1, 0, (uint)PresentInstance);
                 return;
