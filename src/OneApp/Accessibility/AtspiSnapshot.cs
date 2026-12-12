@@ -45,7 +45,45 @@ internal sealed class AtspiNode
     public int Id;
     public string Key = "";
     public AtspiNode? Parent;
-    public List<AtspiNode> Children = [];
+    private List<AtspiNode> _children = [];
+
+    /// <summary>Where the children are not made yet, in a picture made for a platform's accessibility service: they are made as they are asked for (<see cref="ChildAt"/>), or all together when the list itself is read.</summary>
+    internal AtspiSnapshot.LazyChildren? Lazy;
+
+    /// <summary>For an object that stands in the children of a lazy holder: its place among them.</summary>
+    internal int LazyIndex = -1;
+
+    /// <summary>Counts the changes of a lazy holder's list of children, which cannot be compared id by id without making them all.</summary>
+    internal int ChildrenVersion;
+
+    /// <summary>For the copy kept before a lazy holder changed: it was lazy, so its list of children was not copied, and <see cref="ChildrenVersion"/> says which list it had.</summary>
+    internal bool FrozenLazy;
+
+    /// <summary>The children, in order. Reading it makes the children of a lazy holder, all of them; <see cref="ChildCount"/> and <see cref="ChildAt"/> do not.</summary>
+    public List<AtspiNode> Children
+    {
+        get
+        {
+            if (Lazy is { } l)
+            {
+                l.MakeAll(this);
+            }
+
+            return _children;
+        }
+
+        set
+        {
+            Lazy = null;
+            _children = value;
+        }
+    }
+
+    /// <summary>How many children the object has, without making them.</summary>
+    public int ChildCount => Lazy?.Count ?? _children.Count;
+
+    /// <summary>The child at a position, making just that one when the holder is lazy; null past the end.</summary>
+    public AtspiNode? ChildAt(int index) => Lazy is { } l ? l.At(this, index) : (uint)index < (uint)_children.Count ? _children[index] : null;
     public AppWindow? Window;
     public Node Dom;
 
@@ -115,6 +153,9 @@ internal sealed class AtspiNode
     public AtspiNode? TableNode;
     public int Row;
     public int Column;
+
+    /// <summary>What the page's accessibility tree says of a table's place, from 1, or 0 where it says nothing: a table's row and column counts, a row's position and a cell's row and column.</summary>
+    public int TreeRowCount, TreeColumnCount, TreeRowIndex, TreeColumnIndex;
     public int RowSpan = 1;
     public int ColumnSpan = 1;
 
@@ -147,7 +188,19 @@ internal sealed class AtspiNode
     public AtspiNode Freeze()
     {
         var c = (AtspiNode)MemberwiseClone();
-        c.Children = [.. Children];
+        if (Lazy is not null)
+        {
+            // Making a big holder's children to keep a copy of the list would cost what the lazy list saves; its version stands for the list.
+            c.Lazy = null;
+            c._children = [];
+            c.FrozenLazy = true;
+        }
+        else
+        {
+            c.Children = [.. _children];
+        }
+
+        c.LazyIndex = -1;
         if (Links.Count > 0)
         {
             c.Links = [.. Links];
@@ -194,6 +247,7 @@ internal sealed class AtspiNode
         Level = 0;
         PosInSet = 0;
         SetSize = 0;
+        TreeRowCount = TreeColumnCount = TreeRowIndex = TreeColumnIndex = 0;
         RowSpan = 1;
         ColumnSpan = 1;
         RawRowSpan = 1;
@@ -213,7 +267,7 @@ internal sealed class AtspiNode
 
     public string Path => Id == 0 ? Atspi.RootPath : Atspi.PathPrefix + Id.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
-    public int IndexInParent => Parent?.Children.IndexOf(this) ?? -1;
+    public int IndexInParent => Parent is null ? -1 : Parent.Lazy is not null && LazyIndex >= 0 ? LazyIndex : Parent.Children.IndexOf(this);
 
     public bool Has(int state) => (States & Atspi.Bit(state)) != 0;
 }
@@ -239,10 +293,12 @@ internal sealed partial class AtspiSnapshot
     /// <summary>While a picture is being patched, what changed in it is noted here.</summary>
     internal AtspiChangeLog? Log;
 
-    private AtspiSnapshot(AppHost host, Func<string, int> idOf)
+    private AtspiSnapshot(AppHost host, Func<string, int> idOf, bool lazy, int lazyMinimum)
     {
         _host = host;
         _idOf = idOf;
+        _lazy = lazy;
+        _lazyMinimum = lazyMinimum;
         _anyWindowFocused = host.Windows.Any(w => !w.IsClosed && w.Window.IsFocused);
     }
 
@@ -274,9 +330,19 @@ internal sealed partial class AtspiSnapshot
     /// <summary>The element that has keyboard focus in the focused window, or null.</summary>
     public AtspiNode? Focused { get; internal set; }
 
-    public static AtspiSnapshot Build(AppHost host, string appName, Func<string, int> idOf)
+    /// <summary>Builds the picture of every window.</summary>
+    /// <param name="host">The app.</param>
+    /// <param name="appName">The application object's name.</param>
+    /// <param name="idOf">The number of the object with a key.</param>
+    /// <param name="lazy">
+    /// Make the picture for a platform's accessibility service, which asks about one object at a time: the children of an object with very many are made as
+    /// they are asked for, and what only the AT-SPI bridge reads (table grids, selection, text with links, relations) is not worked out.
+    /// What a client reads from any object is what a whole build gives.
+    /// </param>
+    /// <param name="lazyMinimum">With <paramref name="lazy"/>: how many children make an object's children lazy.</param>
+    public static AtspiSnapshot Build(AppHost host, string appName, Func<string, int> idOf, bool lazy = false, int lazyMinimum = DefaultLazyMinimum)
     {
-        var s = new AtspiSnapshot(host, idOf);
+        var s = new AtspiSnapshot(host, idOf, lazy, lazyMinimum);
         var root = s.Make("app", null);
         root.IsApplication = true;
         root.Role = Atspi.Application;
@@ -292,6 +358,7 @@ internal sealed partial class AtspiSnapshot
         }
 
         s.Finish();
+        s.EnsureFocusMade();
         return s;
     }
 
@@ -313,6 +380,260 @@ internal sealed partial class AtspiSnapshot
         return n;
     }
 
+    // An element the picture shows no object for, its children standing in its parent's list. A picture made for a platform client also passes through a
+    // table's row groups: that client counts a table's rows by their position among the table's children, and a row group between would hide them.
+    private bool PassesThrough(AxNode ax) =>
+        ax.IsIgnored || ax.Kind == AxNodeKind.Generated || (_lazy && ax.Kind == AxNodeKind.Element && ax.Role == "rowgroup");
+
+    // ---- Children made as they are asked for ----
+
+    /// <summary>Holders with at least this many children (looking through the elements the picture leaves out) make them as they are asked for.</summary>
+    internal const int DefaultLazyMinimum = 256;
+
+    private readonly bool _lazy;
+    private readonly int _lazyMinimum;
+    private int _lazyHolders;
+
+    /// <summary>Whether some object has children that are not made yet.</summary>
+    internal bool HasLazy => _lazyHolders > 0;
+
+    /// <summary>The children an object with very many has, not made until they are asked for: where they come from and which are made.</summary>
+    internal sealed class LazyChildren(AtspiSnapshot snapshot, AppWindow window, MutableNode[] sources, AtspiNode?[]? made = null)
+    {
+        private readonly AtspiNode?[] _made = made ?? new AtspiNode?[sources.Length];
+        private Dictionary<ulong, int>? _index;
+
+        public AppWindow Window => window;
+
+        public int Count => sources.Length;
+
+        public MutableNode SourceAt(int index) => sources[index];
+
+        public MutableNode[] Sources => sources;
+
+        /// <summary>The place of the child made from the element with this handle, or -1.</summary>
+        public int IndexOf(ulong key)
+        {
+            if (_index is null)
+            {
+                _index = new Dictionary<ulong, int>(sources.Length);
+                for (var i = 0; i < sources.Length; i++)
+                {
+                    _index.TryAdd(sources[i].Key, i);
+                }
+            }
+
+            return _index.GetValueOrDefault(key, -1);
+        }
+
+        /// <summary>The children made so far.</summary>
+        public IEnumerable<AtspiNode> Made() => _made.OfType<AtspiNode>();
+
+        public AtspiNode? At(AtspiNode holder, int index) =>
+            (uint)index >= (uint)_made.Length ? null : _made[index] ??= snapshot.MakeLazyChild(holder, this, index);
+
+        /// <summary>Makes every child and turns the holder into one with a plain list.</summary>
+        public void MakeAll(AtspiNode holder)
+        {
+            var list = new List<AtspiNode>(_made.Length);
+            for (var i = 0; i < _made.Length; i++)
+            {
+                if (At(holder, i) is { } n)
+                {
+                    list.Add(n);
+                }
+            }
+
+            snapshot._lazyHolders--;
+            holder.Children = list;
+        }
+    }
+
+    // Whether a node of the accessibility tree has at least <paramref name="need"/> children the picture would show under it.
+    private bool ExposesAtLeast(AxNode e, ref int need)
+    {
+        foreach (var child in e.Children)
+        {
+            if (PassesThrough(child))
+            {
+                if (ExposesAtLeast(child, ref need))
+                {
+                    return true;
+                }
+            }
+            else if (--need <= 0)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    // Gives a new object with very many children a lazy list of them, when they are all elements the picture can find again by their handle
+    // (a child that is text the picture shows, or a scroll part, is made with the rest). Returns false when the children are to be made now.
+    private bool TryLazyChildren(AxNode e, AtspiNode holder, Node holderDom, Context c)
+    {
+        var need = _lazyMinimum;
+        if (!_lazy || _patching || !ExposesAtLeast(e, ref need))
+        {
+            return false;
+        }
+
+        var exposed = new List<(AxNode? Ax, ScrollPart? Part)>();
+        ExposeIn(e, c, exposed);
+        var sources = new List<MutableNode>(exposed.Count);
+        foreach (var (ax, part) in exposed)
+        {
+            if (part is not null || ax is null)
+            {
+                return false;
+            }
+
+            if (ax.Kind == AxNodeKind.Text)
+            {
+                if (TextWanted(ax, holderDom, c) is not null)
+                {
+                    return false;
+                }
+
+                continue;
+            }
+
+            var source = SourceOf(c.Window, ax.DomNode);
+            if (source.IsNull)
+            {
+                return false;
+            }
+
+            sources.Add(source);
+        }
+
+        holder.Lazy = new LazyChildren(this, c.Window, [.. sources]);
+        _lazyHolders++;
+        return true;
+    }
+
+    // Makes the object for one child of a lazy holder from the page as it is now, children of its own included. Making it is no change of the
+    // picture: nothing is noted for a client, and it is made as a build makes it, not as a patch does.
+    private AtspiNode? MakeLazyChild(AtspiNode holder, LazyChildren lazy, int index)
+    {
+        if (!Windows.TryGetValue(lazy.Window, out var ws) || lazy.Window.Page is not { } page)
+        {
+            return null;
+        }
+
+        // The element as the tree was built over it: after a failed patch the page has gone on, and the picture is still of the version it showed.
+        var source = lazy.SourceAt(index);
+        Node dom;
+        AxNode? ax;
+        try
+        {
+            dom = ws.Snapshot is { } at && at.Contains(source) ? at.ToNode(source) : page.NodeOf(source);
+            ax = dom.IsNull ? null : ws.Tree.Find(dom);
+        }
+        catch (ArgumentException)
+        {
+            return null;
+        }
+
+        if (ax is null)
+        {
+            return null;
+        }
+
+        var (patching, log) = (_patching, Log);
+        _patching = false;
+        Log = null;
+        try
+        {
+            var c = ws.Context;
+            var n = new AtspiNode { Key = ElementKey(ax, c), Parent = holder, LazyIndex = index };
+            n.Id = _idOf(n.Key);
+            ById[n.Id] = n;
+            Fill(ax, n, holder, holder.Dom, c);
+            if (!TryLazyChildren(ax, n, ax.DomNode, c))
+            {
+                AddChildren(ax, n, ax.DomNode, c);
+            }
+
+            return n;
+        }
+        finally
+        {
+            (_patching, Log) = (patching, log);
+        }
+    }
+
+    /// <summary>Makes every object of the picture, so it can be read or compared as a whole.</summary>
+    internal void MakeAllObjects()
+    {
+        if (_lazyHolders == 0)
+        {
+            return;
+        }
+
+        var stack = new Stack<AtspiNode>();
+        stack.Push(Root);
+        while (stack.Count > 0)
+        {
+            foreach (var child in stack.Pop().Children)
+            {
+                stack.Push(child);
+            }
+        }
+    }
+
+    /// <summary>Makes the objects that stand for an element and the ones around it, down from the document, so the picture has the object a client asks about by what the page knows (its focus, a point).</summary>
+    internal void MakeFor(AppWindow w, Node dom)
+    {
+        if (_lazyHolders == 0 || dom.IsNull || !Windows.TryGetValue(w, out var ws))
+        {
+            return;
+        }
+
+        var chain = new List<Node>();
+        for (var a = dom; !a.IsNull; a = a.Parent)
+        {
+            chain.Add(a);
+        }
+
+        var holder = ws.Document;
+        for (var k = chain.Count - 1; k >= 0; k--)
+        {
+            var key = SourceKey(w, chain[k]);
+            if (_byDom.TryGetValue((w, key), out var made))
+            {
+                holder = made;
+            }
+            else if (holder.Lazy is { } lazy && lazy.IndexOf(key) is var i and >= 0)
+            {
+                if (lazy.At(holder, i) is not { } child)
+                {
+                    return;
+                }
+
+                holder = child;
+            }
+        }
+    }
+
+    private void EnsureFocusMade()
+    {
+        if (!_lazy)
+        {
+            return;
+        }
+
+        foreach (var (w, ws) in Windows)
+        {
+            if (ws.Context.FocusCounts && w.Page is { } page && !page.FocusedElement.IsNull)
+            {
+                MakeFor(w, page.FocusedElement);
+            }
+        }
+    }
+
     private void AddWindow(AppWindow w, AtspiNode root)
     {
         var page = w.Page!;
@@ -325,9 +646,12 @@ internal sealed partial class AtspiSnapshot
         Windows[w] = new WindowState { Window = w, Context = ctx, Tree = tree, Frame = frame, Document = d, Snapshot = snapshot };
         // A modal dialog stays among the rest of the page and says it is modal (AT-SPI STATE_MODAL), as other toolkits do: taking the rest of the page
         // out of the tree destroyed the object a screen reader had focused, and it then said nothing of the dialog.
-        foreach (var child in tree.Root.Children)
+        if (!TryLazyChildren(tree.Root, d, default, ctx))
         {
-            AddAx(child, d, default, ctx);
+            foreach (var child in tree.Root.Children)
+            {
+                AddAx(child, d, default, ctx);
+            }
         }
 
         if (w.FindBarForAccessibility() is { } find)
@@ -457,7 +781,7 @@ internal sealed partial class AtspiSnapshot
 
     private void AddAx(AxNode ax, AtspiNode parent, Node parentDom, Context c)
     {
-        if (ax.IsIgnored || ax.Kind == AxNodeKind.Generated)
+        if (PassesThrough(ax))
         {
             AddChildren(ax, parent, parentDom, c);
             return;
@@ -477,7 +801,10 @@ internal sealed partial class AtspiSnapshot
 
         var n = Make(ElementKey(ax, c), parent);
         Fill(ax, n, parent, parentDom, c);
-        AddChildren(ax, n, ax.DomNode, c);
+        if (!TryLazyChildren(ax, n, ax.DomNode, c))
+        {
+            AddChildren(ax, n, ax.DomNode, c);
+        }
     }
 
     // The object's key outlives the snapshot it was made from: an element is named by its id, or by its tag and the stable handle of its node, so a
@@ -546,6 +873,10 @@ internal sealed partial class AtspiSnapshot
         n.PosInSet = st.PosInSet ?? 0;
         n.SetSize = st.SetSize ?? 0;
         n.Url = st.Url;
+        n.TreeRowCount = Math.Max(0, st.RowCount ?? 0);
+        n.TreeColumnCount = Math.Max(0, st.ColCount ?? 0);
+        n.TreeRowIndex = Math.Max(0, st.RowIndex ?? 0);
+        n.TreeColumnIndex = Math.Max(0, st.ColIndex ?? 0);
         if (!dom.IsNull)
         {
             _byDom[(c.Window, n.Source.Key)] = n;

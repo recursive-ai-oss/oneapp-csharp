@@ -24,7 +24,11 @@ internal static class AccessibilityDiff
                 continue;
             }
 
-            if (!n.Children.Select(c => c.Id).SequenceEqual(old.Children.Select(c => c.Id)))
+            // A holder with very many children has its list kept as a version instead of copied.
+            var structure = old.FrozenLazy || n.Lazy is not null
+                ? !old.FrozenLazy || n.Lazy is null || n.ChildrenVersion != old.ChildrenVersion
+                : !n.Children.Select(c => c.Id).SequenceEqual(old.Children.Select(c => c.Id));
+            if (structure)
             {
                 list.Add(new(AccessibilityNotificationKind.StructureChanged, n.Id, n.Window));
             }
