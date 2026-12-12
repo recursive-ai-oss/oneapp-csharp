@@ -53,8 +53,7 @@
 
 .content {
   box-sizing: border-box;
-  width: 100%;
-  min-width: 100%;
+  width: max-content;
   overflow: hidden;
   border-radius: var(--radius-lg);
   background-color: var(--popover);

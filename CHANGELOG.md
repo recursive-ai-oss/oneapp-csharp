@@ -4,6 +4,8 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+- Kit: `Sheet`, `Drawer`, `HoverCard`, `ContextMenu`, `Menubar`, `NavigationMenu`, `Command` (with `CommandDialog`) and `Combobox`, each following its WAI-ARIA pattern (modal dialog, menu and menubar, disclosure navigation, combobox with a listbox) and shown beside ui.shadcn.com's rendered component in both themes. `MenuModel.OpenAt` opens a menu at a point. The `Dialog` no longer asks the document where to return focus while it is being removed, which threw when a page opened it with nothing focused. Pin: OneUI 1.5.0-preview.12. `tools/KitCapture` paints a gallery demo with the native renderer; `tools/web/shadcn-overlays.mjs` and `run-menus.mjs` capture the reference and drive the browser build.
+
 - The MSIX update path is proven end to end on Windows with a signed test certificate: `oneapp install`, the in-app check, download and restart onto the next version, the app's data kept, and `oneapp uninstall` leaving nothing. `tools/update-proof-windows.ps1 -Step msix` now installs with `oneapp install`, checks the app's data across the update and the removal, and `docs/updates.md` says what an MSIX update needs (same certificate and publisher, a machine that trusts the certificate, what happens when it does not).
 
 - `docs/navigation.md` now says what `Router` does with a URL no route matches: it moves there with an empty `Name` (for a "not found" screen), as the browser's address bar and outside links need. The CPU presenter on X11 is documented as working (`PutImage`); `ONEAPP_PRESENTER=cpu` there draws instead of throwing `PresenterUnavailableException`.

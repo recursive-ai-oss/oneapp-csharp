@@ -50,7 +50,7 @@ const find = async (match, name) => {
 };
 
 const scenarios = {
-  sheet: { page: 'sheet', layer: '[data-slot=sheet-content]', trigger: { sel: 'button', test: "(e.textContent||'').trim() === 'Open'" }, how: 'click' },
+  sheet: { page: 'sheet', layer: '[data-slot=sheet-content]', trigger: { sel: 'button', test: "(e.textContent||'').trim() === 'Open'" }, how: 'click', extra: '[data-slot=sheet-overlay]' },
   drawer: { page: 'drawer', layer: '[data-slot=drawer-content]', trigger: { sel: 'button', test: "(e.textContent||'').trim() === 'Open Drawer'" }, how: 'click' },
   'hover-card': { page: 'hover-card', layer: '[data-slot=hover-card-content]', trigger: { sel: 'a, button', test: "(e.textContent||'').includes('@nextjs')" }, how: 'hover' },
   'context-menu': { page: 'context-menu', layer: '[data-slot=context-menu-content]', trigger: { sel: '[data-slot=context-menu-trigger]' }, how: 'right' },
@@ -60,6 +60,7 @@ const scenarios = {
   combobox: { page: 'combobox', layer: '[data-slot=combobox-content]', trigger: { sel: 'input[role=combobox]' }, how: 'click' },
 };
 
+scenarios.drawer.extra = '[data-slot=drawer-overlay]';
 scenarios.drawer1 = { ...scenarios.drawer, trigger: { ...scenarios.drawer.trigger, idx: 1 } };
 scenarios.drawer2 = { ...scenarios.drawer, trigger: { ...scenarios.drawer.trigger, idx: 2 } };
 const result = {};
@@ -78,7 +79,7 @@ try {
           if (s.how === 'click') await b.click(c.x, c.y);
           else if (s.how === 'hover') { await b.mouse('mouseMoved', c.x - 6, c.y); await b.mouse('mouseMoved', c.x, c.y); await b.sleep(1500); }
           else if (s.how === 'right') { await b.mouse('mouseMoved', c.x, c.y); await b.mouse('mousePressed', c.x, c.y, { button: 'right', clickCount: 1 }); await b.mouse('mouseReleased', c.x, c.y, { button: 'right', clickCount: 1 }); }
-          await b.sleep(1000);
+          await b.sleep(2000);
         }
         result[key] = { layer: await dump(s.layer), extra: s.extra ? await dump(s.extra) : undefined, active: await b.evaluate("document.activeElement?.getAttribute('data-slot') ?? document.activeElement?.tagName") };
         await b.shot(`shadcn-${key}.png`);

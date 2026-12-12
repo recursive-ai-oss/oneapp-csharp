@@ -10,7 +10,7 @@
   <template if="{Open}">
     <div class="catcher" on:click="Close"></div>
     <Anchored Side="{OverlaySide.Bottom}" Align="{OverlayAlign.Start}" Offset="{6}" Anchor="{Wrapper}">
-      <div class="content" data-slot="combobox-content" on:mousedown="KeepFocus">
+      <div class="content" data-slot="combobox-content" style:min-width="{Width}" on:mousedown="KeepFocus">
         <template if="{Shown.Count == 0}"><div class="empty" role="status" aria-live="polite" data-slot="combobox-empty">{EmptyText}</div></template>
         <div class="list" id="{ListId}" role="listbox" ref="{List}" data-slot="combobox-list">
           <template each="{Shown}" item="option" index="i" key="{option.Key}">

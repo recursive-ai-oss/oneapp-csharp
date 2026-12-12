@@ -27,8 +27,8 @@
 
   <ItemGroup>
     <!-- The edge demo and the calendar page are the native sample's components too. -->
-    <Compile Include="../KitGallery/EdgeDemo.cs;../KitGallery/CalendarGallery.cs" LinkBase="Shared" />
-    <AdditionalFiles Include="../KitGallery/EdgeDemo.html;../KitGallery/EdgeDemo.css;../KitGallery/CalendarGallery.html;../KitGallery/CalendarGallery.css" LinkBase="Shared" />
+    <Compile Include="../KitGallery/EdgeDemo.cs;../KitGallery/CalendarGallery.cs;../KitGallery/GroupBGallery.cs;../KitGallery/GroupBPage.cs" LinkBase="Shared" />
+    <AdditionalFiles Include="../KitGallery/EdgeDemo.html;../KitGallery/EdgeDemo.css;../KitGallery/CalendarGallery.html;../KitGallery/CalendarGallery.css;../KitGallery/GroupBGallery.html;../KitGallery/GroupBGallery.css;../KitGallery/GroupBPage.html;../KitGallery/GroupBPage.css" LinkBase="Shared" />
   </ItemGroup>
 
 </Project>

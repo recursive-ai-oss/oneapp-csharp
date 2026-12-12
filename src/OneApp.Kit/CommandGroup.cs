@@ -23,7 +23,7 @@ public partial class CommandGroup
     [State]
     private partial int Revision { get; set; }
 
-    private bool Shown => Revision < 0 || Model.GroupVisible(Heading);
+    private bool Shown => Revision < 0 || !Model.Searching || Model.GroupVisible(Heading);
 
     private string HeadingId => "kit-command-group-" + Heading.Replace(' ', '-');
 
@@ -40,6 +40,7 @@ public partial class CommandGroup
         _subscribed = Model;
         _changed = () => Revision++;
         _subscribed.Changed += _changed;
+        Revision++;
     }
 
     /// <inheritdoc />

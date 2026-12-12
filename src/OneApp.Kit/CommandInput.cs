@@ -44,6 +44,7 @@ public partial class CommandInput
         _subscribed = Model;
         _changed = () => Revision++;
         _subscribed.Changed += _changed;
+        Revision++;
     }
 
     /// <inheritdoc />

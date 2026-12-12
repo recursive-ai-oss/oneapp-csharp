@@ -326,6 +326,7 @@ public class MenubarTests
     }
 }
 
+[Collection("Timers")]
 public class NavigationMenuTests
 {
     private static Page<GroupBGallery> Page() => new(new GroupBGallery { Show = null });
