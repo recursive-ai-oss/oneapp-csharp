@@ -1,18 +1,7 @@
-/* Eight spokes that fade in turn: a transform animation here stops the page (the renderer cannot patch one next to others), so only opacity animates. */
-.spinner { position: relative; display: inline-block; flex-shrink: 0; width: 16px; height: 16px; }
+.spinner { display: inline-block; flex-shrink: 0; width: 16px; height: 16px; animation: spin 1s linear infinite; }
 
-.spoke { position: absolute; left: 7px; top: 7px; width: 2px; height: 4px; margin-top: 0; border-radius: 1px; background-color: currentColor; opacity: 0.15; animation: fade 1s linear infinite; }
+svg { display: block; width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
-.s1 { transform: rotate(0deg) translateY(-5.5px); animation-delay: -1.000s; }
-.s2 { transform: rotate(45deg) translateY(-5.5px); animation-delay: -0.875s; }
-.s3 { transform: rotate(90deg) translateY(-5.5px); animation-delay: -0.750s; }
-.s4 { transform: rotate(135deg) translateY(-5.5px); animation-delay: -0.625s; }
-.s5 { transform: rotate(180deg) translateY(-5.5px); animation-delay: -0.500s; }
-.s6 { transform: rotate(225deg) translateY(-5.5px); animation-delay: -0.375s; }
-.s7 { transform: rotate(270deg) translateY(-5.5px); animation-delay: -0.250s; }
-.s8 { transform: rotate(315deg) translateY(-5.5px); animation-delay: -0.125s; }
-
-@keyframes fade {
-  0% { opacity: 1; }
-  100% { opacity: 0.15; }
+@keyframes spin {
+  to { transform: rotate(360deg); }
 }

@@ -145,7 +145,6 @@ sets, and its `ValueChanged` or `Changed` event tells the app what the person di
 
 - `AccordionItem` takes its header text as `Title` (or the `title` slot) instead of a separate trigger and content part; `Breadcrumb` is shadcn/ui's `Breadcrumb` and `BreadcrumbList` in one; `PaginationLink` has a `Kind` where shadcn/ui has `PaginationPrevious` and `PaginationNext`.
 - `Slider` has one thumb and no vertical orientation yet. The pointer drags only while it is over the slider's own box, because the page has no pointer capture.
-- The spinner is eight spokes that fade in turn and the indeterminate bar fades, not a turning ring and a sweeping segment: the renderer fails when several transform animations run in one page, so only opacity animates. Nothing else animates apart from the skeleton's pulse: accordions and collapsibles open and close at once.
 - Where the kit's font is not installed the text falls back to the system sans; the sizes, spacing, radii and colours are shadcn/ui's, the glyph weights differ with the font.
 
 ## Overlays

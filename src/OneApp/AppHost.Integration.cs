@@ -21,6 +21,15 @@ public sealed partial class AppHost
     public event Action<string>? UrlOpened;
 
     /// <summary>
+    /// Raised on the UI thread for each document the system hands the app: a file chosen with Open with, double-clicked, or dropped on the app's icon, on
+    /// the command line at launch or handed over by a later launch of a single-instance app (both only with <see cref="AppOptions.OpenDocuments"/>), one the
+    /// system delivered to the running app (macOS, iOS, Android), and <c>document_open</c> from the harness. A document given at launch is delivered once the
+    /// host first runs, so a handler attached right after <see cref="Create"/> sees it. The app owns the document and disposes it when it has read it.
+    /// The name and contents come from outside the app: check them before acting.
+    /// </summary>
+    public event Action<OpenedDocument>? DocumentOpened;
+
+    /// <summary>
     /// Raised on the UI thread when the app moves between the foreground and the background (<see cref="AppLifecycleState.Paused"/> and
     /// <see cref="AppLifecycleState.Resumed"/>: Android and iOS), when the system wants memory back (<see cref="AppLifecycleState.LowMemory"/>: drop
     /// caches you can rebuild), and when the user is logging out or shutting down (<see cref="AppLifecycleState.SessionEnding"/>: save state; the
@@ -62,6 +71,21 @@ public sealed partial class AppHost
                 {
                     Router?.Open(link);
                     UrlOpened?.Invoke(link);
+                }
+
+                return true;
+            case EventKind.DocumentOpened:
+                if (e.Document is { } document)
+                {
+                    if (DocumentOpened is { } handler)
+                    {
+                        handler(document);
+                    }
+                    else
+                    {
+                        // Nobody is listening: do not hold a granted address open for nothing.
+                        document.Dispose();
+                    }
                 }
 
                 return true;
@@ -168,6 +192,68 @@ public sealed partial class AppHost
         foreach (var scheme in _options.UrlSchemes)
         {
             PlatformUrlSchemes.Unregister(scheme, _options.AppId);
+        }
+    }
+
+    /// <summary>
+    /// Delivers a file to <see cref="DocumentOpened"/> as the system would, from any thread. For tests, and for an app that learns of files by its own route.
+    /// </summary>
+    /// <param name="pathOrUri">A path or a <c>file:</c> address of a file that exists.</param>
+    /// <returns>False when the text was dropped: not an existing file, or not a path or a <c>file:</c> address.</returns>
+    public bool PostDocument(string pathOrUri) => _app.PostDocument(pathOrUri);
+
+    /// <summary>Whether this system can write file-type associations for a program run in place (<see cref="RegisterDocumentTypes"/>): Linux and Windows.</summary>
+    public static bool CanRegisterDocumentTypes => DocumentTypes.CanRegister;
+
+    /// <summary>
+    /// Makes this system offer the program that is running for <see cref="AppOptions.DocumentTypes"/>: a desktop entry and shared-mime-info types on Linux,
+    /// per-user file associations on Windows. An installed app gets this from its package (<c>oneapp install</c>), so call it only for a program run in place.
+    /// Also turns on nothing else: set <see cref="AppOptions.OpenDocuments"/> so the files reach <see cref="DocumentOpened"/>.
+    /// </summary>
+    /// <exception cref="ShellUnavailableException">The system has no per-user file-association store the library can write (macOS and the phones declare types in the app's manifest).</exception>
+    /// <remarks>Call it on the UI thread.</remarks>
+    public void RegisterDocumentTypes()
+    {
+        RequireDocumentTypes();
+        DocumentTypes.Register(new DocumentTypeRegistration { AppId = _options.AppId, Name = _options.DisplayName ?? _options.Title, Types = _options.DocumentTypes });
+    }
+
+    /// <summary>Takes back what <see cref="RegisterDocumentTypes"/> wrote.</summary>
+    /// <exception cref="ShellUnavailableException">As for <see cref="RegisterDocumentTypes"/>.</exception>
+    public void UnregisterDocumentTypes()
+    {
+        RequireDocumentTypes();
+        DocumentTypes.Unregister(_options.AppId);
+    }
+
+    private static void RequireDocumentTypes()
+    {
+        if (!DocumentTypes.CanRegister)
+        {
+            throw new ShellUnavailableException("file types", "this system takes a program's file types from the app's manifest (Info.plist or AndroidManifest.xml), written when the app is packaged");
+        }
+    }
+
+    /// <summary>Whether the system keeps a list of recently opened files the app can add to (<see cref="AddRecentDocument"/>): Linux, Windows and macOS.</summary>
+    public static bool CanTrackRecentDocuments => RecentDocuments.IsSupported;
+
+    /// <summary>Adds a file to the system's recent-documents list, under the app's name; does nothing where there is no such list.</summary>
+    /// <param name="path">An absolute path of an existing file.</param>
+    /// <param name="mimeType">The file's media type, when known.</param>
+    public void AddRecentDocument(string path, string? mimeType = null)
+    {
+        if (!Shell.IsSimulated && RecentDocuments.IsSupported)
+        {
+            RecentDocuments.Add(path, mimeType, _options.DisplayName ?? _options.Title);
+        }
+    }
+
+    /// <summary>Removes this app's entries from the system's recent-documents list.</summary>
+    public void ClearRecentDocuments()
+    {
+        if (!Shell.IsSimulated && RecentDocuments.IsSupported)
+        {
+            RecentDocuments.Clear(_options.DisplayName ?? _options.Title);
         }
     }
 

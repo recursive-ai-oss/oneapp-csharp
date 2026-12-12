@@ -1,0 +1,9 @@
+#row { display: flex; gap: 16px; align-items: center; padding: 12px; }
+#bar, #bar2 { width: 300px; margin: 8px 12px; }
+#spin { width: 20px; height: 20px; background: #c33; animation: own-spin 1.2s linear infinite; }
+#slide { width: 20px; height: 20px; background: #36c; animation: own-slide 1.7s ease-in-out infinite alternate; }
+#pulse { width: 20px; height: 20px; background: #3a3; animation: own-pulse 0.9s ease-in-out infinite; }
+.chip { display: inline-block; width: 28px; margin: 2px; font-size: 10px; background: #eee; }
+@keyframes own-spin { to { transform: rotate(360deg); } }
+@keyframes own-slide { from { transform: translateX(0); } to { transform: translateX(40px); } }
+@keyframes own-pulse { 50% { opacity: 0.3; } }

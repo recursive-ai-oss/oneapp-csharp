@@ -1,0 +1,5 @@
+#panel { font: 14px system-ui, sans-serif; padding: 16px; }
+h1 { font-size: 20px; margin: 0 0 8px; }
+.note { border: 1px solid #ccc; border-radius: 6px; padding: 8px 12px; margin: 8px 0; }
+h2 { font-size: 15px; margin: 0 0 4px; }
+pre { margin: 0; white-space: pre-wrap; }

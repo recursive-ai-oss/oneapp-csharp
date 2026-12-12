@@ -20,6 +20,12 @@ public sealed class IntegrationVerbTests
             Harness = "unix:auto",
         });
         var links = new List<string>();
+        var documents = new List<string>();
+        host.DocumentOpened += d =>
+        {
+            documents.Add(d.Name);
+            d.Dispose();
+        };
         var states = new List<AppLifecycleState>();
         host.UrlOpened += links.Add;
         host.LifecycleChanged += states.Add;
@@ -29,6 +35,18 @@ public sealed class IntegrationVerbTests
             Assert.True(open.GetProperty("posted").GetBoolean());
             Assert.Equal("oneappdemo", open.GetProperty("schemes")[0].GetString());
             Assert.False((await s.Call("url_open", """{"url":"nope"}""")).Json.GetProperty("posted").GetBoolean());
+
+            var file = Path.Combine(Path.GetTempPath(), "oneapp-verb-" + Guid.NewGuid().ToString("N") + ".note");
+            File.WriteAllText(file, "x");
+            try
+            {
+                Assert.True((await s.Call("document_open", "{\"path\":\"" + file.Replace("\\", "\\\\", StringComparison.Ordinal) + "\"}")).Json.GetProperty("posted").GetBoolean());
+                Assert.False((await s.Call("document_open", """{"path":"/nonexistent/none.note"}""")).Json.GetProperty("posted").GetBoolean());
+            }
+            finally
+            {
+                File.Delete(file);
+            }
 
             Assert.False((await s.Call("lifecycle", """{"state":"paused"}""")).Json.GetProperty("foreground").GetBoolean());
             Assert.True((await s.Call("lifecycle", """{"state":"resumed"}""")).Json.GetProperty("foreground").GetBoolean());
@@ -45,6 +63,8 @@ public sealed class IntegrationVerbTests
             return 0;
         });
         Assert.Equal(["oneappdemo:go?x=1"], links);
+        Assert.Single(documents);
+        Assert.EndsWith(".note", documents[0], StringComparison.Ordinal);
         Assert.Equal([AppLifecycleState.Paused, AppLifecycleState.Resumed], states);
     }
 }

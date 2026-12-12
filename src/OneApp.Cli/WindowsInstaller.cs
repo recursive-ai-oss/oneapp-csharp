@@ -162,6 +162,8 @@ internal static class WindowsInstaller
 
         var schemes = Declarations.Schemes(p);
         WriteSchemes(appId, display, exe, schemes);
+        var documents = Declarations.DocumentTypes(p);
+        WriteDocumentTypes(appId, display, exe, documents);
 
         Console.Out.WriteLine(Installer.Json(("appId", appId), ("mode", "files"), ("urlSchemes", string.Join(';', schemes)), ("dir", dir), ("exec", exe), ("shortcut", shortcut), ("uninstallKey", @"HKCU\" + UninstallRoot + appId), ("signed", "false")));
         return 0;
@@ -237,6 +239,7 @@ internal static class WindowsInstaller
             removed.Add(dir);
         }
 
+        RemoveDocumentTypes(appId);
         RemoveSchemes(appId, removed);
         using var root = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(UninstallRoot.TrimEnd('\\'), writable: true);
         if (root?.OpenSubKey(appId) is { } existing)
@@ -277,6 +280,83 @@ internal static class WindowsInstaller
             key.SetValue(SchemeMarker, appId);
             using var command = key.CreateSubKey(@"shell\open\command");
             command.SetValue("", $"\"{exe}\" \"%1\"");
+        }
+    }
+
+    private const string ExtensionsMarker = "OneAppExtensions";
+
+    // File types, per user (Programs and file types: a program id with an open command, listed under each extension's OpenWithProgids). The program is
+    // always offered in Open with; it becomes the default only for an extension nobody else has claimed, so the person's own choice stays.
+    [SupportedOSPlatform("windows")]
+    private static void WriteDocumentTypes(string appId, string display, string exe, IReadOnlyList<Declarations.DocType> documents)
+    {
+        if (documents.Count == 0)
+        {
+            return;
+        }
+
+        var progId = appId + ".document";
+        using (var key = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(ClassesRoot + progId))
+        {
+            key.SetValue("", display);
+            key.SetValue(SchemeMarker, appId);
+            key.SetValue(ExtensionsMarker, string.Join(';', documents.Select(d => "." + d.Extension)));
+            using var icon = key.CreateSubKey("DefaultIcon");
+            icon.SetValue("", $"\"{exe}\",0");
+            using var command = key.CreateSubKey(@"shell\open\command");
+            command.SetValue("", $"\"{exe}\" \"%1\"");
+        }
+
+        foreach (var d in documents)
+        {
+            using var ext = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(ClassesRoot + "." + d.Extension);
+            using (var withProgIds = ext.CreateSubKey("OpenWithProgids"))
+            {
+                withProgIds.SetValue(progId, "");
+            }
+
+            if (string.IsNullOrEmpty(ext.GetValue("") as string))
+            {
+                ext.SetValue("", progId);
+                ext.SetValue("Content Type", d.MimeType);
+            }
+        }
+
+    }
+
+    [SupportedOSPlatform("windows")]
+    private static void RemoveDocumentTypes(string appId)
+    {
+        var progId = appId + ".document";
+        string[] extensions;
+        using (var prog = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(ClassesRoot + progId))
+        {
+            if (prog is null || !string.Equals(prog.GetValue(SchemeMarker) as string, appId, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            extensions = ((prog.GetValue(ExtensionsMarker) as string) ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries);
+        }
+
+        foreach (var e in extensions)
+        {
+            using var ext = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(ClassesRoot + e, writable: true);
+            if (ext is null)
+            {
+                continue;
+            }
+
+            using (var withProgIds = ext.OpenSubKey("OpenWithProgids", writable: true))
+            {
+                withProgIds?.DeleteValue(progId, throwOnMissingValue: false);
+            }
+
+            if (string.Equals(ext.GetValue("") as string, progId, StringComparison.Ordinal))
+            {
+                ext.SetValue("", "");
+                ext.DeleteValue("Content Type", throwOnMissingValue: false);
+            }
         }
     }
 

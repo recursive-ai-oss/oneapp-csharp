@@ -85,7 +85,7 @@ public sealed partial class AppHost : IDisposable
         OverrideBackend(ref backend);
         // A tool that asks for the headless backend (`oneapp run --headless`, ONEAPP_BACKEND) wants no GPU either, whatever the program's options say.
         var toolWantsHeadless = backend == PlatformBackendKind.Headless && options.Backend != PlatformBackendKind.Headless;
-        _app = PlatformApp.Create(new PlatformOptions { Backend = backend, DisplayName = options.DisplayName, EnableGamepadDevices = false, TouchEmulatesPointer = false, UrlSchemes = options.UrlSchemes });
+        _app = PlatformApp.Create(new PlatformOptions { Backend = backend, DisplayName = options.DisplayName, EnableGamepadDevices = false, TouchEmulatesPointer = false, UrlSchemes = options.UrlSchemes, OpenDocuments = options.OpenDocuments });
         // Windows runs its own loop while a window is moved, sized or its system menu is open. Without this turn nothing of ours would run for
         // that whole time: the harness would not answer, timers would stop, and the page would not follow a live resize.
         _app.ModalLoopTick = ModalTurn;

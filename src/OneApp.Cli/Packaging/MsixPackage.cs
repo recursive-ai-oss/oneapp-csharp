@@ -16,8 +16,10 @@ namespace OneApp.Cli.Packaging;
 /// <param name="Executable">The program's path inside the package.</param>
 /// <param name="LogoPath">The PNG used for every logo slot, or null for a plain placeholder-free manifest without a logo (the package then does not install).</param>
 /// <param name="UrlSchemes">Schemes whose links start the app (the <c>windows.protocol</c> extension), or null.</param>
+/// <param name="DocumentTypes">File types the app opens (the <c>windows.fileTypeAssociation</c> extension), or null.</param>
 internal sealed record MsixManifest(
-    string IdentityName, string Publisher, string Version, string Architecture, string DisplayName, string PublisherDisplayName, string Description, string Executable, string LogoPath, IReadOnlyList<string>? UrlSchemes = null);
+    string IdentityName, string Publisher, string Version, string Architecture, string DisplayName, string PublisherDisplayName, string Description, string Executable, string LogoPath, IReadOnlyList<string>? UrlSchemes = null,
+    IReadOnlyList<Declarations.DocType>? DocumentTypes = null);
 
 /// <summary>
 /// Writes an MSIX package (an Open Packaging Conventions zip) from a folder of files: the manifest, the block map that lists a SHA-256 for
@@ -78,15 +80,17 @@ internal static class MsixPackage
         sb.Append("  <Applications>\n");
         sb.Append("    <Application Id=\"App\" Executable=\"").Append(E(m.Executable)).Append("\" EntryPoint=\"Windows.FullTrustApplication\">\n");
         sb.Append("      <uap:VisualElements DisplayName=\"").Append(E(m.DisplayName)).Append("\" Description=\"").Append(E(m.Description)).Append("\" BackgroundColor=\"transparent\" Square150x150Logo=\"").Append(E(m.LogoPath)).Append("\" Square44x44Logo=\"").Append(E(m.LogoPath)).Append("\" />\n");
-        if (m.UrlSchemes is { Count: > 0 })
+        if (m.UrlSchemes is { Count: > 0 } || m.DocumentTypes is { Count: > 0 })
         {
-            // A link with one of these schemes starts the app with the link as its argument (Application manifest, windows.protocol).
             sb.Append("      <Extensions>\n");
-            foreach (var scheme in m.UrlSchemes)
+            // A link with one of these schemes starts the app with the link as its argument (Application manifest, windows.protocol).
+            foreach (var scheme in m.UrlSchemes ?? [])
             {
                 sb.Append("        <uap:Extension Category=\"windows.protocol\"><uap:Protocol Name=\"").Append(E(scheme)).Append("\"><uap:DisplayName>").Append(E(m.DisplayName)).Append("</uap:DisplayName></uap:Protocol></uap:Extension>\n");
             }
 
+            // Opening a file from the shell starts the app with the file's path as its argument (windows.fileTypeAssociation).
+            sb.Append(Declarations.MsixFileTypes(m.DocumentTypes ?? [], "        "));
             sb.Append("      </Extensions>\n");
         }
 

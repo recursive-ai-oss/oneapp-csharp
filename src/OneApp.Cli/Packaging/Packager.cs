@@ -190,6 +190,12 @@ internal static class Packager
                     tree.Add(PackageEntry.Bytes($"usr/share/icons/hicolor/{iconFolder}/apps/{appId}{iconExt}", icon));
                 }
 
+                // Under /usr/share/mime/packages dpkg's triggers rebuild the system database, so the app's own file types are known once the package is installed.
+                if (Declarations.SharedMimeInfo(Declarations.DocumentTypes(p)) is { } mimeXml)
+                {
+                    tree.Add(PackageEntry.Bytes($"usr/share/mime/packages/{appId}.xml", Utf8(mimeXml)));
+                }
+
                 tree.Add(PackageEntry.Bytes($"usr/share/doc/{package}/copyright", Utf8(Copyright(p, displayName, package, maintainer!, mtime))));
                 // Debian Policy 4.4: a package with no revision in its version (no '-') is native, and names its changelog changelog.gz.
                 tree.Add(PackageEntry.Bytes($"usr/share/doc/{package}/{(version.Contains('-', StringComparison.Ordinal) ? "changelog.Debian.gz" : "changelog.gz")}", Gzip(Utf8(Changelog(package, version, maintainer!, mtime)))));
@@ -214,6 +220,11 @@ internal static class Packager
                 tree.Add(PackageEntry.Bytes($"{appId}.desktop", Utf8(AppImageDesktop(appId, p, name, version, icon is not null))));
                 tree.Add(PackageEntry.Bytes(appId + iconExt, icon!));
                 tree.Add(PackageEntry.Bytes(".DirIcon", icon!));
+                if (Declarations.SharedMimeInfo(Declarations.DocumentTypes(p)) is { } mimeXml)
+                {
+                    // Next to the desktop entry, where `oneapp install` finds it and installs it for the user.
+                    tree.Add(PackageEntry.Bytes(AppImageInstaller.MimePackageName(appId), Utf8(mimeXml)));
+                }
                 await using (var fs = new FileStream(file, FileMode.Create, FileAccess.ReadWrite))
                 {
                     fs.Write(runtime);
@@ -669,7 +680,7 @@ internal static class Packager
                 .ToList();
             var arch = rid == "win-arm64" ? "arm64" : "x64";
             var logoPart = "Assets/Logo.png";
-            var manifest = new MsixManifest(appId, publisher, version, arch, displayName, publisherName, p.GetValueOrDefault("OneAppComment") is { Length: > 0 } c ? c : displayName, exe, logoPart, Declarations.Schemes(p));
+            var manifest = new MsixManifest(appId, publisher, version, arch, displayName, publisherName, p.GetValueOrDefault("OneAppComment") is { Length: > 0 } c ? c : displayName, exe, logoPart, Declarations.Schemes(p), Declarations.DocumentTypes(p));
             var file = Path.Combine(output, $"{appId}_{version}_{arch}.msix");
             var time = long.TryParse(Environment.GetEnvironmentVariable("SOURCE_DATE_EPOCH"), out var sde) ? DateTimeOffset.FromUnixTimeSeconds(sde).UtcDateTime : DateTime.UtcNow;
             MsixPackage.Write(file, manifest, files, logo, time, reserveSignature: cert is not null);

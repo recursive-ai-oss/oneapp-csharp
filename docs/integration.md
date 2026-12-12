@@ -59,4 +59,4 @@ Android gets the matching `uses-permission` entry; macOS and iOS get the `NS…U
 
 ## Headless tests
 
-When the app runs on stand-ins (`AppOptions.DesktopServices`, the default on the headless backend), nothing reaches the machine: login start, permissions and taskbar status are remembered in memory, and these verbs drive them (see `harness.md`): `url_open`, `lifecycle`, `taskbar_status`, `permission`, `autostart`.
+When the app runs on stand-ins (`AppOptions.DesktopServices`, the default on the headless backend), nothing reaches the machine: login start, permissions and taskbar status are remembered in memory, and these verbs drive them (see `harness.md`): `url_open`, `document_open`, `lifecycle`, `taskbar_status`, `permission`, `autostart`.

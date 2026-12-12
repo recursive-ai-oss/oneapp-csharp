@@ -141,7 +141,7 @@ internal static class IosBundler
                 hasIcon = iconFiles.Count > 0;
             }
 
-            File.WriteAllText(Path.Combine(bundle, "Info.plist"), InfoPlist(appId, name, exe, version, orientation, simulator, harness, sdkName, sdkOut.Trim(), minimum, hasIcon, Declarations.Schemes(p), Declarations.Usage(p), push), new UTF8Encoding(false));
+            File.WriteAllText(Path.Combine(bundle, "Info.plist"), InfoPlist(appId, name, exe, version, orientation, simulator, harness, sdkName, sdkOut.Trim(), minimum, hasIcon, Declarations.Schemes(p), Declarations.Usage(p), push, Declarations.DocumentTypes(p)), new UTF8Encoding(false));
             File.WriteAllText(Path.Combine(bundle, "PkgInfo"), "APPL????", new UTF8Encoding(false));
 
             string signedWith;
@@ -373,7 +373,7 @@ internal static class IosBundler
     }
 
     /// <summary>The bundle's property list: identity, supported devices and orientations, the scene delegate OnePlatform registers, and for a development listener the local-network keys.</summary>
-    internal static string InfoPlist(string bundleId, string name, string exe, string version, string orientation, bool simulator, bool harness, string sdkName, string sdkVersion, string minimum, bool hasIcon, IReadOnlyList<string>? schemes = null, IReadOnlyDictionary<string, string>? usage = null, bool push = false)
+    internal static string InfoPlist(string bundleId, string name, string exe, string version, string orientation, bool simulator, bool harness, string sdkName, string sdkVersion, string minimum, bool hasIcon, IReadOnlyList<string>? schemes = null, IReadOnlyDictionary<string, string>? usage = null, bool push = false, IReadOnlyList<Declarations.DocType>? documents = null)
     {
         static string X(string s) => SecurityElement.Escape(s) ?? "";
         var v = BundleVersion(version);
@@ -446,6 +446,7 @@ internal static class IosBundler
         }
 
         sb.Append(Declarations.PlistUrlTypes(bundleId, schemes ?? [], "  "));
+        sb.Append(Declarations.PlistDocumentTypes(documents ?? [], "  ", inPlace: true));
         sb.Append(Declarations.PlistUsageEntries(usage ?? new Dictionary<string, string>(), "  "));
         sb.Append("</dict>\n</plist>\n");
         return sb.ToString();
