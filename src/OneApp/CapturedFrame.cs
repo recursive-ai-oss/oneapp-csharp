@@ -47,6 +47,9 @@ public sealed class CapturedFrame
     /// <summary>The pixels as RGBA, 4 bytes per pixel.</summary>
     public ReadOnlySpan<byte> Rgba => _rgba;
 
+    // The frame's own array, for a caller that made the frame and will not use it again (the window's CPU presenter reorders it in place).
+    internal byte[] Pixels => _rgba;
+
     /// <summary>Encodes the frame as a PNG.</summary>
     /// <returns>The PNG file's bytes.</returns>
     public byte[] ToPng()

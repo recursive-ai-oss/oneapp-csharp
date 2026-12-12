@@ -1,0 +1,31 @@
+<Theme Dark="{Dark}">
+  <main class="page">
+    <div class="bar">
+      <Input Id="search" Placeholder="Filter customers" Value="{Filter}" OnValueChange="{SetFilter}" />
+      <Button Id="dark" OnClick="{() => Dark = !Dark}">Theme</Button>
+      <span id="status">{Status}</span>
+    </div>
+    <Tabs Model="{TabModel}">
+      <TabsList Model="{TabModel}">
+        <TabsTrigger Model="{TabModel}" Value="orders">Orders</TabsTrigger>
+        <TabsTrigger Model="{TabModel}" Value="chart">Chart</TabsTrigger>
+        <TabsTrigger Model="{TabModel}" Value="editor">Editor</TabsTrigger>
+      </TabsList>
+      <TabsContent Model="{TabModel}" Value="orders">
+        <DataTable Model="{Orders}" Columns="{Columns}" Height="20rem" AriaLabel="Orders" OnSort="{Sorted}" />
+      </TabsContent>
+      <TabsContent Model="{TabModel}" Value="chart">
+        <svg id="chart" width="400" height="160" viewBox="0 0 400 160">
+          <template each="{Bars}" item="b" key="{b.X}">
+            <rect x="{b.X}" y="{160 - b.H}" width="18" height="{b.H}" fill="var(--chart-1)"></rect>
+          </template>
+        </svg>
+        <canvas id="cv" width="200" height="80"></canvas>
+      </TabsContent>
+      <TabsContent Model="{TabModel}" Value="editor">
+        <Textarea Id="note" Value="{Note}" OnValueChange="{v => Note = v}" />
+      </TabsContent>
+    </Tabs>
+    <Toaster />
+  </main>
+</Theme>

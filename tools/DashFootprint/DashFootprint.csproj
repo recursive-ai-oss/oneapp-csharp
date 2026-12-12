@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- A data dashboard (tabs, filter field, a 50,000-row data table, chart, editor) for measuring what a real window with a large model costs in
+       memory. A development tool: not part of the solution and not shipped. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>DashFootprint</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/OneApp.Kit/OneApp.Kit.csproj" />
+    <ProjectReference Include="../../src/OneApp/OneApp.csproj" />
+    <PackageReference Include="RecursiveAI.OneUI" />
+  </ItemGroup>
+
+</Project>

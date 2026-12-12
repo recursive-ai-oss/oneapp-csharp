@@ -33,7 +33,7 @@ internal sealed partial class Verbs
             OnWindow(LayoutVerb), OnWindow(ComputedStyleVerb), OnWindow(FontsVerb), OnWindow(AppearanceVerb), OnWindow(LayoutCheck), Reload,
             OnWindow(Wait), Resize, OnWindow(WindowStateVerb), Displays, CloseWindow, OnWindow(KeepAbove), OnWindow(GpuSimulateLoss), Quit, MenuBar, NativeDialog, PressHotkey, Notifications, OpenedUrls, SecretGet, OpenedFiles,
             UrlOpen, OnWindow(RouteVerb), LifecycleVerb, OnWindow(TaskbarVerb), PermissionVerb, AutostartVerb,
-            PowerVerb, SpeechVerb, UpdateVerb,
+            PowerVerb, SpeechVerb, UpdateVerb, MemoryVerb,
         ];
     }
 
