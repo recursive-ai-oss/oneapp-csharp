@@ -1,5 +1,6 @@
 using System.Text.Json;
 using OneApp.Accessibility;
+using OneRender.Interaction;
 using RecursiveAI.OneHtml.Accessibility;
 using RecursiveAI.OneHtml.Css;
 using RecursiveAI.OneHtml;
@@ -173,7 +174,8 @@ internal sealed partial class Verbs
             var maxDepth = a.Int("maxDepth", 1, 256) ?? 64;
             var page = Page;
             var doc = page.Page.Document;
-            var tree = AccessibilityTree.Build(doc, DocumentStyles.Create(doc, StyleContext.Default.WithMedia(page.StyleContext.Media))); // the page's own context, so media queries answer for the window as laid out
+            _axStyles = DocumentStyles.Create(doc, StyleContext.Default.WithMedia(page.StyleContext.Media)); // the page's own context, so media queries answer for the window as laid out
+            var tree = AccessibilityTree.Build(doc, _axStyles);
             var start = tree.Root;
             if (selector is not null)
             {
@@ -190,11 +192,14 @@ internal sealed partial class Verbs
     {
         if (node.IsIgnored && !includeIgnored)
         {
+            var passed = ScrollPartsOf(node);
+            WriteScrollParts(w, passed, true);
             foreach (var child in node.Children)
             {
                 WriteAx(w, child, focused, includeIgnored, depth, maxDepth, parent, modal);
             }
 
+            WriteScrollParts(w, passed, false);
             return;
         }
 
@@ -233,18 +238,100 @@ internal sealed partial class Verbs
         }
 
         IReadOnlyList<AxNode> kids = modal is not null && node.Parent is null ? [modal] : node.Children; // the open modal dialog hides what is outside it (aria-modal)
-        if (depth + 1 < maxDepth && kids.Count > 0)
+        var parts = ScrollPartsOf(node);
+        if (depth + 1 < maxDepth && (kids.Count > 0 || parts is not null))
         {
             w.WriteStartArray("children");
+            WriteScrollParts(w, parts, true);
             foreach (var child in kids)
             {
                 WriteAx(w, child, focused, includeIgnored, depth + 1, maxDepth, node.Kind == AxNodeKind.Element ? node.DomNode : parent);
             }
 
+            WriteScrollParts(w, parts, false);
             w.WriteEndArray();
         }
 
         w.WriteEndObject();
+    }
+
+    // The styles the tree being written was built over, to tell which elements can have scroll parts.
+    private DocumentStyles? _axStyles;
+
+    // The scroll buttons and markers of an element, which the document's tree does not have: boxes beside the element, listed as a browser's tree does
+    // (ahead of the content, the marker group after it for scroll-marker-group: after).
+    private (IReadOnlyList<ScrollControlInfo> Infos, bool Tabs)? ScrollPartsOf(AxNode node)
+    {
+        if (node.Kind != AxNodeKind.Element || _axStyles is not { } styles || !ScrollParts.IsCandidate(styles, node.DomNode))
+        {
+            return null;
+        }
+
+        var infos = Page.GetScrollControls(node.DomNode);
+        return infos.Count == 0 ? null : (infos, ScrollParts.IsTabs(styles, node.DomNode));
+    }
+
+    private static void WriteScrollParts(Utf8JsonWriter w, (IReadOnlyList<ScrollControlInfo> Infos, bool Tabs)? parts, bool ahead)
+    {
+        if (parts is not var (infos, tabs))
+        {
+            return;
+        }
+
+        var groupFirst = infos[0].Kind != ScrollControlKind.Button;
+        for (var i = 0; i < infos.Count; i++)
+        {
+            var info = infos[i];
+            var before = info.Kind == ScrollControlKind.Button || groupFirst;
+            if (info.Kind == ScrollControlKind.Marker || before != ahead)
+            {
+                continue;
+            }
+
+            w.WriteStartObject();
+            WritePart(w, info, tabs);
+            if (info.Kind == ScrollControlKind.MarkerGroup)
+            {
+                w.WriteStartArray("children");
+                for (var m = i + 1; m < infos.Count && infos[m].Kind == ScrollControlKind.Marker; m++)
+                {
+                    w.WriteStartObject();
+                    WritePart(w, infos[m], tabs);
+                    w.WriteEndObject();
+                }
+
+                w.WriteEndArray();
+            }
+
+            w.WriteEndObject();
+        }
+    }
+
+    private static void WritePart(Utf8JsonWriter w, ScrollControlInfo info, bool tabs)
+    {
+        w.WriteString("role", ScrollParts.RoleOf(info.Kind, tabs));
+        w.WriteString("name", info.Name);
+        if (info.Focused)
+        {
+            w.WriteBoolean("focused", true);
+        }
+
+        if (info.Kind != ScrollControlKind.MarkerGroup)
+        {
+            if (info.Disabled)
+            {
+                w.WriteBoolean("disabled", true);
+            }
+            else
+            {
+                w.WriteBoolean("tabbable", true);
+            }
+        }
+
+        if (info.Kind == ScrollControlKind.Marker && tabs && info.Current)
+        {
+            w.WriteBoolean("selected", true);
+        }
     }
 
     // The page keeps the text a listener set beside its document, so the tree built from the document still has the text the page was

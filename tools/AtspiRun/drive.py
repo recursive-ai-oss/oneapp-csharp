@@ -72,6 +72,32 @@ if want.startswith('big'):
     say('type "xyz"'); typ('xyz'); print('focus:', [describe(o) for o in focused()], flush=True)
     say('Backspace'); key('BackSpace'); print('focus:', [describe(o) for o in focused()], flush=True)
     sys.exit(0)
+if want.startswith('scroll parts'):
+    # The scroll container: the client lists the tab list, its tabs and the two buttons; Tab reaches the Down button (the tabs and the disabled Up button
+    # come first), Enter scrolls a page and the selected tab follows; then the Four tab is activated through its action.
+    def parts():
+        out = []
+        def f(o, d):
+            if o.get_role_name() in ('page tab list', 'page tab', 'push button', 'landmark', 'link'):
+                st = o.get_state_set()
+                out.append('%s%s %r%s%s%s' % ('  ' * (1 if o.get_role_name() == 'page tab' else 0), o.get_role_name(), o.get_name(),
+                    ' selected' if st.contains(Atspi.StateType.SELECTED) else '', ' enabled' if st.contains(Atspi.StateType.ENABLED) else ' DISABLED',
+                    ' focused' if st.contains(Atspi.StateType.FOCUSED) else ''))
+        walk(app(), f)
+        return out
+    def find(role, name):
+        hit = []
+        walk(app(), lambda o, d: hit.append(o) if o.get_role_name() == role and o.get_name() == name else None)
+        return hit[0] if hit else None
+    say('parts at start'); print('\n'.join(parts()), flush=True)
+    say('Tab x5 reaches the Down button')
+    for n in range(5):
+        key('Tab')
+    print('focus:', [describe(o) for o in focused()], flush=True)
+    say('Enter on Down scrolls one page'); key('Return'); time.sleep(1); print('\n'.join(parts()), flush=True)
+    say('do the click action of the Four tab')
+    Atspi.Action.do_action(find('page tab', 'Four'), 0); time.sleep(1); print('\n'.join(parts()), flush=True)
+    sys.exit(0)
 if want.startswith('accessible data'):
     # The table, the links and the labelled field: a button for each edit, pressed with the keyboard; the client reads the tree after each.
     def press(name):

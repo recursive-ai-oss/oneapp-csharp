@@ -18,7 +18,8 @@ t0 = time.time()
 l = Atspi.EventListener.new(on_event)
 for t in ('object:state-changed:focused', 'object:state-changed:active', 'focus:', 'window:activate', 'window:create', 'window:destroy', 'object:children-changed:add',
           'object:children-changed:remove', 'object:property-change:accessible-name', 'object:text-changed:insert', 'object:text-changed:delete',
-          'object:text-caret-moved', 'object:state-changed:showing'):
+          'object:text-caret-moved', 'object:state-changed:showing', 'object:selection-changed', 'object:state-changed:selected',
+          'object:state-changed:enabled', 'object:state-changed:sensitive'):
     l.register(t)
 loop = GLib.MainLoop()
 GLib.timeout_add(int(secs * 1000), loop.quit)

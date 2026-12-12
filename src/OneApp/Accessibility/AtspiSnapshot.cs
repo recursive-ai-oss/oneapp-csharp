@@ -459,11 +459,7 @@ internal sealed partial class AtspiSnapshot
     {
         if (ax.IsIgnored || ax.Kind == AxNodeKind.Generated)
         {
-            foreach (var child in ax.Children)
-            {
-                AddAx(child, parent, parentDom, c);
-            }
-
+            AddChildren(ax, parent, parentDom, c);
             return;
         }
 
@@ -481,10 +477,7 @@ internal sealed partial class AtspiSnapshot
 
         var n = Make(ElementKey(ax, c), parent);
         Fill(ax, n, parent, parentDom, c);
-        foreach (var child in ax.Children)
-        {
-            AddAx(child, n, ax.DomNode, c);
-        }
+        AddChildren(ax, n, ax.DomNode, c);
     }
 
     // The object's key outlives the snapshot it was made from: an element is named by its id, or by its tag and the stable handle of its node, so a
