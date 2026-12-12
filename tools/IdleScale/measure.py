@@ -163,7 +163,14 @@ def run(dll, rows, presenter, idle, workdir):
                 m.call("hover", x=100 + (i * 37) % 700, y=150 + (i * 53) % 420)
             return 200
         hover()
+        perf = None
+        if os.environ.get("IDLESCALE_PERF"):
+            perf = subprocess.Popen(["perf", "record", "-F", "1999", "-g", "-o", os.path.join(workdir, f"perf-{rows}-{presenter}.data"), "-p", str(p.pid)], stderr=subprocess.DEVNULL)
+            time.sleep(1)
         phase(m, p.pid, "hover_200", hover, res)
+        if perf:
+            perf.send_signal(2)
+            perf.wait()
 
         phase(m, p.pid, "idle_after_10s", lambda: time.sleep(10) or 0, res)
         res["rss_mb_end"] = round(rss_mb(p.pid))

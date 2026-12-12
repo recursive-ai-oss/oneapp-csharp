@@ -1,6 +1,8 @@
 using OneApp.Rendering;
 using OneRender.Image;
 using OneRender.Interaction;
+using OneRender.Painting;
+using OnePlatform;
 
 namespace OneApp.Tests;
 
@@ -12,37 +14,43 @@ public sealed class CpuRegionPaintTests
         private readonly PageDrawer _drawer = new(null, []);
         public PageScreen Screen;
         public RgbaImage? Surface;
+        public byte[]? Bgra;
+        public readonly List<RectI> Regions = [];
+        public int MostRegions;
         public int W = 400, H = 300;
         public int Partial, Full;
         public double Now;
 
-        public Run()
+        public Run(string? page = null, int width = 400, int height = 300)
         {
+            W = width;
+            H = height;
             var rows = string.Concat(Enumerable.Range(0, 60).Select(i => $"<p style='margin:0;padding:6px'>line {i}</p>"));
             var html = "<body style='margin:0;background:#fff;font:14px sans-serif'><input id=f style='display:block;margin:8px;width:200px'>" +
                 "<button id=b style='margin:8px'>Hover me</button><div id=s style='height:120px;overflow:auto;margin:8px;border:1px solid #888'>" + rows + "</div></body>";
-            Screen = _drawer.CreateScreen(html, null);
+            Screen = _drawer.CreateScreen(page ?? html, null);
             Screen.Prepare(W, H, 1f, 0);
             Sync();
         }
 
-        // What the window does for a frame: the damaged region of the kept frame when the page allows it, else the whole frame.
+        // What the window does for a frame: the damaged regions of the kept frame when the page allows it, else the whole frame.
         public void Sync()
         {
             Screen.Advance(Now);
-            if (Screen.TakePaintRegion(out var region) && Surface is { } s && s.Width == W && s.Height == H)
+            if (Screen.TakePaintRegions(Regions) && Surface is { } s && s.Width == W && s.Height == H && Bgra is not null)
             {
                 Partial++;
-                if (region.Width > 0)
-                {
-                    PageDrawer.RasterizeRegion(Screen, s, region, 1f);
-                }
+                MostRegions = Math.Max(MostRegions, Regions.Count);
+                Span<PixelRect> dirty = stackalloc PixelRect[16];
+                PageDrawer.PaintRegions(Screen, s, Bgra, Regions, 1f, dirty);
             }
             else
             {
                 Full++;
                 var f = PageDrawer.Rasterize(Screen, W, H, 1f);
                 Surface = new RgbaImage(W, H, f.Pixels);
+                Bgra = new byte[f.Pixels.Length];
+                PageDrawer.ToWindowPixels(f.Pixels, Bgra, W, H, new RectI(0, 0, W, H), transparent: false);
             }
         }
 
@@ -60,6 +68,11 @@ public sealed class CpuRegionPaintTests
             }
 
             Assert.True(bad == 0, step + ": " + bad + " bytes differ from a full repaint");
+
+            // The copy the window shows is the same picture in its own byte order.
+            var expected = new byte[full.Length];
+            PageDrawer.ToWindowPixels(full, expected, W, H, new RectI(0, 0, W, H), transparent: false);
+            Assert.True(expected.AsSpan().SequenceEqual(Bgra), step + ": the window's copy differs from a full repaint");
         }
 
         public void Dispose() => _drawer.Dispose();
@@ -119,7 +132,87 @@ public sealed class CpuRegionPaintTests
         r.Sync();
         r.Now += 500;
         r.Screen.Advance(r.Now);
-        Assert.True(r.Screen.TakePaintRegion(out var region));
+        Assert.True(r.Screen.TakePaintRegions(r.Regions));
+        var region = Assert.Single(r.Regions);
         Assert.InRange(region.Width * region.Height, 1, 40 * 40);
+    }
+
+    [Fact]
+    public void TwoFarApartHoversAreDrawnAsTwoSmallAreasAndStillEqualAFullRepaint()
+    {
+        // Two buttons far apart in a big window: moving the pointer between them damages two small areas, not the whole stretch between.
+        const string page = "<body style='margin:0;background:#fff;font:14px sans-serif'><button id=a style='display:block;margin:10px;width:300px;height:30px'>Top</button>" +
+            "<button id=b style='display:block;margin:600px 10px 10px;width:300px;height:30px'>Bottom</button></body>";
+        using var r = new Run(page, 900, 700);
+        r.Screen.Pointer(PointerAction.Move, 100, 25, 0);
+        r.Sync();
+        r.ExpectEqualToFullPaint("hover on the top button");
+        r.Screen.Pointer(PointerAction.Move, 100, 640, 0);
+        r.Sync();
+        r.ExpectEqualToFullPaint("hover on the bottom button");
+        Assert.Equal(2, r.Regions.Count);
+        for (var i = 0; i < 6; i++)
+        {
+            r.Screen.Pointer(PointerAction.Move, 100, i % 2 == 0 ? 25 : 640, 0);
+            r.Sync();
+            r.ExpectEqualToFullPaint("jump " + i);
+        }
+
+        Assert.True(r.MostRegions >= 2, "most regions in one frame: " + r.MostRegions);
+    }
+
+    [Fact]
+    public void ScrollingTheContainerAndTheWindowKeepsTheFrameEqualToAFullRepaint()
+    {
+        using var r = new Run();
+        for (var i = 0; i < 12; i++)
+        {
+            r.Screen.Wheel(100, 150, 0, i % 4 < 2 ? 40 : -25);
+            r.Sync();
+            r.ExpectEqualToFullPaint("wheel " + i);
+        }
+
+        r.Screen.Pointer(PointerAction.Move, 100, 150, 0);
+        r.Screen.Wheel(100, 150, 0, 60);
+        r.Sync();
+        r.ExpectEqualToFullPaint("wheel with the pointer over the rows");
+    }
+
+    [Fact]
+    public void NearbyAreasJoinAndDistantOnesStayApart()
+    {
+        var regions = new List<RectI> { new(10, 10, 20, 20), new(40, 12, 20, 20), new(400, 400, 30, 20) };
+        PageScreen.MergeRegions(regions);
+        Assert.Equal(2, regions.Count);
+        Assert.Contains(new RectI(10, 10, 50, 22), regions);
+        Assert.Contains(new RectI(400, 400, 30, 20), regions);
+
+        var overlapping = new List<RectI> { new(0, 0, 400, 400), new(300, 300, 400, 400) };
+        PageScreen.MergeRegions(overlapping);
+        Assert.Equal(new RectI(0, 0, 700, 700), Assert.Single(overlapping));
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(3)]
+    [InlineData(4)]
+    [InlineData(7)]
+    [InlineData(37)]
+    public void TheWindowOrderCopyMatchesAByteByByteConversionAtAnyWidth(int width)
+    {
+        var rnd = new Random(width);
+        var rgba = new byte[width * 5 * 4];
+        rnd.NextBytes(rgba);
+        var bgra = new byte[rgba.Length];
+        PageDrawer.ToWindowPixels(rgba, bgra, width, 5, new RectI(0, 0, width, 5), transparent: false);
+        for (var i = 0; i < rgba.Length; i += 4)
+        {
+            Assert.Equal((rgba[i + 2], rgba[i + 1], rgba[i], (byte)255), (bgra[i], bgra[i + 1], bgra[i + 2], bgra[i + 3]));
+        }
+
+        // An inner area leaves the rest alone.
+        var partial = new byte[rgba.Length];
+        PageDrawer.ToWindowPixels(rgba, partial, width, 5, new RectI(1, 1, Math.Max(0, width - 2), 3), transparent: false);
+        Assert.Equal(0, partial[0]);
     }
 }

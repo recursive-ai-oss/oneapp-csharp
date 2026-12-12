@@ -1,9 +1,11 @@
 using System.Numerics;
+using System.Runtime.Intrinsics;
 using OneApp.Rendering;
 using OneRender.Fonts;
 using OneRender.Image;
 using OneRender.Interaction;
 using OneRender.Layout;
+using OnePlatform;
 using OneRender.Painting;
 using RecursiveAI.OneGpu;
 
@@ -271,7 +273,7 @@ internal sealed class PageDrawer : IDisposable
 
     /// <summary>
     /// Redraws one region of a frame <see cref="Rasterize"/> made earlier, in place. Only for a page with no inset, no highlight and no bar over it
-    /// (<see cref="PageScreen.TakePaintRegion"/> says so) and an opaque window.
+    /// (<see cref="PageScreen.TakePaintRegions"/> says so) and an opaque window.
     /// </summary>
     public static void RasterizeRegion(PageScreen screen, RgbaImage surface, RectI region, float scale)
     {
@@ -283,6 +285,90 @@ internal sealed class PageDrawer : IDisposable
         }
 
         DisplayListRasterizer.RenderRegion(list, surface, region, new RasterOptions { DevicePixelRatio = scale, Background = PaintColor.White, Images = images }, CancellationToken.None);
+    }
+
+    /// <summary>
+    /// Redraws the regions of a kept frame and brings the window-order copy of the same pixels up to date for them. The rectangles it returns are
+    /// the ones that changed, for <c>Window.PresentPixels</c>. Only for an opaque window and a page that allows partial drawing
+    /// (<see cref="PageScreen.TakePaintRegions"/> says so).
+    /// </summary>
+    /// <param name="screen">The page.</param>
+    /// <param name="surface">The kept frame, straight RGBA, updated in place.</param>
+    /// <param name="bgra">The same frame in blue, green, red order, updated for the regions.</param>
+    /// <param name="regions">What to redraw, in window pixels.</param>
+    /// <param name="scale">Device pixels per CSS pixel.</param>
+    /// <param name="dirty">Receives the rectangles that changed; at least as long as <paramref name="regions"/>.</param>
+    /// <returns>How many rectangles were written to <paramref name="dirty"/>.</returns>
+    internal static int PaintRegions(PageScreen screen, RgbaImage surface, byte[] bgra, IReadOnlyList<RectI> regions, float scale, Span<PixelRect> dirty)
+    {
+        var count = 0;
+        for (var i = 0; i < regions.Count && count < dirty.Length; i++)
+        {
+            var region = regions[i];
+            if (region.Width <= 0 || region.Height <= 0)
+            {
+                continue;
+            }
+
+            RasterizeRegion(screen, surface, region, scale);
+            ToWindowPixels(surface.Pixels, bgra, surface.Width, surface.Height, region, transparent: false);
+            dirty[count++] = new PixelRect(region.X, region.Y, region.Width, region.Height);
+        }
+
+        return count;
+    }
+
+    // The window takes blue, green, red order; a see-through window takes premultiplied colour (the rasterizer's is straight), an opaque one ignores alpha.
+    internal static void ToWindowPixels(byte[] rgba, byte[] bgra, int w, int h, RectI area, bool transparent)
+    {
+        var x0 = Math.Clamp(area.X, 0, w);
+        var y0 = Math.Clamp(area.Y, 0, h);
+        var x1 = Math.Clamp(area.Right, 0, w);
+        var y1 = Math.Clamp(area.Bottom, 0, h);
+        for (var y = y0; y < y1; y++)
+        {
+            var i = ((y * w) + x0) * 4;
+            var n = x1 - x0;
+            if (!transparent)
+            {
+                SwapRedBlueOpaque(rgba.AsSpan(i, n * 4), bgra.AsSpan(i, n * 4));
+                continue;
+            }
+
+            for (var x = x0; x < x1; x++, i += 4)
+            {
+                var a = rgba[i + 3];
+                bgra[i] = (byte)((rgba[i + 2] * a + 127) / 255);
+                bgra[i + 1] = (byte)((rgba[i + 1] * a + 127) / 255);
+                bgra[i + 2] = (byte)((rgba[i] * a + 127) / 255);
+                bgra[i + 3] = a;
+            }
+        }
+    }
+
+    // RGBA to BGRA with alpha forced opaque, four pixels per step where the hardware has a byte shuffle.
+    private static void SwapRedBlueOpaque(ReadOnlySpan<byte> src, Span<byte> dst)
+    {
+        var i = 0;
+        if (Vector128.IsHardwareAccelerated)
+        {
+            var order = Vector128.Create((byte)2, 1, 0, 3, 6, 5, 4, 7, 10, 9, 8, 11, 14, 13, 12, 15);
+            var opaque = Vector128.Create((byte)0, 0, 0, 255, 0, 0, 0, 255, 0, 0, 0, 255, 0, 0, 0, 255);
+            var keep = Vector128.Create((byte)255, 255, 255, 0, 255, 255, 255, 0, 255, 255, 255, 0, 255, 255, 255, 0);
+            for (; i + 16 <= src.Length; i += 16)
+            {
+                var v = Vector128.Shuffle(Vector128.Create(src.Slice(i, 16)), order);
+                ((v & keep) | opaque).CopyTo(dst.Slice(i, 16));
+            }
+        }
+
+        for (; i < src.Length; i += 4)
+        {
+            dst[i] = src[i + 2];
+            dst[i + 1] = src[i + 1];
+            dst[i + 2] = src[i];
+            dst[i + 3] = 255;
+        }
     }
 
     public void Dispose()
