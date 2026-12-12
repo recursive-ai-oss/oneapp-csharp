@@ -154,6 +154,9 @@ public sealed class AppWindowOptions
     /// <summary>Scrollbar layout on a phone or tablet; see <see cref="AppOptions.TouchScrollbars"/>.</summary>
     public OneRender.Layout.ScrollbarMode TouchScrollbars { get; init; } = OneRender.Layout.ScrollbarMode.Hidden;
 
+    /// <summary>The look of this window's unstyled form controls; null uses the platform's own. See <see cref="AppOptions.FormTheme"/>.</summary>
+    public OneRender.Forms.FormTheme? FormTheme { get; init; }
+
     /// <summary>Whether Tab and Shift+Tab wrap around at the ends of this window; see <see cref="AppOptions.WrapTabNavigation"/>.</summary>
     public bool WrapTabNavigation { get; init; } = true;
 
@@ -212,6 +215,7 @@ public sealed class AppWindowOptions
         ElementInterop = app.ElementInterop,
         Scrollbars = app.Scrollbars,
         TouchScrollbars = app.TouchScrollbars,
+        FormTheme = app.FormTheme,
         WrapTabNavigation = app.WrapTabNavigation,
         IdleTrim = app.IdleTrim,
         SystemBarStyle = app.SystemBarStyle,
@@ -259,6 +263,7 @@ public sealed class AppWindowOptions
         DocumentConverters = from.DocumentConverters;
         Scrollbars = from.Scrollbars;
         TouchScrollbars = from.TouchScrollbars;
+        FormTheme = from.FormTheme;
         WrapTabNavigation = from.WrapTabNavigation;
         IdleTrim = from.IdleTrim;
         SystemBarStyle = from.SystemBarStyle;

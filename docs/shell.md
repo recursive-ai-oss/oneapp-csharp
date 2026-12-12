@@ -74,7 +74,7 @@ An app that runs headless (`oneapp run --headless`, `ONEAPP_BACKEND=headless`, o
 | `OpenFilesAsync`, `OpenFolderAsync`, `SaveFileAsync` | the call waits as a pending dialog; cancelling its token withdraws it | `native_dialog` shows it and answers with `paths` or cancels |
 | `BindHotkeysAsync` | accepted, bound to the preferred trigger | `press_hotkey` |
 | `TakeScreenshotAsync` | throws `ShellUnavailableException` naming the `capture` verb | |
-| `SetMenuBar` | the menus are kept as a model; `IsMenuBarShown` is true only while the harness says a global menu is up | `menu_bar` lists them (`shown` says whether the global menu has them) and chooses an item by path, running its callback; `menu_bar` with `global_menu: up` or `down` brings the stand-in global menu up or takes it away |
+| `SetMenuBar` | the menus are kept as a model; `IsMenuBarShown` is always true on macOS and Windows, as outside headless (the system menu bar is assumed), and on Linux true only while the harness says a global menu is up | `menu_bar` lists them (`shown` says whether the global menu has them) and chooses an item by path, running its callback; `menu_bar` with `global_menu: up` or `down` brings the stand-in global menu up or takes it away |
 | `SetSecretAsync`, `GetSecretAsync`, `DeleteSecretAsync` | a store in memory, per app run | `secret_get` reports presence and length, never the value |
 | `OpenPathAsync`, `RevealPathAsync` | the request is recorded (a missing path still throws `FileNotFoundException`); nothing is launched | `opened_files` lists `{action, path}`; `clear` empties it |
 
