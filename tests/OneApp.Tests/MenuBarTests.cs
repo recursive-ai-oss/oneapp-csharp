@@ -88,6 +88,7 @@ public sealed class MenuBarTests : IDisposable
     [Fact]
     public void AHeadlessAppsGlobalMenuIsDrivenThroughTheStandIn()
     {
+        Assert.SkipWhen(OperatingSystem.IsMacOS() || OperatingSystem.IsWindows(), "macOS and Windows always show the menu bar; the stand-in is for the Linux global menu");
         using var host = Headless();
         host.Shell.SetMenuBar([new MenuBarMenu("File", new Menu(new MenuItem("Open", () => { })))]);
         var changes = 0;
@@ -98,6 +99,19 @@ public sealed class MenuBarTests : IDisposable
         host.Shell.SimulateMenuHost(false);
         Assert.False(host.Shell.IsMenuBarShown);
         Assert.Equal(2, changes);
+    }
+
+    [Fact]
+    public void MacAndWindowsAlwaysShowTheMenuBar()
+    {
+        Assert.SkipUnless(OperatingSystem.IsMacOS() || OperatingSystem.IsWindows(), "Linux shows the menu bar only while a global menu program runs");
+        using var host = Headless();
+        Assert.True(host.Shell.IsMenuBarShown);
+        var changes = 0;
+        host.Shell.MenuBarShownChanged += () => changes++;
+        host.Step(0);
+        Assert.True(host.Shell.IsMenuBarShown);
+        Assert.Equal(0, changes);
     }
 
     private static AppHost Headless() =>

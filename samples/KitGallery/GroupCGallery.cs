@@ -8,7 +8,7 @@ namespace OneApp.Kit.Gallery;
 /// </summary>
 public partial class GroupCGallery
 {
-    /// <summary>The demo to show alone, or null for all: <c>kbd</c>, <c>empty</c>, <c>button-group</c>, <c>input-group</c>, <c>item</c>, <c>native-select</c>, <c>input-otp</c>, <c>aspect-ratio</c>, <c>resizable</c>, <c>carousel</c>, <c>field</c>, <c>typography</c>, <c>chart-area</c>, <c>chart-bar</c>, <c>chart-line</c>, <c>chart-pie</c>, <c>sidebar</c>, <c>sidebar-icon</c>, <c>direction</c>, <c>rtl</c>, <c>rtl-controls</c>.</summary>
+    /// <summary>The demo to show alone, or null for all: <c>kbd</c>, <c>empty</c>, <c>button-group</c>, <c>input-group</c>, <c>item</c>, <c>native-select</c>, <c>input-otp</c>, <c>aspect-ratio</c>, <c>resizable</c>, <c>carousel</c>, <c>field</c>, <c>typography</c>, <c>chart-area</c>, <c>chart-bar</c>, <c>chart-line</c>, <c>chart-pie</c>, <c>sidebar</c>, <c>sidebar-icon</c>, <c>direction</c>, <c>rtl</c>, <c>rtl-controls</c>, <c>rtl-nav</c> (tabs and pagination, right to left).</summary>
     [Param]
     public partial string? Show { get; set; }
 
@@ -43,6 +43,12 @@ public partial class GroupCGallery
     public ResizableModel Inner { get; } = new() { Orientation = Orientation.Vertical };
 
     /// <summary>The joined toggle group of the right-to-left controls demo.</summary>
+    /// <summary>The tabs of the right-to-left navigation demo.</summary>
+    public TabsModel RtlTab { get; } = new("overview");
+
+    /// <summary>The pagination of the right-to-left navigation demo.</summary>
+    public PaginationModel RtlPager { get; } = new(20, 5);
+
     public ToggleGroupModel RtlGroup { get; } = new(true, "bold") { Variant = ToggleVariant.Outline };
 
     /// <summary>The slides of the carousel demo.</summary>

@@ -1,0 +1,21 @@
+<div style="display:flex;flex-direction:column;gap:10px">
+  <SelectBox Model="{Fruit}" Placeholder="Select a fruit" Width="200px" TriggerId='{Prefix + "-fruit"}'>
+    <SelectItem Model="{Fruit}" Value="apple" Text="Apple" />
+    <SelectItem Model="{Fruit}" Value="banana" Text="Banana" />
+    <SelectItem Model="{Fruit}" Value="grapes" Text="Grapes" />
+  </SelectBox>
+  <DropdownMenu Model="{Account}" Id='{Prefix + "-menu"}' Width="10rem">
+    <template slot="trigger"><Button Id='{Prefix + "-menu-trigger"}' Variant="{ButtonVariant.Outline}" AriaHasPopup="menu" AriaExpanded='{Account.Open ? "true" : "false"}'>Account</Button></template>
+    <DropdownMenuItem Model="{Account}" TextValue="Profile" OnSelect='{() => Picked = "profile"}'>Profile</DropdownMenuItem>
+    <DropdownMenuItem Model="{Account}" TextValue="Billing" OnSelect='{() => Picked = "billing"}'>Billing</DropdownMenuItem>
+  </DropdownMenu>
+  <Combobox Options="{Frameworks}" Value="{Framework}" OnValueChange="{v => Framework = v}" Open="{ComboOpen}" OnOpenChange="{v => ComboOpen = v}" Placeholder="Framework" Width="200px" Id='{Prefix + "-combo"}' />
+  <Tooltip Text="Add to library" Id='{Prefix + "-tip"}'>
+    <Button Id='{Prefix + "-tip-trigger"}' Variant="{ButtonVariant.Outline}" AriaDescribedBy='{Prefix + "-tip"}'>Hover me</Button>
+  </Tooltip>
+  <Popover Open="{PopoverOpen}" OnOpenChange="{v => PopoverOpen = v}" Width="12rem" Id='{Prefix + "-pop"}'>
+    <template slot="trigger"><Button Id='{Prefix + "-pop-trigger"}' Variant="{ButtonVariant.Outline}">Popover</Button></template>
+    <Button Id='{Prefix + "-pop-action"}' OnClick='{() => Picked = "popover"}'>Do it</Button>
+  </Popover>
+  <p id='{Prefix + "-out"}'>fruit={FruitText};picked={Picked};framework={Framework}</p>
+</div>

@@ -46,6 +46,7 @@ internal sealed class Demo
         </div>
         <div class="row">
           <button id="notify">Notify</button>
+          <button id="notify-quiet">Notify (not while in front)</button>
           <button id="open-file">Open file…</button>
           <button id="screenshot">Screenshot</button>
           <button id="keep-above">Keep on top</button>
@@ -162,6 +163,7 @@ internal sealed class Demo
         On(page, "toggle-overlay", ToggleOverlay);
         On(page, "menu-btn", () => ShowMenu(true));
         On(page, "notify", () => _ = Notify());
+        On(page, "notify-quiet", () => _ = Notify(showInFront: false));
         On(page, "open-file", () => _ = OpenFile());
         On(page, "screenshot", () => _ = Screenshot());
         On(page, "keep-above", ToggleKeepAbove);
@@ -304,14 +306,15 @@ internal sealed class Demo
             (int)(b.Y + b.H));
     }
 
-    private async Task Notify()
+    private async Task Notify(bool showInFront = true)
     {
         try
         {
             var n = ++_notices;
             await _host!.Shell.NotifyAsync(new AppNotification("Shell Demo")
             {
-                Body = $"Notification number {n}",
+                Body = showInFront ? $"Notification number {n}" : $"Quiet notification number {n}",
+                ShowWhileAppInFront = showInFront,
                 Icon = AppId,
                 Clicked = () => Set("notice", "Notification: clicked"),
                 // A Windows toast from an app without a package identity can only be clicked as a whole.
