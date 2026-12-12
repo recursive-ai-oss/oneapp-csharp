@@ -93,6 +93,7 @@ internal sealed partial class AtspiSnapshot
         Log = log;
         _anyWindowFocused = anyFocused;
         _findFocused = null;
+        _partFocused = null;
         ClearPatchLists();
         try
         {
@@ -217,6 +218,7 @@ internal sealed partial class AtspiSnapshot
         if (plan.Changes is not { } ch || plan.To is not { } to || plan.Restyle is not { } restyle || plan.Document is not { } changes)
         {
             FillFrame(w, ws.Frame, ws.Document, ws.Tree);
+            RefreshScrollParts(ws);
             return;
         }
 
@@ -301,6 +303,18 @@ internal sealed partial class AtspiSnapshot
             }
         }
 
+        // A container that began or stopped to have scroll parts (a style change) makes its children again.
+        if (_scrollHosts.Count > 0 || restyle.RestyledElements.Count > 0)
+        {
+            foreach (var index in restyle.RestyledElements)
+            {
+                if (tree.Find(to.Document.GetNode(index)) is { } restyled && ChangesParts(restyled, ctx))
+                {
+                    Rebuild(restyled);
+                }
+            }
+        }
+
         foreach (var (holder, axHolder) in parents)
         {
             RebuildChildren(ws, ctx, holder, axHolder);
@@ -319,9 +333,19 @@ internal sealed partial class AtspiSnapshot
 
         // Objects whose own properties changed, whose style changed, or whose attributes were set.
         var dirty = new List<AxNode>();
+        var positions = new List<AxNode>();
         foreach (var c in ch.Changed)
         {
-            dirty.Add(c.After);
+            // Adding or taking out a row moves the position and size of every member of its set, which no client is told of (they are read when asked):
+            // the two numbers are set on the objects, which are not worked out again.
+            if (c.After.Kind == AxNodeKind.Element && c.Properties.All(p => p.Kind == AxChangeKind.State && p.Property is "posinset" or "setsize"))
+            {
+                positions.Add(c.After);
+            }
+            else
+            {
+                dirty.Add(c.After);
+            }
         }
 
         foreach (var index in restyle.RestyledElements)
@@ -394,6 +418,17 @@ internal sealed partial class AtspiSnapshot
                 }
             }
         }
+
+        foreach (var ax in positions)
+        {
+            if (_byDom.GetValueOrDefault((w, SourceKey(w, ax.DomNode))) is { } n && ReferenceEquals(ById.GetValueOrDefault(n.Id), n) && !done.Contains(n))
+            {
+                n.PosInSet = ax.States.PosInSet ?? 0;
+                n.SetSize = ax.States.SetSize ?? 0;
+            }
+        }
+
+        RefreshScrollParts(ws);
     }
 
     private static AxNode? ExposedAncestor(AxNode at)
@@ -499,14 +534,18 @@ internal sealed partial class AtspiSnapshot
     private void RebuildChildren(WindowState ws, Context ctx, AtspiNode holder, AxNode axHolder)
     {
         var parentDom = axHolder.Kind == AxNodeKind.Element ? axHolder.DomNode : default;
-        var exposed = new List<AxNode>();
-        Expose(axHolder.Children, exposed);
+        var exposed = new List<(AxNode? Ax, ScrollPart? Part)>();
+        ExposeIn(axHolder, ctx, exposed);
         Log!.Touch(holder);
         _patchHolders.Add(holder);
         var want = new List<AtspiNode>(exposed.Count);
-        foreach (var e in exposed)
+        foreach (var (e, part) in exposed)
         {
-            if (e.Kind == AxNodeKind.Text)
+            if (part is not null)
+            {
+                want.Add(PlacePart(part, holder, ctx));
+            }
+            else if (e!.Kind == AxNodeKind.Text)
             {
                 if (TextWanted(e, parentDom, ctx) is not { } text)
                 {
@@ -601,21 +640,13 @@ internal sealed partial class AtspiSnapshot
             }
 
             Fill(e, have, parent, parentDom, c);
-            foreach (var child in e.Children)
-            {
-                AddAx(child, have, e.DomNode, c);
-            }
-
+            AddChildren(e, have, e.DomNode, c);
             return have;
         }
 
         var n = Make(key, parent);
         Fill(e, n, parent, parentDom, c);
-        foreach (var child in e.Children)
-        {
-            AddAx(child, n, e.DomNode, c);
-        }
-
+        AddChildren(e, n, e.DomNode, c);
         return n;
     }
 
@@ -630,22 +661,6 @@ internal sealed partial class AtspiSnapshot
 
         n.Parent = parent;
         parent.Children.Add(n);
-    }
-
-    // The nodes the picture shows for the children of an accessibility node: ignored nodes are passed through to what is under them.
-    private static void Expose(IReadOnlyList<AxNode> children, List<AxNode> into)
-    {
-        foreach (var c in children)
-        {
-            if (c.IsIgnored || c.Kind == AxNodeKind.Generated)
-            {
-                Expose(c.Children, into);
-            }
-            else
-            {
-                into.Add(c);
-            }
-        }
     }
 
     private void Unregister(AtspiNode root)
@@ -744,7 +759,7 @@ internal sealed partial class AtspiSnapshot
 
         // Fill marks the object that has the focus; the old one is not marked again, and an object the page no longer shows as focused loses the mark by being built again.
         // The window's find bar, when its field or a button has the focus, has it over the page's element.
-        Focused = _findFocused ?? now;
+        Focused = _findFocused ?? _partFocused ?? now;
     }
 
     // ---- What is worked out over several objects, for the ones the change reaches ----

@@ -459,11 +459,7 @@ internal sealed partial class AtspiSnapshot
     {
         if (ax.IsIgnored || ax.Kind == AxNodeKind.Generated)
         {
-            foreach (var child in ax.Children)
-            {
-                AddAx(child, parent, parentDom, c);
-            }
-
+            AddChildren(ax, parent, parentDom, c);
             return;
         }
 
@@ -481,10 +477,7 @@ internal sealed partial class AtspiSnapshot
 
         var n = Make(ElementKey(ax, c), parent);
         Fill(ax, n, parent, parentDom, c);
-        foreach (var child in ax.Children)
-        {
-            AddAx(child, n, ax.DomNode, c);
-        }
+        AddChildren(ax, n, ax.DomNode, c);
     }
 
     // The object's key outlives the snapshot it was made from: an element is named by its id, or by its tag and the stable handle of its node, so a
@@ -574,7 +567,7 @@ internal sealed partial class AtspiSnapshot
             states |= Atspi.Bit(Atspi.Enabled) | Atspi.Bit(Atspi.Sensitive);
         }
 
-        if (ax.Focus.IsFocusable)
+        if (CanTakeFocus(ax, n))
         {
             states |= Atspi.Bit(Atspi.Focusable);
         }
@@ -735,6 +728,18 @@ internal sealed partial class AtspiSnapshot
     }
 
     private bool _patching;
+
+    // Whether the element can take focus now: focusable by its markup (HTML 6.6.3), rendered, visible and not inert. AxNode.Focus says the same, but its
+    // first read after a patch works out the focus order of the whole page, so a look that reads it costs what the page weighs; this asks about the one element.
+    private static bool CanTakeFocus(AxNode ax, AtspiNode n)
+    {
+        if (n.Source.IsNull || ax.Hidden.IsNotRendered || (ax.Hidden.Reasons & (HiddenReasons.VisibilityHidden | HiddenReasons.Inert)) != 0)
+        {
+            return false;
+        }
+
+        return RecursiveAI.OneHtml.Events.Focus.IsFocusableByMarkup(n.Source);
+    }
 
     // Where the page's layout puts an element now, in the window's pixels. The page sits inside the safe area on a phone, so its boxes are shifted by the
     // page's origin, which is where a client's tap or a screen reader's focus ring lands.

@@ -11,7 +11,7 @@
 
   <ItemGroup>
     <!-- Right-to-left demos need an Arabic face; the capture draws with packaged fonts only. -->
-    <PackageReference Include="RecursiveAI.OneRender.Fonts.Noto.Arabic" VersionOverride="1.8.0-preview.41" />
+    <PackageReference Include="RecursiveAI.OneRender.Fonts.Noto.Arabic" VersionOverride="1.8.0-preview.42" />
     <ProjectReference Include="../../src/OneApp/OneApp.csproj" />
     <ProjectReference Include="../../src/OneApp.Kit/OneApp.Kit.csproj" />
     <ProjectReference Condition="'$(OneAppSiblingSources)' == 'true'" Include="../../../oneui-csharp/src/OneUI/OneUI.csproj" />
