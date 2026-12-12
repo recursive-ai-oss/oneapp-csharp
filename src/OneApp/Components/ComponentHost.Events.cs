@@ -118,6 +118,10 @@ internal sealed partial class ComponentHost
                 value = _page!.GetValue(node);
                 isChecked = _page.IsChecked(node);
             }
+            else if (!node.IsNull && node.LocalName is "select")
+            {
+                value = SelectedOptionValue(node);
+            }
 
             var input = e as R.InputEvent;
             return new U.InputEvent(type)
@@ -134,6 +138,41 @@ internal sealed partial class ComponentHost
         }
 
         return new U.DomEvent(type) { Target = target };
+    }
+
+    // The value of a select (HTML 4.10.7): that of its selected option, which is the option's value attribute or else its text with white space collapsed.
+    private string SelectedOptionValue(RecursiveAI.OneHtml.Node select)
+    {
+        var index = _page!.GetSelectedIndex(select);
+        if (index < 0)
+        {
+            return "";
+        }
+
+        var options = new List<RecursiveAI.OneHtml.Node>();
+        CollectOptions(select, options);
+        if (index >= options.Count)
+        {
+            return "";
+        }
+
+        var option = options[index];
+        return _page.GetAttribute(option, "value") ?? string.Join(' ', (_page.GetTextContent(option) ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+    }
+
+    private static void CollectOptions(RecursiveAI.OneHtml.Node parent, List<RecursiveAI.OneHtml.Node> into)
+    {
+        for (var c = parent.FirstChild; !c.IsNull; c = c.NextSibling)
+        {
+            if (c.LocalName is "option")
+            {
+                into.Add(c);
+            }
+            else if (c.LocalName is "optgroup")
+            {
+                CollectOptions(c, into);
+            }
+        }
     }
 
     // What a handler decided that the engine acts on: the text of a copy it took over, and a drag's data and drop effect.

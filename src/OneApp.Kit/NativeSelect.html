@@ -1,0 +1,5 @@
+<span class="native-select" data-slot="native-select-wrapper">
+  <select forward-attrs class="select" id="{Id}" name="{Name}" aria-label="{AriaLabel}" aria-invalid='{Invalid ? "true" : null}' disabled="{Disabled}" required="{Required}"
+    data-slot="native-select" bind:value="Value" on:input="Changed"><slot /></select>
+  <svg class="chevron" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" data-slot="native-select-icon"><path d="m6 9 6 6 6-6" /></svg>
+</span>

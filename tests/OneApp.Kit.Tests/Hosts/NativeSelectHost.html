@@ -1,0 +1,8 @@
+<div class="host">
+  <NativeSelect Id="plan" class="wide" data-test="n" Value="{Plan}" OnValueChange="{v => Plan = v}" AriaLabel="Plan">
+    <option value="free">Free</option>
+    <option value="pro">Pro</option>
+  </NativeSelect>
+  <NativeSelect Id="off" Disabled="true" Invalid="true" />
+  <p id="state">{Plan}</p>
+</div>

@@ -27,6 +27,25 @@ public sealed class ComponentWindowTests
     }
 
     [Fact]
+    public void AChoiceInANativeSelectReachesTheBoundState()
+    {
+        // The input event of a select carries the chosen option's value, as it does for an input and a textarea.
+        var probe = new PickProbe();
+        using var host = Open(probe);
+        host.Step(0);
+        Click(host, "plan");
+        // The open list's second row, below the control.
+        var b = host.BoundsOf("plan")!.Value;
+        var injector = host.Platform.Injector;
+        injector.PointerMove(host.Window.Id, b.X + 20, b.Y + b.H + 30);
+        injector.PointerButton(host.Window.Id, OnePlatform.MouseButton.Left, true);
+        injector.PointerButton(host.Window.Id, OnePlatform.MouseButton.Left, false);
+        host.Step(0);
+        host.Step(0);
+        Assert.Equal("pro", probe.Plan);
+    }
+
+    [Fact]
     public void ARefusedKitCheckboxChangeStaysUncheckedInTheWindow()
     {
         var locked = new Locked();
