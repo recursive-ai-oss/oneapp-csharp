@@ -112,7 +112,17 @@ internal static class Installer
         Directory.CreateDirectory(Path.GetDirectoryName(desktop)!);
         File.WriteAllText(desktop, DesktopEntry(appId, p, exe, iconFile is not null), new UTF8Encoding(false));
         // The desktop entry declares the schemes; the user's defaults are what xdg-open consults, so this app becomes the handler for its own.
-        Declarations.SetLinuxDefaults(Declarations.MimeAppsPath(), appId + ".desktop", Declarations.Schemes(p));
+        var documents = Declarations.DocumentTypes(p);
+        if (Declarations.SharedMimeInfo(documents) is { } mimeXml)
+        {
+            // Types the app defines are written as a shared-mime-info package, which the file manager and `gio` read once the database is rebuilt.
+            var mimePackage = MimePackagePath(data, appId);
+            Directory.CreateDirectory(Path.GetDirectoryName(mimePackage)!);
+            File.WriteAllText(mimePackage, mimeXml, new UTF8Encoding(false));
+            await RefreshDesktopDatabasesAsync(data).ConfigureAwait(false);
+        }
+
+        Declarations.SetLinuxDefaults(Declarations.MimeAppsPath(), appId + ".desktop", Declarations.LinuxDefaultMimes(Declarations.Schemes(p), documents));
 
         Console.Out.WriteLine(Json(("appId", appId), ("version", p.GetValueOrDefault("OneAppVersion") is { Length: > 0 } ver ? ver : "1.0.0"), ("dir", appDir), ("exec", exe), ("desktopFile", desktop), ("icon", iconFile)));
         return 0;
@@ -172,6 +182,14 @@ internal static class Installer
             removed.Add(Declarations.MimeAppsPath());
         }
 
+        var mimePackage = MimePackagePath(data, appId);
+        if (File.Exists(mimePackage))
+        {
+            File.Delete(mimePackage);
+            removed.Add(mimePackage);
+            await RefreshDesktopDatabasesAsync(data).ConfigureAwait(false);
+        }
+
         var themes = Path.Combine(data, "icons", "hicolor");
         if (Directory.Exists(themes))
         {
@@ -191,6 +209,26 @@ internal static class Installer
 
         Console.Out.WriteLine(Json(("appId", appId), ("removed", string.Join('\n', removed))));
         return removed.Count > 0 ? 0 : 1;
+    }
+
+    internal static string MimePackagePath(string data, string appId) => Path.Combine(data, "mime", "packages", appId + ".xml");
+
+    /// <summary>
+    /// Rebuilds the user's shared-mime-info cache and the desktop-entry cache, so a new or removed type is known at once. The tools ship with the
+    /// desktop (shared-mime-info, desktop-file-utils); when they are missing the caches catch up the next time the session refreshes them.
+    /// </summary>
+    internal static async Task RefreshDesktopDatabasesAsync(string data)
+    {
+        foreach (var (tool, folder) in new[] { ("update-mime-database", "mime"), ("update-desktop-database", "applications") })
+        {
+            try
+            {
+                await RunAsync(tool, [Path.Combine(data, folder)]).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is CliException or System.ComponentModel.Win32Exception)
+            {
+            }
+        }
     }
 
     internal static string DesktopEntry(string appId, Dictionary<string, string> p, string exe, bool hasIcon)
@@ -214,7 +252,7 @@ internal static class Installer
         }
 
         sb.Append("Terminal=false\n");
-        sb.Append(Declarations.DesktopMimeType(Declarations.Schemes(p)));
+        sb.Append(Declarations.DesktopMimeType(Declarations.Schemes(p), Declarations.DocumentTypes(p)));
         // The window's app id is the desktop file's name, which is how the window system ties a window to its entry.
         sb.Append("StartupWMClass=").Append(appId).Append('\n');
         if (p.GetValueOrDefault("OneAppCategories") is { Length: > 0 } categories)
@@ -346,7 +384,7 @@ internal static class Installer
     internal static async Task<Dictionary<string, string>> ReadProperties(string project, params string[] more)
     {
         var start = new ProcessStartInfo(DotnetHost.Path()) { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true };
-        foreach (var a in new[] { "msbuild", project, "-nologo", "-getProperty:" + string.Join(',', Properties.Concat(more).Distinct(StringComparer.Ordinal)), "-getItem:OneAppUrlScheme,OneAppPermissionUsage,OnePlatformFirebaseLibrary" })
+        foreach (var a in new[] { "msbuild", project, "-nologo", "-getProperty:" + string.Join(',', Properties.Concat(more).Distinct(StringComparer.Ordinal)), "-getItem:OneAppUrlScheme,OneAppDocumentType,OneAppPermissionUsage,OnePlatformFirebaseLibrary" })
         {
             start.ArgumentList.Add(a);
         }
@@ -382,6 +420,13 @@ internal static class Installer
             }
 
             result[Declarations.SchemesProperty] = string.Join(';', schemes);
+            if (items.TryGetProperty("OneAppDocumentType", out var documentItems))
+            {
+                static string Field(JsonElement item, string name) => (item.TryGetProperty(name, out var v) ? v.GetString() ?? "" : "").ReplaceLineEndings(" ").Replace('\t', ' ');
+                result[Declarations.DocumentTypesKey] = string.Join('\n', documentItems.EnumerateArray().Select(i => string.Join('\t',
+                    Field(i, "Identity"), Field(i, "MimeType"), Field(i, "Description"), Field(i, "Role"), Field(i, "Defines"), Field(i, "Uti"))));
+            }
+
             if (items.TryGetProperty("OnePlatformFirebaseLibrary", out var firebase) && firebase.GetArrayLength() > 0)
             {
                 result[Declarations.FirebaseKey] = "true";

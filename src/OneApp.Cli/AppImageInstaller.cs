@@ -51,7 +51,22 @@ internal static class AppImageInstaller
             Directory.CreateDirectory(Path.GetDirectoryName(desktopPath)!);
             var rewritten = entry.Rewrite(Installer.ExecQuote(target) + " %U", target);
             File.WriteAllText(desktopPath, rewritten, new UTF8Encoding(false));
-            Declarations.SetLinuxDefaults(Declarations.MimeAppsPath(), appId + ".desktop", Declarations.SchemesOfDesktopEntry(rewritten));
+            var ownMimes = new List<string>();
+            try
+            {
+                var mimeXml = await File.ReadAllTextAsync(await ExtractAsync(staged, work, MimePackageName("*")).ConfigureAwait(false)).ConfigureAwait(false);
+                var package = Installer.MimePackagePath(data, appId);
+                Directory.CreateDirectory(Path.GetDirectoryName(package)!);
+                File.WriteAllText(package, mimeXml, new UTF8Encoding(false));
+                ownMimes.AddRange(DefinedMimeTypes(mimeXml));
+                await Installer.RefreshDesktopDatabasesAsync(data).ConfigureAwait(false);
+            }
+            catch (CliException)
+            {
+                // An image that defines no types of its own carries no such file.
+            }
+
+            Declarations.SetLinuxDefaults(Declarations.MimeAppsPath(), appId + ".desktop", [.. Declarations.SchemesOfDesktopEntry(rewritten).Select(s => "x-scheme-handler/" + s), .. ownMimes]);
 
             // A rename within one folder is atomic and leaves a running copy of the old file alone.
             File.Move(staged, target, overwrite: true);
@@ -67,6 +82,24 @@ internal static class AppImageInstaller
     /// <summary>The image file an install recorded in the desktop entry, or null.</summary>
     internal static string? RecordedImage(string desktopFile) =>
         File.Exists(desktopFile) ? DesktopFile.Parse(File.ReadAllText(desktopFile)).Get(InstalledKey) : null;
+
+    /// <summary>The name of the shared-mime-info package inside an image: at the top, beside the desktop entry, so it can be read without unpacking folders.</summary>
+    internal static string MimePackageName(string appId) => appId + ".mime.xml";
+
+    /// <summary>The media types a shared-mime-info package defines. The text comes from inside an image, so DTDs are refused and a malformed file yields none.</summary>
+    internal static IReadOnlyList<string> DefinedMimeTypes(string xml)
+    {
+        try
+        {
+            var settings = new System.Xml.XmlReaderSettings { DtdProcessing = System.Xml.DtdProcessing.Prohibit, XmlResolver = null };
+            using var reader = System.Xml.XmlReader.Create(new StringReader(xml), settings);
+            return [.. System.Xml.Linq.XDocument.Load(reader).Descendants().Where(e => e.Name.LocalName == "mime-type").Select(e => (string?)e.Attribute("type")).OfType<string>().Where(t => t.Length > 0)];
+        }
+        catch (System.Xml.XmlException)
+        {
+            return [];
+        }
+    }
 
     private static string Home() =>
         Environment.GetEnvironmentVariable("HOME") is { Length: > 0 } h ? h : throw new CliException("no_home", "HOME is not set.", 2);

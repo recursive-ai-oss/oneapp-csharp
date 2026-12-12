@@ -10,8 +10,8 @@ internal static class VerbNames
     internal static readonly string[] All =
     [
         "a11y", "appearance", "autofill", "autofill_fill", "autostart", "capture", "clipboard", "close_window", "component", "compose", "computed_style", "click",
-        "cursor", "displays", "double_click", "drag", "edit_menu", "element", "export_pdf", "find", "focus", "fonts", "gpu_simulate_loss", "hover", "keep_above",
-        "layout", "layout_check", "lifecycle", "long_press", "media", "menu_bar", "native_dialog", "notifications", "opened_files", "opened_urls", "os_drag_out",
+        "cursor", "displays", "document_open", "double_click", "drag", "edit_menu", "element", "export_pdf", "find", "focus", "fonts", "gpu_simulate_loss", "hover", "keep_above",
+        "layout", "layout_check", "lifecycle", "long_press", "media", "memory", "menu_bar", "native_dialog", "notifications", "opened_files", "opened_urls", "os_drag_out",
         "os_drop", "page_text", "pen", "permission", "pinch", "power", "press", "press_hotkey", "print", "query", "quit", "reload", "resize", "route", "secret_get",
         "selection", "speech", "spelling", "status", "swipe", "taskbar_status", "tap", "touchpad", "type", "update", "url_open", "wait", "wheel", "window_state",
         "windows", "zoom",

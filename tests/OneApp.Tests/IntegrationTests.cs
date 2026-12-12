@@ -27,6 +27,62 @@ public sealed class IntegrationTests
     }
 
     [Fact]
+    public void ADocumentReachesDocumentOpenedAndAMissingFileIsDropped()
+    {
+        var file = Path.Combine(Directory.CreateTempSubdirectory("oneapp-doc").FullName, "a.note");
+        File.WriteAllText(file, "hello");
+        try
+        {
+            using var host = AppHost.Create(Options());
+            var seen = new List<(string Name, string Text)>();
+            host.DocumentOpened += d =>
+            {
+                using (d)
+                {
+                    seen.Add((d.Name, new StreamReader(d.OpenRead()).ReadToEnd()));
+                }
+            };
+            Assert.True(host.PostDocument(file));
+            Assert.False(host.PostDocument(Path.Combine(Path.GetDirectoryName(file)!, "missing.note")));
+            Assert.Empty(seen);
+            host.Step(0);
+            Assert.Equal([("a.note", "hello")], seen);
+        }
+        finally
+        {
+            Directory.Delete(Path.GetDirectoryName(file)!, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void ADocumentWithNoListenerIsDisposedNotLeaked()
+    {
+        var file = Path.Combine(Directory.CreateTempSubdirectory("oneapp-doc").FullName, "a.note");
+        File.WriteAllText(file, "x");
+        try
+        {
+            using var host = AppHost.Create(Options());
+            Assert.True(host.PostDocument(file));
+            host.Step(0);
+        }
+        finally
+        {
+            Directory.Delete(Path.GetDirectoryName(file)!, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void FileTypesOfAHeadlessAppAreOnlyDeclaredAndRecentListsAreLeftAlone()
+    {
+        var options = new AppOptions(Page) { Backend = PlatformBackendKind.Headless, UseGpu = false, Width = 100, Height = 100, AppId = "dev.example.docs", OpenDocuments = true, DocumentTypes = [new DocumentType { Extension = "note", MimeType = "application/x-example-note" }] };
+        using var host = AppHost.Create(options);
+        Assert.Single(options.DocumentTypes);
+        // Stand-ins never write to the machine: the recent list is not touched either.
+        host.AddRecentDocument("/nonexistent/a.note");
+        host.ClearRecentDocuments();
+    }
+
+    [Fact]
     public void LifecycleChangesAreRaisedAndTrackTheForeground()
     {
         using var host = AppHost.Create(Options());

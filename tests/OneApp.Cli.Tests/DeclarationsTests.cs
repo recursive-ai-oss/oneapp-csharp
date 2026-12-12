@@ -54,7 +54,7 @@ public sealed class DeclarationsTests : IDisposable
     {
         var path = Path.Combine(_dir, "mimeapps.list");
         File.WriteAllText(path, "[Default Applications]\ntext/html=browser.desktop;\nx-scheme-handler/myapp=old.desktop;\n\n[Added Associations]\nx-scheme-handler/other=org.example.Demo.desktop;keep.desktop;\n");
-        Declarations.SetLinuxDefaults(path, "org.example.Demo.desktop", ["myapp", "fresh"]);
+        Declarations.SetLinuxDefaults(path, "org.example.Demo.desktop", ["x-scheme-handler/myapp", "x-scheme-handler/fresh"]);
         var text = File.ReadAllText(path);
         Assert.Contains("x-scheme-handler/myapp=org.example.Demo.desktop;", text, StringComparison.Ordinal);
         Assert.Contains("x-scheme-handler/fresh=org.example.Demo.desktop;", text, StringComparison.Ordinal);

@@ -85,7 +85,7 @@ public sealed partial class AppHost : IDisposable
         OverrideBackend(ref backend);
         // A tool that asks for the headless backend (`oneapp run --headless`, ONEAPP_BACKEND) wants no GPU either, whatever the program's options say.
         var toolWantsHeadless = backend == PlatformBackendKind.Headless && options.Backend != PlatformBackendKind.Headless;
-        _app = PlatformApp.Create(new PlatformOptions { Backend = backend, DisplayName = options.DisplayName, EnableGamepadDevices = false, TouchEmulatesPointer = false, UrlSchemes = options.UrlSchemes });
+        _app = PlatformApp.Create(new PlatformOptions { Backend = backend, DisplayName = options.DisplayName, EnableGamepadDevices = false, TouchEmulatesPointer = false, UrlSchemes = options.UrlSchemes, OpenDocuments = options.OpenDocuments });
         // Windows runs its own loop while a window is moved, sized or its system menu is open. Without this turn nothing of ours would run for
         // that whole time: the harness would not answer, timers would stop, and the page would not follow a live resize.
         _app.ModalLoopTick = ModalTurn;
@@ -323,17 +323,27 @@ public sealed partial class AppHost : IDisposable
     {
         var pending = new ConcurrentQueue<ActivationRequest>();
         AppHost? host = null;
-        var local = LocalSingleInstance.Acquire(options.AppId, arguments, request =>
+        LocalSingleInstance local;
+        try
         {
-            if (host is { } h)
+            local = LocalSingleInstance.Acquire(options.AppId, arguments, request =>
             {
-                h.Post(() => h.HandleActivation(request));
-            }
-            else
-            {
-                pending.Enqueue(request);
-            }
-        });
+                if (host is { } h)
+                {
+                    h.Post(() => h.HandleActivation(request));
+                }
+                else
+                {
+                    pending.Enqueue(request);
+                }
+            });
+        }
+        catch (ArgumentOutOfRangeException)
+        {
+            // The socket's path is longer than the system allows (a very long TMPDIR): the app still runs, as its own copy, rather than ending at start-up.
+            return WithLaunch(new AppHost(options, null, null), arguments);
+        }
+
         if (!local.IsPrimary)
         {
             local.Dispose();

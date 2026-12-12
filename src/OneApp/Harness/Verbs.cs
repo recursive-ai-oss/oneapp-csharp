@@ -32,7 +32,7 @@ internal sealed partial class Verbs
             OnWindow(Capture), OnWindow(ExportPdf), OnWindow(ZoomVerb), OnWindow(FindVerb), OnWindow(PrintVerb), OnWindow(ComponentState), OnWindow(MediaVerb), OnWindow(ElementVerb),
             OnWindow(LayoutVerb), OnWindow(ComputedStyleVerb), OnWindow(FontsVerb), OnWindow(AppearanceVerb), OnWindow(LayoutCheck), Reload,
             OnWindow(Wait), Resize, OnWindow(WindowStateVerb), Displays, CloseWindow, OnWindow(KeepAbove), OnWindow(GpuSimulateLoss), Quit, MenuBar, NativeDialog, PressHotkey, Notifications, OpenedUrls, SecretGet, OpenedFiles,
-            UrlOpen, OnWindow(RouteVerb), LifecycleVerb, OnWindow(TaskbarVerb), PermissionVerb, AutostartVerb,
+            UrlOpen, DocumentOpen, OnWindow(RouteVerb), LifecycleVerb, OnWindow(TaskbarVerb), PermissionVerb, AutostartVerb,
             PowerVerb, SpeechVerb, UpdateVerb, MemoryVerb,
         ];
     }

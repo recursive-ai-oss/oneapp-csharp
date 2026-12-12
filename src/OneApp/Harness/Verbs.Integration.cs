@@ -30,6 +30,16 @@ internal sealed partial class Verbs
             return new VerbResult(o.Finish());
         });
 
+    private Verb DocumentOpen => new("document_open",
+        "Delivers a file to the app as if the system had opened it with one of its file types: AppHost.DocumentOpened is raised. Returns {\"posted\": true|false} (false when the text is not an existing file's path or file: address).",
+        Schema(Props(Prop("path", "string", "Path or file: address of an existing file.")), "\"path\""), true,
+        a =>
+        {
+            var posted = _host.PostDocument(a.RequiredString("path"));
+            Settle();
+            return new VerbResult("{\"posted\":" + (posted ? "true" : "false") + "}");
+        });
+
     private Verb LifecycleVerb => new("lifecycle",
         "Tells the app the system moved it between foreground and background or is short of memory or ending the session: AppHost.LifecycleChanged is raised. Returns {\"foreground\": bool}. With no 'state' it only reports.",
         Schema(Props(OneOf("state", "What the system reports.", "paused", "resumed", "low_memory", "session_ending"))), true,

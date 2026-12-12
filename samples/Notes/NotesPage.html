@@ -1,0 +1,10 @@
+<main id="panel">
+  <h1>Notes</h1>
+  <p id="hint">{Hint}</p>
+  <template each="{Opened}" item="n" key="{n.Key}">
+    <section class="note">
+      <h2>{n.Name}</h2>
+      <pre>{n.Text}</pre>
+    </section>
+  </template>
+</main>

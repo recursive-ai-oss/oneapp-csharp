@@ -104,7 +104,7 @@ internal static class AndroidPackager
         var manifest = Path.Combine(work, "AndroidManifest.xml");
         var internet = debuggable || string.Equals(p.GetValueOrDefault("OneAppAndroidInternet"), "true", StringComparison.OrdinalIgnoreCase);
         var permissions = (p.GetValueOrDefault("OneAppAndroidPermissions") ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        await File.WriteAllTextAsync(manifest, Manifest(package, label, library, debuggable, internet, [.. permissions, .. Declarations.AndroidPermissions(Declarations.Usage(p))], p.GetValueOrDefault("OneAppAndroidOrientation") is { Length: > 0 } o ? o : "unspecified", icon is not null, Declarations.Schemes(p), Declarations.Push(p) || firebase, firebase)).ConfigureAwait(false);
+        await File.WriteAllTextAsync(manifest, Manifest(package, label, library, debuggable, internet, [.. permissions, .. Declarations.AndroidPermissions(Declarations.Usage(p))], p.GetValueOrDefault("OneAppAndroidOrientation") is { Length: > 0 } o ? o : "unspecified", icon is not null, Declarations.Schemes(p), Declarations.Push(p) || firebase, firebase, Declarations.DocumentTypes(p))).ConfigureAwait(false);
 
         var res = Path.Combine(work, "res");
         string? resources = null;
@@ -376,7 +376,7 @@ internal static class AndroidPackager
     }
 
     /// <summary>The manifest text: one launcher activity, the platform's activity class (a NativeActivity), loading the app's library.</summary>
-    internal static string Manifest(string package, string label, string library, bool debuggable, bool internet, string[] permissions, string orientation, bool icon, IReadOnlyList<string>? schemes = null, bool push = false, bool firebase = false)
+    internal static string Manifest(string package, string label, string library, bool debuggable, bool internet, string[] permissions, string orientation, bool icon, IReadOnlyList<string>? schemes = null, bool push = false, bool firebase = false, IReadOnlyList<Declarations.DocType>? documents = null)
     {
         static string X(string s) => SecurityElement.Escape(s) ?? "";
         var sb = new StringBuilder();
@@ -422,7 +422,14 @@ internal static class AndroidPackager
         sb.Append($"      <meta-data android:name='android.app.lib_name' android:value='{X(library)}'/>\n");
         sb.Append("      <intent-filter><action android:name='android.intent.action.MAIN'/><category android:name='android.intent.category.LAUNCHER'/></intent-filter>\n");
         sb.Append(Declarations.AndroidIntentFilters(schemes ?? []));
+        sb.Append(Declarations.AndroidDocumentFilters(documents ?? []));
         sb.Append("    </activity>\n");
+        if (documents is { Count: > 0 })
+        {
+            // Keeps the read grant of a document the person opened with the app across restarts, so it can be reopened from a recent list.
+            sb.Append("    <meta-data android:name='oneplatform.persistOpenedDocuments' android:value='true'/>\n");
+        }
+
         if (push && !firebase)
         {
             // With the Firebase adapter its own receiver takes the messages, and the merged manifest brings it in.

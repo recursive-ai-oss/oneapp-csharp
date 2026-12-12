@@ -1,4 +1,5 @@
 using OnePlatform;
+using OnePlatform.Shell;
 using OneRender.Interaction;
 using OneRender.Painting;
 
@@ -77,6 +78,8 @@ public sealed class AppOptions
         Frameless = other.Frameless;
         Transparent = other.Transparent;
         UrlSchemes = other.UrlSchemes;
+        DocumentTypes = other.DocumentTypes;
+        OpenDocuments = other.OpenDocuments;
         WindowState = other.WindowState;
         RememberPlacement = other.RememberPlacement;
         StateDirectory = other.StateDirectory;
@@ -380,6 +383,20 @@ public sealed class AppOptions
     /// and <see cref="AppHost.RegisterUrlSchemes"/> does it for a program run in place. Web, file and mail schemes are refused.
     /// </summary>
     public IReadOnlyList<string> UrlSchemes { get; init; } = [];
+
+    /// <summary>
+    /// The file types the app opens, for <see cref="AppHost.RegisterDocumentTypes"/> when a program is run in place. An installed app gets the same
+    /// declaration from its package, written from the project's <c>OneAppDocumentType</c> items (<c>oneapp install</c>, <c>oneapp package</c>); the
+    /// packages need no code. Setting this does not by itself turn on <see cref="OpenDocuments"/>.
+    /// </summary>
+    public IReadOnlyList<DocumentType> DocumentTypes { get; init; } = [];
+
+    /// <summary>
+    /// Whether launch arguments that name existing files, and files a second launch hands over, become <see cref="AppHost.DocumentOpened"/> events.
+    /// Off by default so an ordinary argument that happens to be a file name is not taken for a document. Documents the system delivers to a running
+    /// app (macOS, iOS, Android) always arrive.
+    /// </summary>
+    public bool OpenDocuments { get; init; }
 
     /// <summary>How the main window starts: normal, maximized or fullscreen. See <see cref="AppWindowOptions.State"/>.</summary>
     public WindowState WindowState { get; init; }
