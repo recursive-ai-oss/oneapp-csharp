@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>TouchProbe</RootNamespace>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <PublishAot>true</PublishAot>
+    <IsAotCompatible>true</IsAotCompatible>
+    <TrimmerSingleWarn>false</TrimmerSingleWarn>
+    <IsPackable>false</IsPackable>
+    <!-- Page.html is a plain HTML page embedded as a resource, not a markup component. -->
+    <OneUIMarkupGlob>false</OneUIMarkupGlob>
+    <OneAppId>dev.recursiveai.oneapp.touchprobe</OneAppId>
+    <OneAppName>OneApp Touch Probe</OneAppName>
+    <OneAppVersion>0.1.0</OneAppVersion>
+    <OneAppIcon>../../assets/icon.png</OneAppIcon>
+    <!-- Android and iOS call this method. -->
+    <OneAppMain>TouchProbe.Program.Main</OneAppMain>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/OneApp/OneApp.csproj" />
+    <EmbeddedResource Include="Page.html" LogicalName="Page.html" />
+  </ItemGroup>
+
+</Project>

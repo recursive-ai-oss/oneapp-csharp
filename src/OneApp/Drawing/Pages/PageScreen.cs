@@ -580,9 +580,11 @@ internal sealed partial class PageScreen
             page.PatchAnimations(_painter, _list);
         }
 
-        if ((outcome & InputOutcome.Scrolled) != 0)
+        if ((outcome & InputOutcome.Scrolled) != 0 && _painter.PatchScroll(_list) < 0)
         {
-            _painter.PatchScroll(_list);
+            // The page gave its working memory back while it was still (IdleTrim), so there is nothing to patch: the list is painted again at the new
+            // position. Without this a scroll after a pause moves the layout and leaves the old picture on screen.
+            page.Repaint(_painter, _list, _paint);
         }
 
         CollectDamage();
