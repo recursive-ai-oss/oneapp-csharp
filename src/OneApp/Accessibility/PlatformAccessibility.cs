@@ -309,7 +309,7 @@ internal sealed class PlatformAccessibility : IDisposable
                 return 0;
             }
 
-            if (index < n.ChildCount && n.ChildAt(AccessibilityMap.PictureIndex(n, index)) is { } child)
+            if (index < n.ChildCount && n.ChildAt(index) is { } child)
             {
                 return child.Id;
             }
@@ -341,7 +341,7 @@ internal sealed class PlatformAccessibility : IDisposable
 
             if (parent.Lazy is not null && n.LazyIndex >= 0)
             {
-                return AccessibilityMap.ClientIndex(parent, n.LazyIndex);
+                return n.LazyIndex;
             }
 
             if (_hintParent == parent)
@@ -352,14 +352,14 @@ internal sealed class PlatformAccessibility : IDisposable
                     if (parent.ChildAt(i) == n)
                     {
                         _hintIndex = i;
-                        return AccessibilityMap.ClientIndex(parent, i);
+                        return i;
                     }
                 }
             }
 
             _hintParent = parent;
             _hintIndex = parent.Children.IndexOf(n);
-            return AccessibilityMap.ClientIndex(parent, _hintIndex);
+            return _hintIndex;
         }
 
         private AtspiNode? FindBar() =>

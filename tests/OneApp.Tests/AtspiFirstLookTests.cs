@@ -322,25 +322,28 @@ public sealed class PlatformAccessibilityLazyTests : IDisposable
     }
 
     [Fact]
-    public void AClientWalksAHugeTableByPositionWithoutTheRowsBeingMade()
+    public void AClientWalksAHugeTableAsThePageHasItWithoutTheRowsBeingMade()
     {
+        // The table's children are what the page's accessibility tree has: the caption, the head's row group and then the body's rows (an implicit
+        // body is no object of its own, as in browsers).
         var table = Table();
         var built = _hub.Snapshot.ObjectsBuilt;
         Assert.Equal(3002, _provider.GetChildCount(table));
-        var last = _provider.GetChildId(table, 3000);
-        Assert.Equal(3000, _provider.GetIndexInParent(last));
+        var caption = _provider.GetNode(_provider.GetChildId(table, 0))!;
+        Assert.Equal("Orders", _provider.GetNode(caption.Children[0])!.Name);
+        Assert.Equal(0, _provider.GetIndexInParent(caption.Id));
+        var head = _provider.GetNode(_provider.GetChildId(table, 1))!;
+        Assert.Equal(AccessibleRole.RowGroup, head.Role);
+        Assert.Equal(table, head.ParentId);
+        Assert.Equal(AccessibleRole.Row, _provider.GetNode(head.Children[0])!.Role);
+        Assert.Equal(3001, _provider.GetNode(table)!.RowCount);
+
+        var last = _provider.GetChildId(table, 3001);
+        Assert.Equal(3001, _provider.GetIndexInParent(last));
         var row = _provider.GetNode(last)!;
         Assert.Equal(AccessibleRole.Row, row.Role);
         Assert.Equal(table, row.ParentId);
         Assert.Equal(3000, row.RowIndex);
-        Assert.Equal(3001, _provider.GetNode(table)!.RowCount);
-
-        // The caption is the last child, so that row n is the nth child.
-        Assert.Equal(AccessibleRole.Row, _provider.GetNode(_provider.GetChildId(table, 0))!.Role);
-        var caption = _provider.GetChildId(table, 3001);
-        Assert.Equal("Orders", _provider.GetNode(_provider.GetNode(caption)!.Children[0])!.Name);
-        Assert.Equal(3001, _provider.GetIndexInParent(caption));
-        Assert.Equal(1, _provider.GetIndexInParent(_provider.GetChildId(table, 1)));
         var cell = _provider.GetNode(_provider.GetChildId(last, 1))!;
         Assert.Equal("Item 2999", cell.Name);
         Assert.Equal(1, cell.ColumnIndex);
@@ -360,8 +363,7 @@ public sealed class PlatformAccessibilityLazyTests : IDisposable
     [Fact]
     public void ANumberFromAnEarlierPictureStillFindsItsObject()
     {
-        var table = Table();
-        var rowId = _provider.GetChildId(table, 2000);
+        var rowId = _provider.GetChildId(Table(), 2000);
         var name = _provider.GetNode(_provider.GetChildId(rowId, 1))!.Name;
 
         // Building the picture again leaves the row unmade; asking for it by its old number makes it.
@@ -372,5 +374,81 @@ public sealed class PlatformAccessibilityLazyTests : IDisposable
         _hub.MarkDirty();
         Assert.Equal(AccessibleRole.Row, _provider.GetNode(rowId)!.Role);
         Assert.Equal(name, _provider.GetNode(_provider.GetChildId(rowId, 1))!.Name);
+    }
+}
+
+// What a platform client reads of a small table with a caption, a head and a body, and of the cells that span rows and columns.
+public sealed class PlatformAccessibilityTableShapeTests : IDisposable
+{
+    private readonly AppHost _host;
+    private readonly PlatformAccessibility _hub;
+    private readonly IAccessibilityProvider _provider;
+
+    public PlatformAccessibilityTableShapeTests()
+    {
+        _host = AppHost.Create(new AppOptions("""
+            <!DOCTYPE html><body style="margin:0;font:14px/20px sans-serif"><table><caption>Plan</caption>
+            <thead><tr><th>Item<th>Qty<th>Note</tr></thead>
+            <tbody><tr><td rowspan=2>Tall<td colspan=2>Wide</tr><tr><td>Two<td>2</tr>
+            <tr><td rowspan=0>Rest<td>Three<td>3</tr><tr><td>Four<td>4</tr></tbody></table></body>
+            """)
+        {
+            Backend = PlatformBackendKind.Headless,
+            UseGpu = false,
+            Width = 500,
+            Height = 400,
+            Title = "Shape",
+            AppId = "org.example.Shape",
+            Accessibility = AccessibilityMode.Off,
+        });
+        _host.Step(0);
+        _hub = new PlatformAccessibility(_host, AccessibilityMode.On, "Shape", requireSupport: false);
+        _hub.Attach(_host.MainWindow);
+        _provider = _hub.ProviderOf(_host.MainWindow)!;
+    }
+
+    public void Dispose()
+    {
+        _hub.Dispose();
+        _host.Dispose();
+    }
+
+    private AccessibleNode? Find(int id, Func<AccessibleNode, bool> match)
+    {
+        if (_provider.GetNode(id) is not { } n)
+        {
+            return null;
+        }
+
+        if (match(n))
+        {
+            return n;
+        }
+
+        for (var i = 0; i < _provider.GetChildCount(id); i++)
+        {
+            if (Find(_provider.GetChildId(id, i), match) is { } found)
+            {
+                return found;
+            }
+        }
+
+        return null;
+    }
+
+    [Fact]
+    public void ACaptionAHeadGroupAndRowsAreTheTablesChildrenAndCellsSayTheirSpans()
+    {
+        var table = Find(_provider.RootId, n => n.Role == AccessibleRole.Table)!;
+        Assert.Equal(6, _provider.GetChildCount(table.Id)); // caption, head group, four rows
+        Assert.Equal(AccessibleRole.RowGroup, _provider.GetNode(_provider.GetChildId(table.Id, 1))!.Role);
+        Assert.Equal(5, table.RowCount);
+        Assert.Equal(3, table.ColumnCount);
+
+        AccessibleNode Cell(string name) => Find(table.Id, n => n.Role == AccessibleRole.Cell && n.Name == name)!;
+        Assert.Equal((2, 1), (Cell("Tall").RowSpan, Cell("Tall").ColumnSpan));
+        Assert.Equal((1, 2), (Cell("Wide").RowSpan, Cell("Wide").ColumnSpan));
+        Assert.Equal((0, 1), (Cell("Rest").RowSpan, Cell("Rest").ColumnSpan));
+        Assert.Equal((1, 1), (Cell("Four").RowSpan, Cell("Four").ColumnSpan));
     }
 }
