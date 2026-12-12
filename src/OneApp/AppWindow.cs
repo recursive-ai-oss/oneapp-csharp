@@ -1081,11 +1081,23 @@ public sealed partial class AppWindow
         var bgra = _cpuBgra;
         if (partial)
         {
+            // Only the redrawn rectangle goes to the window system: everything outside it is what the window already shows.
+            Span<PixelRect> dirty = stackalloc PixelRect[1];
+            var dirtyCount = 0;
             if (region.Width > 0 && region.Height > 0)
             {
                 PageDrawer.RasterizeRegion(_screen, _cpuSurface!, region, scale);
                 ToWindowPixels(_cpuSurface!.Pixels, bgra!, w, h, region, transparent: false);
+                dirty[dirtyCount++] = new PixelRect(region.X, region.Y, region.Width, region.Height);
             }
+
+            Window.OnPresenting();
+            Window.PresentPixels(bgra!, w, h, dirty[..dirtyCount]);
+            PresentedFrames++;
+            FrameDone();
+            _throttled = false;
+            SyncTextInput();
+            return;
         }
         else
         {

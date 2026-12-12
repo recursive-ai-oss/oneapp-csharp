@@ -301,9 +301,7 @@ internal sealed partial class AtspiSnapshot
 
     private void AddAx(AxNode ax, AtspiNode parent, Node parentDom, Context c)
     {
-        // A time, month, week or date-time field has the generic role in HTML-AAM, which the tree leaves out when it has no children to show. It is
-        // still a control a person taps to choose a value, so it stays, named by its label.
-        if ((ax.IsIgnored && !(ax.Kind == AxNodeKind.Element && IsPickerInput(ax.DomNode))) || ax.Kind == AxNodeKind.Generated)
+        if (ax.IsIgnored || ax.Kind == AxNodeKind.Generated)
         {
             foreach (var child in ax.Children)
             {
@@ -334,11 +332,9 @@ internal sealed partial class AtspiSnapshot
         n.Name = LiveName(ax, parentDom, c.Page);
         if (!dom.IsNull && IsPickerInput(dom))
         {
-            n.FieldValue = c.Page.GetValue(dom);
-            if (n.Name.Length == 0)
-            {
-                n.Name = LabelOf(dom);
-            }
+            // The engine gives these fields their name from the label and their value as the field shows it ("2026-03-14", "#336699"); a value
+            // the field would not accept is left out, as a browser does.
+            n.FieldValue = st.Value ?? "";
         }
 
         n.Description = ax.Description.Value;
@@ -539,43 +535,6 @@ internal sealed partial class AtspiSnapshot
     // The inputs a person fills in by choosing from a picker: dates and times, and colours.
     private static bool IsPickerInput(Node dom) =>
         dom.LocalName == "input" && dom.GetAttribute("type")?.Trim().ToLowerInvariant() is "date" or "time" or "datetime-local" or "month" or "week" or "color";
-
-    // The text of the label a field has: aria-label, a label that names it with for, or a label around it (HTML 4.10.4).
-    private static string LabelOf(Node input)
-    {
-        if (input.GetAttribute("aria-label") is { Length: > 0 } aria)
-        {
-            return Collapse(aria);
-        }
-
-        var id = input.Id;
-        if (id.Length > 0)
-        {
-            for (var root = input; !root.IsNull; root = root.Parent)
-            {
-                if (root.Parent.IsNull)
-                {
-                    foreach (var label in root.GetElementsByTagName("label"))
-                    {
-                        if (label.GetAttribute("for") == id)
-                        {
-                            return Collapse(label.TextContent ?? string.Empty);
-                        }
-                    }
-                }
-            }
-        }
-
-        for (var up = input.Parent; !up.IsNull; up = up.Parent)
-        {
-            if (up.IsElement && up.LocalName == "label")
-            {
-                return Collapse(up.TextContent ?? string.Empty);
-            }
-        }
-
-        return string.Empty;
-    }
 
     private static (bool Disabled, AxTristate? Checked, bool? Expanded, bool? Selected, AxTristate? Pressed) LiveStates(AxStates st, Node dom, InteractivePage page)
     {
