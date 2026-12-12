@@ -40,6 +40,7 @@ internal static class Program
           oneapp call <verb> [json]        any verb, with its arguments as a JSON object
           oneapp query <selector> [--limit N]      every command that acts on a page takes --window <id|main|focused>
           oneapp click <selector> [--index N] [--button left|middle|right]      (or: click --at X,Y)
+          oneapp hover <selector>          (or: hover --at X,Y) moves the pointer onto it
           oneapp tap <selector>            (or: tap --at X,Y) a finger tap: touch pointer events, then click
           oneapp swipe <selector> --dy -300 [--dx N] [--duration MS]      (or: swipe --at X,Y ...) one finger drags and lifts; the box under it scrolls, a fast lift flings
           oneapp type <text> [--into <selector>] [--clear]
@@ -49,13 +50,20 @@ internal static class Program
                                            the page, or one element, as a PDF with the current field values; the file is written where the app runs
           oneapp wait <selector> [--until present|absent|visible|hidden|focused|enabled|disabled] [--text T] [--contains T] [--timeout MS]
           oneapp wait --text T | --contains T | --ms N
+          oneapp <verb> [--name value ...] [JSON]      every other verb the app offers ('oneapp tools' lists them with their arguments), with dashes or underscores:
+                                           a11y, selection, find, wheel, resize, window-state, windows, displays, clipboard, zoom, print, drag, focus, element, layout, computed-style, fonts, page-text, component,
+                                           appearance, media, route, reload, close-window, keep-above, quit, menu-bar, native-dialog, press-hotkey, notifications, opened-urls, opened-files, url-open, secret-get,
+                                           lifecycle, taskbar-status, permission, autostart, power, speech, spelling, update, double-click, long-press, pen, pinch, touchpad, compose, cursor, edit-menu,
+                                           os-drop, os-drag-out, layout-check, gpu-simulate-loss.
+                                           Each argument the verb lists is an option typed from its schema (true/false as --visible true; arrays and objects as JSON); or give one JSON object.
+                                           Example: oneapp window-state --state maximized      oneapp find --query Notes      oneapp wheel --selector '#list' --dy 300
           oneapp autofill                  what the window describes to the system's autofill (password values are never shown)
           oneapp autofill-fill <text> --id N | --selector S [--index N]      deliver a fill into a described field, as the system's own fill arrives
           oneapp mcp                       a stdio MCP bridge to the running app, for tools that speak MCP
 
         Every command except run, apps and mcp --help takes --app <info file | unix:PATH | tcp:127.0.0.1:PORT>;
         without it the app named by ONEAPP_HARNESS_INFO, or the only running app, is used.
-        Exit codes: 0 done, 1 the app reported an error, 2 bad usage, 3 no app or connection failed.
+        Exit codes: 0 done, 1 the app reported an error, 2 bad usage (an unknown command or option, a missing value, malformed JSON: one line of JSON with an error code and message), 3 no app or connection failed.
         """;
 
     public static async Task<int> Main(string[] argv)
@@ -70,6 +78,11 @@ internal static class Program
             }
 
             var command = args.Positional[0];
+            if (command is "run" or "install" or "uninstall" or "package" or "update-key" or "doctor" or "apps" or "mcp" && args.Unknown(OptionsOfLongCommands) is { } unknown)
+            {
+                throw new CliException("usage", $"Unknown option --{unknown}. 'oneapp --help' lists each command's options.", 2);
+            }
+
             return command switch
             {
                 "run" when args.Flag("ios") => await Ios.IosCommands.RunAsync(args).ConfigureAwait(false),
@@ -90,13 +103,41 @@ internal static class Program
             Console.Out.WriteLine(ErrorJson(ex.Code, ex.Message));
             return ex.ExitCode;
         }
+        catch (JsonException ex)
+        {
+            Console.Out.WriteLine(ErrorJson("invalid_argument", "A JSON value was not valid: " + ex.Message.Split('\n')[0].Trim()));
+            return 2;
+        }
         catch (Exception ex) when (ex is ContextException or IOException or System.Net.Sockets.SocketException or TimeoutException)
         {
             // An app that has stopped (or whose forwarded port answers with nothing behind it) drops the connection during the handshake or the call.
             Console.Out.WriteLine(ErrorJson("connect_failed", $"The app did not answer: {ex.Message} Is the app still running? Start it with 'oneapp run <project>'."));
             return 3;
         }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // Whatever else goes wrong is one line of JSON with the reason, never a stack trace.
+            Console.Out.WriteLine(ErrorJson("failed", ex.Message.Split('\n')[0].Trim()));
+            return 1;
+        }
     }
+
+    // An option no part of the command read is a typo, or belongs to another command: say so instead of running without it.
+    private static void RejectUnread(CliArgs args)
+    {
+        if (args.Unread() is { } name)
+        {
+            throw new CliException("usage", $"Unknown option --{name} for this command. 'oneapp --help' lists each command's options.", 2);
+        }
+    }
+
+    private static readonly HashSet<string> OptionsOfLongCommands = new(StringComparer.Ordinal)
+    {
+        "abi", "android", "app", "cert", "cert-thumbprint", "cloud-account", "cloud-dlib", "cloud-endpoint", "cloud-profile", "configuration", "debug-key", "detach", "device", "distribution",
+        "dmg", "dmg-out", "entitlements", "force", "format", "harness", "headless", "help", "identity", "ios", "ios-identity", "ios-profile", "keystore", "min-version", "no-aot", "no-harness",
+        "no-notarize", "notary-issuer", "notary-key", "notary-key-id", "notes", "output", "pid", "prefix", "publisher", "rid", "sdk", "serial", "signtool", "simulator", "source", "target", "tcp",
+        "text", "timeout", "timestamp-url", "unpackaged", "update-base", "update-key", "update-manifest", "repeat",
+    };
 
     internal static string ErrorJson(string code, string message)
     {
@@ -167,10 +208,33 @@ internal static class Program
 
     private static async Task<int> Drive(string command, CliArgs args)
     {
-        var (verb, json) = Verbs.Translate(command, args);
-        var endpoint = AppEndpoint.Resolve(args.Option("app"));
+        var generic = Verbs.GenericVerb(command);
+        var (verb, json) = generic is null ? Verbs.Translate(command, args) : (generic, "{}");
+        if (command == "call")
+        {
+            // The caller's JSON is passed on as it is; options beside it are not part of the verb's arguments.
+            args.ReadAll();
+        }
+
+        var appOption = args.Option("app");
+        if (generic is null)
+        {
+            RejectUnread(args);
+        }
+
+        var endpoint = AppEndpoint.Resolve(appOption);
+
         var stream = await endpoint.ConnectAsync(CancellationToken.None).ConfigureAwait(false);
         await using var client = await ContextClient.ConnectAsync(ContextTransport.Stream(stream)).ConfigureAwait(false);
+        if (generic is not null)
+        {
+            // The arguments are typed from the schema the app itself publishes, so a verb added to the app works here the day it exists.
+            var offered = await client.ListToolsAsync().ConfigureAwait(false);
+            var tool = offered.FirstOrDefault(t => t.Name == generic)
+                ?? throw new CliException("usage", $"This app does not offer '{generic}'. 'oneapp tools' lists what it does.", 2);
+            json = Verbs.Generic(generic, args, tool.InputSchema);
+        }
+
         if (verb == "tools")
         {
             var tools = await client.ListToolsAsync().ConfigureAwait(false);

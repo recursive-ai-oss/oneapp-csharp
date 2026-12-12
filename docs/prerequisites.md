@@ -15,7 +15,7 @@ dotnet oneapp doctor --target android
 |---|---|---|
 | Everything | The .NET 10 SDK | <https://dotnet.microsoft.com/download>, or the `dotnet-install` script; put it on `PATH` or set `DOTNET_ROOT` |
 | `dotnet run`, tests, `oneapp run` | nothing more on Windows, macOS and desktop Linux (Wayland or X11). A machine with no display (CI, SSH) runs on the headless backend: use `oneapp run <project> --headless` | |
-| Linux: `oneapp install`, `oneapp package` (NativeAOT) | `clang`, the linker driver; `binutils` (`objcopy`); zlib development files (`zlib.h`) | Debian/Ubuntu: `sudo apt install clang binutils zlib1g-dev`. Fedora: `sudo dnf install clang binutils zlib-devel`. Arch: `sudo pacman -S clang binutils zlib` |
+| Linux: `oneapp install`, `oneapp package` (NativeAOT) | `clang` or `gcc` as the linker driver (the publish uses `clang` when it is on `PATH` and `gcc` otherwise; a name with a version, `clang-18`, is not looked for); `binutils` (`objcopy`). No zlib headers: the runtime pack carries its own `libz.a` | Debian/Ubuntu: `sudo apt install clang binutils`. Fedora: `sudo dnf install clang binutils`. Arch: `sudo pacman -S clang binutils` |
 | Linux: GPU drawing | a Vulkan loader and a driver (`libvulkan.so.1`) | `sudo apt install libvulkan1` and your GPU's Mesa or vendor driver. Without one the window is drawn on the CPU |
 | Linux: `.deb`, AppImage | nothing; written by `oneapp` itself | |
 | Windows: NativeAOT | MSVC build tools (the C++ x64/x86 workload) and a Windows SDK | `winget install Microsoft.VisualStudio.2022.BuildTools --override "--add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"`, or tick "Desktop development with C++" in the Visual Studio installer |

@@ -7,6 +7,7 @@ internal sealed class CliArgs
 
     private readonly Dictionary<string, string> _options = new(StringComparer.Ordinal);
     private readonly HashSet<string> _flags = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _read = new(StringComparer.Ordinal);
 
     public CliArgs(string[] argv)
     {
@@ -19,7 +20,11 @@ internal sealed class CliArgs
                 break;
             }
 
-            if (a == "-c")
+            if (a == "-h")
+            {
+                _flags.Add("help");
+            }
+            else if (a == "-c")
             {
                 // dotnet's own short form of --configuration.
                 _options["configuration"] = i + 1 < argv.Length ? argv[++i] : throw new CliException("usage", "-c needs a value (Release or Debug).", 2);
@@ -27,7 +32,12 @@ internal sealed class CliArgs
             else if (a.StartsWith("--", StringComparison.Ordinal) && a.Length > 2)
             {
                 var name = a[2..];
-                if (Flags.Contains(name))
+                if (name.IndexOf('=') is > 0 and var eq)
+                {
+                    // --name=value is the same as --name value.
+                    _options[name[..eq]] = name[(eq + 1)..];
+                }
+                else if (Flags.Contains(name))
                 {
                     _flags.Add(name);
                 }
@@ -51,9 +61,36 @@ internal sealed class CliArgs
 
     public string[] Rest { get; } = [];
 
-    public bool Flag(string name) => _flags.Contains(name);
+    /// <summary>The <c>--name value</c> options as given, for a verb whose arguments come from the app's own schema.</summary>
+    public IReadOnlyDictionary<string, string> Options => _options;
 
-    public string? Option(string name) => _options.GetValueOrDefault(name);
+    /// <summary>The names of the flags as given.</summary>
+    public IReadOnlyCollection<string> FlagNames => _flags;
+
+    /// <summary>Marks every option and flag as read, for a command that checks them itself.</summary>
+    public void ReadAll()
+    {
+        _read.UnionWith(_options.Keys);
+        _read.UnionWith(_flags);
+    }
+
+    /// <summary>The first option or flag no one asked for, or null. A typo or another command's option is then an error instead of being ignored.</summary>
+    public string? Unread() => _options.Keys.Concat(_flags).FirstOrDefault(n => !_read.Contains(n));
+
+    /// <summary>The first option or flag whose name is not in <paramref name="known"/>, or null.</summary>
+    public string? Unknown(IReadOnlySet<string> known) => _options.Keys.Concat(_flags).FirstOrDefault(n => !known.Contains(n));
+
+    public bool Flag(string name)
+    {
+        _read.Add(name);
+        return _flags.Contains(name);
+    }
+
+    public string? Option(string name)
+    {
+        _read.Add(name);
+        return _options.GetValueOrDefault(name);
+    }
 
     public int? Int(string name)
     {

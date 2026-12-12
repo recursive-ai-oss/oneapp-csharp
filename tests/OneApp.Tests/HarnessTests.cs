@@ -102,6 +102,19 @@ public sealed class HarnessTests : IDisposable
     }
 
     [Fact]
+    public void EveryVerbTheAppOffersHasACommandInTheTool()
+    {
+        using var host = Start();
+        Drive(host, null, async s =>
+        {
+            var offered = (await s.Client.ListToolsAsync()).Select(t => t.Name).Order(StringComparer.Ordinal).ToArray();
+            // A verb added to the app must be added to OneApp.Cli's VerbNames, which is what 'oneapp <verb>' and its help are built from.
+            Assert.Equal(offered, OneApp.Cli.VerbNames.All.Order(StringComparer.Ordinal).ToArray());
+            return true;
+        });
+    }
+
+    [Fact]
     public void HelloIsDrivenOverMcp()
     {
         using var host = Start();
