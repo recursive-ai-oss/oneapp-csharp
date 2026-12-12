@@ -21,7 +21,29 @@ internal sealed partial class AtspiSnapshot
         public required MutableNode Source;
         public required AppWindow Window;
         public string Signature = "";
+
+        /// <summary>The elements this container's markers stand for in tabs mode, whose role and visibility the picture overrides.</summary>
+        public List<Node> Panels = [];
     }
+
+    // The elements that tabs-mode markers scroll to, by window: the tabpanel a browser gives the current origin, and the origins it leaves out.
+    private readonly Dictionary<(AppWindow, Node), (string? Role, bool Hidden)> _panels = [];
+
+    private void ForgetPanels(ScrollHost host)
+    {
+        foreach (var old in host.Panels)
+        {
+            _panels.Remove((host.Window, old));
+        }
+
+        host.Panels.Clear();
+    }
+
+    private string? PanelRole(AxNode ax, Context c) =>
+        ax.Kind == AxNodeKind.Element && !ax.DomNode.IsNull && _panels.TryGetValue((c.Window, ax.DomNode), out var p) ? p.Role : null;
+
+    private bool IsHiddenPanel(AxNode ax, Context c) =>
+        ax.Kind == AxNodeKind.Element && !ax.DomNode.IsNull && _panels.TryGetValue((c.Window, ax.DomNode), out var p) && p.Hidden;
 
     /// <summary>One scroll part as the picture lists it.</summary>
     private sealed record ScrollPart(ScrollHost Host, string HostKey, ScrollControlInfo Info, bool Tabs, bool Before)
@@ -87,6 +109,16 @@ internal sealed partial class AtspiSnapshot
             list.Add(part);
         }
 
+        ForgetPanels(host);
+        foreach (var info in infos)
+        {
+            if (info.Kind == ScrollControlKind.Marker && info.ElementRole is not null && !info.Element.IsNull)
+            {
+                _panels[(c.Window, info.Element)] = (info.ElementRole, info.ElementHidden);
+                host.Panels.Add(info.Element);
+            }
+        }
+
         host.Signature = SignatureOf(all);
         return list;
     }
@@ -96,7 +128,7 @@ internal sealed partial class AtspiSnapshot
         var sb = new System.Text.StringBuilder();
         foreach (var p in parts)
         {
-            sb.Append((int)p.Info.Kind).Append(p.Tabs ? 't' : 'l').Append(p.Before ? 'b' : 'a').Append(',');
+            sb.Append((int)p.Info.Kind).Append(p.Tabs ? 't' : 'l').Append(p.Before ? 'b' : 'a').Append(p.Info.ElementHidden ? 'h' : 'v').Append(',');
         }
 
         return sb.ToString();
@@ -142,6 +174,11 @@ internal sealed partial class AtspiSnapshot
 
         foreach (var child in node.Children)
         {
+            if (IsHiddenPanel(child, c))
+            {
+                continue;
+            }
+
             if (child.IsIgnored || child.Kind == AxNodeKind.Generated)
             {
                 ExposeIn(child, c, into);
@@ -231,13 +268,15 @@ internal sealed partial class AtspiSnapshot
     private void FillPart(AtspiNode n, ScrollPart p, Context c, AtspiNode parent)
     {
         var info = p.Info;
-        var (role, roleName, aria) = (info.Kind, p.Tabs) switch
+        // The role is the one the page reports for the part's mode.
+        var aria = info.Role;
+        var (role, roleName) = aria switch
         {
-            (ScrollControlKind.Button, _) => (Atspi.PushButton, "push button", "button"),
-            (ScrollControlKind.MarkerGroup, true) => (Atspi.PageTabList, "page tab list", "tablist"),
-            (ScrollControlKind.MarkerGroup, false) => (Atspi.Landmark, "landmark", "navigation"),
-            (_, true) => (Atspi.PageTab, "page tab", "tab"),
-            _ => (Atspi.Link, "link", "link"),
+            "button" => (Atspi.PushButton, "push button"),
+            "tablist" => (Atspi.PageTabList, "page tab list"),
+            "navigation" => (Atspi.Landmark, "landmark"),
+            "tab" => (Atspi.PageTab, "page tab"),
+            _ => (Atspi.Link, "link"),
         };
 
         var states = Atspi.Bit(Atspi.Visible) | Atspi.Bit(Atspi.Showing);
@@ -253,7 +292,7 @@ internal sealed partial class AtspiSnapshot
             states |= Atspi.Bit(Atspi.Focusable);
         }
 
-        if (info.Kind == ScrollControlKind.Marker && p.Tabs)
+        if (info.Role == "tab")
         {
             states |= Atspi.Bit(Atspi.Selectable) | (info.Current ? Atspi.Bit(Atspi.Selected) : 0);
         }
@@ -282,7 +321,7 @@ internal sealed partial class AtspiSnapshot
         if (interactive && enabled)
         {
             n.Interfaces |= AtspiInterfaces.Action;
-            n.ActionName = info.Kind == ScrollControlKind.Marker && !p.Tabs ? "jump" : "click";
+            n.ActionName = info.Role == "link" ? "jump" : "click";
             var (window, source, kind, index) = (c.Window, p.Host.Source, info.Kind, info.Index);
             n.OnPress = () => PressPart(window, source, kind, index);
         }
@@ -338,6 +377,7 @@ internal sealed partial class AtspiSnapshot
             if (ax is null)
             {
                 // The element is gone: whatever held it was changed with it.
+                ForgetPanels(host);
                 _scrollHosts.Remove(key);
                 continue;
             }
@@ -346,6 +386,7 @@ internal sealed partial class AtspiSnapshot
             var parts = PartsOf(ax, c);
             if (parts is null)
             {
+                ForgetPanels(host);
                 _scrollHosts.Remove(key);
             }
 
@@ -429,14 +470,4 @@ internal static class ScrollParts
     /// <summary>Whether the container asks for its markers as tabs (<c>scroll-marker-group: tabs</c>) rather than links.</summary>
     public static bool IsTabs(DocumentStyles styles, Node dom) =>
         styles.GetStyle(dom).GetPropertyValue("scroll-marker-group") is { } mode && mode.Contains("tabs", StringComparison.Ordinal);
-
-    /// <summary>The ARIA role a part has: a button, a group of markers (a tab list for tabs, a navigation for links) and a marker (a tab or a link).</summary>
-    public static string RoleOf(ScrollControlKind kind, bool tabs) => (kind, tabs) switch
-    {
-        (ScrollControlKind.Button, _) => "button",
-        (ScrollControlKind.MarkerGroup, true) => "tablist",
-        (ScrollControlKind.MarkerGroup, false) => "navigation",
-        (_, true) => "tab",
-        _ => "link",
-    };
 }

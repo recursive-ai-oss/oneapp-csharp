@@ -405,7 +405,7 @@ internal sealed partial class AtspiSnapshot
                 continue;
             }
 
-            FillInPlace(ws, ctx, n, ax);
+            FillInPlace(ctx, n, ax);
             if (n.Role != Atspi.Static)
             {
                 // An element's text children show its style in their text attributes.
@@ -413,7 +413,7 @@ internal sealed partial class AtspiSnapshot
                 {
                     if (child.Role == Atspi.Static && AxFor(ws, child) is { } childAx && done.Add(child))
                     {
-                        FillInPlace(ws, ctx, child, childAx);
+                        FillInPlace(ctx, child, childAx);
                     }
                 }
             }
@@ -500,7 +500,7 @@ internal sealed partial class AtspiSnapshot
         return string.IsNullOrWhiteSpace(text) ? null : text;
     }
 
-    private void FillInPlace(WindowState ws, Context ctx, AtspiNode n, AxNode ax)
+    private void FillInPlace(Context ctx, AtspiNode n, AxNode ax)
     {
         Log!.Touch(n);
 
@@ -608,6 +608,13 @@ internal sealed partial class AtspiSnapshot
                 if (!ReferenceEquals(have.Parent, parent))
                 {
                     Reparent(have, parent);
+                }
+
+                var panel = PanelRole(e, c);
+                if (panel is not null ? have.AriaRole != panel : have.AriaRole == "tabpanel" && e.Role != "tabpanel")
+                {
+                    // The container turned to tabs mode, or left it: its current origin is a tabpanel, or not, now.
+                    FillInPlace(c, have, e);
                 }
 
                 return have;
@@ -752,7 +759,7 @@ internal sealed partial class AtspiSnapshot
             {
                 if (AxFor(ws, n) is { } ax)
                 {
-                    FillInPlace(ws, ws.Context, n, ax);
+                    FillInPlace(ws.Context, n, ax);
                 }
             }
         }
