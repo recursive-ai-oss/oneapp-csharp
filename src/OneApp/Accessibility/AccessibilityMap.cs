@@ -16,6 +16,7 @@ internal static class AccessibilityMap
             Role = role,
             Name = n.Name.Length > 0 ? n.Name : null,
             Description = n.Description.Length > 0 ? n.Description : null,
+            Placeholder = n.Placeholder.Length > 0 ? n.Placeholder : null,
             Value = n.FieldValue.Length > 0 ? n.FieldValue : null,
             NumberValue = hasRange ? n.ValueNow : double.NaN,
             Minimum = n.ValueMin,

@@ -49,6 +49,7 @@
     <Project Path="samples/Relay.Browser/Relay.Browser.csproj" />
     <Project Path="samples/Phone/Phone.csproj" />
     <Project Path="samples/PhoneForms/PhoneForms.csproj" />
+    <Project Path="samples/BigPage/BigPage.csproj" />
     <Project Path="samples/RawControls/RawControls.csproj" />
     <Project Path="samples/Pickers/Pickers.csproj" />
     <Project Path="samples/Push/Push.csproj" />

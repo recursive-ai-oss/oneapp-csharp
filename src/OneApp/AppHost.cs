@@ -188,10 +188,11 @@ public sealed partial class AppHost : IDisposable
 
     /// <summary>
     /// The form-control look of the platform the app runs on: Chrome for Android draws date and time fields differently from a desktop's. Safari's look
-    /// has no theme in the pinned OneRender yet, so iOS keeps the desktop look; the one line to change is here.
+    /// is the iOS theme; every other system keeps the desktop look.
     /// </summary>
     private static OneRender.Forms.FormTheme PlatformFormTheme =>
-        OnePlatform.RunningOn.Android ? OneRender.Forms.FormTheme.Android : OneRender.Forms.FormTheme.Desktop;
+        OnePlatform.RunningOn.Android ? OneRender.Forms.FormTheme.Android
+        : OnePlatform.RunningOn.IOS ? OneRender.Forms.FormTheme.Ios : OneRender.Forms.FormTheme.Desktop;
 
     private static SystemFontIndex? SystemFontsFor(AppOptions options)
     {
