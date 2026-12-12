@@ -1,0 +1,15 @@
+<main style="margin:0;padding:8px;font:14px sans-serif">
+  <button id="plain-open" on:click="ShowPlain">Plain</button>
+  <button id="request-open" on:click="ShowRequest">Request</button>
+  <button id="any-open" on:click="ShowAny">Any</button>
+  <button id="none-open" on:click="ShowNone">None</button>
+  <button id="modal-open" on:click="ShowModal">Modal</button>
+  <button id="pop-open" on:click="ShowPop">Pop</button>
+  <dialog id="plain" ref="{Plain}" on:cancel="Cancelled" on:close="Closed"><button id="plain-in">in</button></dialog>
+  <dialog id="request" ref="{Request}" closedby="closerequest" on:cancel="Cancelled" on:close="Closed"><button id="request-in">in</button></dialog>
+  <dialog id="any" ref="{Any}" closedby="any" on:cancel="Cancelled" on:close="Closed"><button id="any-in">in</button></dialog>
+  <dialog id="none" ref="{None}" closedby="none" on:cancel="Cancelled" on:close="Closed"><button id="none-in">in</button></dialog>
+  <dialog id="modal" ref="{Modal}" on:cancel="Cancelled" on:close="Closed"><button id="modal-in">in</button></dialog>
+  <div id="pop" ref="{Pop}" popover>Pop</div>
+  <p id="log">{Log}</p>
+</main>
