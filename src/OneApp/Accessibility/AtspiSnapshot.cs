@@ -69,6 +69,9 @@ internal sealed class AtspiNode
     public double ValueMax;
     public string? ActionName;
 
+    /// <summary>For a date, time or colour input, what it holds as the page shows it ("2026-03-14", "#336699"); empty for any other node.</summary>
+    public string FieldValue = "";
+
     /// <summary>For the window's own controls that are not in the page (the find bar): what a request to press, focus or set the text of the object does.</summary>
     public Func<bool>? OnPress;
     public Func<bool>? OnFocus;
@@ -298,7 +301,9 @@ internal sealed partial class AtspiSnapshot
 
     private void AddAx(AxNode ax, AtspiNode parent, Node parentDom, Context c)
     {
-        if (ax.IsIgnored || ax.Kind == AxNodeKind.Generated)
+        // A time, month, week or date-time field has the generic role in HTML-AAM, which the tree leaves out when it has no children to show. It is
+        // still a control a person taps to choose a value, so it stays, named by its label.
+        if ((ax.IsIgnored && !(ax.Kind == AxNodeKind.Element && IsPickerInput(ax.DomNode))) || ax.Kind == AxNodeKind.Generated)
         {
             foreach (var child in ax.Children)
             {
@@ -327,6 +332,15 @@ internal sealed partial class AtspiSnapshot
         n.IsTextControl = textControl;
         (n.Role, n.RoleName) = RoleOf(role, ax, dom);
         n.Name = LiveName(ax, parentDom, c.Page);
+        if (!dom.IsNull && IsPickerInput(dom))
+        {
+            n.FieldValue = c.Page.GetValue(dom);
+            if (n.Name.Length == 0)
+            {
+                n.Name = LabelOf(dom);
+            }
+        }
+
         n.Description = ax.Description.Value;
         n.Interfaces = AtspiInterfaces.Component;
         n.Level = st.Level ?? 0;
@@ -432,6 +446,13 @@ internal sealed partial class AtspiSnapshot
             var (ox, oy) = (c.Window.Screen.OriginX, c.Window.Screen.OriginY);
             n.Box = ((int)Math.Round(r.X * c.Scale) + ox, (int)Math.Round(r.Y * c.Scale) + oy, (int)Math.Round(r.Width * c.Scale), (int)Math.Round(r.Height * c.Scale));
 
+            // The options of a select that is not open have no box of their own (the list only lays out while it shows). A phone's accessibility
+            // service wants somewhere to put a tap or a focus ring, so an option takes the box of what holds it, ending at the select.
+            if (n.Box.W == 0 && n.Box.H == 0 && dom.LocalName is "option" or "optgroup" && parent.Box.W > 0)
+            {
+                n.Box = parent.Box;
+            }
+
             // An element in a canvas's fallback content has no box of its own: its bounds are the ring the canvas drew for it.
             if (c.Window.Screen.Components?.TryFocusRingBox(dom, out var ring) == true)
             {
@@ -503,7 +524,7 @@ internal sealed partial class AtspiSnapshot
             }
         }
 
-        if (!disabled && ActionOf(role, dom) is { } action)
+        if (!disabled && (ActionOf(role, dom) ?? (!dom.IsNull && IsPickerInput(dom) ? "click" : null)) is { } action)
         {
             n.Interfaces |= AtspiInterfaces.Action;
             n.ActionName = action;
@@ -513,6 +534,47 @@ internal sealed partial class AtspiSnapshot
         {
             AddAx(child, n, dom, c);
         }
+    }
+
+    // The inputs a person fills in by choosing from a picker: dates and times, and colours.
+    private static bool IsPickerInput(Node dom) =>
+        dom.LocalName == "input" && dom.GetAttribute("type")?.Trim().ToLowerInvariant() is "date" or "time" or "datetime-local" or "month" or "week" or "color";
+
+    // The text of the label a field has: aria-label, a label that names it with for, or a label around it (HTML 4.10.4).
+    private static string LabelOf(Node input)
+    {
+        if (input.GetAttribute("aria-label") is { Length: > 0 } aria)
+        {
+            return Collapse(aria);
+        }
+
+        var id = input.Id;
+        if (id.Length > 0)
+        {
+            for (var root = input; !root.IsNull; root = root.Parent)
+            {
+                if (root.Parent.IsNull)
+                {
+                    foreach (var label in root.GetElementsByTagName("label"))
+                    {
+                        if (label.GetAttribute("for") == id)
+                        {
+                            return Collapse(label.TextContent ?? string.Empty);
+                        }
+                    }
+                }
+            }
+        }
+
+        for (var up = input.Parent; !up.IsNull; up = up.Parent)
+        {
+            if (up.IsElement && up.LocalName == "label")
+            {
+                return Collapse(up.TextContent ?? string.Empty);
+            }
+        }
+
+        return string.Empty;
     }
 
     private static (bool Disabled, AxTristate? Checked, bool? Expanded, bool? Selected, AxTristate? Pressed) LiveStates(AxStates st, Node dom, InteractivePage page)
