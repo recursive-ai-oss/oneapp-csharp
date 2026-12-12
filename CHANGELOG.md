@@ -260,6 +260,11 @@ All notable changes to this project are documented in this file. The format foll
 - Needs `RecursiveAI.OnePlatform` 1.6.0 (context menus, the floating text menu, the long-press delay). Needs `RecursiveAI.OneRender` 1.8.0 (and its `.Fonts`, `.Image` and `.Pdf` packages; installed fonts in collections, language-aware system fallback and alias targets among installed fonts), which also computes `user-select`, and `RecursiveAI.OneUI` 1.5.0, whose markup compiler accepts it in component CSS.
 - Needs `RecursiveAI.OneRender` 1.8.0 and `RecursiveAI.OneFont` 1.9.0 (and its `.Fonts`, `.Image` and `.Pdf` packages; installed fonts in collections, language-aware system fallback and alias targets among installed fonts), which also computes `user-select`, and `RecursiveAI.OneUI` 1.5.0, whose markup compiler accepts it in component CSS.
 
+## [1.7.2] - 2026-12-12
+
+### Fixed
+- Pressing or dragging a scrollbar (the page's or a scrolling element's) no longer starts or changes a text selection: it scrolls and leaves the selection as it was (oneapp-csharp#5). This needs RecursiveAI.OneRender 1.7.2.
+
 ## [1.7.1] - 2026-12-11
 
 ### Fixed
