@@ -89,11 +89,14 @@ public sealed partial class AtspiLiveTests
         return lines;
     }
 
-    // The container's own content as the picture lists it: Chrome shows the current origin alone, as a tabpanel, in tabs mode, and every origin in links mode.
+    // The container's own content as the picture lists it (the parts are its siblings): Chrome shows the current origin alone, as a tabpanel, in tabs mode, and every origin in links mode.
     private static void AssertContent(AtspiSnapshot s, string mode, int at)
     {
-        var holder = s.ById.Values.First(n => n.Key.Contains("/scroll/", StringComparison.Ordinal)).Parent!;
-        var content = holder.Children.Where(n => !n.Key.Contains("/scroll/", StringComparison.Ordinal)).ToList();
+        // The parts stand beside the container, as its siblings; the container holds only its own content.
+        var container = s.ById.Values.First(n => n.Dom.Id == "s");
+        Assert.All(s.ById.Values.Where(n => n.Key.Contains("/scroll/", StringComparison.Ordinal) && n.AriaRole is "button" or "navigation" or "tablist"), n => Assert.Same(container.Parent, n.Parent));
+        Assert.DoesNotContain(container.Children, n => n.Key.Contains("/scroll/", StringComparison.Ordinal));
+        var content = container.Children.ToList();
         if (mode.EndsWith("tabs", StringComparison.Ordinal))
         {
             var panel = Assert.Single(content);

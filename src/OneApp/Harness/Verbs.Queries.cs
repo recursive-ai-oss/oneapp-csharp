@@ -188,6 +188,15 @@ internal sealed partial class Verbs
             return new VerbResult(o.Finish());
         });
 
+    // A child with its scroll parts beside it: the marker group and buttons ahead of it first, the rest after it, as a browser's tree has them.
+    private void WriteAxBeside(Utf8JsonWriter w, AxNode child, Node focused, bool includeIgnored, int depth, int maxDepth, Node parent, AxNode? modal = null)
+    {
+        var parts = ScrollPartsOf(child);
+        WriteScrollParts(w, parts, true);
+        WriteAx(w, child, focused, includeIgnored, depth, maxDepth, parent, modal);
+        WriteScrollParts(w, parts, false);
+    }
+
     // An ignored node is not shown itself, but what is under it still is, in its place.
     private void WriteAx(Utf8JsonWriter w, AxNode node, Node focused, bool includeIgnored, int depth, int maxDepth, Node parent, AxNode? modal = null)
     {
@@ -198,14 +207,11 @@ internal sealed partial class Verbs
 
         if (node.IsIgnored && !includeIgnored)
         {
-            var passed = ScrollPartsOf(node);
-            WriteScrollParts(w, passed, true);
             foreach (var child in node.Children)
             {
-                WriteAx(w, child, focused, includeIgnored, depth, maxDepth, parent, modal);
+                WriteAxBeside(w, child, focused, includeIgnored, depth, maxDepth, parent, modal);
             }
 
-            WriteScrollParts(w, passed, false);
             return;
         }
 
@@ -244,17 +250,14 @@ internal sealed partial class Verbs
         }
 
         IReadOnlyList<AxNode> kids = modal is not null && node.Parent is null ? [modal] : node.Children; // the open modal dialog hides what is outside it (aria-modal)
-        var parts = ScrollPartsOf(node);
-        if (depth + 1 < maxDepth && (kids.Count > 0 || parts is not null))
+        if (depth + 1 < maxDepth && kids.Count > 0)
         {
             w.WriteStartArray("children");
-            WriteScrollParts(w, parts, true);
             foreach (var child in kids)
             {
-                WriteAx(w, child, focused, includeIgnored, depth + 1, maxDepth, node.Kind == AxNodeKind.Element ? node.DomNode : parent);
+                WriteAxBeside(w, child, focused, includeIgnored, depth + 1, maxDepth, node.Kind == AxNodeKind.Element ? node.DomNode : parent);
             }
 
-            WriteScrollParts(w, parts, false);
             w.WriteEndArray();
         }
 
@@ -268,7 +271,7 @@ internal sealed partial class Verbs
     private readonly Dictionary<Node, (string Role, bool Hidden)> _axPanels = [];
 
     // The scroll buttons and markers of an element, which the document's tree does not have: boxes beside the element, listed as a browser's tree does
-    // (ahead of the content, the marker group after it for scroll-marker-group: after).
+    // (beside the element, as its siblings: the group and buttons ahead of it, the group after it for scroll-marker-group: after).
     private (IReadOnlyList<ScrollControlInfo> Infos, bool Tabs)? ScrollPartsOf(AxNode node)
     {
         if (node.Kind != AxNodeKind.Element || _axStyles is not { } styles || !ScrollParts.IsCandidate(styles, node.DomNode))
