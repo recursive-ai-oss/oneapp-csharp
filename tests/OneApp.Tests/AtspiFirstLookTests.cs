@@ -452,3 +452,38 @@ public sealed class PlatformAccessibilityTableShapeTests : IDisposable
         Assert.Equal((1, 1), (Cell("Four").RowSpan, Cell("Four").ColumnSpan));
     }
 }
+
+// A span is passed to the platform as the page gives it, however long.
+public sealed class PlatformAccessibilityLongSpanTests
+{
+    [Fact]
+    public void ASpanOfTwoThousandRowsReachesThePlatformAsWritten()
+    {
+        var html = new StringBuilder("<!DOCTYPE html><body style=\"margin:0\"><table><tr><td rowspan=2000 colspan=1500>Long<td>0</tr>");
+        for (var i = 1; i < 2000; i++)
+        {
+            html.Append(CultureInfo.InvariantCulture, $"<tr><td>{i}</tr>");
+        }
+
+        html.Append("</table></body>");
+        using var host = AppHost.Create(new AppOptions(html.ToString())
+        {
+            Backend = PlatformBackendKind.Headless,
+            UseGpu = false,
+            Width = 500,
+            Height = 400,
+            Title = "Span",
+            AppId = "org.example.Span",
+            Accessibility = AccessibilityMode.Off,
+        });
+        host.Step(0);
+        using var hub = new PlatformAccessibility(host, AccessibilityMode.On, "Span", requireSupport: false);
+        hub.Attach(host.MainWindow);
+        var provider = hub.ProviderOf(host.MainWindow)!;
+        var root = provider.RootId;
+        var table = Enumerable.Range(0, provider.GetChildCount(root)).Select(i => provider.GetNode(provider.GetChildId(root, i))!).First(n => n.Role == AccessibleRole.Table);
+        var cell = provider.GetNode(provider.GetChildId(provider.GetChildId(table.Id, 0), 0))!;
+        Assert.Equal("Long", cell.Name);
+        Assert.Equal((2000, 1500), (cell.RowSpan, cell.ColumnSpan));
+    }
+}

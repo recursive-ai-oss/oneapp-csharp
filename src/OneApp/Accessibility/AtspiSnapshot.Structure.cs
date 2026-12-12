@@ -10,17 +10,16 @@ namespace OneApp.Accessibility;
 // (text attributes, live regions). They are worked out once the whole tree exists, because each one points at objects elsewhere in it.
 internal sealed partial class AtspiSnapshot
 {
-    private const int MaxSpan = 1000;
     private const int MaxCells = 1_000_000;
 
-    // A cell's colspan or rowspan from the markup attribute, or the ARIA one; a missing, malformed or absurd value is a span of one.
+    // A cell's colspan or rowspan from the markup attribute, or the ARIA one; a missing or malformed value is a span of one. The span is passed on as written: the platform clamps it as HTML does, and the AT-SPI grid cuts it to the rows the table has and stops placing past MaxCells.
     private static int Span(InteractivePage page, Node dom, string attribute, string aria)
     {
         foreach (var name in new[] { attribute, aria })
         {
             if (!dom.IsNull && page.GetAttribute(dom, name) is { } v && int.TryParse(v, NumberStyles.None, CultureInfo.InvariantCulture, out var n) && n > 0)
             {
-                return Math.Min(n, MaxSpan);
+                return n;
             }
         }
 
