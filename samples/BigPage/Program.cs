@@ -14,7 +14,7 @@ if (at >= 0 && at + 1 < args.Length && int.TryParse(args[at + 1], NumberStyles.N
     rows = n;
 }
 
-var html = new StringBuilder("<style>.r{margin:0}.r:hover{background:#eee}</style><body style=\"margin:0;font:14px/20px sans-serif\"><input id=\"f\" style=\"width:300px\"><div>");
+var html = new StringBuilder("<style>.r{margin:0}.r:hover{background:#eee}</style><body style=\"margin:0;font:14px/20px sans-serif\"><input id=\"f\" style=\"width:300px;height:24px;box-sizing:border-box\"><div>");
 for (int i = 0; i < rows; i++)
 {
     html.Append(CultureInfo.InvariantCulture, $"<p class=\"r\">row {i}</p>");
