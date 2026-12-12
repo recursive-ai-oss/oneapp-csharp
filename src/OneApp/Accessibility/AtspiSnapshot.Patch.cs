@@ -327,7 +327,12 @@ internal sealed partial class AtspiSnapshot
             {
                 if (tree.Find(to.Document.GetNode(index)) is { } restyled && ChangesParts(restyled, ctx))
                 {
+                    // The parts are beside the container, in its parent's list; the container's own children (its panels) change too.
                     Rebuild(restyled);
+                    if (restyled.Parent is { } beside)
+                    {
+                        Rebuild(beside);
+                    }
                 }
             }
         }

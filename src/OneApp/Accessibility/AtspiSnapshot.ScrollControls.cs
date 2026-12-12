@@ -9,7 +9,7 @@ namespace OneApp.Accessibility;
 
 // Scroll buttons, scroll markers and their group (CSS Overflow 5) are boxes the engine makes beside an element, not elements, so the accessibility
 // tree of the document never has them. The page knows them (InteractivePage.GetScrollControls), and the picture lists them where a browser's tree
-// does: inside the container, the marker group and the buttons ahead of its content (the group after it for scroll-marker-group: after). With the
+// does: as siblings of the container in its parent's list, the marker group and the buttons ahead of it (the group after it for scroll-marker-group: after). With the
 // default "links" mode the group is a navigation of links; with "tabs" it is a tab list of tabs, the current marker selected. Where the container
 // scrolls, which button can still move it and which marker is current change without the document changing, so every look asks the page again for the
 // containers that have parts and brings their objects up to date in place.
@@ -134,49 +134,33 @@ internal sealed partial class AtspiSnapshot
         return sb.ToString();
     }
 
-    // Adds an element's children to its object, with the element's scroll parts around them.
+    // Adds an element's children to its object. A child that is a scroll container comes with its parts as its siblings, the marker group and buttons
+    // ahead of it and the rest after it, where a browser's tree has them (they are boxes beside the container, not inside it).
     private void AddChildren(AxNode e, AtspiNode holder, Node holderDom, Context c)
     {
-        var parts = PartsOf(e, c);
-        if (parts is not null)
-        {
-            foreach (var p in parts.Where(p => p.Before))
-            {
-                PlacePart(p, holder, c);
-            }
-        }
-
         foreach (var child in e.Children)
         {
             AddAx(child, holder, holderDom, c);
         }
-
-        if (parts is not null)
-        {
-            foreach (var p in parts.Where(p => !p.Before))
-            {
-                PlacePart(p, holder, c);
-            }
-        }
     }
 
-    // The objects that stand for an accessibility node's children: the children the picture shows, the container's parts among them.
+    // The objects that stand for an accessibility node's children: the children the picture shows, each scroll container's parts beside it.
     private void ExposeIn(AxNode node, Context c, List<(AxNode? Ax, ScrollPart? Part)> into)
     {
-        var parts = PartsOf(node, c);
-        if (parts is not null)
-        {
-            foreach (var p in parts.Where(p => p.Before))
-            {
-                into.Add((null, p));
-            }
-        }
-
         foreach (var child in node.Children)
         {
             if (IsHiddenPanel(child, c))
             {
                 continue;
+            }
+
+            var parts = PartsOf(child, c);
+            if (parts is not null)
+            {
+                foreach (var p in parts.Where(p => p.Before))
+                {
+                    into.Add((null, p));
+                }
             }
 
             if (PassesThrough(child))
@@ -187,13 +171,13 @@ internal sealed partial class AtspiSnapshot
             {
                 into.Add((child, null));
             }
-        }
 
-        if (parts is not null)
-        {
-            foreach (var p in parts.Where(p => !p.Before))
+            if (parts is not null)
             {
-                into.Add((null, p));
+                foreach (var p in parts.Where(p => !p.Before))
+                {
+                    into.Add((null, p));
+                }
             }
         }
     }
@@ -404,7 +388,20 @@ internal sealed partial class AtspiSnapshot
                 continue;
             }
 
-            if (ExposedAncestor(ax) is { } exposed)
+            // The parts stand beside the container, so the object that holds the container makes its children again; the container's own children
+            // too, since a panel that a tab list leaves out or takes in is among them.
+            var exposedHolders = new List<AxNode>(2);
+            if (ax.Parent is { } above && ExposedAncestor(above) is { } sibling)
+            {
+                exposedHolders.Add(sibling);
+            }
+
+            if (ExposedAncestor(ax) is { } own && !exposedHolders.Contains(own))
+            {
+                exposedHolders.Add(own);
+            }
+
+            foreach (var exposed in exposedHolders)
             {
                 var holder = exposed.Kind == AxNodeKind.Document ? ws.Document : ById.GetValueOrDefault(_idOf(ElementKey(exposed, c)));
                 if (holder is not null)

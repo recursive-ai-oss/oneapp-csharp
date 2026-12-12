@@ -59,6 +59,12 @@ public sealed class ScrollControlsHarnessTests : IDisposable
             Assert.Contains(tabs ? "tablist" : "navigation", roles);
             Assert.Equal(2, roles.Count(r => r == (tabs ? "tab" : "link")));
             Assert.Contains("button", roles);
+            // The group and the button stand beside the container, ahead of it, as siblings, and the container holds only its content.
+            var parent = nodes.First(n => n.TryGetProperty("children", out var k) && k.EnumerateArray().Any(c => c.TryGetProperty("element", out var e) && e.GetString()!.StartsWith("div#s", StringComparison.Ordinal)));
+            var siblings = parent.GetProperty("children").EnumerateArray().Select(c => c.TryGetProperty("element", out var e) && e.GetString()!.StartsWith("div#s", StringComparison.Ordinal) ? "#s" : Role(c)).ToList();
+            Assert.Equal([tabs ? "tablist" : "navigation", "button", "#s"], siblings);
+            var container = parent.GetProperty("children").EnumerateArray().Single(c => c.TryGetProperty("element", out var e) && e.GetString()!.StartsWith("div#s", StringComparison.Ordinal));
+            Assert.DoesNotContain(Walk(container).Skip(1), n => Role(n) is "button" or "navigation" or "tablist" or "tab" or "link");
             var selected = nodes.Where(n => n.TryGetProperty("selected", out var v) && v.GetBoolean()).ToList();
             if (tabs)
             {

@@ -786,6 +786,28 @@ internal sealed partial class AtspiSnapshot
             return;
         }
 
+        // A scroll container's marker group and buttons stand beside it in its parent's list: those ahead of it first, the rest after it.
+        var parts = PartsOf(ax, c);
+        if (parts is null)
+        {
+            AddAxOnly(ax, parent, parentDom, c);
+            return;
+        }
+
+        foreach (var p in parts.Where(p => p.Before))
+        {
+            PlacePart(p, parent, c);
+        }
+
+        AddAxOnly(ax, parent, parentDom, c);
+        foreach (var p in parts.Where(p => !p.Before))
+        {
+            PlacePart(p, parent, c);
+        }
+    }
+
+    private void AddAxOnly(AxNode ax, AtspiNode parent, Node parentDom, Context c)
+    {
         if (PassesThrough(ax))
         {
             AddChildren(ax, parent, parentDom, c);
