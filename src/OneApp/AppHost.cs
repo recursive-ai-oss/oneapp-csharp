@@ -191,7 +191,7 @@ public sealed partial class AppHost : IDisposable
     /// has no theme in the pinned OneRender yet, so iOS keeps the desktop look; the one line to change is here.
     /// </summary>
     private static OneRender.Forms.FormTheme PlatformFormTheme =>
-        OperatingSystem.IsAndroid() ? OneRender.Forms.FormTheme.Android : OneRender.Forms.FormTheme.Desktop;
+        OnePlatform.RunningOn.Android ? OneRender.Forms.FormTheme.Android : OneRender.Forms.FormTheme.Desktop;
 
     private static SystemFontIndex? SystemFontsFor(AppOptions options)
     {
