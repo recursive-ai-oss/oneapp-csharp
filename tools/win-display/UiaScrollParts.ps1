@@ -14,7 +14,7 @@ if (Test-Path "$root\.nodefeed") { $env:RestoreAdditionalProjectSources = "$root
 dotnet build samples\ScrollParts -c Debug --nologo -v quiet -clp:NoSummary
 if ($LASTEXITCODE) { throw 'build failed' }
 $exe = (Get-ChildItem "$art" -Recurse -Filter ScrollParts.exe | Where-Object { $_.FullName -match 'debug' } | Select-Object -First 1).FullName
-$a = @(); if ($Links) { $a = @('--links') }
+$a = @("--normal"); if ($Links) { $a = @("--links") }
 $p = Start-Process $exe -ArgumentList $a -PassThru
 try {
     for ($i = 0; $i -lt 90 -and [RealInput]::Window($p.Id) -eq [IntPtr]::Zero; $i++) { Start-Sleep 1 }

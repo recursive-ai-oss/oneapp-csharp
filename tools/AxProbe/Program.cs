@@ -217,7 +217,7 @@ internal sealed unsafe partial class Ax
     }
 
     // The ranged reads a client uses on a table too big to list: counts first, then a few rows and their cells by position.
-    private bool Rows(nint table)
+    private static bool Rows(nint table)
     {
         var clock = System.Diagnostics.Stopwatch.StartNew();
         string Count(string attr)
