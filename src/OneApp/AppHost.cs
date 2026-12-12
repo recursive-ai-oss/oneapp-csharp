@@ -114,7 +114,7 @@ public sealed partial class AppHost : IDisposable
             {
                 try
                 {
-                    _device = VulkanDrivers.WithDriversChosen(() => GpuBackends.CreateDevice(new GpuDeviceOptions { ApplicationName = options.Title }));
+                    _device = GpuDevices.Create(options.Title);
                 }
                 catch (Exception ex) when (ex is GpuException or DllNotFoundException or EntryPointNotFoundException)
                 {

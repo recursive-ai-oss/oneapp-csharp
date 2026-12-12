@@ -52,6 +52,17 @@ internal static class VulkanDrivers
     // Sets the loader variables (and the EGL vendor one only when a file was chosen, so a value the user set is never touched), runs, and removes what it set.
     internal static T Run<T>(Func<T> create, string[] files, string? eglVendorFile)
     {
+        // The variables are the process's, so two hosts starting together would put them back under each other's loader.
+        lock (s_environment)
+        {
+            return RunLocked(create, files, eglVendorFile);
+        }
+    }
+
+    private static readonly object s_environment = new();
+
+    private static T RunLocked<T>(Func<T> create, string[] files, string? eglVendorFile)
+    {
         var list = string.Join(':', files);
         NativeEnvironment.Set("VK_DRIVER_FILES", list);
         NativeEnvironment.Set("VK_ICD_FILENAMES", list);

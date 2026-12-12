@@ -138,4 +138,40 @@ public sealed class VulkanDriversTests
             OnePlatform.NativeEnvironment.Set(Name, null);
         }
     }
+
+    [Fact]
+    public void HostsStartingTogetherEachSeeTheDriverChoiceWhileTheirLoaderRuns()
+    {
+        if (!OperatingSystem.IsLinux())
+        {
+            return;
+        }
+
+        // Without a lock one host's cleanup removed the variables under another host's loader, and the process environment was
+        // rewritten by many threads at once (setenv is not safe beside getenv, which crashed the process at random places).
+        var missing = 0;
+        var inside = 0;
+        var threads = Enumerable.Range(0, 8).Select(_ => new Thread(() =>
+        {
+            for (var i = 0; i < 50; i++)
+            {
+                Run(() =>
+                {
+                    var now = Interlocked.Increment(ref inside);
+                    if (now != 1 || Marshal.PtrToStringUTF8(GetEnv("VK_DRIVER_FILES")) != "/a.json")
+                    {
+                        Interlocked.Increment(ref missing);
+                    }
+
+                    Thread.Yield();
+                    Interlocked.Decrement(ref inside);
+                    return 0;
+                }, ["/a.json"], null);
+            }
+        })).ToList();
+        threads.ForEach(t => t.Start());
+        threads.ForEach(t => t.Join());
+        Assert.Equal(0, missing);
+        Assert.Null(Marshal.PtrToStringUTF8(GetEnv("VK_DRIVER_FILES")));
+    }
 }

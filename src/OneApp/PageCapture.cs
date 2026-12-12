@@ -38,7 +38,7 @@ public static class PageCapture
     public static CapturedFrame RenderOnGpu(string html, int width, int height, float scale = 1f, Action<InteractivePage>? setup = null)
     {
         Check(html, width, height, scale);
-        using var device = GpuBackends.CreateDevice(new GpuDeviceOptions { ApplicationName = "OneApp capture" });
+        using var device = GpuDevices.Create("OneApp capture");
         using var drawer = new PageDrawer(device, []);
         var screen = drawer.CreateScreen(html, setup);
         screen.Prepare(width, height, scale, 0);
