@@ -881,6 +881,8 @@ internal sealed partial class PageScreen
 
         DrawHandles(list, ref id);
         _overlay.Commit();
+        _pending.Add(_overlay.Damage);
+        _overlay.ClearDamage();
         Overlay = _overlayRects.Count > 0 || _overlayHandles.Count > 0 ? _overlay.Current : null;
         _changed = true;
     }
@@ -895,6 +897,7 @@ internal sealed partial class PageScreen
         _touchMenuVisible = false;
         TouchMenu = null;
         Overlay = null;
+        _fullPaint = true;
     }
 
     private void WatchSelection(InteractivePage p)

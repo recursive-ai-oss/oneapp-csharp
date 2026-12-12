@@ -209,7 +209,38 @@ internal sealed partial class PageScreen
         }
 
         _changed = true;
+        _fullPaint = true;
     }
+
+    // What changed in the display lists since the CPU presenter last drew, in device pixels, so it redraws that and not the window. Every
+    // change that does not pass through a list's own damage (a new page, a new frame size, a picture that arrived, a media frame, the find bar,
+    // a page laid out inside a safe area, a builder tree) marks the next frame as a full repaint instead.
+    private readonly DamageRegion _pending = new();
+    private bool _fullPaint = true;
+
+    private void CollectDamage()
+    {
+        _pending.Add(_list.Damage);
+        _list.ClearDamage();
+    }
+
+    /// <summary>
+    /// Takes the area to redraw for the next CPU frame. False means draw the whole window; true gives the region in window pixels (possibly empty:
+    /// nothing visible changed). Either way the area is consumed.
+    /// </summary>
+    internal bool TakePaintRegion(out RectI region)
+    {
+        var full = _fullPaint || Interactive is null || Bar is not null || Overlay is not null || OriginX != 0 || OriginY != 0 || FrameSize != (_width, _height);
+        _fullPaint = false;
+        var damage = _pending.IsEmpty ? default : _pending.ToDevicePixels(_scale);
+        _pending.Clear();
+        // One pixel of margin: edges of anti-aliased shapes and glyphs reach past the rounded bounds.
+        region = damage.Width <= 0 || damage.Height <= 0 ? default : new RectI(damage.X - 1, damage.Y - 1, damage.Width + 2, damage.Height + 2);
+        return !full;
+    }
+
+    /// <summary>Asks for the next CPU frame to be drawn in full.</summary>
+    internal void RequestFullPaint() => _fullPaint = true;
 
     internal bool TakeChanged()
     {
@@ -259,6 +290,7 @@ internal sealed partial class PageScreen
         _windowWidth = windowWidth;
         _windowHeight = windowHeight;
         _changed = true;
+        _fullPaint = true;
     }
 
     private double Cx(float x) => (x - OriginX) / _scale;
@@ -349,6 +381,7 @@ internal sealed partial class PageScreen
             _paint = new PaintOptions(w, h) { Scroll = existing.Page.Scroll, Images = PageImageSource, Fonts = _options.Fonts.Provider, DevicePixelRatio = scale };
             Apply(outcome | InputOutcome.Relaid);
             _changed = true;
+            _fullPaint = true;
             if (w != ViewportCss.Width || h != ViewportCss.Height)
             {
                 // CSSOM View: resize fires once when the viewport's size has changed, not for every frame or for a change of scale alone.
@@ -360,6 +393,8 @@ internal sealed partial class PageScreen
         }
 
         _list.ClearDamage();
+        _pending.Clear();
+        _fullPaint = true;
         ViewportCss = (w, h);
         if (page)
         {
@@ -540,7 +575,7 @@ internal sealed partial class PageScreen
             _painter.PatchScroll(_list);
         }
 
-        _list.ClearDamage();
+        CollectDamage();
         Draw = new PageDraw(_list.Current, _options.Images);
         UpdateSelectionOverlay(page, outcome);
         if (_quietOutcome != InputOutcome.None)
@@ -552,7 +587,7 @@ internal sealed partial class PageScreen
             if ((late & (InputOutcome.Relaid | InputOutcome.EditChanged)) != 0)
             {
                 page.Repaint(_painter, _list, _paint);
-                _list.ClearDamage();
+                CollectDamage();
                 Draw = new PageDraw(_list.Current, _options.Images);
             }
         }
@@ -841,7 +876,11 @@ internal sealed partial class PageScreen
         GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, blocking: true, compacting: true);
         // The GPU keeps upload and readback blocks for the next change too; the device frees the ones nothing uses.
         GpuTrim?.Invoke();
+        Trimmed?.Invoke();
     }
+
+    /// <summary>Raised after the page trimmed its memory; the window drops the CPU presenter's surfaces then.</summary>
+    internal Action? Trimmed { get; set; }
 
     /// <summary>Gives the GPU device's idle memory back; set by the drawer that owns the device, null on the CPU path.</summary>
     internal Action? GpuTrim { get; set; }

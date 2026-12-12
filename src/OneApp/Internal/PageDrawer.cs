@@ -267,6 +267,22 @@ internal sealed class PageDrawer : IDisposable
         }
     }
 
+    /// <summary>
+    /// Redraws one region of a frame <see cref="Rasterize"/> made earlier, in place. Only for a page with no inset, no highlight and no bar over it
+    /// (<see cref="PageScreen.TakePaintRegion"/> says so) and an opaque window.
+    /// </summary>
+    public static void RasterizeRegion(PageScreen screen, RgbaImage surface, RectI region, float scale)
+    {
+        var list = screen.Draw?.List ?? throw new InvalidOperationException("The page has not been laid out yet.");
+        var images = screen.Draw?.Images;
+        if (images is not null)
+        {
+            images.RasterScale = scale;
+        }
+
+        DisplayListRasterizer.RenderRegion(list, surface, region, new RasterOptions { DevicePixelRatio = scale, Background = PaintColor.White, Images = images }, CancellationToken.None);
+    }
+
     public void Dispose()
     {
         Images.Loader.Dispose();
