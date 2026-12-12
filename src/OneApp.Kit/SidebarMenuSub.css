@@ -1,0 +1,2 @@
+.sb-menu-sub { box-sizing: border-box; display: flex; flex-direction: column; gap: 4px; min-width: 0; margin: 2px 14px; padding: 2px 10px; border-left: 1px solid var(--sidebar-border); list-style: none; }
+:global(.sidebar.icon.closed .sb-menu-sub) { display: none; }

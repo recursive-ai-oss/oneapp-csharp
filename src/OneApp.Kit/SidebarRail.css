@@ -1,0 +1,5 @@
+.sb-rail { box-sizing: border-box; position: absolute; top: 0; bottom: 0; right: -8px; z-index: 20; width: 16px; margin: 0; padding: 0; border: 0; background: transparent; cursor: w-resize; outline: none; }
+.sb-rail::after { content: ""; position: absolute; top: 0; bottom: 0; left: 50%; width: 2px; }
+.sb-rail:hover::after { background-color: var(--sidebar-border); }
+:global(.sidebar.right .sb-rail) { right: auto; left: -8px; cursor: e-resize; }
+:global(.sidebar.closed .sb-rail) { cursor: e-resize; }

@@ -1,0 +1,4 @@
+<Tooltip Text='{TooltipText ?? ""}' Side="{OverlaySide.Right}" Disabled="{TipOff}" style="display: block;">
+  <button forward-attrs class="sb-menu-button" data-slot="sidebar-menu-button" data-size='{Size == SidebarButtonSize.Sm ? "sm" : (Size == SidebarButtonSize.Lg ? "lg" : "default")}' data-active='{Active ? "true" : "false"}'
+    type="button" disabled="{Disabled}" aria-current='{Active ? "page" : null}' class:active="{Active}" class:sm="{Size == SidebarButtonSize.Sm}" class:lg="{Size == SidebarButtonSize.Lg}" class:outline="{Outline}"><slot /></button>
+</Tooltip>

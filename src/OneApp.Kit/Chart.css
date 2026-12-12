@@ -1,0 +1,81 @@
+.chart {
+  box-sizing: border-box;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  color: var(--muted-foreground);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  line-height: 16px;
+}
+.chart.pie { aspect-ratio: 1 / 1; max-height: 250px; width: auto; margin-left: auto; margin-right: auto; }
+
+.body { display: flex; flex: 1 1 0%; min-height: 0; }
+.plot-col { display: flex; flex: 1 1 0%; flex-direction: column; min-width: 0; }
+.plot { position: relative; flex: 1 1 0%; min-height: 0; outline: none; }
+.plot.inset { margin: 0 12px; }
+.plot:focus-visible { box-shadow: 0 0 0 2px var(--ring); border-radius: 2px; }
+
+.yaxis { position: relative; width: 36px; margin-bottom: 24px; }
+.ytick { position: absolute; right: 8px; margin-bottom: -8px; text-align: right; }
+
+.grid { position: absolute; right: 0; left: 0; height: 1px; background-color: var(--border); opacity: 0.7; }
+.shapes { position: absolute; top: 0; left: 0; width: 100%; height: 100%; overflow: visible; }
+.shapes .area { fill-opacity: 0.4; stroke: none; }
+.shapes .line { fill: none; stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; stroke-linecap: round; }
+.cursor { position: absolute; top: 0; bottom: 0; width: 1px; margin-left: 0; background-color: var(--border); }
+.dot { position: absolute; width: 6px; height: 6px; margin: 0 0 -3px -3px; border-radius: 9999px; }
+.dot.active { width: 10px; height: 10px; margin: 0 0 -5px -5px; border: 2px solid var(--background); box-sizing: border-box; }
+
+.band { position: absolute; top: 0; bottom: 0; background-color: color-mix(in oklab, var(--muted) 60%, transparent); }
+.columns { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: flex; }
+.column { position: relative; flex: 1 1 0%; padding: 0 10%; box-sizing: border-box; }
+.bars { position: relative; display: flex; height: 100%; gap: 4px; }
+.bar { position: relative; flex: 1 1 0%; border-radius: 4px; }
+.bar.stacked { position: absolute; bottom: 0; width: 100%; border-radius: 0; }
+.bar.stacked.top { border-top-left-radius: 4px; border-top-right-radius: 4px; }
+
+.xaxis { position: relative; height: 24px; margin-top: 4px; }
+.xaxis.inset { margin-left: 12px; margin-right: 12px; }
+.xtick { position: absolute; top: 4px; transform: translateX(-50%); white-space: nowrap; }
+
+.pie-box { position: relative; flex: 1 1 0%; min-height: 0; }
+.pie { display: block; width: 100%; height: 100%; }
+.pie path { stroke: var(--background); stroke-width: 0.01; }
+.center { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; }
+.center-value { color: var(--foreground); font-size: 30px; font-weight: 700; line-height: 36px; }
+.center-label { color: var(--muted-foreground); font-size: 12px; line-height: 16px; }
+
+.legend { display: flex; align-items: center; justify-content: center; gap: 16px; padding-top: 12px; color: var(--foreground); }
+.legend-item { display: flex; align-items: center; gap: 6px; }
+.swatch { display: inline-block; flex-shrink: 0; width: 8px; height: 8px; border-radius: 2px; }
+
+.tip {
+  position: absolute;
+  z-index: 10;
+  box-sizing: border-box;
+  display: grid;
+  gap: 6px;
+  min-width: 128px;
+  margin: 12px 0 0 12px;
+  padding: 6px 10px;
+  border: 1px solid color-mix(in oklab, var(--border) 50%, transparent);
+  border-radius: var(--radius-lg);
+  background-color: var(--background);
+  color: var(--foreground);
+  box-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
+  font-size: 12px;
+  line-height: 16px;
+  pointer-events: none;
+}
+.tip.flip { transform: translateX(-100%); margin-left: -12px; }
+.tip-title { font-weight: 500; }
+.tip-row { display: flex; align-items: center; gap: 8px; }
+.tip-row .swatch { width: 10px; height: 10px; }
+.tip-label { flex: 1 1 auto; color: var(--muted-foreground); }
+.tip-value { margin-left: 16px; color: var(--foreground); font-family: var(--font-mono); font-weight: 500; }
+
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; border: 0; white-space: nowrap; clip: rect(0, 0, 0, 0); }

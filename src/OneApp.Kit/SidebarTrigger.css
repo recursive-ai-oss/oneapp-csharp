@@ -1,0 +1,4 @@
+.sb-trigger { box-sizing: border-box; display: flex; flex-shrink: 0; align-items: center; justify-content: center; width: 28px; height: 28px; margin: 0; padding: 0; border: 1px solid transparent; border-radius: var(--radius-md); background-color: transparent; color: var(--foreground); outline: none; }
+.sb-trigger:hover { background-color: var(--muted); }
+.sb-trigger:focus-visible { border-color: var(--ring); box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent); }
+.sb-trigger svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
