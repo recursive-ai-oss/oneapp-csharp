@@ -186,6 +186,13 @@ public sealed partial class AppHost : IDisposable
     internal const string NoDisplayMessage = "OneApp: no display found, running headless: no window will open. "
         + "Run it from a desktop session (on Linux a Wayland or X11 session: WAYLAND_DISPLAY or DISPLAY set), or drive it without a window with `dotnet oneapp run . --headless`.";
 
+    /// <summary>
+    /// The form-control look of the platform the app runs on: Chrome for Android draws date and time fields differently from a desktop's. Safari's look
+    /// has no theme in the pinned OneRender yet, so iOS keeps the desktop look; the one line to change is here.
+    /// </summary>
+    private static OneRender.Forms.FormTheme PlatformFormTheme =>
+        OperatingSystem.IsAndroid() ? OneRender.Forms.FormTheme.Android : OneRender.Forms.FormTheme.Desktop;
+
     private static SystemFontIndex? SystemFontsFor(AppOptions options)
     {
         if (!options.SystemFonts || string.Equals(Environment.GetEnvironmentVariable("ONEAPP_SYSTEM_FONTS"), "off", StringComparison.OrdinalIgnoreCase))
@@ -625,6 +632,7 @@ public sealed partial class AppHost : IDisposable
 
         Components.ComponentHost? components = options.Root is { } root ? new Components.ComponentHost(root, new Components.HostScheduler(this), options.ElementInterop, _drawer.Fonts) : null;
         var scrollbars = RunningOn.Phone ? options.TouchScrollbars : options.Scrollbars;
+        var formTheme = options.FormTheme ?? _options.FormTheme ?? PlatformFormTheme;
         var imageSource = options.ImageSource ?? _options.ImageSource;
         var sheets = StylesheetSource.For(options.BaseUrl ?? _options.BaseUrl, options.StylesheetBytes ?? _options.StylesheetBytes);
         if (components is not null)
@@ -639,7 +647,7 @@ public sealed partial class AppHost : IDisposable
             p.Events.ListenerExceptionHandler = OnListenerFailed;
             options.Setup?.Invoke(p);
         };
-        var screen = components is not null ? _drawer.CreateScreen(components, setup, scrollbars, sheets, imageSource, options.WrapTabNavigation, options.Documents ?? _options.Documents, options.DocumentConverters ?? _options.DocumentConverters, options.IdleTrim) : _drawer.CreateScreen(options.Html, setup, scrollbars, sheets, imageSource, options.WrapTabNavigation, options.Documents ?? _options.Documents, options.DocumentConverters ?? _options.DocumentConverters, options.IdleTrim);
+        var screen = components is not null ? _drawer.CreateScreen(components, setup, scrollbars, sheets, imageSource, options.WrapTabNavigation, options.Documents ?? _options.Documents, options.DocumentConverters ?? _options.DocumentConverters, options.IdleTrim, formTheme) : _drawer.CreateScreen(options.Html, setup, scrollbars, sheets, imageSource, options.WrapTabNavigation, options.Documents ?? _options.Documents, options.DocumentConverters ?? _options.DocumentConverters, options.IdleTrim, formTheme);
         var opened = Register(window, screen, options.IsMain ?? (options.Parent is null && options.Overlay is null), options.Parent);
         if (components is not null)
         {

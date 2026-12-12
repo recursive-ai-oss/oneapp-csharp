@@ -62,6 +62,7 @@ public sealed class AppOptions
         DocumentConverters = other.DocumentConverters;
         Scrollbars = other.Scrollbars;
         TouchScrollbars = other.TouchScrollbars;
+        FormTheme = other.FormTheme;
         WrapTabNavigation = other.WrapTabNavigation;
         IdleTrim = other.IdleTrim;
         GpuSwapchainImages = other.GpuSwapchainImages;
@@ -240,6 +241,13 @@ public sealed class AppOptions
     /// finger scrolls, and a 15 px desktop bar would only take space from the content, as it would not in a mobile browser.
     /// </summary>
     public OneRender.Layout.ScrollbarMode TouchScrollbars { get; init; } = OneRender.Layout.ScrollbarMode.Hidden;
+
+    /// <summary>
+    /// The look unstyled form controls take (HTML Standard §15.5): <c>FormTheme.Desktop</c> or <c>Android</c> (Chrome for Android: dates and times are plain
+    /// fields with a chevron that open the system picker). Null, the default, picks the running platform's own: Android gets its theme, every other
+    /// system gets <c>Desktop</c>. A page's own styles and <c>appearance: none</c> win over any of them.
+    /// </summary>
+    public OneRender.Forms.FormTheme? FormTheme { get; init; }
 
     /// <summary>
     /// How long a page can stay unchanged before it gives back the memory it keeps only to make the next change fast (the spare layout, the painter's

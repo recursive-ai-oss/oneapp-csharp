@@ -88,11 +88,12 @@ internal sealed class PageDrawer : IDisposable
         return screen;
     }
 
-    public PageScreen CreateScreen(string html, Action<InteractivePage>? setup, ScrollbarMode scrollbars = ScrollbarMode.Classic, StylesheetSource? sheets = null, IImageSource? imageSource = null, bool wrapTab = true, Func<DocumentRequest, DocumentAnswer>? documents = null, IReadOnlyList<IDocumentConverter>? converters = null, TimeSpan idleTrim = default) =>
+    public PageScreen CreateScreen(string html, Action<InteractivePage>? setup, ScrollbarMode scrollbars = ScrollbarMode.Classic, StylesheetSource? sheets = null, IImageSource? imageSource = null, bool wrapTab = true, Func<DocumentRequest, DocumentAnswer>? documents = null, IReadOnlyList<IDocumentConverter>? converters = null, TimeSpan idleTrim = default, OneRender.Forms.FormTheme formTheme = OneRender.Forms.FormTheme.Desktop) =>
         WithTrim(PageScreen.FromHtml(html, new PageOptions(Fonts)
         {
             Images = Images,
             Scrollbars = scrollbars,
+            FormTheme = formTheme,
             WrapTabNavigation = wrapTab,
             IdleTrim = idleTrim,
             BaseUrl = sheets?.BaseUrl,
@@ -104,11 +105,12 @@ internal sealed class PageDrawer : IDisposable
             Setup = setup is null ? null : s => setup(s.Interactive!),
         }));
 
-    public PageScreen CreateScreen(OneApp.Components.ComponentHost components, Action<InteractivePage>? setup, ScrollbarMode scrollbars = ScrollbarMode.Classic, StylesheetSource? sheets = null, IImageSource? imageSource = null, bool wrapTab = true, Func<DocumentRequest, DocumentAnswer>? documents = null, IReadOnlyList<IDocumentConverter>? converters = null, TimeSpan idleTrim = default) =>
+    public PageScreen CreateScreen(OneApp.Components.ComponentHost components, Action<InteractivePage>? setup, ScrollbarMode scrollbars = ScrollbarMode.Classic, StylesheetSource? sheets = null, IImageSource? imageSource = null, bool wrapTab = true, Func<DocumentRequest, DocumentAnswer>? documents = null, IReadOnlyList<IDocumentConverter>? converters = null, TimeSpan idleTrim = default, OneRender.Forms.FormTheme formTheme = OneRender.Forms.FormTheme.Desktop) =>
         WithTrim(PageScreen.FromComponents(components, new PageOptions(Fonts)
         {
             Images = Images,
             Scrollbars = scrollbars,
+            FormTheme = formTheme,
             WrapTabNavigation = wrapTab,
             IdleTrim = idleTrim,
             BaseUrl = sheets?.BaseUrl,
