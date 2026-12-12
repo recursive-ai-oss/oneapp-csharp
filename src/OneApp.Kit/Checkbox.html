@@ -1,4 +1,4 @@
-<button class="checkbox" type="button" role="checkbox" id="{Id}" aria-label="{AriaLabel}" aria-checked='{Checked ? "true" : "false"}'
+<button forward-attrs class="checkbox" type="button" role="checkbox" id="{Id}" aria-label="{AriaLabel}" aria-checked='{Checked ? "true" : "false"}'
   disabled="{Disabled}" aria-invalid='{Invalid ? "true" : null}' class:checked="{Checked}" on:click="Toggle">
   <template if="{Checked}"><span class="mark"></span></template>
 </button>

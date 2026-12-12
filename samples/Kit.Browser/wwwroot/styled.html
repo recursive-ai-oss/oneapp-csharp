@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <link rel="icon" href="data:,">
+  <title>oneui-styled</title>
+  <style>body { margin: 0; font-family: system-ui, sans-serif; }</style>
+</head>
+<body>
+  <oneui-styled id="styled"></oneui-styled>
+  <script type="module">
+    import { boot } from './oneui-browser.js';
+    // ?dark sets the element's attribute before it starts.
+    if (new URLSearchParams(location.search).has('dark')) document.getElementById('styled').setAttribute('dark', '');
+    await boot();
+    window.ready = true;
+  </script>
+</body>
+</html>

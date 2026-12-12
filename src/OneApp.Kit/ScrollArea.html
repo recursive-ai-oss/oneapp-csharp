@@ -1,4 +1,4 @@
-<div class="scroll-area" data-slot="scroll-area" class:bordered="{Bordered}" style:width="{Width}" style:height="{Height}">
+<div forward-attrs class="scroll-area" data-slot="scroll-area" class:bordered="{Bordered}" style:width="{Width}" style:height="{Height}">
   <div class="viewport" data-slot="scroll-area-viewport" tabindex="0" role="{AriaLabel is null ? null : "region"}" aria-label="{AriaLabel}" data-orientation="{Direction.ToString().ToLowerInvariant()}"
     class:vertical="{Direction == ScrollDirection.Vertical}" class:horizontal="{Direction == ScrollDirection.Horizontal}"><slot /></div>
 </div>

@@ -1,4 +1,4 @@
-<div class="item" ref="{Element}" role="menuitemcheckbox" tabindex="-1" data-slot="dropdown-menu-checkbox-item" aria-checked='{Checked ? "true" : "false"}' aria-disabled='{Disabled ? "true" : null}'
+<div class="item" forward-attrs ref="{Element}" role="menuitemcheckbox" tabindex="-1" data-slot="dropdown-menu-checkbox-item" aria-checked='{Checked ? "true" : "false"}' aria-disabled='{Disabled ? "true" : null}'
   class:disabled="{Disabled}" on:click="Clicked" on:keydown="Keys" on:mouseenter="Hovered" on:focusin="Focused">
   <slot />
   <template if="{Checked}"><span class="indicator"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg></span></template>

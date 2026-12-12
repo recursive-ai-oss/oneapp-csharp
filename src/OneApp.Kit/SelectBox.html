@@ -1,5 +1,5 @@
 <span class="select" ref="{Wrapper}">
-  <button class="trigger" type="button" id="{TriggerId}" role="combobox" aria-haspopup="listbox" aria-expanded='{Open ? "true" : "false"}' aria-controls="{Id}" aria-label="{AriaLabel}"
+  <button class="trigger" forward-attrs type="button" id="{TriggerId}" role="combobox" aria-haspopup="listbox" aria-expanded='{Open ? "true" : "false"}' aria-controls="{Id}" aria-label="{AriaLabel}"
     aria-activedescendant="{ActiveId}" aria-invalid='{Invalid ? "true" : null}' disabled="{Disabled}" data-slot="select-trigger" style:width="{Width}"
     class:size-sm="{Size == ControlSize.Sm}" class:placeholder="{!HasValue}" on:click="TriggerClicked" on:keydown="Keys">
     <span class="value" data-slot="select-value">{ShownText}</span>

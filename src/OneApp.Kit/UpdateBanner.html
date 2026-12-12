@@ -1,5 +1,5 @@
 <template if="{State != UpdateBannerState.Hidden}">
-  <div class="banner" data-slot="update-banner" role="status" aria-live="polite" class:failed="{State == UpdateBannerState.Failed}">
+  <div class="banner" forward-attrs data-slot="update-banner" role="status" aria-live="polite" class:failed="{State == UpdateBannerState.Failed}">
     <div class="text">
       <div class="title" data-slot="update-banner-title">{Title}</div>
       <div class="detail" data-slot="update-banner-detail">{Detail}</div>
