@@ -1,0 +1,2 @@
+.row { display: flex; gap: 8px; margin: 4px 0; list-style: none; }
+.line { flex: 1; }

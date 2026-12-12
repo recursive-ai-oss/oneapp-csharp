@@ -242,6 +242,31 @@ internal sealed partial class PageScreen
         return available;
     }
 
+    /// <summary>
+    /// True when the focused text field or editing host has an edit to take back (or to apply again, with <paramref name="redo"/>). The field's own history comes
+    /// first for Undo and Redo, as in a browser; with none, the key belongs to the app's own history.
+    /// </summary>
+    internal bool TextHistoryAvailable(bool redo)
+    {
+        if (Interactive is not { } p)
+        {
+            return false;
+        }
+
+        var c = EditContextNow();
+        return c.Kind is EditKind.Field or EditKind.Editable && !c.ReadOnly && (redo ? p.CanRedo : p.CanUndo);
+    }
+
+    /// <summary>True when a text field or editing host that can be edited has focus: the engine takes the edit shortcuts there.</summary>
+    internal bool EditableFocused
+    {
+        get
+        {
+            var c = EditContextNow();
+            return c.Kind is EditKind.Field or EditKind.Editable && !c.ReadOnly;
+        }
+    }
+
     /// <summary>The commands a menu shows for a context, in order, with <see cref="EditActions.None"/> standing for a separator.</summary>
     internal static IReadOnlyList<EditActions> MenuLayout(EditContext c) => c.Kind switch
     {

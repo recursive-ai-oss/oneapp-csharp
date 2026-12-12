@@ -1,0 +1,26 @@
+<window on:keydown="WindowKey" />
+<main id="panel">
+  <div class="strip">
+    <template if="{ShowEditMenu != null}">
+      <button id="edit-menu" on:click="EditClicked">Edit</button>
+    </template>
+    <button id="undo" disabled="{!CanUndo}" on:click="UndoClicked">{UndoText}</button>
+    <button id="redo" disabled="{!CanRedo}" on:click="RedoClicked">{RedoText}</button>
+    <template if="{CanSave}">
+      <button id="save" disabled="{!Dirty}" on:click="Save">Save</button>
+    </template>
+    <span id="dirty">{Dirty ? "Unsaved changes" : "All changes saved"}</span>
+  </div>
+  <input id="title" class="title" type="text" placeholder="Title" aria-label="Title" bind:value="TitleField" on:change="TitleChanged" on:keydown="FieldKey" />
+  <div class="new">
+    <input id="draft" type="text" placeholder="Add a line" aria-label="New line" bind:value="Draft" on:keydown="DraftKey" />
+    <button id="add" on:click="Add">Add</button>
+    <button id="add3" on:click="AddThree">Add three</button>
+  </div>
+  <ul id="items">
+    <template each="{Items}" item="line" key="{line.Id}">
+      <JotRow Id="{line.Id}" Text="{line.Text}" OnEdit="{Rename}" OnRemove="{Remove}" OnKey="{FieldKey}" />
+    </template>
+  </ul>
+  <p id="status">{Status}</p>
+</main>
