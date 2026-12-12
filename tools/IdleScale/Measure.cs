@@ -1,5 +1,5 @@
 // Idle and per-frame cost of a real window at several page sizes. Run with `dotnet run Measure.cs -- <Contacts executable> <out.json> [options]` under a
-// display server (or Windows desktop session) the job owns. It starts the Contacts sample (a build with the development listener) once per size and
+// display server (or Windows desktop session) the job owns. It starts the Contacts sample (a build with the development listener; on macOS only the GPU presenter exists) once per size and
 // presenter, drives it over the listener as the `oneapp` tool does, and reads the process's own CPU time from the operating system.
 //
 //   --rows 1000,20000,100000   page sizes          --presenters gpu,cpu   which presenters (cpu adds --cpu to the sample)
@@ -26,8 +26,15 @@ Directory.CreateDirectory(work);
 Directory.CreateDirectory(Path.Combine(work, "captures"));
 
 var results = new JsonArray();
+_ = Load();
 foreach (var presenter in presenters)
 {
+    if (presenter == "cpu" && OperatingSystem.IsMacOS())
+    {
+        Console.WriteLine("skipping cpu: the Cocoa backend has no CPU presenter");
+        continue;
+    }
+
     foreach (var n in rows)
     {
         try
@@ -46,7 +53,8 @@ foreach (var presenter in presenters)
 
 JsonObject Run(int n, string presenter)
 {
-    var sock = Path.Combine(Path.GetTempPath(), $"is{Environment.ProcessId}-{n}{presenter}.sock");
+    // A Unix socket path must fit sun_path (104 bytes on macOS), where the per-user temp folder is already long.
+    var sock = Path.Combine(OperatingSystem.IsWindows() ? Path.GetTempPath() : "/tmp", $"is{Environment.ProcessId}-{n}{presenter[0]}.sock");
     File.Delete(sock);
     var psi = new ProcessStartInfo(exe) { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true };
     psi.ArgumentList.Add("--rows");
@@ -177,7 +185,33 @@ static double Mb(Process p)
     return Math.Round(p.WorkingSet64 / 1048576.0);
 }
 
-static string Load() => File.Exists("/proc/loadavg") ? File.ReadAllText("/proc/loadavg").Split(' ')[0] : "n/a";
+// The machine's load: the 1-minute load average on Linux and macOS, the share of all processors that were busy since the previous call (percent) on Windows.
+static string Load()
+{
+    if (File.Exists("/proc/loadavg"))
+    {
+        return File.ReadAllText("/proc/loadavg").Split(' ')[0];
+    }
+
+    if (OperatingSystem.IsMacOS())
+    {
+        using var q = Process.Start(new ProcessStartInfo("sysctl", "-n vm.loadavg") { RedirectStandardOutput = true })!;
+        var t = q.StandardOutput.ReadToEnd().Trim('{', ' ', '\n').Split(' ');
+        q.WaitForExit();
+        return t[0];
+    }
+
+    if (OperatingSystem.IsWindows() && Win.GetSystemTimes(out var idle, out var kernel, out var user))
+    {
+        var di = idle - Win.LastIdle;
+        var dt = kernel + user - Win.LastBusy;
+        Win.LastIdle = idle;
+        Win.LastBusy = kernel + user;
+        return dt > 0 ? $"{Math.Round(100.0 * (dt - di) / dt)}%" : "n/a";
+    }
+
+    return "n/a";
+}
 
 static Dictionary<string, double> Threads(int pid)
 {
@@ -301,4 +335,13 @@ sealed class Mcp : IDisposable
     }
 
     public void Dispose() => _s.Dispose();
+}
+
+static class Win
+{
+    public static ulong LastIdle;
+    public static ulong LastBusy;
+
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")]
+    public static extern bool GetSystemTimes(out ulong idle, out ulong kernel, out ulong user);
 }
