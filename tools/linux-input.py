@@ -5,12 +5,14 @@ The compositor hands that interface only to programs a desktop entry names, matc
   linux-input.py grant                 write the desktop entry and the minimal applications menu under $XDG_DATA_HOME / $XDG_CONFIG_HOME
   linux-input.py offered               exit 0 when the compositor offers fake input to this interpreter
   linux-input.py move X Y | click [left|right]
-  linux-input.py origin APP_INFO ONEAPP   find where the window's page starts on the output (by hovering, read back through the harness) and print "X Y"
+  linux-input.py output                print the output's size in pixels
+  linux-input.py origin APP_INFO ONEAPP   find where the window's page starts on the output (by moving over it, read back through the harness's hovered flag) and print "X Y"
   linux-input.py click-on APP_INFO ONEAPP SELECTOR   move to the centre of the selector's element and press the left button there
 
 Needs WAYLAND_DISPLAY and XDG_RUNTIME_DIR for the session. APP_INFO is the app's harness info file, ONEAPP the command that runs the `oneapp` tool (such as "dotnet cli/oneapp.dll").
 """
 import json, os, shlex, socket, struct, subprocess, sys, time
+
 
 IFACE = 'org_kde_kwin_fake_input'
 
@@ -35,6 +37,7 @@ class Wl:
         self.buf = b''
         self.nid = 3
         self.globals = []
+        self.seen = []
         self.send(1, 1, struct.pack('<I', 2))  # wl_display.get_registry -> 2
         self.roundtrip()
 
@@ -68,6 +71,7 @@ class Wl:
         for obj, op, body in self.events():
             if obj == cb and op == 0: return
             if obj == 2 and op == 0: self.globals.append(body)
+            else: self.seen.append((obj, op, body))
 
     def bind_fake_input(self):
         for b in self.globals:
@@ -80,6 +84,21 @@ class Wl:
                 self.roundtrip()
                 return True
         return False
+
+    def output_size(self):
+        """The current mode of the first wl_output, in pixels, or None when the compositor shows none."""
+        for b in self.globals:
+            n, = struct.unpack('<I', b[:4]); ln, = struct.unpack('<I', b[4:8])
+            if b[8:8 + ln - 1].decode() == 'wl_output':
+                oid = self.nid; self.nid += 1
+                self.send(2, 0, struct.pack('<I', n) + self.string('wl_output') + struct.pack('<II', 2, oid))
+                self.seen = []
+                self.roundtrip()
+                for obj, op, body in self.seen:
+                    if obj == oid and op == 1:       # mode(flags, width, height, refresh)
+                        flags, w, h, _ = struct.unpack('<Iiii', body[:16])
+                        if flags & 1: return w, h
+        return None
 
     def move(self, x, y):
         self.send(self.fi, 9, struct.pack('<ii', int(round(x * 256)), int(round(y * 256)))); self.roundtrip()
@@ -111,28 +130,38 @@ def first_element(r):
     return r if 'bounds' in r else None
 
 
-def hovered(info, oneapp, selector):
-    e = first_element(harness(info, oneapp, 'query', selector))
-    return bool(e and e.get('hovered'))
+def hovered(info, oneapp):
+    """Whether the pointer is over the page. The harness flags only the element under the pointer, not its ancestors, so any element counts."""
+    r = harness(info, oneapp, 'query', '*', '--limit', '200')
+    hit = any(e.get('hovered') for e in r.get('matches', []))
+    if os.environ.get('ONEAPP_INPUT_DEBUG'):
+        print('probe: hovered=%s' % hit, file=sys.stderr)
+    return hit
 
 
 def find_origin(w, info, oneapp):
-    """Where the page's top-left corner is on the output: hover along a line, bisect to the edge where the page stops being hovered."""
-    W, H = 1100, 700
+    """Where the page's top-left corner is on the output: probe points (the middle first, then a grid) until one is over the page, then bisect each axis to the edge."""
+    W, H = w.output_size() or (1280, 800)
+    grid = sorted(((x, y) for x in range(60, W, 120) for y in range(60, H, 120)), key=lambda p: abs(p[0] - W / 2) + abs(p[1] - H / 2))
     seed = None
-    for x, y in ((300, 200), (550, 350), (200, 100), (700, 400), (100, 300), (900, 500)):
+    for x, y in [(W // 2, H // 2)] + grid:
         w.move(x, y); time.sleep(0.15)
-        if hovered(info, oneapp, '#page'):
+        if hovered(info, oneapp):
             seed = (x, y); break
     if seed is None:
-        raise SystemExit('the pointer never reached the page: no window under the probes')
+        raise SystemExit('the pointer never reached the page: no window under the probes on a %dx%d output' % (W, H))
+
+    def on_page(x, y):
+        w.move(x, y); time.sleep(0.12)
+        return hovered(info, oneapp)
+
     def edge(axis):
-        lo, hi = 0, seed[axis]   # lo: not on the page (or the screen edge), hi: on it
+        at = lambda v: (v, seed[1]) if axis == 0 else (seed[0], v)
+        if on_page(*at(0)): return 0
+        lo, hi = 0, seed[axis]   # lo: off the page, hi: on it
         while hi - lo > 1:
             mid = (lo + hi) // 2
-            pt = (mid, seed[1]) if axis == 0 else (seed[0], mid)
-            w.move(*pt); time.sleep(0.12)
-            if hovered(info, oneapp, '#page'): hi = mid
+            if on_page(*at(mid)): hi = mid
             else: lo = mid
         return hi
     return edge(0), edge(1)
@@ -147,6 +176,7 @@ def main():
     w = connect()
     if cmd == 'move': w.move(float(sys.argv[2]), float(sys.argv[3]))
     elif cmd == 'click': w.click({'left': 0x110, 'right': 0x111}[sys.argv[2] if len(sys.argv) > 2 else 'left'])
+    elif cmd == 'output': print(*(w.output_size() or ()))
     elif cmd == 'origin': print(*find_origin(w, sys.argv[2], sys.argv[3]))
     elif cmd == 'click-on':
         info, oneapp, selector = sys.argv[2:5]
@@ -165,4 +195,5 @@ def main():
         print('clicked %s at output %.0f,%.0f (page origin %d,%d)' % (selector, x, y, ox, oy))
 
 
-main()
+if __name__ == '__main__':
+    main()
