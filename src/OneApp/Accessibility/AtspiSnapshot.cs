@@ -781,6 +781,11 @@ internal sealed partial class AtspiSnapshot
 
     private void AddAx(AxNode ax, AtspiNode parent, Node parentDom, Context c)
     {
+        if (IsHiddenPanel(ax, c))
+        {
+            return;
+        }
+
         if (PassesThrough(ax))
         {
             AddChildren(ax, parent, parentDom, c);
@@ -844,7 +849,7 @@ internal sealed partial class AtspiSnapshot
         }
 
         var dom = ax.DomNode;
-        var role = ax.Role;
+        var role = PanelRole(ax, c) ?? ax.Role;
         var textControl = dom.LocalName is "input" or "textarea" && role is "textbox" or "searchbox" or "combobox" or "spinbutton" or "textarea";
         var st = ax.States;
         n.Window = c.Window;

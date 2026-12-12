@@ -18,12 +18,12 @@ gdbus call --session --dest org.a11y.Bus --object-path /org/a11y/bus --method or
 python3 $HERE/events.py 60 > $OUT/events.log 2>&1 & EV=$!
 sleep 2
 dotnet $APP "$@" > $OUT/app.log 2>&1 & AP=$!
-python3 $HERE/drive.py "${APPNAME}" > $OUT/drive.log 2>&1; echo "drive exit $?" >> $OUT/drive.log
+python3 $HERE/${DRIVER:-drive.py} "${APPNAME}" > $OUT/drive.log 2>&1; echo "drive exit $?" >> $OUT/drive.log
 sleep 2
 kill $AP $EV $LP $KW 2>/dev/null; sleep 1; true
 IN
 env -i PATH=/usr/local/bin:/usr/bin:/bin:$HOME/dotnet10 LANG=C.UTF-8 HOME=$N/home TMPDIR=$N/run XDG_DATA_DIRS=/usr/local/share:/usr/share XDG_CONFIG_DIRS=/etc/xdg \
   XDG_RUNTIME_DIR=$N/run XDG_CONFIG_HOME=$N/config XDG_DATA_HOME=$N/data XDG_STATE_HOME=$N/state XDG_CACHE_HOME=$N/cache \
   XDG_CURRENT_DESKTOP=KDE XDG_SESSION_TYPE=wayland DOTNET_ROOT=$HOME/dotnet10 KWIN_WAYLAND_NO_PERMISSION_CHECKS=1 \
-  HERE=$HERE APP=$APP OUT=$OUT APPNAME="${APPNAME:-Jotter}" dbus-run-session -- bash $N/inner.sh "$@"
+  HERE=$HERE DRIVER=${DRIVER:-drive.py} APP=$APP OUT=$OUT APPNAME="${APPNAME:-Jotter}" dbus-run-session -- bash $N/inner.sh "$@"
 rm -rf -- "$N"

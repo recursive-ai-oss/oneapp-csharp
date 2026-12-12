@@ -174,6 +174,7 @@ internal sealed partial class Verbs
             var maxDepth = a.Int("maxDepth", 1, 256) ?? 64;
             var page = Page;
             var doc = page.Page.Document;
+            _axPanels.Clear();
             _axStyles = DocumentStyles.Create(doc, StyleContext.Default.WithMedia(page.StyleContext.Media)); // the page's own context, so media queries answer for the window as laid out
             var tree = AccessibilityTree.Build(doc, _axStyles);
             var start = tree.Root;
@@ -190,6 +191,11 @@ internal sealed partial class Verbs
     // An ignored node is not shown itself, but what is under it still is, in its place.
     private void WriteAx(Utf8JsonWriter w, AxNode node, Node focused, bool includeIgnored, int depth, int maxDepth, Node parent, AxNode? modal = null)
     {
+        if (node.Kind == AxNodeKind.Element && _axPanels.TryGetValue(node.DomNode, out var panel) && panel.Hidden)
+        {
+            return;
+        }
+
         if (node.IsIgnored && !includeIgnored)
         {
             var passed = ScrollPartsOf(node);
@@ -204,7 +210,7 @@ internal sealed partial class Verbs
         }
 
         w.WriteStartObject();
-        w.WriteString("role", node.Kind == AxNodeKind.Text ? "text" : node.Role);
+        w.WriteString("role", node.Kind == AxNodeKind.Text ? "text" : node.Kind == AxNodeKind.Element && _axPanels.TryGetValue(node.DomNode, out var asPanel) ? asPanel.Role : node.Role);
         w.WriteString("name", NameNow(node, parent));
         if (!node.Description.IsEmpty)
         {
@@ -258,6 +264,9 @@ internal sealed partial class Verbs
     // The styles the tree being written was built over, to tell which elements can have scroll parts.
     private DocumentStyles? _axStyles;
 
+    // The elements tabs-mode markers scroll to: the tabpanel a browser gives the current origin, and the origins it leaves out of the tree.
+    private readonly Dictionary<Node, (string Role, bool Hidden)> _axPanels = [];
+
     // The scroll buttons and markers of an element, which the document's tree does not have: boxes beside the element, listed as a browser's tree does
     // (ahead of the content, the marker group after it for scroll-marker-group: after).
     private (IReadOnlyList<ScrollControlInfo> Infos, bool Tabs)? ScrollPartsOf(AxNode node)
@@ -268,6 +277,14 @@ internal sealed partial class Verbs
         }
 
         var infos = Page.GetScrollControls(node.DomNode);
+        foreach (var info in infos)
+        {
+            if (info.Kind == ScrollControlKind.Marker && info.ElementRole is not null && !info.Element.IsNull)
+            {
+                _axPanels[info.Element] = (info.ElementRole, info.ElementHidden);
+            }
+        }
+
         return infos.Count == 0 ? null : (infos, ScrollParts.IsTabs(styles, node.DomNode));
     }
 
@@ -309,7 +326,7 @@ internal sealed partial class Verbs
 
     private static void WritePart(Utf8JsonWriter w, ScrollControlInfo info, bool tabs)
     {
-        w.WriteString("role", ScrollParts.RoleOf(info.Kind, tabs));
+        w.WriteString("role", info.Role);
         w.WriteString("name", info.Name);
         if (info.Focused)
         {
@@ -328,7 +345,7 @@ internal sealed partial class Verbs
             }
         }
 
-        if (info.Kind == ScrollControlKind.Marker && tabs && info.Current)
+        if (info.Role == "tab" && info.Current)
         {
             w.WriteBoolean("selected", true);
         }

@@ -89,6 +89,25 @@ public sealed partial class AtspiLiveTests
         return lines;
     }
 
+    // The container's own content as the picture lists it: Chrome shows the current origin alone, as a tabpanel, in tabs mode, and every origin in links mode.
+    private static void AssertContent(AtspiSnapshot s, string mode, int at)
+    {
+        var holder = s.ById.Values.First(n => n.Key.Contains("/scroll/", StringComparison.Ordinal)).Parent!;
+        var content = holder.Children.Where(n => !n.Key.Contains("/scroll/", StringComparison.Ordinal)).ToList();
+        if (mode.EndsWith("tabs", StringComparison.Ordinal))
+        {
+            var panel = Assert.Single(content);
+            Assert.Equal("tabpanel", panel.AriaRole);
+            Assert.Equal(Atspi.Panel, panel.Role);
+            Assert.Equal("abcd"[at].ToString(), panel.Dom.TextContent);
+        }
+        else
+        {
+            Assert.Equal(4, content.Count);
+            Assert.DoesNotContain(content, n => n.AriaRole == "tabpanel");
+        }
+    }
+
     private static void ScrollTo(AppHost host, double y)
     {
         var page = host.DefaultWindow.Page!;
@@ -111,6 +130,7 @@ public sealed partial class AtspiLiveTests
         live.TakeChanges();
         var previous = AtspiSnapshot.Build(host, "t", IdOf);
         Assert.Equal(ChromeParts(mode, 0), PartLines(shown));
+        AssertContent(shown, mode, 0);
 
         // Ahead of the content (the group, then the buttons) for "before", the buttons ahead and the group after it for "after".
         var holder = shown.ById.Values.First(n => n.Key.Contains("/scroll/", StringComparison.Ordinal)).Parent!;
@@ -132,6 +152,7 @@ public sealed partial class AtspiLiveTests
             var current = live.Refresh();
             var log = live.TakeChanges();
             Assert.Equal(ChromeParts(mode, i), PartLines(current));
+            AssertContent(current, mode, i);
 
             var fresh = AtspiSnapshot.Build(host, "t", IdOf);
             Assert.True(Dump(fresh) == Dump(current), "scrolled to " + ScrollPositionNames[i] + ": the patched picture differs from a fresh one" + Environment.NewLine + FirstDifference(Dump(fresh), Dump(current)));
