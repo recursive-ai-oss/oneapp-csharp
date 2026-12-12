@@ -30,6 +30,7 @@
     <Project Path="samples/Drops/Drops.csproj" />
     <Project Path="samples/WindowEvents/WindowEvents.csproj" />
     <Project Path="samples/Accessible/Accessible.csproj" />
+    <Project Path="samples/AccessibleData/AccessibleData.csproj" />
     <Project Path="samples/Forms/Forms.csproj" />
     <Project Path="samples/Desktop/Desktop.csproj" />
     <Project Path="samples/Verify/Verify.csproj" />

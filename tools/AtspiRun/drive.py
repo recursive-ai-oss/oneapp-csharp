@@ -72,6 +72,23 @@ if want.startswith('big'):
     say('type "xyz"'); typ('xyz'); print('focus:', [describe(o) for o in focused()], flush=True)
     say('Backspace'); key('BackSpace'); print('focus:', [describe(o) for o in focused()], flush=True)
     sys.exit(0)
+if want.startswith('accessible data'):
+    # The table, the links and the labelled field: a button for each edit, pressed with the keyboard; the client reads the tree after each.
+    def press(name):
+        for n in range(12):
+            key('Tab')
+            f = focused()
+            if f and f[0].get_name() == name:
+                break
+        else:
+            sys.exit('no button named ' + name)
+        key('Return')
+        time.sleep(1)
+        print('pressed %r' % name, flush=True)
+    say('tree at start'); print('\n'.join(tree()), flush=True)
+    for name in ('Edit cell', 'Add row', 'Remove row', 'Add link', 'Rename label'):
+        say(name); press(name); print('\n'.join(tree()), flush=True)
+    sys.exit(0)
 say('tree at start'); print('\n'.join(tree()), flush=True)
 say('Tab to the new-line field')
 for n in range(8):

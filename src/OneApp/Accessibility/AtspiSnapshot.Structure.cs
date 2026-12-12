@@ -171,53 +171,126 @@ internal sealed partial class AtspiSnapshot
     {
         foreach (var (n, ax) in _related)
         {
-            var seen = new HashSet<AxRelationKind>();
-            foreach (var r in ax.Relations)
-            {
-                (uint Forward, uint Back)? pair = r.Kind switch
-                {
-                    AxRelationKind.LabelledBy => (Atspi.LabelledBy, Atspi.LabelFor),
-                    AxRelationKind.DescribedBy => (Atspi.DescribedBy, Atspi.DescriptionFor),
-                    AxRelationKind.Controls => (Atspi.ControllerFor, Atspi.ControlledBy),
-                    AxRelationKind.Details => (Atspi.Details, Atspi.DetailsFor),
-                    AxRelationKind.ErrorMessage => (Atspi.ErrorMessage, Atspi.ErrorFor),
-                    AxRelationKind.FlowTo => (Atspi.FlowsTo, Atspi.FlowsFrom),
-                    _ => null,
-                };
-                if (pair is not { } p)
-                {
-                    continue;
-                }
+            DeriveRelations(n, ax);
+        }
+    }
 
-                seen.Add(r.Kind);
-                foreach (var el in r.Elements)
-                {
-                    Link(n, p, el);
-                }
+    // The forward relation types and the type each one is seen as from the other end.
+    private static uint? BackOf(uint forward) => forward switch
+    {
+        Atspi.LabelledBy => Atspi.LabelFor,
+        Atspi.DescribedBy => Atspi.DescriptionFor,
+        Atspi.ControllerFor => Atspi.ControlledBy,
+        Atspi.Details => Atspi.DetailsFor,
+        Atspi.ErrorMessage => Atspi.ErrorFor,
+        Atspi.FlowsTo => Atspi.FlowsFrom,
+        _ => null,
+    };
+
+    private void DeriveRelations(AtspiNode n, AxNode ax)
+    {
+        var seen = new HashSet<AxRelationKind>();
+        foreach (var r in ax.Relations)
+        {
+            (uint Forward, uint Back)? pair = r.Kind switch
+            {
+                AxRelationKind.LabelledBy => (Atspi.LabelledBy, Atspi.LabelFor),
+                AxRelationKind.DescribedBy => (Atspi.DescribedBy, Atspi.DescriptionFor),
+                AxRelationKind.Controls => (Atspi.ControllerFor, Atspi.ControlledBy),
+                AxRelationKind.Details => (Atspi.Details, Atspi.DetailsFor),
+                AxRelationKind.ErrorMessage => (Atspi.ErrorMessage, Atspi.ErrorFor),
+                AxRelationKind.FlowTo => (Atspi.FlowsTo, Atspi.FlowsFrom),
+                _ => null,
+            };
+            if (pair is not { } p)
+            {
+                continue;
             }
 
-            // A native label (<label for>, a wrapping label) and aria-labelledby both name the control by an element; say so even when the
-            // tree gives the name without listing a relation.
-            if (!seen.Contains(AxRelationKind.LabelledBy) && ax.Name.Source is AxTextSource.LabelledBy or AxTextSource.NativeLabelElement)
+            seen.Add(r.Kind);
+            foreach (var el in r.Elements)
             {
-                foreach (var el in ax.Name.RelatedElements)
-                {
-                    Link(n, (Atspi.LabelledBy, Atspi.LabelFor), el);
-                }
+                Link(n, p, el);
             }
+        }
 
-            if (!seen.Contains(AxRelationKind.DescribedBy) && ax.Description.Source == AxTextSource.DescribedBy)
+        // A native label (<label for>, a wrapping label) and aria-labelledby both name the control by an element; say so even when the
+        // tree gives the name without listing a relation.
+        if (!seen.Contains(AxRelationKind.LabelledBy) && ax.Name.Source is AxTextSource.LabelledBy or AxTextSource.NativeLabelElement)
+        {
+            foreach (var el in ax.Name.RelatedElements)
             {
-                foreach (var el in ax.Description.RelatedElements)
-                {
-                    Link(n, (Atspi.DescribedBy, Atspi.DescriptionFor), el);
-                }
+                Link(n, (Atspi.LabelledBy, Atspi.LabelFor), el);
+            }
+        }
+
+        if (!seen.Contains(AxRelationKind.DescribedBy) && ax.Description.Source == AxTextSource.DescribedBy)
+        {
+            foreach (var el in ax.Description.RelatedElements)
+            {
+                Link(n, (Atspi.DescribedBy, Atspi.DescriptionFor), el);
             }
         }
     }
 
+    // Takes back what an object's own relations made: its entries and the entries at the other end. Objects that name it keep theirs.
+    private void ClearRelations(AtspiNode n)
+    {
+        foreach (var type in n.Relations.Keys.ToArray())
+        {
+            if (BackOf(type) is not { } back)
+            {
+                continue;
+            }
+
+            foreach (var t in n.Relations[type])
+            {
+                if (t.Relations.TryGetValue(back, out var list))
+                {
+                    list.Remove(n);
+                    if (list.Count == 0)
+                    {
+                        t.Relations.Remove(back);
+                    }
+                }
+            }
+
+            n.Relations.Remove(type);
+        }
+
+        if (n.RelationTargetKeys is { } keys && n.Window is { } w)
+        {
+            foreach (var k in keys)
+            {
+                if (_relationTargets.TryGetValue((w, k), out var set))
+                {
+                    set.Remove(n);
+                    if (set.Count == 0)
+                    {
+                        _relationTargets.Remove((w, k));
+                    }
+                }
+            }
+        }
+
+        n.RelationTargetKeys = null;
+    }
+
     private void Link(AtspiNode n, (uint Forward, uint Back) pair, Node el)
     {
+        // The element an object names is noted, so that a target that appears later, or a different object that comes to stand for it, is found again.
+        if (n.Window is { } w)
+        {
+            var key = SourceKey(w, el);
+            (n.RelationTargetKeys ??= []).Add(key);
+            if (!_relationTargets.TryGetValue((w, key), out var set))
+            {
+                _relationTargets[(w, key)] = set = [];
+            }
+
+            set.Add(n);
+        }
+
         if (Resolve(n, el) is { } target && target != n)
         {
             Relate(n, pair.Forward, target);
@@ -228,7 +301,7 @@ internal sealed partial class AtspiSnapshot
     // ---- Selection (Core-AAM: listbox, tablist, tree, grid and menu containers) ----
 
     /// <summary>The children of a selection container that can be selected, in tree order; empty when the object is not such a container.</summary>
-    internal static List<AtspiNode> SelectionItems(AtspiNode container)
+    internal static List<AtspiNode> SelectionItems(AtspiNode container, int limit = int.MaxValue)
     {
         var items = new List<AtspiNode>();
         var kinds = container.AriaRole switch
@@ -242,16 +315,21 @@ internal sealed partial class AtspiSnapshot
         };
         if (kinds is not null)
         {
-            Collect(container, kinds, container.AriaRole is "tree", items, 0);
+            Collect(container, kinds, container.AriaRole is "tree", items, 0, limit);
         }
 
         return items;
     }
 
-    private static void Collect(AtspiNode from, string kinds, bool into, List<AtspiNode> items, int depth)
+    private static void Collect(AtspiNode from, string kinds, bool into, List<AtspiNode> items, int depth, int limit)
     {
         foreach (var c in from.Children)
         {
+            if (items.Count >= limit)
+            {
+                return;
+            }
+
             var hit = Array.IndexOf(kinds.Split(' '), c.AriaRole) >= 0;
             if (hit)
             {
@@ -260,7 +338,7 @@ internal sealed partial class AtspiSnapshot
 
             if ((!hit || into) && depth < 12 && c.AriaRole is not ("listbox" or "tablist" or "tree" or "grid" or "menu"))
             {
-                Collect(c, kinds, into, items, depth + 1);
+                Collect(c, kinds, into, items, depth + 1, limit);
             }
         }
     }
@@ -434,6 +512,20 @@ internal sealed partial class AtspiSnapshot
         a.Count == b.Count && a.All(e => b.TryGetValue(e.Key, out var v) && v == e.Value);
 
     // ---- Text with links (Hypertext): the text of a container is its pieces in order, a link standing as one U+FFFC placeholder ----
+
+    // Works the text with links of an object out again after its children or their text changed: what an earlier composition made is taken back first.
+    private static void Recompose(AtspiNode n)
+    {
+        if ((n.Interfaces & AtspiInterfaces.Hypertext) != 0)
+        {
+            n.Text = "";
+            n.Runs = [];
+            n.Interfaces &= ~(AtspiInterfaces.Text | AtspiInterfaces.Hypertext);
+        }
+
+        n.Links.Clear();
+        ComposeLinks(n);
+    }
 
     private static void ComposeLinks(AtspiNode n)
     {

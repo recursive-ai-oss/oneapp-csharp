@@ -37,6 +37,15 @@ internal sealed class AtspiChangeLog
         }
     }
 
+    /// <summary>Keeps a copy of the application object as it is, before windows come or go: its list of children is what the bridges announce them from.</summary>
+    public void TouchApplication(AtspiNode app)
+    {
+        if (!Before.ContainsKey(app.Id))
+        {
+            Before[app.Id] = app.Freeze();
+        }
+    }
+
     private void TouchOne(AtspiNode n)
     {
         if (!Added.ContainsKey(n.Id) && !Before.ContainsKey(n.Id) && !n.IsApplication)
