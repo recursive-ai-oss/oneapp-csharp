@@ -4,6 +4,7 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+- `tools/linux-input.py click-at X Y [left|right]` moves and presses on one connection with short pauses; toolkit dialogs (a portal's permission and screenshot dialogs) ignore a press that follows a move from another process. `samples/ShellDemo` takes `SHELLDEMO_SHOT=interactive` to ask the desktop's screenshot dialog instead of a silent capture.
 - `tools/IdleScale` measures a real window's idle CPU, caret blink, typing, scrolling and hover cost, process memory and GPU memory at 1 000, 20 000 and 100 000 rows (`measure.py`, and `session.sh` to run it in a nested KWin session). `samples/Contacts` takes `--cpu` (CPU rasterizer) and has a search field to focus.
 - The `.desktop` entry that `oneapp install` and `oneapp package` write has `StartupNotify=true`, so a launcher (the app menu, `gio launch`) gives the program an activation token and a second launch of a single-instance app raises the first window instead of only flagging it for attention.
 - `samples/ShellDemo` covers every desktop service on one page: Open file, Open folder, Save file, Open link, Notify with a Reply button, a tray menu with a pick that shows on the page, Screenshot and a global shortcut, plus `SHELLDEMO_LOG` (a file that gets every status change), `SHELLDEMO_URL` (the address Open link uses) and `SHELLDEMO_HOTKEY=0` (leave the shortcut unbound) so a check can read what the app did from outside its window.

@@ -4,7 +4,7 @@ The compositor hands that interface only to programs a desktop entry names, matc
 
   linux-input.py grant                 write the desktop entry and the minimal applications menu under $XDG_DATA_HOME / $XDG_CONFIG_HOME
   linux-input.py offered               exit 0 when the compositor offers fake input to this interpreter
-  linux-input.py move X Y | click [left|right]
+  linux-input.py move X Y | click [left|right] | click-at X Y [left|right]
   linux-input.py key COMBO...          press each combo such as ctrl+alt+d, Return, Escape, Tab (evdev keys, delivered to the focused window)
   linux-input.py type TEXT             type letters, digits and common punctuation
   linux-input.py output                print the output's size in pixels
@@ -211,6 +211,9 @@ def main():
         sys.exit(0 if any(IFACE.encode() in b for b in w.globals) else 1)
     w = connect()
     if cmd == 'move': w.move(float(sys.argv[2]), float(sys.argv[3]))
+    elif cmd == 'click-at':
+        # move and click on one connection: a pointer that enters a surface and presses at once is not always taken by toolkit dialogs
+        w.move(float(sys.argv[2]), float(sys.argv[3])); time.sleep(0.4); w.move(float(sys.argv[2]) + 1, float(sys.argv[3]) + 1); time.sleep(0.4); w.click({'left': 0x110, 'right': 0x111}[sys.argv[4] if len(sys.argv) > 4 else 'left'])
     elif cmd == 'click': w.click({'left': 0x110, 'right': 0x111}[sys.argv[2] if len(sys.argv) > 2 else 'left'])
     elif cmd == 'key':
         for combo in sys.argv[2:]: key_combo(w, combo)
