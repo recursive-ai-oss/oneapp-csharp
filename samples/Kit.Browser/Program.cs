@@ -41,3 +41,11 @@ BrowserApp.Define("oneui-styled", _ => new Styled.StyledPage(), o =>
     o.ShadowDom = false;
     o.BoolParam("dark", (c, v) => c.Dark = v);
 });
+
+// <oneui-layout> shows the sidebar, resizable panels, carousel, charts, input OTP, field, input group, button group, item, native select and typography on a themed page.
+BrowserApp.Define("oneui-layout", _ => new GroupCPage(), o =>
+{
+    o.ShadowDom = false;
+    o.BoolParam("dark", (c, v) => c.Dark = v);
+    o.StringParam("show", (c, v) => c.Show = v);
+});
