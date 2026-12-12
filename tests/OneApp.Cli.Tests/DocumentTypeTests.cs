@@ -135,13 +135,15 @@ public sealed class DocumentTypeTests : IDisposable
         var m = new MsixManifest("org.example.Demo", "CN=Example Test", "1.0.0.0", "x64", "Demo", "Example", "Demo", "demo.exe", "Assets/Logo.png", null, Declarations.DocumentTypes(Project()));
         var doc = XDocument.Parse(MsixPackage.Manifest(m));
         XNamespace uap = "http://schemas.microsoft.com/appx/manifest/uap/windows10";
-        var associations = doc.Descendants(uap + "FileTypeAssociation").ToList();
+        XNamespace uap3 = "http://schemas.microsoft.com/appx/manifest/uap/windows10/3";
+        var associations = doc.Descendants(uap3 + "FileTypeAssociation").ToList();
+        Assert.All(associations, x => Assert.Equal("\"%1\"", (string?)x.Attribute("Parameters")));
         Assert.Equal(3, associations.Count);
         Assert.Equal(["ft1-note", "ft2-txt", "ft3-dmo"], associations.Select(x => (string?)x.Attribute("Name")));
         var type = associations[0].Descendants(uap + "FileType").Single();
         Assert.Equal(".note", type.Value);
         Assert.Equal("application/x-demo-note", (string?)type.Attribute("ContentType"));
-        Assert.Empty(XDocument.Parse(MsixPackage.Manifest(m with { DocumentTypes = null })).Descendants(uap + "FileTypeAssociation"));
+        Assert.Empty(XDocument.Parse(MsixPackage.Manifest(m with { DocumentTypes = null })).Descendants(uap3 + "FileTypeAssociation"));
     }
 
     [Fact]

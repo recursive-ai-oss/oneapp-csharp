@@ -66,7 +66,7 @@ internal static class MsixPackage
         static string E(string s) => SecurityElement.Escape(s) ?? "";
         var sb = new StringBuilder();
         sb.Append("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n");
-        sb.Append("<Package xmlns=\"http://schemas.microsoft.com/appx/manifest/foundation/windows10\" xmlns:uap=\"http://schemas.microsoft.com/appx/manifest/uap/windows10\" xmlns:rescap=\"http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities\" IgnorableNamespaces=\"uap rescap\">\n");
+        sb.Append("<Package xmlns=\"http://schemas.microsoft.com/appx/manifest/foundation/windows10\" xmlns:uap=\"http://schemas.microsoft.com/appx/manifest/uap/windows10\" xmlns:uap3=\"http://schemas.microsoft.com/appx/manifest/uap/windows10/3\" xmlns:rescap=\"http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities\" IgnorableNamespaces=\"uap rescap\">\n");
         sb.Append("  <Identity Name=\"").Append(E(m.IdentityName)).Append("\" Publisher=\"").Append(E(m.Publisher)).Append("\" Version=\"").Append(E(m.Version)).Append("\" ProcessorArchitecture=\"").Append(E(m.Architecture)).Append("\" />\n");
         sb.Append("  <Properties>\n");
         sb.Append("    <DisplayName>").Append(E(m.DisplayName)).Append("</DisplayName>\n");
@@ -89,7 +89,7 @@ internal static class MsixPackage
                 sb.Append("        <uap:Extension Category=\"windows.protocol\"><uap:Protocol Name=\"").Append(E(scheme)).Append("\"><uap:DisplayName>").Append(E(m.DisplayName)).Append("</uap:DisplayName></uap:Protocol></uap:Extension>\n");
             }
 
-            // Opening a file from the shell starts the app with the file's path as its argument (windows.fileTypeAssociation).
+            // Opening a file from the shell starts the program with the file's path as its argument: the Parameters of a uap3 file type association.
             sb.Append(Declarations.MsixFileTypes(m.DocumentTypes ?? [], "        "));
             sb.Append("      </Extensions>\n");
         }

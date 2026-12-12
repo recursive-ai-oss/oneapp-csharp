@@ -246,7 +246,7 @@ internal static class Declarations
         return sb.ToString();
     }
 
-    /// <summary>The <c>uap:FileTypeAssociation</c> extensions of an MSIX manifest (the <c>windows.fileTypeAssociation</c> category); empty with no types.</summary>
+    /// <summary>The <c>uap3:FileTypeAssociation</c> extensions of an MSIX manifest (the <c>windows.fileTypeAssociation</c> category); empty with no types. The Parameters make the program start with the file's path as its argument.</summary>
     internal static string MsixFileTypes(IReadOnlyList<DocType> types, string indent)
     {
         if (types.Count == 0)
@@ -261,11 +261,11 @@ internal static class Declarations
         {
             n++;
             // The association's name is a lower-case token, unique in the package.
-            sb.Append(indent).Append("<uap:Extension Category=\"windows.fileTypeAssociation\"><uap:FileTypeAssociation Name=\"ft").Append(n.ToString(System.Globalization.CultureInfo.InvariantCulture)).Append('-')
-              .Append(new string([.. t.Extension.Where(char.IsAsciiLetterOrDigit).Select(char.ToLowerInvariant)])).Append("\">")
+            sb.Append(indent).Append("<uap3:Extension Category=\"windows.fileTypeAssociation\"><uap3:FileTypeAssociation Name=\"ft").Append(n.ToString(System.Globalization.CultureInfo.InvariantCulture)).Append('-')
+              .Append(new string([.. t.Extension.Where(char.IsAsciiLetterOrDigit).Select(char.ToLowerInvariant)])).Append("\" Parameters=\"&quot;%1&quot;\">")
               .Append("<uap:DisplayName>").Append(X(t.Description)).Append("</uap:DisplayName>")
               .Append("<uap:SupportedFileTypes><uap:FileType ContentType=\"").Append(X(t.MimeType)).Append("\">.").Append(X(t.Extension)).Append("</uap:FileType></uap:SupportedFileTypes>")
-              .Append("</uap:FileTypeAssociation></uap:Extension>\n");
+              .Append("</uap3:FileTypeAssociation></uap3:Extension>\n");
         }
 
         return sb.ToString();

@@ -341,21 +341,36 @@ internal static class WindowsInstaller
 
         foreach (var e in extensions)
         {
-            using var ext = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(ClassesRoot + e, writable: true);
-            if (ext is null)
+            bool empty;
+            using (var ext = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(ClassesRoot + e, writable: true))
             {
-                continue;
+                if (ext is null)
+                {
+                    continue;
+                }
+
+                using (var withProgIds = ext.OpenSubKey("OpenWithProgids", writable: true))
+                {
+                    withProgIds?.DeleteValue(progId, throwOnMissingValue: false);
+                    if (withProgIds is { ValueCount: 0, SubKeyCount: 0 })
+                    {
+                        ext.DeleteSubKey("OpenWithProgids", throwOnMissingSubKey: false);
+                    }
+                }
+
+                if (string.Equals(ext.GetValue("") as string, progId, StringComparison.Ordinal))
+                {
+                    ext.DeleteValue("", throwOnMissingValue: false);
+                    ext.DeleteValue("Content Type", throwOnMissingValue: false);
+                }
+
+                // A key this install made and nothing else uses goes away with it; one that holds anything else (another program's choice) stays.
+                empty = ext.ValueCount == 0 && ext.SubKeyCount == 0;
             }
 
-            using (var withProgIds = ext.OpenSubKey("OpenWithProgids", writable: true))
+            if (empty)
             {
-                withProgIds?.DeleteValue(progId, throwOnMissingValue: false);
-            }
-
-            if (string.Equals(ext.GetValue("") as string, progId, StringComparison.Ordinal))
-            {
-                ext.SetValue("", "");
-                ext.DeleteValue("Content Type", throwOnMissingValue: false);
+                Microsoft.Win32.Registry.CurrentUser.DeleteSubKey(ClassesRoot + e, throwOnMissingSubKey: false);
             }
         }
     }

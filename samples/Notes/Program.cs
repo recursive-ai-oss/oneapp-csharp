@@ -18,6 +18,7 @@ public static class Program
     /// <summary>The entry point; on Android the activity calls it on the app's own thread.</summary>
     public static int Main(string[] args)
     {
+        ApplyProofSettings();
         var page = new NotesPage();
         var options = new AppOptions(page)
         {
@@ -51,5 +52,25 @@ public static class Program
         page.Attach(host);
         host.Run();
         return 0;
+    }
+
+    // A packaged app started from the Start menu or by file activation does not get its starter's environment. A script that needs the app's
+    // settings writes NAME=value lines to .notes-proof in the user's profile folder instead, and the app sets them here, before anything reads them.
+    private static void ApplyProofSettings()
+    {
+        var file = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".notes-proof");
+        if (!File.Exists(file))
+        {
+            return;
+        }
+
+        foreach (var line in File.ReadAllLines(file))
+        {
+            var eq = line.IndexOf('=', StringComparison.Ordinal);
+            if (eq > 0 && Environment.GetEnvironmentVariable(line[..eq]) is null)
+            {
+                Environment.SetEnvironmentVariable(line[..eq], line[(eq + 1)..]);
+            }
+        }
     }
 }

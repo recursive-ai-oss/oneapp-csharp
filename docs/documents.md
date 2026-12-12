@@ -27,7 +27,7 @@ A type the app defines is registered as its own: a shared-mime-info file on Linu
 | Target | Written |
 |---|---|
 | Linux (`install`, deb, AppImage) | `MimeType=` in the desktop entry (`Exec=… %U`), `mime/packages/<OneAppId>.xml` for defined types (the deb ships it under `/usr/share/mime`; `install` rebuilds the user's MIME database), the user's default for defined types |
-| Windows, MSIX | `uap:FileTypeAssociation` per extension |
+| Windows, MSIX | `uap3:FileTypeAssociation` per extension, passing the file's path as the program's argument |
 | Windows, `install` without a package | a per-user program id and the extensions' *Open with* list; the default only for an extension nobody has claimed; removed again by `uninstall` |
 | macOS, iOS | `CFBundleDocumentTypes` and, for defined types, `UTExportedTypeDeclarations`; iOS also `LSSupportsOpeningDocumentsInPlace` |
 | Android | VIEW intent filters for `content` and `file` addresses of each type, SEND and SEND_MULTIPLE for sharing, and the platform's setting that keeps the read grant across restarts |
