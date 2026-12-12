@@ -25,6 +25,12 @@ internal interface ITouchSurface
     /// <summary>Whether a selection handle is under a point, so that a finger landing there drags the handle instead of pressing the page.</summary>
     bool HandleAt(double x, double y) => false;
 
+    /// <summary>
+    /// Whether a finger at a point takes a resize handle (a text area's or a <c>resize</c> box's corner), which a finger finds in a larger square
+    /// than a pointer does. Such a touch is a drag of the handle, not a scroll, however far it moves.
+    /// </summary>
+    bool ResizeHandleAt(double x, double y) => false;
+
     /// <summary>A finger landed on a selection handle: whatever hangs off the selection (its menu) steps aside.</summary>
     void HandleGrabbed()
     {
@@ -60,7 +66,7 @@ internal sealed class TouchGestures
     private const double StopVelocity = 0.02;
     private const double SampleWindow = 100;
 
-    private enum Phase { Idle, Pending, Scrolling, Ignored, LongPressed, Handle }
+    private enum Phase { Idle, Pending, Scrolling, Ignored, LongPressed, Handle, Resizing }
 
     private readonly ITouchSurface _surface;
     private readonly (double T, double X, double Y)[] _samples = new (double, double, double)[16];
@@ -118,6 +124,14 @@ internal sealed class TouchGestures
             return;
         }
 
+        if (_surface.ResizeHandleAt(x, y))
+        {
+            // The page's own resize takes every pointer move until the lift (as in a browser), so the finger's travel never turns into a scroll.
+            _phase = Phase.Resizing;
+            _surface.Pointer(PointerAction.Down, id, x, y);
+            return;
+        }
+
         _phase = Phase.Pending;
         _longPressAt = now + LongPressMilliseconds;
         // The press alone: OneRender takes a touch contact that moves past the touch slop as a pan of its own, measured from where its last press
@@ -166,6 +180,11 @@ internal sealed class TouchGestures
                 _lastY = y;
                 _surface.HandleDrag(x, y, done: false);
                 break;
+            case Phase.Resizing:
+                _lastX = x;
+                _lastY = y;
+                _surface.Pointer(PointerAction.Move, id, x, y);
+                break;
         }
     }
 
@@ -187,6 +206,10 @@ internal sealed class TouchGestures
                 break;
             case Phase.LongPressed:
                 _surface.LongPressEnded(x, y);
+                break;
+            case Phase.Resizing:
+                _surface.Pointer(PointerAction.Up, id, x, y);
+                _surface.Pointer(PointerAction.Leave, id, x, y);
                 break;
             case Phase.Pending:
                 _surface.Pointer(PointerAction.Up, id, x, y);
@@ -215,6 +238,11 @@ internal sealed class TouchGestures
         else if (_phase is Phase.Handle)
         {
             _surface.HandleDrag(_lastX, _lastY, done: true);
+        }
+        else if (_phase is Phase.Resizing)
+        {
+            _surface.Pointer(PointerAction.Cancel, id, _lastX, _lastY);
+            _surface.Pointer(PointerAction.Leave, id, _lastX, _lastY);
         }
 
         _phase = Phase.Idle;
