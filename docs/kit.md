@@ -70,6 +70,23 @@ An app themes by overriding tokens on an element inside the `Theme`; custom prop
 | `--sidebar-accent-foreground` | `oklch(0.205 0 0)` | `oklch(0.985 0 0)` |
 | `--sidebar-border` | `oklch(0.922 0 0)` | `oklch(1 0 0 / 10%)` |
 | `--sidebar-ring` | `oklch(0.708 0 0)` | `oklch(0.556 0 0)` |
+| `--code-comment` | `oklch(0.5 0.0 0)` | `oklch(0.72 0.0 0)` |
+| `--code-keyword` | `oklch(0.5 0.2 310)` | `oklch(0.78 0.13 310)` |
+| `--code-string` | `oklch(0.47 0.12 150)` | `oklch(0.8 0.13 150)` |
+| `--code-number` | `oklch(0.5 0.13 50)` | `oklch(0.8 0.12 60)` |
+| `--code-constant` | `oklch(0.5 0.165 255)` | `oklch(0.78 0.11 255)` |
+| `--code-type` | `oklch(0.5 0.085 200)` | `oklch(0.8 0.1 200)` |
+| `--code-function` | `oklch(0.5 0.17 275)` | `oklch(0.78 0.11 275)` |
+| `--code-property` | `oklch(0.47 0.1 235)` | `oklch(0.8 0.1 235)` |
+| `--code-tag` | `oklch(0.5 0.19 20)` | `oklch(0.77 0.135 20)` |
+| `--code-attribute` | `oklch(0.5 0.105 75)` | `oklch(0.8 0.1 80)` |
+| `--code-variable` | `oklch(0.5 0.17 350)` | `oklch(0.78 0.13 350)` |
+| `--code-meta` | `oklch(0.5 0.03 250)` | `oklch(0.75 0.03 250)` |
+| `--code-heading` | `oklch(0.45 0.17 260)` | `oklch(0.8 0.1 260)` |
+| `--code-added` | `oklch(0.47 0.13 150)` | `oklch(0.8 0.14 150)` |
+| `--code-removed` | `oklch(0.5 0.2 25)` | `oklch(0.77 0.135 25)` |
+
+The `--code-*` tokens are the kit's own, not shadcn/ui's (it has none): the colours of `CodeBlock`'s syntax runs, each at least 4.5:1 against `--muted` in both themes (the lowest are 5.3:1 light and 6.1:1 dark; a test checks every one). Override them like any token.
 
 The live ui.shadcn.com site shows pure black for light `--foreground`, `--card-foreground`, `--popover-foreground` and `--primary` (its own site theme), where the page above publishes
 `oklch(0.145 0 0)` and `oklch(0.205 0 0)`. The kit follows the published values.
@@ -140,6 +157,26 @@ sets, and its `ValueChanged` or `Changed` event tells the app what the person di
 | `Pagination`, `PaginationContent`, `PaginationItem`, `PaginationLink`, `PaginationEllipsis` | `PaginationLink`: `Active`, `Disabled`, `Kind` (`Page`, `Previous`, `Next`), `Label` | The parts for a custom pager. The current page has `aria-current="page"`. |
 | `Toggle` | `Pressed`, `Disabled`, `Variant` (`Default`, `Outline`), `Size` (`Default`, `Sm`, `Lg`), `OnPressedChange` | A button with `aria-pressed`; controlled when `OnPressedChange` is set. Label an icon-only toggle with `aria-label` on the tag. |
 | `ToggleGroup`, `ToggleGroupItem`, `ToggleGroupModel` | `ToggleGroupItem`: `Model`, `Value`, `Disabled`; `new ToggleGroupModel(multiple, params onValues)` with `Variant`, `Size`, `Spacing` (units of 4 px; 0 joins the items), `Orientation` | `role="group"` with `aria-pressed` items. One item is in the Tab order and the arrow keys move focus (WAI-ARIA toolbar pattern); they do not change what is on. |
+
+### Syntax colours
+
+`CodeTokenizer` (`OneApp.Kit`) is public, for apps that colour code in their own markup: `CodeTokenizer.Tokenize(text, language)` returns runs (`CodeToken`: start, length, `CodeTokenKind`) in order, covering every character but the line breaks and never spanning one; `TokenizeLine(language, line, state, tokens)` scans one line and returns the state the next starts in, so an editor or a stream rescans only from the first changed line. `CodeLanguages.Parse(name)` maps a name or extension to a `CodeLanguage`. Any thread; nothing is cached.
+
+| Language | Coloured |
+|---|---|
+| C# | keywords, primitive types, `true`/`false`/`null`, strings (regular, verbatim, interpolated, raw, multi-line), chars, numbers with radix and suffix, `//` and `/* */` comments, preprocessor lines, types and calls by shape |
+| JavaScript, TypeScript | keywords (TypeScript adds the type-level ones), strings, template literals with `${}` holes (nested), regular expression literals (told from division by what comes before), numbers, comments, object keys, calls and types by shape |
+| JSON | keys, strings, numbers, `true`/`false`/`null`, comments |
+| HTML, XML | tags, attributes, values (also across lines), comments, declarations, entities; `script` and `style` content as JavaScript and CSS |
+| CSS | at-rules, selectors (element, class, id, pseudo), properties, custom properties, values, numbers with units, colours, `!important`, functions, comments |
+| Bash | keywords, command names, options, `NAME=` assignments, variables inside and outside double quotes, single and double quoted strings across lines, comments, a leading `$ ` prompt |
+| Python | keywords, strings with prefixes and triple quotes, numbers, decorators, `def`/`class` names, constants, builtin types, comments |
+| YAML | keys, plain and quoted scalars, numbers and constants, block scalars, anchors, aliases, tags, flow collections, comments, document markers |
+| SQL | keywords and types in any case, functions, strings (`''` escapes, multi-line), quoted identifiers, parameters, numbers, comments |
+| Markdown | headings, list, quote and rule markers, code spans, fenced blocks (their content is plain), links |
+| Diff | file and hunk headers, added and removed lines, "no newline" notes |
+
+Limits: the scanners read one line at a time with a little carried state, so they are approximations of each grammar, not parsers. Not handled: C# interpolation holes holding strings (the whole interpolated string is one string), shell here-documents, YAML multi-line quoted scalars, JSX text, Markdown emphasis and HTML inline, and fenced code inside Markdown is not coloured by its own language. A line that has no end for what it opens (an unterminated string) is coloured to its end, or to the next line where the language allows. Input is never rejected: every scanner looks ahead a bounded distance and each character is read a bounded number of times, so a million-character line or binary noise costs time in proportion to its length. The kit's tests scan such inputs for every language.
 
 ### Differences from shadcn/ui
 
@@ -432,7 +469,7 @@ Each is a markup component with `forward-attrs` (`class`, `style`, `data-*`, `ar
 | `Marker`, `MarkerIcon`, `MarkerContent` | `Variant` (`Default`, `Border`, `Separator`) | An inline note, a bordered row or a labelled divider. Add `role="status"` for streaming text. |
 | `Attachment`, `AttachmentMedia`, `AttachmentContent`, `AttachmentTitle`, `AttachmentDescription`, `AttachmentActions`, `AttachmentAction`, `AttachmentTrigger`, `AttachmentGroup` | `Attachment`: `State` (`Idle`, `Uploading`, `Processing`, `Error`, `Done`), `Size`, `Orientation` | A file card. The trigger covers the card behind the actions so both stay clickable. |
 | `Trace`, `TraceLine`, `TraceDescription`, `TraceCollapsible` | `TraceLine`: `Status` (`Done`, `Running`, `Error`, `Pending`), `Title`; `TraceCollapsible`: `Title`, `Status`, `Open`, `OnOpenChange` | A list of agent steps with a status icon; a collapsible step is a disclosure button (`aria-expanded`) with its detail hanging under it. |
-| `CodeBlock` | `Code`, `Title`, `Language`, `LineNumbers`, `Wrap`, `Small`, `CanCopy`, `OnCopy` | Monospaced text on the muted surface with a copy button that calls `OnCopy` (the kit does not use the clipboard; the app does). No syntax colours. |
+| `CodeBlock` | `Code`, `Title`, `Language`, `Highlight`, `LineNumbers`, `Wrap`, `Small`, `CanCopy`, `OnCopy` | Monospaced text on the muted surface with a copy button that calls `OnCopy` (the kit does not use the clipboard; the app does). `Language` (a name or file extension: `csharp`/`cs`, `js`, `ts`/`tsx`, `json`, `html`/`xml`/`svg`, `css`, `bash`/`sh`, `python`/`py`, `yaml`/`yml`, `sql`, `markdown`/`md`, `diff`/`patch`; anything else is plain) colours the code from the `--code-*` tokens; `Highlight="{false}"` turns it off. The text, copy and screen-reader reading are unchanged. A change to `Code` scans again from the first changed line, so a stream that grows at its end costs the new lines. Punctuation and operators keep the text colour. See *Syntax colours* below. |
 | `MessageScroller` | `FollowOutput`, `ButtonLabel`, `AriaLabel`; `ScrollToEnd()`, `ContentChanged()` | A `role="log"` viewport that stays at the end while output streams in, leaves the reader where they scrolled, and shows a scroll-to-latest button. |
 | `Questionnaire`, `QuestionnaireQuestion`, `QuestionnaireChoice` | `Questions`, `OnSubmit`, `SubmitLabel`, `AriaLabel` | One question at a time: single or multiple choice, freeform text, skipping, required questions, letter shortcuts (A, B, C). Reports a dictionary of question name to the values chosen. |
 | `DirectionProvider` | `Direction` (`Ltr`, `Rtl`) | Sets `dir` for what is inside. |
@@ -442,7 +479,7 @@ Each is a markup component with `forward-attrs` (`class`, `style`, `data-*`, `ar
 - The kit's parts use logical CSS properties (`margin-inline-start`, `inset-inline-end`, `border-start-start-radius`, `text-align: start`), so inside a `DirectionProvider` with `Rtl` spacing, offsets, corners and text alignment mirror as in the browser. Centring, symmetric boxes, popup placement, charts and the sidebar's `side` stay physical.
 - `Chart` draws its lines in measured pixels (no `vector-effect`), has no horizontal bars, radar or radial charts, and its default colours are the published neutral theme's (orange and teal), not the site's blue.
 - `Sidebar` is positioned inside its provider; it has no cookie, and no resize rail drag. `Resizable` has no collapsible panels. `Carousel` has no drag, swipe or autoplay.
-- `CodeBlock` does not highlight syntax; `MessageScroller` is told about new content with `ContentChanged()` instead of watching it; `Questionnaire` takes its questions as data instead of composed parts.
+- `CodeBlock` has no editor features (no selection by token, no folding); its colouring is the kit's own, from hand-written scanners, not a grammar engine; `MessageScroller` is told about new content with `ContentChanged()` instead of watching it; `Questionnaire` takes its questions as data instead of composed parts.
 - `TraceLine` is not interactive; use `TraceCollapsible` for a step that expands, or put your own button around a line.
 - `InputOTP` is one input with `Groups` (sizes) instead of `InputOTPGroup` and `InputOTPSlot` children.
 
