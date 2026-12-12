@@ -1067,21 +1067,31 @@ public sealed partial class AppWindow
         RaiseBeforeFrame();
         var transparent = Window.IsTransparent;
         var frame = PageDrawer.Rasterize(_screen, w, h, scale, transparent);
-        var rgba = frame.Rgba;
-        var bgra = new byte[rgba.Length];
-        for (var i = 0; i + 3 < rgba.Length; i += 4)
+        var rgba = frame.Pixels;
+        // The frame is ours alone and a window-sized array of its own on every change (megabytes, so it lands on the large-object heap): the
+        // window's pixels are made in place rather than in a second array. A capture that asked for the frame gets a copy of the RGBA first.
+        var kept = grab is null ? null : rgba.ToArray();
+        var bgra = rgba;
+        for (var i = 0; i + 3 < bgra.Length; i += 4)
         {
             // A see-through window takes premultiplied pixels (the rasterizer's are straight); an opaque one ignores alpha.
-            var a = transparent ? rgba[i + 3] : (byte)255;
-            bgra[i] = transparent ? (byte)((rgba[i + 2] * a + 127) / 255) : rgba[i + 2];
-            bgra[i + 1] = transparent ? (byte)((rgba[i + 1] * a + 127) / 255) : rgba[i + 1];
-            bgra[i + 2] = transparent ? (byte)((rgba[i] * a + 127) / 255) : rgba[i];
+            var a = transparent ? bgra[i + 3] : (byte)255;
+            var r = bgra[i];
+            var g = bgra[i + 1];
+            var b = bgra[i + 2];
+            bgra[i] = transparent ? (byte)((b * a + 127) / 255) : b;
+            bgra[i + 1] = transparent ? (byte)((g * a + 127) / 255) : g;
+            bgra[i + 2] = transparent ? (byte)((r * a + 127) / 255) : r;
             bgra[i + 3] = a;
         }
 
         Window.OnPresenting();
         Window.PresentPixels(bgra, w, h);
-        grab?.Invoke(new CapturedFrame(w, h, rgba.ToArray(), "window: cpu rasterizer"));
+        if (grab is not null)
+        {
+            grab(new CapturedFrame(w, h, kept!, "window: cpu rasterizer"));
+        }
+
         PresentedFrames++;
         FrameDone();
         _throttled = false;
