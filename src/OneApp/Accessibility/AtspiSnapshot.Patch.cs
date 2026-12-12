@@ -445,11 +445,11 @@ internal sealed partial class AtspiSnapshot
         RefreshScrollParts(ws);
     }
 
-    private static AxNode? ExposedAncestor(AxNode at)
+    private AxNode? ExposedAncestor(AxNode at)
     {
         for (var a = at; a is not null; a = a.Parent)
         {
-            if (a.Kind == AxNodeKind.Document || (a.Kind == AxNodeKind.Element && !a.IsIgnored))
+            if (a.Kind == AxNodeKind.Document || (a.Kind == AxNodeKind.Element && !PassesThrough(a)))
             {
                 return a;
             }
@@ -479,7 +479,7 @@ internal sealed partial class AtspiSnapshot
 
         if (ax.Kind == AxNodeKind.Element)
         {
-            return ax.IsIgnored ? null : ById.GetValueOrDefault(_idOf(ElementKey(ax, ctx)));
+            return PassesThrough(ax) ? null : ById.GetValueOrDefault(_idOf(ElementKey(ax, ctx)));
         }
 
         if (ax.Kind != AxNodeKind.Text || ExposedAncestor(ax.Parent!) is not { } up)

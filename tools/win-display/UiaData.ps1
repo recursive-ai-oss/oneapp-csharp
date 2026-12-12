@@ -87,7 +87,14 @@ function Find($name, $type) {
   $main.FindFirst($TS::Children, $c)
 }
 function Last { $w = [System.Windows.Automation.TreeWalker]::ControlViewWalker; $k = $w.GetLastChild($main); $k.Current.ControlType.ProgrammaticName + " '" + $k.Current.Name + "' (last child of the page)"; if (-not $k.Current.Name) { $c = $w.GetFirstChild($k); if ($c) { "  inside it: " + $c.Current.ControlType.ProgrammaticName + " '" + $c.Current.Name + "'" } } }
-function Table { Find 'Orders' ([System.Windows.Automation.ControlType]::Table) }
+function Table {
+  # An action that takes the page seconds (a table of 100000 rows laid out again) can leave the next question unanswered for a while, as it does a person's screen reader: ask again.
+  for ($i = 0; $i -lt 30; $i++) {
+    try { $t = Find 'Orders' ([System.Windows.Automation.ControlType]::Table); if ($t) { if ($i) { "(table answered after $i retries)" | Out-Host }; return $t } } catch { }
+    if ($i -eq 2) { try { "(children of the page: " + (($main.FindAll($TS::Children, [System.Windows.Automation.Condition]::TrueCondition) | ForEach-Object { $_.Current.ControlType.ProgrammaticName + " '" + $_.Current.Name + "'" }) -join ', ') + ")" | Out-Host } catch { "(children of the page: $($_.Exception.GetType().Name))" | Out-Host } }
+    Start-Sleep 1
+  }
+}
 function CellOf($row) { $w = [System.Windows.Automation.TreeWalker]::ControlViewWalker; $c = $w.GetFirstChild($row); if ($c) { $c.Current.ControlType.ProgrammaticName + " '" + $c.Current.Name + "'" } else { 'NONE' } }
 function FirstRow { $w = [System.Windows.Automation.TreeWalker]::ControlViewWalker; $t = Table; $k = $w.GetFirstChild($t); $k = $w.GetNextSibling($k); $w.GetNextSibling($k) }
 function LastRow { [System.Windows.Automation.TreeWalker]::ControlViewWalker.GetLastChild((Table)) }
@@ -105,7 +112,13 @@ function Step($title, [scriptblock]$act) {
   [UiaListen]::Snapshot() | Select-Object -First 25 | ForEach-Object { "  $_" }
   Write-Output ("--- cost of this step: patches +{0} rebuilds +{1} objectsBuilt +{2} {3}" -f ($a.patches - $b.patches), ($a.rebuilds - $b.rebuilds), ($a.objectsBuilt - $b.objectsBuilt), $a.lastRebuild)
 }
-function Press($name) { $e = Find $name ([System.Windows.Automation.ControlType]::Button); if ($e) { $e.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke() } else { "(button '$name' not found)" } }
+function Press($name) {
+  $e = Find $name ([System.Windows.Automation.ControlType]::Button)
+  if (-not $e) { "(button '$name' not found)"; return }
+  $sw = [Diagnostics.Stopwatch]::StartNew()
+  try { $e.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(); "invoked '$name' in {0:0} ms" -f $sw.Elapsed.TotalMilliseconds }
+  catch { "invoking '$name' failed after {0:0} ms: {1}" -f $sw.Elapsed.TotalMilliseconds, $_.Exception.InnerException.GetType().Name }
+}
 
 Write-Output "=== rows=$Rows pid=$($p.Id)"
 if (-not $Quick) { Write-Output "=== the tree as first read"; Dump $rootEl 0 5 | Select-Object -First 70 }

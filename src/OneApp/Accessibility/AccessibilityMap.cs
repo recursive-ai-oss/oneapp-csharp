@@ -5,10 +5,20 @@ namespace OneApp.Accessibility;
 /// <summary>Turns one node of the picture of a page into the platform-neutral <see cref="AccessibleNode"/> a window's provider hands out.</summary>
 internal static class AccessibilityMap
 {
+    // A platform client finds a table's row by its position among the table's children (a grid pattern's row 5 is the fifth child), so a caption, which the
+    // page lists first, is offered after the rows: the rows then stand where their numbers say, and the caption's text is the table's name anyway.
+    internal static bool CaptionFirst(AtspiNode n) => n.Role == Atspi.Table && n.ChildCount > 1 && n.ChildAt(0) is { Role: Atspi.Caption };
+
+    /// <summary>The place in the picture's list of the child a client counts at <paramref name="at"/>.</summary>
+    internal static int PictureIndex(AtspiNode n, int at) => CaptionFirst(n) ? (at == n.ChildCount - 1 ? 0 : at + 1) : at;
+
+    /// <summary>The place a client counts for the child at <paramref name="picture"/> in the picture's list.</summary>
+    internal static int ClientIndex(AtspiNode n, int picture) => CaptionFirst(n) ? (picture == 0 ? n.ChildCount - 1 : picture - 1) : picture;
+
     /// <summary>The ids of a node's children as a view over the picture's own list, so describing a table does not copy a list of its rows or make them all.</summary>
     private sealed class ChildIds(AtspiNode parent) : IReadOnlyList<int>
     {
-        public int this[int index] => parent.ChildAt(index)?.Id ?? throw new ArgumentOutOfRangeException(nameof(index));
+        public int this[int index] => parent.ChildAt(PictureIndex(parent, index))?.Id ?? throw new ArgumentOutOfRangeException(nameof(index));
 
         public int Count => parent.ChildCount;
 

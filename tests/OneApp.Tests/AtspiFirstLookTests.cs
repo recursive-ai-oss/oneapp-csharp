@@ -10,7 +10,7 @@ using Xunit;
 namespace OneApp.Tests;
 
 // A picture made for a platform's accessibility service makes the children of an object with very many as they are asked for. Whatever a client
-// reads from it must be what a whole build gives, before and after the page changes.
+// reads from it must be what the same picture gives with every object made, before and after the page changes.
 public sealed partial class AtspiLiveTests
 {
     private static string BigPage(int rows) => BigPage(rows, "");
@@ -73,7 +73,7 @@ public sealed partial class AtspiLiveTests
     public void ALazyPictureOfAPageGivesWhatAWholeBuildGives()
     {
         var host = Start(BigPage(40, "<div role=listbox aria-label=Pick><div role=option aria-selected=true>a</div><div role=option>b</div></div>"));
-        var whole = AtspiSnapshot.Build(host, "t", IdOf);
+        var whole = AtspiSnapshot.Build(host, "t", IdOf, lazy: true, lazyMinimum: int.MaxValue);
         var lazy = AtspiSnapshot.Build(host, "t", IdOf, lazy: true, lazyMinimum: 3);
         Assert.True(lazy.HasLazy);
 
@@ -135,7 +135,7 @@ public sealed partial class AtspiLiveTests
             host.Step(0);
             live.Refresh();
             live.TakeChanges();
-            var fresh = AtspiSnapshot.Build(host, "t", IdOf);
+            var fresh = AtspiSnapshot.Build(host, "t", IdOf, lazy: true, lazyMinimum: int.MaxValue);
             var (want, got) = (PlatformDump(fresh).Split('\n'), PlatformDump(live.Current!).Split('\n'));
             var bad = want.Zip(got).FirstOrDefault(p => p.First != p.Second);
             Assert.True(want.Length == got.Length && bad == default, $"after step {step} (rebuilds {live.Rebuilds - rebuilds}, {live.LastRebuildReason}):\nwant {bad.First}\ngot  {bad.Second}");
@@ -149,7 +149,7 @@ public sealed partial class AtspiLiveTests
     public void ALazyPictureTellsWhatChangedAsAWholeOneDoes()
     {
         var host = Start(BigPage(40));
-        var whole = new AtspiLive(host, "t", IdOf);
+        var whole = new AtspiLive(host, "t", IdOf, lazy: true, lazyMinimum: int.MaxValue);
         var lazy = new AtspiLive(host, "t", IdOf, lazy: true, lazyMinimum: 3);
         whole.Refresh();
         lazy.Refresh();
@@ -199,6 +199,8 @@ public sealed partial class AtspiLiveTests
         var tb = md.Root.QuerySelector("#tb");
         var table = ObjectFor(host, live.Current!, "#tbl");
         var count = table.ChildCount;
+        var name = AccessibilityMap.ToNode(table).Name;
+        Assert.Equal("All", name);
         var first = table.ChildAt(6)!;
         var built = live.ObjectsBuilt;
         var tr = md.CreateElement("tr");
@@ -214,6 +216,8 @@ public sealed partial class AtspiLiveTests
         Assert.Equal(0, live.Rebuilds - 1);
         Assert.NotNull(table.Lazy);
         Assert.Equal(count + 1, table.ChildCount);
+        Assert.Equal(name, AccessibilityMap.ToNode(table).Name);
+        Assert.Equal(20002, AccessibilityMap.ToNode(table).RowCount);
         Assert.True(live.ObjectsBuilt - built < 40, $"{live.ObjectsBuilt - built} objects built");
         Assert.Contains(AccessibilityDiff.Compare(log, live.Current!), c => c.Kind == AccessibilityNotificationKind.StructureChanged && c.Id == table.Id);
 
@@ -234,7 +238,7 @@ public sealed partial class AtspiLiveTests
         var lazy = AtspiSnapshot.Build(host, "t", IdOf, lazy: true, lazyMinimum: 3);
         Assert.Equal("button", lazy.Focused?.AriaRole);
         Assert.Equal("Go 37", lazy.Focused?.Name);
-        Assert.Equal(AtspiSnapshot.Build(host, "t", IdOf).Focused?.Key, lazy.Focused?.Key);
+        Assert.Equal(AtspiSnapshot.Build(host, "t", IdOf, lazy: true, lazyMinimum: int.MaxValue).Focused?.Key, lazy.Focused?.Key);
     }
 
     [Fact]
@@ -272,7 +276,7 @@ public sealed class PlatformAccessibilityLazyTests : IDisposable
 
     public PlatformAccessibilityLazyTests()
     {
-        var html = new StringBuilder("<!DOCTYPE html><body style=\"margin:0;font:14px/20px sans-serif\"><button id=first>First</button><table id=tbl><thead><tr><th>Id<th>Item</tr></thead><tbody>");
+        var html = new StringBuilder("<!DOCTYPE html><body style=\"margin:0;font:14px/20px sans-serif\"><button id=first>First</button><table id=tbl><caption>Orders</caption><thead><tr><th>Id<th>Item</tr></thead><tbody>");
         for (var i = 0; i < 3000; i++)
         {
             html.Append(CultureInfo.InvariantCulture, $"<tr><td>{i}<td>Item {i}</tr>");
@@ -320,7 +324,7 @@ public sealed class PlatformAccessibilityLazyTests : IDisposable
     {
         var table = Table();
         var built = _hub.Snapshot.ObjectsBuilt;
-        Assert.Equal(3001, _provider.GetChildCount(table));
+        Assert.Equal(3002, _provider.GetChildCount(table));
         var last = _provider.GetChildId(table, 3000);
         Assert.Equal(3000, _provider.GetIndexInParent(last));
         var row = _provider.GetNode(last)!;
@@ -328,6 +332,13 @@ public sealed class PlatformAccessibilityLazyTests : IDisposable
         Assert.Equal(table, row.ParentId);
         Assert.Equal(3000, row.RowIndex);
         Assert.Equal(3001, _provider.GetNode(table)!.RowCount);
+
+        // The caption is the last child, so that row n is the nth child.
+        Assert.Equal(AccessibleRole.Row, _provider.GetNode(_provider.GetChildId(table, 0))!.Role);
+        var caption = _provider.GetChildId(table, 3001);
+        Assert.Equal("Orders", _provider.GetNode(_provider.GetNode(caption)!.Children[0])!.Name);
+        Assert.Equal(3001, _provider.GetIndexInParent(caption));
+        Assert.Equal(1, _provider.GetIndexInParent(_provider.GetChildId(table, 1)));
         var cell = _provider.GetNode(_provider.GetChildId(last, 1))!;
         Assert.Equal("Item 2999", cell.Name);
         Assert.Equal(1, cell.ColumnIndex);

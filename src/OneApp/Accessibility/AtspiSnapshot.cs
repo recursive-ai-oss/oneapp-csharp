@@ -380,6 +380,11 @@ internal sealed partial class AtspiSnapshot
         return n;
     }
 
+    // An element the picture shows no object for, its children standing in its parent's list. A picture made for a platform client also passes through a
+    // table's row groups: that client counts a table's rows by their position among the table's children, and a row group between would hide them.
+    private bool PassesThrough(AxNode ax) =>
+        ax.IsIgnored || ax.Kind == AxNodeKind.Generated || (_lazy && ax.Kind == AxNodeKind.Element && ax.Role == "rowgroup");
+
     // ---- Children made as they are asked for ----
 
     /// <summary>Holders with at least this many children (looking through the elements the picture leaves out) make them as they are asked for.</summary>
@@ -445,11 +450,11 @@ internal sealed partial class AtspiSnapshot
     }
 
     // Whether a node of the accessibility tree has at least <paramref name="need"/> children the picture would show under it.
-    private static bool ExposesAtLeast(AxNode e, ref int need)
+    private bool ExposesAtLeast(AxNode e, ref int need)
     {
         foreach (var child in e.Children)
         {
-            if (child.IsIgnored || child.Kind == AxNodeKind.Generated)
+            if (PassesThrough(child))
             {
                 if (ExposesAtLeast(child, ref need))
                 {
@@ -776,7 +781,7 @@ internal sealed partial class AtspiSnapshot
 
     private void AddAx(AxNode ax, AtspiNode parent, Node parentDom, Context c)
     {
-        if (ax.IsIgnored || ax.Kind == AxNodeKind.Generated)
+        if (PassesThrough(ax))
         {
             AddChildren(ax, parent, parentDom, c);
             return;
