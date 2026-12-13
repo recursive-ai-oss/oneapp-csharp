@@ -426,9 +426,46 @@ internal sealed partial class PageWalker
         return index;
     }
 
+    /// <summary>
+    /// Moves an instance's local origin to its own rectangle's corner. The shader compares and interpolates local coordinates in 32-bit floats, which
+    /// near 400 000 px hold only a 32nd of a pixel: an edge on a whole device pixel would be tinted. Relative to the corner the values stay small at any
+    /// document offset, and the translation that carries them to the device absorbs the offset in double precision here.
+    /// </summary>
+    private static void Rebase(ref PageInstance i)
+    {
+        var ox = i.Rect.X;
+        var oy = i.Rect.Y;
+        if (ox == 0f && oy == 0f)
+        {
+            return;
+        }
+
+        switch (i.Kind)
+        {
+            case 0 when i.Sub == 1:
+                i.Grad -= new Vector4(ox, oy, ox, oy);
+                break;
+            case 0 when i.Sub is 2 or 3:
+                i.Grad -= new Vector4(ox, oy, 0, 0);
+                break;
+            case 2 or 5:
+                // The shadow's own box and a tile's first cell are positions in the same local space.
+                i.Widths -= new Vector4(ox, oy, 0, 0);
+                break;
+            default:
+                break;
+        }
+
+        i.T = new Vector2(
+            (float)(i.T.X + ((double)ox * i.M.X) + ((double)oy * i.M.Z)),
+            (float)(i.T.Y + ((double)ox * i.M.Y) + ((double)oy * i.M.W)));
+        i.Rect = new Vector4(0f, 0f, i.Rect.Z, i.Rect.W);
+    }
+
     /// <summary>Queues a primitive instance for drawing with a bind group, merging it into the open batch when it can.</summary>
     private void Commit(int instance, GpuBindGroup group, int x0, int y0, int x1, int y1)
     {
+        Rebase(ref _plan.Instances[instance]);
         var sx = Math.Max(_clip.X0, 0);
         var sy = Math.Max(_clip.Y0, 0);
         var ex = Math.Min(_clip.X1, _plan.Width);
