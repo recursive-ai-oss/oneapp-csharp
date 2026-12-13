@@ -84,7 +84,7 @@ public sealed partial class AccessibilityBridgeTests
         tb.FirstChild.Remove();
         host.Step(0);
         host.Step(0);
-        tb.FirstChild.NextSibling.FirstChild.FirstChild.SetTextContent("edited");
+        tb.FirstChild.NextSibling.FirstChild.SetTextContent("edited");
         host.Step(0);
         host.Step(0);
         Assert.Equal("edited", NameOf(CellAt(table, 2, 0)));
