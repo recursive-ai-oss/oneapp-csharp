@@ -414,10 +414,17 @@ public sealed class PageSelectionTests
         Assert.Equal((0, 5), PageScreen.WordAt("don't go", 4)) ;
         Assert.Equal((6, 8), PageScreen.WordAt("don't go", 7));
         Assert.Equal((6, 7), PageScreen.WordAt("hello, world", 6));
-        // A full stop between letters or digits joins them (UAX #29); between a letter and a space it does not.
-        Assert.Equal((7, 18), PageScreen.WordAt("person@example.com", 12));
+        // As Chrome 155 selects on a double click: a full stop joins digits but not letters (so a host name is cut at its dots), and an apostrophe joins letters.
+        Assert.Equal((7, 14), PageScreen.WordAt("person@example.com", 10));
+        Assert.Equal((15, 18), PageScreen.WordAt("person@example.com", 16));
+        Assert.Equal((0, 6), PageScreen.WordAt("person@example.com", 3));
         Assert.Equal((0, 4), PageScreen.WordAt("3.14 pi", 1));
+        Assert.Equal((0, 6), PageScreen.WordAt("v1.2.3 beta", 3));
+        Assert.Equal((0, 5), PageScreen.WordAt("1,000 a,b", 3));
         Assert.Equal((0, 3), PageScreen.WordAt("end. next", 1));
+        // Japanese is cut where the writing system changes.
+        Assert.Equal((0, 3), PageScreen.WordAt("日本語を話す人", 1));
+        Assert.Equal((3, 4), PageScreen.WordAt("日本語を話す人", 3));
     }
 
     [Fact]
