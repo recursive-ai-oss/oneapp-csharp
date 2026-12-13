@@ -6,7 +6,7 @@ reads the last row, presses Add row, Edit cell and Remove row, and prints what t
 """
 import sys, time, gi
 gi.require_version('Atspi', '2.0')
-from gi.repository import Atspi
+from gi.repository import Atspi, GLib
 
 start = float(sys.argv[1]) if len(sys.argv) > 1 else time.time()
 
@@ -32,7 +32,7 @@ def walk_small(o, want, depth=0):
     role = o.get_role_name()
     if role == want[0] and (o.get_name() or '') == want[1]:
         return o
-    if role == 'table' or depth > 4:
+    if role == 'table' or depth > 8:
         return None
     for i in range(o.get_child_count()):
         c = o.get_child_at_index(i)
@@ -82,7 +82,11 @@ app = find_app()
 print('app appeared at %.2f s' % now(), flush=True)
 table = None
 while table is None and now() < 400:
-    table = find_table(app)
+    try:
+        table = find_table(app)
+    except GLib.Error:
+        # The app is busy making its objects and has not answered yet.
+        pass
     time.sleep(0.05)
 assert table is not None, 'no table'
 n = rows(table)
