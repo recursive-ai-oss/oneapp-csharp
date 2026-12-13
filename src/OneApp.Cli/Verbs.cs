@@ -199,6 +199,11 @@ internal static class Verbs
                     verb = "query";
                     w.WriteString("selector", a.Word(1, "selector"));
                     Number(w, a, "limit", "limit");
+                    if (a.Flag("hovered"))
+                    {
+                        w.WriteBoolean("hovered", true);
+                    }
+
                     break;
                 case "swipe":
                     verb = "swipe";
