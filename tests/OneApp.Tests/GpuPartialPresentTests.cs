@@ -328,6 +328,8 @@ public sealed class GpuPartialPresentTests
             Hover + Box + "<div style='position:relative;height:100vh;overflow:auto'><div class=box>box</div>" + Rows(20_000) + "</div>",
             // The document itself.
             Hover + Rows(2_000),
+            // A scroller whose rows are layers.
+            Hover + "<div style='height:100vh;overflow:auto'>" + string.Concat(Enumerable.Range(0, 2_000).Select(i => $"<p style='isolation:isolate;will-change:transform'>row {i} lorem ipsum</p>")) + "</div>",
         };
         foreach (var page in pages)
         {

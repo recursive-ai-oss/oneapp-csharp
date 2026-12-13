@@ -360,4 +360,28 @@ public sealed class CpuRegionPaintTests
         // Recorded for the report: how many of those frames were a copy.
         Console.WriteLine("document scroll + hover: moved " + r.Moved + " of " + (r.Partial + r.Full));
     }
+
+    // A scroller whose rows are layers (each its own stacking context with a compositing hint), scrolled and hovered in one frame.
+    [Theory]
+    [InlineData(1f)]
+    [InlineData(1.5f)]
+    [InlineData(2f)]
+    public void AScrollOverLayeredRowsAndAHoverInOneFrameStayEqualToAFullRepaint(float scale)
+    {
+        var rows = string.Concat(Enumerable.Range(0, 2_000).Select(i => $"<p class=r style='margin:0;padding:4px;isolation:isolate;will-change:transform'>row {i} lorem ipsum</p>"));
+        var html = "<body style='margin:0;background:#fff;font:14px sans-serif'><style>.r:hover{background:#dfe8ff}</style>" +
+            "<div style='height:260px;margin:8px;border:1px solid #888;overflow:auto'>" + rows + "</div></body>";
+        using var r = new Run(html, 400, 300, scale);
+        r.Screen.Pointer(PointerAction.Move, 60, 100, 0);
+        r.Sync();
+        for (var i = 0; i < 12; i++)
+        {
+            r.Screen.Wheel(60, 100, 0, i < 8 ? 36 : -30);
+            r.Screen.Pointer(PointerAction.Move, 60 + (i % 3), 100 + (i * 9 % 120), 0);
+            r.Sync();
+            r.ExpectEqualToFullPaint("layered rows " + i);
+        }
+
+        Console.WriteLine("layered rows: moved " + r.Moved + " of " + (r.Partial + r.Full));
+    }
 }
