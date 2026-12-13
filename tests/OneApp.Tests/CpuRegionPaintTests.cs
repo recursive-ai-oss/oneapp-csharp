@@ -307,4 +307,81 @@ public sealed class CpuRegionPaintTests
         r.ExpectEqualToFullPaint("arrow up");
         Assert.True(r.Moved > 0 && r.Moved >= moved, "moved " + r.Moved);
     }
+
+    // A positioned box and a sticky header inside a scroller of 20 000 rows, with a hover tint, scrolled and hovered in the same frame: the hover
+    // rectangles come after the move and are drawn over the copied pixels.
+    [Theory]
+    [InlineData(1f)]
+    [InlineData(1.5f)]
+    [InlineData(2f)]
+    public void AScrollAndAHoverInOneFrameOverAPositionedBoxStayEqualToAFullRepaint(float scale) => ScrollAndHoverOverPositioned(scale, sticky: false);
+
+    // A sticky header does not move with the content, so the engine leaves no move; the frame must still equal a full repaint.
+    [Fact]
+    public void AScrollAndAHoverOverAStickyHeaderStayEqualToAFullRepaint() => ScrollAndHoverOverPositioned(1f, sticky: true);
+
+    private static void ScrollAndHoverOverPositioned(float scale, bool sticky)
+    {
+        var rows = string.Concat(Enumerable.Range(0, 20_000).Select(i => $"<p class=r style='margin:0;padding:4px'>row {i} lorem ipsum</p>"));
+        var html = "<body style='margin:0;background:#fff;font:14px sans-serif'><style>.r:hover{background:#dfe8ff}.box{position:absolute;left:180px;top:60px;width:90px;height:40px;background:#fc0;border-radius:6px}" +
+            ".head{position:sticky;top:0;background:#eee;padding:4px}</style>" +
+            "<div style='position:relative;height:260px;margin:8px;border:1px solid #888;overflow:auto'>" + (sticky ? "<div class=head>sticky</div>" : "") + "<div class=box>box</div>" + rows + "</div></body>";
+        using var r = new Run(html, 400, 300, scale);
+        r.Screen.Pointer(PointerAction.Move, 60, 100, 0);
+        r.Sync();
+        for (var i = 0; i < 14; i++)
+        {
+            r.Screen.Wheel(60, 100, 0, i < 9 ? 36 : -30);
+            r.Screen.Pointer(PointerAction.Move, 60 + (i % 3), 100 + (i * 9 % 120), 0);
+            r.Sync();
+            r.ExpectEqualToFullPaint("scroll and hover " + i);
+        }
+
+        Assert.True(sticky || r.Moved >= 8, "scrolls should leave a copy: moved " + r.Moved + ", partial " + r.Partial + ", full " + r.Full);
+    }
+
+    // Scrolling the document itself, then hovering in the same frame.
+    [Fact]
+    public void ADocumentScrollAndAHoverInOneFrameStayEqualToAFullRepaint()
+    {
+        var rows = string.Concat(Enumerable.Range(0, 400).Select(i => $"<p class=r style='margin:0;padding:4px'>row {i} lorem ipsum</p>"));
+        var html = "<body style='margin:0;background:#fff;font:14px sans-serif'><style>.r:hover{background:#dfe8ff}</style>" + rows + "</body>";
+        using var r = new Run(html, 400, 300);
+        r.Screen.Pointer(PointerAction.Move, 60, 100, 0);
+        r.Sync();
+        for (var i = 0; i < 10; i++)
+        {
+            r.Screen.Wheel(60, 100, 0, i < 6 ? 37 : -29);
+            r.Screen.Pointer(PointerAction.Move, 60, 100 + (i * 9 % 120), 0);
+            r.Sync();
+            r.ExpectEqualToFullPaint("document scroll and hover " + i);
+        }
+
+        // Recorded for the report: how many of those frames were a copy.
+        Console.WriteLine("document scroll + hover: moved " + r.Moved + " of " + (r.Partial + r.Full));
+    }
+
+    // A scroller whose rows are layers (each its own stacking context with a compositing hint), scrolled and hovered in one frame.
+    [Theory]
+    [InlineData(1f)]
+    [InlineData(1.5f)]
+    [InlineData(2f)]
+    public void AScrollOverLayeredRowsAndAHoverInOneFrameStayEqualToAFullRepaint(float scale)
+    {
+        var rows = string.Concat(Enumerable.Range(0, 2_000).Select(i => $"<p class=r style='margin:0;padding:4px;isolation:isolate;will-change:transform'>row {i} lorem ipsum</p>"));
+        var html = "<body style='margin:0;background:#fff;font:14px sans-serif'><style>.r:hover{background:#dfe8ff}</style>" +
+            "<div style='height:260px;margin:8px;border:1px solid #888;overflow:auto'>" + rows + "</div></body>";
+        using var r = new Run(html, 400, 300, scale);
+        r.Screen.Pointer(PointerAction.Move, 60, 100, 0);
+        r.Sync();
+        for (var i = 0; i < 12; i++)
+        {
+            r.Screen.Wheel(60, 100, 0, i < 8 ? 36 : -30);
+            r.Screen.Pointer(PointerAction.Move, 60 + (i % 3), 100 + (i * 9 % 120), 0);
+            r.Sync();
+            r.ExpectEqualToFullPaint("layered rows " + i);
+        }
+
+        Console.WriteLine("layered rows: moved " + r.Moved + " of " + (r.Partial + r.Full));
+    }
 }

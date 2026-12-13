@@ -462,6 +462,11 @@ internal sealed partial class PageWalker
             return;
         }
 
+        if (run.Blur <= 0f && RunOutside(run))
+        {
+            return;
+        }
+
         var glyphs = _renderer.Textures.Glyphs;
         var faceId = glyphs.RegisterFace(run.FaceKey, run.Face);
         if (faceId < 0)
@@ -562,6 +567,45 @@ internal sealed partial class PageWalker
             _openDraw = -1;
             BlurAndComposite(child, run.Blur * 0.5f * _scale);
         }
+    }
+
+    // True when no glyph of the run can reach the clip or the damage, judged from where the glyphs start, with four em around them for what a
+    // glyph draws past its origin. It saves looking up every glyph of a line that is far off screen, which is most lines of a long page.
+    private bool RunOutside(in GlyphRunView run)
+    {
+        if (_clip.IsEmpty)
+        {
+            return true;
+        }
+
+        var xs = run.X;
+        var ys = run.Y;
+        var minX = float.MaxValue;
+        var minY = float.MaxValue;
+        var maxX = float.MinValue;
+        var maxY = float.MinValue;
+        for (var n = 0; n < xs.Length; n++)
+        {
+            minX = MathF.Min(minX, xs[n]);
+            maxX = MathF.Max(maxX, xs[n]);
+            minY = MathF.Min(minY, ys[n]);
+            maxY = MathF.Max(maxY, ys[n]);
+        }
+
+        var margin = run.FontSize * 4f;
+        var ax = run.OriginX + minX - margin;
+        var ay = run.OriginY + minY - margin;
+        var bx = run.OriginX + maxX + margin;
+        var by = run.OriginY + maxY + margin;
+        var p0 = Vector2.Transform(new Vector2(ax, ay), _ctm);
+        var p1 = Vector2.Transform(new Vector2(bx, ay), _ctm);
+        var p2 = Vector2.Transform(new Vector2(ax, by), _ctm);
+        var p3 = Vector2.Transform(new Vector2(bx, by), _ctm);
+        var x0 = MathF.Min(MathF.Min(p0.X, p1.X), MathF.Min(p2.X, p3.X));
+        var y0 = MathF.Min(MathF.Min(p0.Y, p1.Y), MathF.Min(p2.Y, p3.Y));
+        var x1 = MathF.Max(MathF.Max(p0.X, p1.X), MathF.Max(p2.X, p3.X));
+        var y1 = MathF.Max(MathF.Max(p0.Y, p1.Y), MathF.Max(p2.Y, p3.Y));
+        return float.IsFinite(x0 + y0 + x1 + y1) && (x1 < _clip.X0 || x0 > _clip.X1 || y1 < _clip.Y0 || y0 > _clip.Y1 || !HitsDamage(x0, y0, x1, y1));
     }
 
     // A run in a face whose colour glyphs are pictures (CBDT/CBLC strikes, sbix strikes): each glyph is drawn as its picture, placed by the box the
