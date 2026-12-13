@@ -27,10 +27,11 @@ public sealed partial class AccessibilityBridgeTests
     private (string, string) CellAt((string, string) table, int row, int column) =>
         Ref(Call(table, "org.a11y.atspi.Table", "GetAccessibleAt", DBusValue.FromInt32(row), DBusValue.FromInt32(column)).Body[0]);
 
-    [Fact]
-    public void ABigTableIsMadeAsAClientAsksAndItsEditsAreFollowedAndAnnounced()
+    [Theory]
+    [InlineData(3000)]
+    [InlineData(100000)]
+    public void ABigTableIsMadeAsAClientAsksAndItsEditsAreFollowedAndAnnounced(int rows)
     {
-        const int rows = 3000;
         var host = Start(AccessibilityMode.On, html: BigTablePage(rows));
         var app = Connected();
         host.Step(0);
@@ -83,12 +84,16 @@ public sealed partial class AccessibilityBridgeTests
         tb.FirstChild.Remove();
         host.Step(0);
         host.Step(0);
+        tb.FirstChild.NextSibling.FirstChild.FirstChild.SetTextContent("edited");
+        host.Step(0);
+        host.Step(0);
+        Assert.Equal("edited", NameOf(CellAt(table, 2, 0)));
         Assert.Equal(rows + 1, TableInt(table, "NRows"));
         Assert.Equal("Item 1", NameOf(CellAt(table, 1, 1)));
         Assert.Equal("Item new", NameOf(CellAt(table, rows, 1)));
         var after = host.AccessibilityWork;
-        Assert.Equal(before.Rebuilds, after.Rebuilds);
-        Assert.True(after.Patches >= before.Patches + 2, "both edits were followed in place");
+        Assert.True(before.Rebuilds == after.Rebuilds, "the whole picture was built again: " + after.Reason);
+        Assert.True(after.Patches >= before.Patches + 3, "the edits were followed in place");
         Assert.True(after.ObjectsBuilt - before.ObjectsBuilt < 100, (after.ObjectsBuilt - before.ObjectsBuilt) + " objects were worked out for two row edits");
     }
 }
