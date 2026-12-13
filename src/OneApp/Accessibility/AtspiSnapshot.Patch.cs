@@ -903,7 +903,7 @@ internal sealed partial class AtspiSnapshot
 
     private void Rederive()
     {
-        if (_lazy)
+        if (!Extras)
         {
             return;
         }
@@ -963,6 +963,15 @@ internal sealed partial class AtspiSnapshot
             if (Alive(t) && seenTables.Add(t))
             {
                 RebuildGrid(t, tables);
+            }
+        }
+
+        // Cells that were built again, or came, under a table that finds its cells as they are asked for.
+        foreach (var n in touched)
+        {
+            if (IsCell(n))
+            {
+                MarkLiveCell(n);
             }
         }
 

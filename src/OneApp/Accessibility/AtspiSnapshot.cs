@@ -31,12 +31,185 @@ internal enum AtspiInterfaces : ushort
 internal sealed record AtspiTextRun(int Start, int End, IReadOnlyDictionary<string, string> Attributes);
 
 /// <summary>The cells of a table or grid placed on rows and columns, spans included.</summary>
-internal sealed class AtspiGrid
+internal class AtspiGrid
 {
     public int Rows;
     public int Columns;
     public AtspiNode?[,] Cells = new AtspiNode?[0, 0];
     public readonly List<AtspiNode> RowNodes = [];
+
+    /// <summary>How many rows the table has now.</summary>
+    public virtual int RowCount => Rows;
+
+    /// <summary>How many columns the table has now.</summary>
+    public virtual int ColumnCount => Columns;
+
+    /// <summary>How many rows from the top a column's header is looked for in.</summary>
+    public virtual int HeaderRows => int.MaxValue;
+
+    /// <summary>The rows that are selected (<c>aria-selected</c>), as row indexes.</summary>
+    public virtual IEnumerable<int> SelectedRows()
+    {
+        for (var r = 0; r < RowNodes.Count; r++)
+        {
+            if (RowNodes[r].Has(Atspi.Selected))
+            {
+                yield return r;
+            }
+        }
+    }
+
+    /// <summary>Whether the row at an index is selected.</summary>
+    public virtual bool IsRowSelected(int row) => RowAt(row)?.Has(Atspi.Selected) == true;
+
+    /// <summary>The row object at a row index, or null where there is none.</summary>
+    public virtual AtspiNode? RowAt(int row) => (uint)row < (uint)RowNodes.Count ? RowNodes[row] : null;
+
+    /// <summary>The cell that covers a place, or null where none does. Both indexes are in range.</summary>
+    public virtual AtspiNode? CellAt(int row, int column) => Cells[row, column];
+}
+
+/// <summary>
+/// The grid of a table whose rows are not all made: rows and cells are found from what the page's accessibility tree says of each one's place, as they
+/// are asked for, so nothing is worked out over the rows until a client reads one.
+/// </summary>
+internal sealed class AtspiLazyGrid(AtspiNode table) : AtspiGrid
+{
+    // How far above a row a cell that spans rows is looked for.
+    private const int SpanLookBack = 16;
+
+    public override int RowCount => table.TreeRowCount;
+
+    public override int ColumnCount => table.TreeColumnCount;
+
+    public override int HeaderRows => SpanLookBack;
+
+    /// <summary>Of the rows a client has been given only: finding every selected row would make every row.</summary>
+    public override IEnumerable<int> SelectedRows() => table.MadeRows().Where(r => r.Has(Atspi.Selected)).Select(r => r.TreeRowIndex - 1).Where(i => i >= 0).Order();
+
+    /// <summary>The row objects are the children of the table, or of the row groups under it, that have the role of a row; each is found by the row index the page gives it.</summary>
+    public override AtspiNode? RowAt(int row) => row < 0 ? null : Search(table, row, 0);
+
+    private static AtspiNode? Search(AtspiNode from, int row, int depth)
+    {
+        // Very many children are probed whether or not they are all made (a client may have asked for them all), so a row costs a few looks, not a pass over the list.
+        if (from.Lazy is not null || from.ChildCount > 64)
+        {
+            return Probe(from, row);
+        }
+
+        for (var i = 0; i < from.ChildCount; i++)
+        {
+            if (from.ChildAt(i) is not { } c)
+            {
+                continue;
+            }
+
+            if (c.AriaRole == "row")
+            {
+                if (c.TreeRowIndex - 1 == row)
+                {
+                    return c;
+                }
+            }
+            else if (depth < 6 && c.Role != Atspi.Static && c.Role != Atspi.Table && !AtspiSnapshot.IsCellNode(c) && Search(c, row, depth + 1) is { } found)
+            {
+                return found;
+            }
+        }
+
+        return null;
+    }
+
+    // In a holder of very many children the row is at about its own number: the guess is moved by how far off the row found is, and when that does not settle
+    // (rows and other things mixed) the children, which come in the page's order, are halved on their row index.
+    private static AtspiNode? Probe(AtspiNode holder, int row)
+    {
+        var n = holder.ChildCount;
+        var guess = Math.Min(row, n - 1);
+        for (var step = 0; step < 6 && guess >= 0 && guess < n; step++)
+        {
+            if (holder.ChildAt(guess) is not { } c)
+            {
+                return null;
+            }
+
+            if (c.AriaRole != "row")
+            {
+                // A row group among them (a table head) holds rows of its own.
+                if (c.Lazy is null && Search(c, row, 1) is { } inside)
+                {
+                    return inside;
+                }
+
+                guess++;
+                continue;
+            }
+
+            var delta = c.TreeRowIndex - 1 - row;
+            if (delta == 0)
+            {
+                return c;
+            }
+
+            guess -= delta;
+        }
+
+        int lo = 0, hi = n - 1;
+        while (lo <= hi)
+        {
+            var mid = lo + (hi - lo) / 2;
+            var at = mid;
+            while (at <= hi && holder.ChildAt(at) is { } x && x.AriaRole != "row")
+            {
+                at++;
+            }
+
+            if (at > hi || holder.ChildAt(at) is not { } r)
+            {
+                hi = mid - 1;
+                continue;
+            }
+
+            var index = r.TreeRowIndex - 1;
+            if (index == row)
+            {
+                return r;
+            }
+
+            if (index < row)
+            {
+                lo = at + 1;
+            }
+            else
+            {
+                hi = mid - 1;
+            }
+        }
+
+        return null;
+    }
+
+    public override AtspiNode? CellAt(int row, int column)
+    {
+        for (var up = 0; up <= SpanLookBack && up <= row; up++)
+        {
+            if (RowAt(row - up) is not { } r)
+            {
+                continue;
+            }
+
+            for (var i = 0; i < r.ChildCount; i++)
+            {
+                if (r.ChildAt(i) is { } c && AtspiSnapshot.IsCellNode(c) && c.Column <= column && column < c.Column + c.ColumnSpan && up < Math.Max(1, c.RowSpan))
+                {
+                    return c;
+                }
+            }
+        }
+
+        return null;
+    }
 }
 
 /// <summary>One object of the accessibility bus: the application, a window, a page's document or an element or text of it.</summary>
@@ -58,6 +231,10 @@ internal sealed class AtspiNode
 
     /// <summary>For the copy kept before a lazy holder changed: it was lazy, so its list of children was not copied, and <see cref="ChildrenVersion"/> says which list it had.</summary>
     internal bool FrozenLazy;
+
+    /// <summary>For that copy: the elements the holder's children stood for, and the children that were made, which are the ones a client can have seen.</summary>
+    internal MutableNode[]? FrozenSources;
+    internal List<AtspiNode>? FrozenMade;
 
     /// <summary>The children, in order. Reading it makes the children of a lazy holder, all of them; <see cref="ChildCount"/> and <see cref="ChildAt"/> do not.</summary>
     public List<AtspiNode> Children
@@ -84,6 +261,64 @@ internal sealed class AtspiNode
 
     /// <summary>The child at a position, making just that one when the holder is lazy; null past the end.</summary>
     public AtspiNode? ChildAt(int index) => Lazy is { } l ? l.At(this, index) : (uint)index < (uint)_children.Count ? _children[index] : null;
+
+    // Children of an object with very many are mostly laid out one after another, so the one at a point is found by halving the list on their
+    // tops, which makes only the few it looks at. When that finds none (the children overlap or are not in order) the caller looks at all of them.
+    internal IEnumerable<AtspiNode> MadeRows()
+    {
+        var found = new List<AtspiNode>();
+        CollectMadeRows(this, found, 0);
+        return found;
+    }
+
+    private static void CollectMadeRows(AtspiNode from, List<AtspiNode> rows, int depth)
+    {
+        foreach (var c in from.Lazy is { } lazy ? lazy.Made() : from._children)
+        {
+            if (c.AriaRole == "row")
+            {
+                rows.Add(c);
+            }
+            else if (depth < 6 && c.Role != Atspi.Table && c.Role != Atspi.Static && !AtspiSnapshot.IsCellNode(c))
+            {
+                CollectMadeRows(c, rows, depth + 1);
+            }
+        }
+    }
+
+    internal AtspiNode? ChildAtPoint(float x, float y)
+    {
+        int lo = 0, hi = ChildCount - 1, at = -1;
+        while (lo <= hi)
+        {
+            var mid = lo + (hi - lo) / 2;
+            if (ChildAt(mid) is not { } m)
+            {
+                return null;
+            }
+
+            if (m.Box.Y <= y)
+            {
+                at = mid;
+                lo = mid + 1;
+            }
+            else
+            {
+                hi = mid - 1;
+            }
+        }
+
+        for (var i = at; i >= 0 && i > at - 3; i--)
+        {
+            if (ChildAt(i) is { } c && x >= c.Box.X && y >= c.Box.Y && x < c.Box.X + c.Box.W && y < c.Box.Y + c.Box.H)
+            {
+                return c;
+            }
+        }
+
+        return null;
+    }
+
     public AppWindow? Window;
     public Node Dom;
 
@@ -165,8 +400,25 @@ internal sealed class AtspiNode
     /// <summary>For a table or grid: its cells on a grid. For a cell: its table's.</summary>
     public AtspiGrid? Grid;
     public AtspiNode? TableNode;
-    public int Row;
-    public int Column;
+    private int _row;
+    private int _column;
+
+    /// <summary>For a cell of a table whose rows are made as they are asked for: its place is the page's, read when asked, not kept.</summary>
+    internal bool LivePlace;
+
+    /// <summary>The cell's row in its table, from 0.</summary>
+    public int Row
+    {
+        get => LivePlace ? Math.Max(0, TreeRowIndex - 1) : _row;
+        set => _row = value;
+    }
+
+    /// <summary>The cell's column in its table, from 0.</summary>
+    public int Column
+    {
+        get => LivePlace ? Math.Max(0, TreeColumnIndex - 1) : _column;
+        set => _column = value;
+    }
 
     /// <summary>What the page's accessibility tree says of a table's place, from 1, or 0 where it says nothing: a table's row and column counts, a row's position and a cell's row and column.</summary>
     public int TreeRowCount => Math.Max(0, Positions?.RowCount ?? 0);
@@ -211,6 +463,8 @@ internal sealed class AtspiNode
         if (Lazy is not null)
         {
             // Making a big holder's children to keep a copy of the list would cost what the lazy list saves; its version stands for the list.
+            c.FrozenSources = Lazy.Sources;
+            c.FrozenMade = Lazy.Made().ToList();
             c.Lazy = null;
             c._children = [];
             c.FrozenLazy = true;
@@ -315,11 +569,12 @@ internal sealed partial class AtspiSnapshot
     /// <summary>While a picture is being patched, what changed in it is noted here.</summary>
     internal AtspiChangeLog? Log;
 
-    private AtspiSnapshot(AppHost host, Func<string, int> idOf, bool lazy, int lazyMinimum)
+    private AtspiSnapshot(AppHost host, Func<string, int> idOf, bool lazy, int lazyMinimum, bool atspi)
     {
         _host = host;
         _idOf = idOf;
         _lazy = lazy;
+        _atspi = atspi;
         _lazyMinimum = lazyMinimum;
         _anyWindowFocused = host.Windows.Any(w => !w.IsClosed && w.Window.IsFocused);
     }
@@ -362,9 +617,13 @@ internal sealed partial class AtspiSnapshot
     /// What a client reads from any object is what a whole build gives.
     /// </param>
     /// <param name="lazyMinimum">With <paramref name="lazy"/>: how many children make an object's children lazy.</param>
-    public static AtspiSnapshot Build(AppHost host, string appName, Func<string, int> idOf, bool lazy = false, int lazyMinimum = DefaultLazyMinimum)
+    /// <param name="atspi">
+    /// With <paramref name="lazy"/>: the picture serves the AT-SPI bridge, so what only it reads (relations, table grids, selection, text with links) is worked out
+    /// for each object as it is made, and a table whose rows are not all made gets a grid that finds rows and cells as they are asked for.
+    /// </param>
+    public static AtspiSnapshot Build(AppHost host, string appName, Func<string, int> idOf, bool lazy = false, int lazyMinimum = DefaultLazyMinimum, bool atspi = false)
     {
-        var s = new AtspiSnapshot(host, idOf, lazy, lazyMinimum);
+        var s = new AtspiSnapshot(host, idOf, lazy, lazyMinimum, atspi);
         var root = s.Make("app", null);
         root.IsApplication = true;
         root.Role = Atspi.Application;
@@ -411,6 +670,10 @@ internal sealed partial class AtspiSnapshot
     internal const int DefaultLazyMinimum = 256;
 
     private readonly bool _lazy;
+    private readonly bool _atspi;
+
+    // Whether what only the AT-SPI bridge reads is worked out over the picture (a lazy picture for a platform's service leaves it).
+    private bool Extras => !_lazy || _atspi;
     private readonly int _lazyMinimum;
     private int _lazyHolders;
 
@@ -575,6 +838,11 @@ internal sealed partial class AtspiSnapshot
             if (!TryLazyChildren(ax, n, ax.DomNode, c))
             {
                 AddChildren(ax, n, ax.DomNode, c);
+            }
+
+            if (_atspi)
+            {
+                DeriveSubtree(n);
             }
 
             return n;

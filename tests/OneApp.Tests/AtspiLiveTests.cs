@@ -89,16 +89,16 @@ public sealed partial class AtspiLiveTests : IDisposable
                 sb.Append(" table=").Append(n.TableNode?.Id).Append(" cell=").Append(n.Row).Append(',').Append(n.Column).Append(',').Append(n.RowSpan).Append(',').Append(n.ColumnSpan);
                 if (n.Grid is { } g)
                 {
-                    sb.Append(" grid=").Append(g.Rows).Append('x').Append(g.Columns).Append(':');
-                    for (var r = 0; r < g.Rows; r++)
+                    sb.Append(" grid=").Append(g.RowCount).Append('x').Append(g.ColumnCount).Append(':');
+                    for (var r = 0; r < g.RowCount; r++)
                     {
-                        for (var c = 0; c < g.Columns; c++)
+                        for (var c = 0; c < g.ColumnCount; c++)
                         {
-                            sb.Append(g.Cells[r, c]?.Id ?? -1).Append(' ');
+                            sb.Append(g.CellAt(r, c)?.Id ?? -1).Append(' ');
                         }
                     }
 
-                    sb.Append(" rows=").AppendJoin(',', g.RowNodes.Select(r => r.Id)).Append(" caption=").Append(n.Caption?.Id);
+                    sb.Append(" rows=").AppendJoin(',', Enumerable.Range(0, g.RowCount).Select(r => g.RowAt(r)?.Id ?? -1)).Append(" caption=").Append(n.Caption?.Id);
                 }
             }
 

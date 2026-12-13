@@ -400,41 +400,6 @@ internal sealed class PlatformAccessibility : IDisposable
             }
         }
 
-        // Children of an object with very many are mostly laid out one after another, so the one at a point is found by halving the list on their
-        // tops, which makes only the few it looks at. When that finds none (the children overlap or are not in order) the caller looks at all of them.
-        private static AtspiNode? ChildAtPoint(AtspiNode n, float x, float y)
-        {
-            int lo = 0, hi = n.ChildCount - 1, at = -1;
-            while (lo <= hi)
-            {
-                var mid = lo + (hi - lo) / 2;
-                if (n.ChildAt(mid) is not { } m)
-                {
-                    return null;
-                }
-
-                if (m.Box.Y <= y)
-                {
-                    at = mid;
-                    lo = mid + 1;
-                }
-                else
-                {
-                    hi = mid - 1;
-                }
-            }
-
-            for (var i = at; i >= 0 && i > at - 3; i--)
-            {
-                if (n.ChildAt(i) is { } c && x >= c.Box.X && y >= c.Box.Y && x < c.Box.X + c.Box.W && y < c.Box.Y + c.Box.H)
-                {
-                    return c;
-                }
-            }
-
-            return null;
-        }
-
         private static AtspiNode? Deepest(AtspiNode n, float x, float y)
         {
             if (x < n.Box.X || y < n.Box.Y || x >= n.Box.X + n.Box.W || y >= n.Box.Y + n.Box.H)
@@ -442,7 +407,7 @@ internal sealed class PlatformAccessibility : IDisposable
                 return null;
             }
 
-            if (n.Lazy is not null && ChildAtPoint(n, x, y) is { } found)
+            if (n.Lazy is not null && n.ChildAtPoint(x, y) is { } found)
             {
                 return Deepest(found, x, y) ?? n;
             }
