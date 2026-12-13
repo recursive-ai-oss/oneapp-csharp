@@ -77,7 +77,45 @@ internal sealed partial class PageWalker
     private float _alpha = 1f;
     private float _viewScale;
 
+    private RectI[]? _damage;
+
     public PageWalker(PageRenderer renderer) => _renderer = renderer;
+
+    /// <summary>
+    /// Limits the next walks to these device rectangles: a primitive that touches none of them is not queued and every layer is cut to their
+    /// bounding box, so one walk serves all of them. <see langword="null"/> draws everything.
+    /// </summary>
+    public RectI[]? Damage
+    {
+        get => _damage;
+        set => _damage = value is { Length: > 0 } ? value : null;
+    }
+
+    /// <summary>
+    /// True when the last walk met something whose pixels depend on pixels outside the damage (a blur, a drop shadow, a backdrop filter, a
+    /// projected layer) and stopped. The plan is incomplete then; walk again without damage.
+    /// </summary>
+    public bool NeedsFullFrame { get; private set; }
+
+    private bool HitsDamage(float minX, float minY, float maxX, float maxY)
+    {
+        var d = _damage;
+        if (d is null)
+        {
+            return true;
+        }
+
+        for (var i = 0; i < d.Length; i++)
+        {
+            ref readonly var r = ref d[i];
+            if (maxX >= r.X && minX <= r.Right && maxY >= r.Y && minY <= r.Bottom)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     /// <summary>The layer slot the walk left as the page's result.</summary>
     public int Cur => _cur;
@@ -107,13 +145,47 @@ internal sealed partial class PageWalker
         _full = clipWidth > 0 && clipHeight > 0
             ? new ClipState { Id = 0, X0 = Math.Max(0, originX), Y0 = Math.Max(0, originY), X1 = Math.Min(plan.Width, originX + clipWidth), Y1 = Math.Min(plan.Height, originY + clipHeight) }
             : new ClipState { Id = 0, X0 = 0, Y0 = 0, X1 = plan.Width, Y1 = plan.Height };
+        NeedsFullFrame = false;
+        if (_damage is { } rects)
+        {
+            var bx0 = int.MaxValue;
+            var by0 = int.MaxValue;
+            var bx1 = int.MinValue;
+            var by1 = int.MinValue;
+            foreach (var r in rects)
+            {
+                bx0 = Math.Min(bx0, r.X);
+                by0 = Math.Min(by0, r.Y);
+                bx1 = Math.Max(bx1, r.Right);
+                by1 = Math.Max(by1, r.Bottom);
+            }
+
+            _full = _full with { X0 = Math.Max(_full.X0, bx0), Y0 = Math.Max(_full.Y0, by0), X1 = Math.Min(_full.X1, bx1), Y1 = Math.Min(_full.Y1, by1) };
+        }
+
         _clip = _full;
         _cur = plan.Root;
         _openDraw = -1;
+        if (_damage is not null && layer == 0 && !plan.SlotWritten[_cur])
+        {
+            // Draw nothing yet but clear the page layer: the frame is presented only inside the damage, and where nothing is drawn there the
+            // background must still be written.
+            ref var clear = ref NewStep(StepKind.Draw, _cur);
+            clear.Clear = true;
+            clear.BatchFirst = _plan.BatchCount;
+            clear.Name = "page.layer";
+            _plan.SlotWritten[_cur] = true;
+            _openDraw = -1;
+        }
 
         var count = list.Count;
         for (var i = 0; i < count; i++)
         {
+            if (NeedsFullFrame)
+            {
+                return;
+            }
+
             var it = list[i];
             switch (it.Kind)
             {
@@ -328,7 +400,7 @@ internal sealed partial class PageWalker
         var minY = MathF.Min(MathF.Min(p0.Y, p1.Y), MathF.Min(p2.Y, p3.Y));
         var maxX = MathF.Max(MathF.Max(p0.X, p1.X), MathF.Max(p2.X, p3.X));
         var maxY = MathF.Max(MathF.Max(p0.Y, p1.Y), MathF.Max(p2.Y, p3.Y));
-        if (!float.IsFinite(minX + minY + maxX + maxY) || maxX < _clip.X0 || minX > _clip.X1 || maxY < _clip.Y0 || minY > _clip.Y1)
+        if (!float.IsFinite(minX + minY + maxX + maxY) || maxX < _clip.X0 || minX > _clip.X1 || maxY < _clip.Y0 || minY > _clip.Y1 || !HitsDamage(minX, minY, maxX, maxY))
         {
             return -1;
         }

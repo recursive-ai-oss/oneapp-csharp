@@ -124,8 +124,15 @@ internal sealed class PageDrawer : IDisposable
             Setup = setup is null ? null : s => setup(s.Interactive!),
         }));
 
-    /// <summary>Draws the screen onto a render-target texture over white, in the texture's own size.</summary>
-    public void Draw(PageScreen screen, GpuTexture target, float scale)
+    /// <summary>What the render graph ran for the last frame, with the GPU time of each pass once the frame has finished.</summary>
+    internal RenderGraphReport? GraphReport() => _graph?.Describe();
+
+    /// <summary>
+    /// Draws the screen onto a render-target texture over white, in the texture's own size. With <paramref name="damage"/> only those device
+    /// rectangles are drawn and the rest of the texture is kept.
+    /// </summary>
+    /// <returns>False when <paramref name="damage"/> was given but the page was drawn whole because something in it reads outside the rectangles.</returns>
+    public bool Draw(PageScreen screen, GpuTexture target, float scale, RectI[]? damage = null)
     {
         var device = Device ?? throw new InvalidOperationException("There is no GPU device.");
         if (!_renderers.TryGetValue(target.Format, out var renderer))
@@ -141,8 +148,9 @@ internal sealed class PageDrawer : IDisposable
         var inset = screen.OriginX != 0 || screen.OriginY != 0 || screen.FrameSize != (screen.Size.Width, screen.Size.Height);
         var canvas = inset ? screen.CanvasColor() : ((byte)255, (byte)255, (byte)255);
         var clearColor = new Vector4(Linear(canvas.Item1), Linear(canvas.Item2), Linear(canvas.Item3), 1f);
-        renderer.AddPasses(_graph, handle, [screen], _scopes, new PageFrame((int)target.Width, (int)target.Height, scale, _frame++, 0, clearColor));
+        renderer.AddPasses(_graph, handle, [screen], _scopes, new PageFrame((int)target.Width, (int)target.Height, scale, _frame++, 0, clearColor, damage));
         _graph.Execute();
+        return damage is null || renderer.DamageHonoured;
     }
 
     private static float Linear(byte v)

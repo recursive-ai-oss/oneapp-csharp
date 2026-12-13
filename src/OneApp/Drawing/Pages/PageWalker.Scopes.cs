@@ -153,6 +153,13 @@ internal sealed partial class PageWalker
             return;
         }
 
+        if (_damage is not null)
+        {
+            // The layer is sampled at a slant, so a pixel inside the damage reads texels outside it.
+            NeedsFullFrame = true;
+            return;
+        }
+
         Push(ScopeKind.Transform3D, index);
         OpenLayer();
     }
@@ -448,8 +455,28 @@ internal sealed partial class PageWalker
             return;
         }
 
+        if (_damage is not null && ReadsAround(_list[index]))
+        {
+            NeedsFullFrame = true;
+            return;
+        }
+
         Push(kind, index);
         OpenLayer();
+    }
+
+    // A blur or a drop shadow makes a pixel out of its neighbours, which a redraw of part of the page does not have.
+    private static bool ReadsAround(in DisplayItem item)
+    {
+        for (var n = 0; n < item.FilterOpCount; n++)
+        {
+            if (!IsColorOp(item.GetFilterOp(n).Kind))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private void PopFilter()
@@ -596,6 +623,12 @@ internal sealed partial class PageWalker
         var rect = it.Rect;
         if (rect.IsEmpty || it.FilterOpCount == 0 || _clip.IsEmpty)
         {
+            return;
+        }
+
+        if (_damage is not null && ReadsAround(it))
+        {
+            NeedsFullFrame = true;
             return;
         }
 

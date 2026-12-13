@@ -218,32 +218,15 @@ internal sealed partial class PageScreen
     // What changed in the display lists since the CPU presenter last drew, in device pixels, so it redraws that and not the window. Every
     // change that does not pass through a list's own damage (a new page, a new frame size, a picture that arrived, a media frame, the find bar,
     // a page laid out inside a safe area, a builder tree) marks the next frame as a full repaint instead.
-    private readonly DamageRegion _pending = new();
+    private readonly DamageRegion _pending = new() { KeepsMoveOverLaterDamage = true };
     private bool _fullPaint = true;
 
-    // What changed after a scroll that left a move in the pending damage. The engine drops a move as soon as anything else is added to a region, but a
-    // change that comes after the scroll is in the new frame's coordinates, so it is drawn over the moved pixels and the move still holds.
-    private readonly DamageRegion _afterMove = new();
-
+    // The pending damage keeps a scroll's move when something else changes in the same frame (a hover, a caret): the engine lists those later
+    // rectangles apart, to be drawn over the moved pixels.
     private void CollectDamage()
     {
-        var damage = _list.Damage;
-        if (_pending.MoveCount > 0 && _pending.Count > 0 && damage.MoveCount == 0)
-        {
-            _afterMove.Add(damage);
-        }
-        else
-        {
-            if (_afterMove.Count > 0)
-            {
-                // A second scroll, or a change before the move: what came after the first move can no longer be told apart.
-                _pending.Add(_afterMove);
-                _afterMove.Clear();
-            }
-
-            _pending.Add(damage);
-        }
-
+        _pending.KeepsMoveOverLaterDamage = true;
+        _pending.Add(_list.Damage);
         _list.ClearDamage();
     }
 
@@ -301,12 +284,12 @@ internal sealed partial class PageScreen
             }
 
             MergeRegions(regions);
-            if (_afterMove.Count > 0)
+            if (_pending.AfterMoveCount > 0)
             {
                 var strips = regions.Count;
-                for (var i = 0; i < _afterMove.Count; i++)
+                for (var i = 0; i < _pending.AfterMoveCount; i++)
                 {
-                    var r = _afterMove[i];
+                    var r = _pending.GetAfterMove(i);
                     var x0 = (int)Math.Floor(Math.Max(r.X * _scale, -1e9f)) - 1;
                     var y0 = (int)Math.Floor(Math.Max(r.Y * _scale, -1e9f)) - 1;
                     var x1 = (int)Math.Ceiling(Math.Min(r.Right * _scale, 1e9f)) + 1;
@@ -334,7 +317,6 @@ internal sealed partial class PageScreen
         }
 
         _pending.Clear();
-        _afterMove.Clear();
         return !full;
     }
 
@@ -530,7 +512,6 @@ internal sealed partial class PageScreen
 
         _list.ClearDamage();
         _pending.Clear();
-        _afterMove.Clear();
         _fullPaint = true;
         ViewportCss = (w, h);
         if (page)

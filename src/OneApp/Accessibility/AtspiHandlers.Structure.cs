@@ -97,8 +97,8 @@ internal sealed class TableHandler(AtspiBridge bridge, int id) : AtspiHandler(At
         var g = n.Grid;
         return name switch
         {
-            "NRows" => Int(g?.Rows ?? 0),
-            "NColumns" => Int(g?.Columns ?? 0),
+            "NRows" => Int(g?.RowCount ?? 0),
+            "NColumns" => Int(g?.ColumnCount ?? 0),
             "Caption" => n.Caption is { } c ? Bridge.Ref(c) : AtspiBridge.NullRef,
             "Summary" => AtspiBridge.NullRef,
             "NSelectedRows" => Int(SelectedRows(n).Count),
@@ -111,31 +111,22 @@ internal sealed class TableHandler(AtspiBridge bridge, int id) : AtspiHandler(At
 
     private static List<int> SelectedRows(AtspiNode t)
     {
-        var l = new List<int>();
-        for (var r = 0; t.Grid is { } g && r < g.RowNodes.Count; r++)
-        {
-            if (g.RowNodes[r].Has(Atspi.Selected))
-            {
-                l.Add(r);
-            }
-        }
-
-        return l;
+        return t.Grid is { } g ? [.. g.SelectedRows()] : [];
     }
 
     private static AtspiNode CellAt(AtspiGrid g, int r, int c)
     {
-        if (r < 0 || r >= g.Rows)
+        if (r < 0 || r >= g.RowCount)
         {
             throw StructureErrors.BadIndex("row", r);
         }
 
-        if (c < 0 || c >= g.Columns)
+        if (c < 0 || c >= g.ColumnCount)
         {
             throw StructureErrors.BadIndex("column", c);
         }
 
-        return g.Cells[r, c] ?? throw StructureErrors.BadIndex("cell at column", c);
+        return g.CellAt(r, c) ?? throw StructureErrors.BadIndex("cell at column", c);
     }
 
     public override DBusValue[]? HandleMethodCall(DBusMessage m)
@@ -150,26 +141,26 @@ internal sealed class TableHandler(AtspiBridge bridge, int id) : AtspiHandler(At
             case "GetIndexAt":
                 Expect(m, "ii");
                 _ = CellAt(g, m.Body[0].GetInt32(), m.Body[1].GetInt32());
-                return [Int(checked(m.Body[0].GetInt32() * g.Columns + m.Body[1].GetInt32()))];
+                return [Int(checked(m.Body[0].GetInt32() * g.ColumnCount + m.Body[1].GetInt32()))];
             case "GetRowAtIndex" or "GetColumnAtIndex":
                 Expect(m, "i");
                 var i = m.Body[0].GetInt32();
-                if (g.Columns == 0 || i < 0 || i >= g.Rows * g.Columns)
+                if (g.ColumnCount == 0 || i < 0 || i >= (long)g.RowCount * g.ColumnCount)
                 {
                     throw StructureErrors.BadIndex("cell", i);
                 }
 
-                return [Int(m.Member == "GetRowAtIndex" ? i / g.Columns : i % g.Columns)];
+                return [Int(m.Member == "GetRowAtIndex" ? i / g.ColumnCount : i % g.ColumnCount)];
             case "GetRowColumnExtentsAtIndex":
                 Expect(m, "i");
                 var x = m.Body[0].GetInt32();
-                if (g.Columns == 0 || x < 0 || x >= g.Rows * g.Columns)
+                if (g.ColumnCount == 0 || x < 0 || x >= (long)g.RowCount * g.ColumnCount)
                 {
                     return [Bool(false), Int(0), Int(0), Int(0), Int(0), Bool(false)];
                 }
 
-                var cell = CellAt(g, x / g.Columns, x % g.Columns);
-                return [Bool(true), Int(cell.Row), Int(cell.Column), Int(cell.RowSpan), Int(cell.ColumnSpan), Bool(g.RowNodes[cell.Row].Has(Atspi.Selected))];
+                var cell = CellAt(g, x / g.ColumnCount, x % g.ColumnCount);
+                return [Bool(true), Int(cell.Row), Int(cell.Column), Int(cell.RowSpan), Int(cell.ColumnSpan), Bool(g.IsRowSelected(cell.Row))];
             case "GetRowExtentAt":
                 Expect(m, "ii");
                 return [Int(CellAt(g, m.Body[0].GetInt32(), m.Body[1].GetInt32()).RowSpan)];
@@ -212,14 +203,14 @@ internal sealed class TableHandler(AtspiBridge bridge, int id) : AtspiHandler(At
 
     internal static AtspiNode? Header(AtspiGrid g, int index, bool row)
     {
-        if (index < 0 || index >= (row ? g.Rows : g.Columns))
+        if (index < 0 || index >= (row ? g.RowCount : g.ColumnCount))
         {
             throw StructureErrors.BadIndex(row ? "row" : "column", index);
         }
 
-        for (var k = 0; k < (row ? g.Columns : g.Rows); k++)
+        for (var k = 0; k < (row ? g.ColumnCount : Math.Min(g.RowCount, g.HeaderRows)); k++)
         {
-            if ((row ? g.Cells[index, k] : g.Cells[k, index]) is { } c && c.AriaRole == (row ? "rowheader" : "columnheader"))
+            if ((row ? g.CellAt(index, k) : g.CellAt(k, index)) is { } c && c.AriaRole == (row ? "rowheader" : "columnheader"))
             {
                 return c;
             }
