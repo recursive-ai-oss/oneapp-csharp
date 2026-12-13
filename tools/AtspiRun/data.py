@@ -30,7 +30,7 @@ def find_app(timeout=300):
 def walk_small(o, want, depth=0):
     """Finds an object by role and name without going into the table (which can have a hundred thousand rows)."""
     role = o.get_role_name()
-    if role == want[0] and (o.get_name() or '') == want[1]:
+    if role in want[0] and (o.get_name() or '') == want[1]:
         return o
     if role == 'table' or depth > 8:
         return None
@@ -55,7 +55,7 @@ def find_table(o, depth=0):
 
 
 def press(app, name):
-    b = walk_small(app, ('push button', name))
+    b = walk_small(app, (('push button', 'button'), name))
     assert b is not None, 'no button ' + name
     Atspi.Action.do_action(b, 0)
 
