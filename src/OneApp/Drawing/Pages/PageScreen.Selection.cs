@@ -406,8 +406,21 @@ internal sealed partial class PageScreen
             return true;
         }
 
-        // An apostrophe between letters belongs to the word (don't).
-        return c is '\'' or '\u2019' && i > 0 && i + 1 < s.Length && char.IsLetter(s[i - 1]) && char.IsLetter(s[i + 1]);
+        if (i == 0 || i + 1 >= s.Length)
+        {
+            return false;
+        }
+
+        // Unicode text segmentation (UAX #29, rules WB6, WB7, WB11 and WB12): an apostrophe or a full stop between letters belongs to the word
+        // (don't, example.com), and so does a full stop or a comma between digits (3.14, 1,000).
+        var before = s[i - 1];
+        var after = s[i + 1];
+        if (c is '\'' or '\u2019' or '\u2018' or '.' or '\u2024' or '\uFF0E' && char.IsLetter(before) && char.IsLetter(after))
+        {
+            return true;
+        }
+
+        return c is '.' or ',' or ';' or '\u2024' or '\uFF0E' && char.IsDigit(before) && char.IsDigit(after);
     }
 
     // ---- the keyboard -----------------------------------------------------------------------------------------------------------------

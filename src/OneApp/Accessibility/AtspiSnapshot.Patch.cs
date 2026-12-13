@@ -355,19 +355,11 @@ internal sealed partial class AtspiSnapshot
 
         // Objects whose own properties changed, whose style changed, or whose attributes were set.
         var dirty = new List<AxNode>();
-        var positions = new List<AxNode>();
         foreach (var c in ch.Changed)
         {
-            // Adding or taking out a row moves the position and size of every member of its set, which no client is told of (they are read when asked):
-            // the two numbers are set on the objects, which are not worked out again.
-            if (c.After.Kind == AxNodeKind.Element && c.Properties.All(p => p.Kind == AxChangeKind.State && p.Property is "posinset" or "setsize"))
-            {
-                positions.Add(c.After);
-            }
-            else
-            {
-                dirty.Add(c.After);
-            }
+            // Adding or taking out a row moves the position and size of every member of its set; the page's tree does not report those as changes
+            // (a browser sends no event for them either), and the objects read them from the tree when asked.
+            dirty.Add(c.After);
         }
 
         foreach (var index in restyle.RestyledElements)
@@ -435,15 +427,6 @@ internal sealed partial class AtspiSnapshot
                         FillInPlace(ctx, child, childAx);
                     }
                 }
-            }
-        }
-
-        foreach (var ax in positions)
-        {
-            if (_byDom.GetValueOrDefault((w, SourceKey(w, ax.DomNode))) is { } n && ReferenceEquals(ById.GetValueOrDefault(n.Id), n) && !done.Contains(n))
-            {
-                n.PosInSet = ax.States.PosInSet ?? 0;
-                n.SetSize = ax.States.SetSize ?? 0;
             }
         }
 

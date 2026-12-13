@@ -28,6 +28,8 @@ internal static class AccessibilityMap
         var role = RoleOf(n);
         var hasRange = (n.Interfaces & AtspiInterfaces.Value) != 0;
         var isCell = role is AccessibleRole.Cell or AccessibleRole.ColumnHeader or AccessibleRole.RowHeader;
+        var pos = n.Positions;
+        int Of(int? v) => Math.Max(0, v ?? 0);
         return new AccessibleNode
         {
             Id = n.Id,
@@ -44,10 +46,10 @@ internal static class AccessibilityMap
             Actions = ActionsOf(n),
             Bounds = new AccessibleRect(n.Box.X, n.Box.Y, n.Box.W, n.Box.H),
             Children = new ChildIds(n),
-            RowCount = n.TreeRowCount > 0 && role == AccessibleRole.Table ? n.TreeRowCount : -1,
-            ColumnCount = n.TreeColumnCount > 0 && role == AccessibleRole.Table ? n.TreeColumnCount : -1,
-            RowIndex = n.TreeRowIndex > 0 && (isCell || role == AccessibleRole.Row) ? n.TreeRowIndex - 1 : -1,
-            ColumnIndex = n.TreeColumnIndex > 0 && isCell ? n.TreeColumnIndex - 1 : -1,
+            RowCount = Of(pos?.RowCount) > 0 && role == AccessibleRole.Table ? Of(pos?.RowCount) : -1,
+            ColumnCount = Of(pos?.ColCount) > 0 && role == AccessibleRole.Table ? Of(pos?.ColCount) : -1,
+            RowIndex = Of(pos?.RowIndex) > 0 && (isCell || role == AccessibleRole.Row) ? Of(pos?.RowIndex) - 1 : -1,
+            ColumnIndex = Of(pos?.ColIndex) > 0 && isCell ? Of(pos?.ColIndex) - 1 : -1,
             RowSpan = isCell ? (n.RowSpanToEnd ? 0 : Math.Max(1, n.RawRowSpan)) : 1,
             ColumnSpan = isCell ? Math.Max(1, n.RawColumnSpan) : 1,
             Level = n.Level,
