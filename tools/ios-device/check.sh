@@ -28,7 +28,7 @@ UD=$DEVICE
 find "$HOME/Library/Developer/CoreSimulator/Devices/$UD/data/Containers/Shared/AppGroup" -maxdepth 2 -name "File Provider Storage" 2> /dev/null | while read -r FP; do
   mkdir -p "$FP/pk/pickme"; for f in a.txt b.txt pickme/x.txt pickme/y.txt; do printf 'hello %s\n' "${f##*/}" > "$FP/pk/$f"; done
 done
-BROWSE="nav Continue; tapl Browse; wait 1; tapl On_My_iPhone; wait 1; tapl pk; wait 2"
+BROWSE="nav Continue,Browse,On_My_iPhone,pk; wait 2"
 
 if sections shot; then fresh; drive shot "wait 1; shot launch"; fi
 
