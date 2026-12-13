@@ -14,7 +14,7 @@ fresh() { xcrun simctl terminate "$DEVICE" $BID 2> /dev/null; rm -f "$(data)/Doc
 drive() { # name script
   mkdir -p "$T/out/shots/$1"
   export TEST_RUNNER_ONEAPP_DRIVE_SHOTS=$T/out/shots/$1 TEST_RUNNER_ONEAPP_DRIVE_APP=$BID TEST_RUNNER_ONEAPP_DRIVE="$2"
-  xcodebuild test-without-building -project tools/ios-drive/Drive.xcodeproj -scheme DriveUITests -destination "platform=iOS Simulator,name=$DEVICE" -derivedDataPath "$T/dd" \
+  xcodebuild test-without-building -project tools/ios-drive/Drive.xcodeproj -scheme DriveUITests -destination "$DESTINATION" -derivedDataPath "$T/dd" \
     -only-testing:DriveUITests/DriveTests/testScript > "$T/out/drive-$1.log" 2>&1 &
   xb=$!
   # xcodebuild can sit after the test's tear-down for minutes, so it is stopped once the case has ended.
@@ -26,7 +26,7 @@ drive() { # name script
 B_OPEN_ONE=${B_OPEN_ONE:-"63,123"}
 . "$(dirname "$0")/points.sh" 2> /dev/null
 # The Files app's "On My iPhone" is one of the simulator's File Provider Storage folders; put the files in each, as the picker lists whichever it shows.
-UD=$(xcrun simctl list devices | grep -F "$DEVICE (" | head -1 | sed 's/.*(\([0-9A-F-]\{36\}\)).*/\1/')
+UD=$DEVICE
 find "$HOME/Library/Developer/CoreSimulator/Devices/$UD/data/Containers/Shared/AppGroup" -maxdepth 2 -name "File Provider Storage" 2> /dev/null | while read -r FP; do
   mkdir -p "$FP/pk/pickme"; for f in a.txt b.txt pickme/x.txt pickme/y.txt; do printf 'hello %s\n' "${f##*/}" > "$FP/pk/$f"; done
 done

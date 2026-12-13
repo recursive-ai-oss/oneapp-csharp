@@ -18,10 +18,12 @@ Console.WriteLine($"{result.Pages} pages sent");
 
 ## Results and errors
 
-- `PrintResult.Cancelled` is true when the person closes the dialog or backs out in the system's own print window. `Pages` is what went to the printer.
+- `PrintResult.Cancelled` is true when the person closes the dialog or backs out in the system's own print window. `Pages` is what went to the printer: the pages of the document the person's range names (all of them without one). Windows and macOS count the copies they print themselves; on Linux the portal makes the copies, so they are not in the count.
 - A missing printing service is `ShellUnavailableException` (on Linux `PortalUnavailableException`, which says what to install); a job the system refuses is `PrintException` with `PrintFailure.JobFailed`, `InvalidDocument` or `InvalidSettings`. A phone throws `ShellUnavailableException`.
 - A print started by the keyboard reports through `AppWindow.PrintCompleted` and `PrintFailed`.
 - One print at a time per window; a second call throws `InvalidOperationException`. Call on the UI thread.
+
+A page prints on as many sheets as a browser's print of it makes. A box that is `min-height: 100vh` plus padding is taller than the sheet (in print `vh` is the sheet's height), so it takes a second sheet as it does in Chrome; use `box-sizing: border-box` on it.
 
 ## Without the dialog
 

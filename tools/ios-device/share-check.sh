@@ -16,7 +16,7 @@ fresh() { xcrun simctl terminate "$DEVICE" $BID 2> /dev/null; rm -f "$(data)/Doc
 drive() { # name script
   mkdir -p "$T/out/shots/$1"
   export TEST_RUNNER_ONEAPP_DRIVE_SHOTS=$T/out/shots/$1 TEST_RUNNER_ONEAPP_DRIVE_APP=$BID TEST_RUNNER_ONEAPP_DRIVE="$2"
-  xcodebuild test-without-building -project tools/ios-drive/Drive.xcodeproj -scheme DriveUITests -destination "platform=iOS Simulator,name=$DEVICE" -derivedDataPath "$T/dd" \
+  xcodebuild test-without-building -project tools/ios-drive/Drive.xcodeproj -scheme DriveUITests -destination "$DESTINATION" -derivedDataPath "$T/dd" \
     -only-testing:DriveUITests/DriveTests/testScript > "$T/out/drive-$1.log" 2>&1 &
   xb=$!
   for i in $(seq 1 60); do grep -q "Tear Down\|TEST SUCCEEDED\|TEST FAILED" "$T/out/drive-$1.log" 2> /dev/null && break; sleep 2; done
@@ -26,7 +26,7 @@ drive() { # name script
 xcrun simctl boot "$DEVICE" 2>&1 | head -1 || true
 xcrun simctl bootstatus "$DEVICE" -b > /dev/null 2>&1
 dotnet build src/OneApp.Cli/OneApp.Cli.csproj -c Release -m:4 -v q -clp:NoSummary > "$T/out/cli-build.log" 2>&1 || { tail -20 "$T/out/cli-build.log"; exit 1; }
-[ -d "$T/dd" ] || xcodebuild build-for-testing -project tools/ios-drive/Drive.xcodeproj -scheme DriveUITests -destination "platform=iOS Simulator,name=$DEVICE" -derivedDataPath "$T/dd" CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO > "$T/out/drive-build.log" 2>&1
+[ -d "$T/dd" ] || xcodebuild build-for-testing -project tools/ios-drive/Drive.xcodeproj -scheme DriveUITests -destination "$DESTINATION" -derivedDataPath "$T/dd" CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO > "$T/out/drive-build.log" 2>&1
 xcrun simctl uninstall "$DEVICE" $BID 2> /dev/null
 dotnet "$T/art/bin/OneApp.Cli/release/oneapp.dll" install samples/Share --ios --simulator "$DEVICE" --no-harness > "$T/out/install.json" 2> "$T/out/install.err" || { tail -20 "$T/out/install.err"; exit 1; }
 

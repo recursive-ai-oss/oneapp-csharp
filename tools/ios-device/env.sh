@@ -12,6 +12,15 @@ fi
 rsync -a --delete --exclude '.cache' --exclude '.nodefeed' "$SRC"/ "$T/tree/"
 [ -d "$SRC/.nodefeed" ] && { mkdir -p "$T/feed"; rsync -a "$SRC/.nodefeed"/ "$T/feed"/; export RestoreAdditionalProjectSources=$T/feed; }
 cd "$T/tree"
-DEVICE=${DEVICE:-iPhone 17}
+# DEVICE is a simulator's UDID. Without one, a device of this run's own is created (newest iOS runtime, newest iPhone) and shut down and deleted
+# when the script ends; a device that already exists is never booted or touched, because a first boot writes gigabytes that stay.
+if [ -z "${DEVICE:-}" ]; then
+  RT=$(xcrun simctl list runtimes -j | python3 -c 'import json,sys; r=[x for x in json.load(sys.stdin)["runtimes"] if x["platform"]=="iOS" and x["isAvailable"]][-1]; print(r["identifier"], [t["identifier"] for t in r["supportedDeviceTypes"] if "iPhone" in t["name"]][-1])')
+  DEVICE=$(xcrun simctl create "oneapp-$$" "${RT#* }" "${RT%% *}")
+  export DEVICE
+  trap 'xcrun simctl shutdown "$DEVICE" > /dev/null 2>&1; xcrun simctl delete "$DEVICE" > /dev/null 2>&1; echo "deleted simulator $DEVICE"' EXIT
+  echo "created simulator $DEVICE"
+fi
+DESTINATION="id=$DEVICE"
 BID=dev.recursiveai.oneapp.pickers
 ONEAPP="dotnet $T/art/bin/OneApp.Cli/release/oneapp.dll"
