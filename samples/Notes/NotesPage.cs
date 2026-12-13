@@ -55,6 +55,8 @@ public partial class NotesPage
     // One line per event in the file the ONEAPP_SAMPLE_LOG variable names, so a script can see what the app saw.
     private static void Log(string line)
     {
+        // Phones have no environment to set, so the app's own output file (a script reads it) gets the line too.
+        Console.WriteLine("notes: " + line);
         if (Environment.GetEnvironmentVariable("ONEAPP_SAMPLE_LOG") is { Length: > 0 } path)
         {
             File.AppendAllText(path, Environment.ProcessId + " " + line + "\n");
