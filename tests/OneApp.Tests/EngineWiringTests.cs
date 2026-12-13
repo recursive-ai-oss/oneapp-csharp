@@ -124,10 +124,12 @@ public sealed class EngineWiringTests
         Assert.True(before > 0, "a plain wheel scrolls");
         var zoom = host.MainWindow.Zoom;
 
-        inj.Key(host.Window.Id, Key.LeftControl, true);
+        // The zoom modifier is Command on macOS and Control elsewhere.
+        var modifier = OperatingSystem.IsMacOS() ? Key.LeftMeta : Key.LeftControl;
+        inj.Key(host.Window.Id, modifier, true);
         inj.Wheel(host.Window.Id, 0, 1);
         host.Step(0);
-        inj.Key(host.Window.Id, Key.LeftControl, false);
+        inj.Key(host.Window.Id, modifier, false);
         Assert.True(host.MainWindow.Zoom > zoom, "the window zoomed");
         Assert.Equal(before, host.Page!.Scroll.ViewportY, 3);
     }

@@ -15,7 +15,7 @@ export ONEAPP_ARTIFACTS="$W/art"
 dotnet build "$root/samples/AccessibleData" -c Debug -v quiet -clp:NoSummary > "$W/build.log" 2>&1 || { tail -20 "$W/build.log"; exit 1; }
 dotnet build "$root/src/OneApp.Cli" -c Debug -v quiet -clp:NoSummary >> "$W/build.log" 2>&1 || { tail -20 "$W/build.log"; exit 1; }
 dotnet build "$root/tools/AxProbe" -c Release -v quiet -clp:NoSummary >> "$W/build.log" 2>&1 || { tail -20 "$W/build.log"; exit 1; }
-APP=$(find "$W/art" -type f -name AccessibleData -path '*debug*' | head -1)
+APP=$(find "$W/art" -type f -name AccessibleData -path '*/bin/AccessibleData/debug/*' | head -1)
 CLI=$(find "$W/art" -type f -name oneapp -path '*debug*' | head -1)
 PROBE=$(find "$W/art" -type f -name AxProbe -path '*release*' | head -1)
 INFO=$W/h.json

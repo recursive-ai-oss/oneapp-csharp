@@ -32,10 +32,12 @@ public sealed class WindowEventTests
 
     private static void Chord(AppHost host, Key key)
     {
+        // The shortcut modifier is Command on macOS and Control elsewhere.
+        var modifier = OperatingSystem.IsMacOS() ? Key.LeftMeta : Key.LeftControl;
         var inj = host.Platform.Injector;
-        inj.Key(host.Window.Id, Key.LeftControl, true);
+        inj.Key(host.Window.Id, modifier, true);
         inj.KeyPress(host.Window.Id, key);
-        inj.Key(host.Window.Id, Key.LeftControl, false);
+        inj.Key(host.Window.Id, modifier, false);
         host.Step(0);
     }
 
