@@ -38,8 +38,9 @@ public sealed class IntegrationTests
             host.DocumentOpened += d =>
             {
                 using (d)
+                using (var reader = new StreamReader(d.OpenRead()))
                 {
-                    seen.Add((d.Name, new StreamReader(d.OpenRead()).ReadToEnd()));
+                    seen.Add((d.Name, reader.ReadToEnd()));
                 }
             };
             Assert.True(host.PostDocument(file));

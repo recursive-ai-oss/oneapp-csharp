@@ -31,7 +31,8 @@ public sealed class DoctorTests
 
         private IReadOnlyList<string> Under(string path) => [.. Folders.Where(f => f.StartsWith(path + "/", StringComparison.Ordinal) && f.IndexOf('/', path.Length + 1) < 0).Select(f => f[(path.Length + 1)..])];
 
-        public string? Run(string program, params string[] arguments) => Output.GetValueOrDefault(Path.GetFileName(program) + " " + string.Join(' ', arguments));
+        // The doctor runs the real dotnet host, whose file name ends in .exe on Windows; the scripted output is keyed by the bare program name.
+        public string? Run(string program, params string[] arguments) => Output.GetValueOrDefault(Path.GetFileNameWithoutExtension(program) + " " + string.Join(' ', arguments));
     }
 
     private static DoctorCheck Find(List<DoctorCheck> checks, string name) => checks.Single(c => c.Name.Contains(name, StringComparison.Ordinal));
