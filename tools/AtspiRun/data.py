@@ -57,7 +57,14 @@ def find_table(o, depth=0):
 def press(app, name):
     b = walk_small(app, (('push button', 'button'), name))
     assert b is not None, 'no button ' + name
-    Atspi.Action.do_action(b, 0)
+    for attempt in range(5):
+        try:
+            Atspi.Action.do_action(b, 0)
+            return
+        except GLib.Error:
+            # The app was still busy with the last edit; a client waits and asks again.
+            time.sleep(1)
+    raise SystemExit('the app did not answer a press of ' + name)
 
 
 def rows(t):
@@ -106,7 +113,7 @@ for step in range(3):
     print('ADD    %d -> %d rows in %.0f ms; last row %r' % (n, n + 1, took * 1000, (cell(table, n, 0), cell(table, n, 1))), flush=True)
     t0 = time.time()
     press(app, 'Edit cell')
-    time.sleep(0.5)
+    time.sleep(0.5 + n / 20000)
     print('EDIT   first body cell now %r, last row %r' % (cell(table, 1, 1), (cell(table, n, 0), cell(table, n, 1))), flush=True)
     press(app, 'Remove row')
     took = wait_for(table, n)
