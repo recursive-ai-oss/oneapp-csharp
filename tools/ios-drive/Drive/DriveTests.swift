@@ -6,6 +6,7 @@ import XCTest
 //   swipe X1,Y1,X2,Y2       a drag; SECONDS may follow
 //   type TEXT               typeText into the element that has keyboard focus (the app exposes its focused field to the accessibility service)
 //   tapl LABEL              (an underscore stands for a space) tap the element with that accessibility label (or identifier); _ stands for a space in a label
+//   taplast LABEL           tap the last button with that label (the topmost: a sheet's button over a page button of the same name)
 //   expect LABEL [VALUE]    (_ is a space in LABEL) fail unless an element with that label exists (and, with VALUE, holds that value); prints its type and value
 //   tree                    print the app's accessibility tree
 //   rotate portrait|landscape-left|landscape-right
@@ -58,6 +59,13 @@ final class DriveTests: XCTestCase {
                 let el = element(app, arg.replacingOccurrences(of: "_", with: " "))
                 XCTAssertTrue(el.waitForExistence(timeout: 10), "no element labelled \(arg)")
                 el.tap()
+            case "taplast":
+                // The button drawn last with that label: a sheet over the page can carry a control labelled as one of the page's (the document picker's Save over the page's Save).
+                let pred = NSPredicate(format: "label == %@", arg.replacingOccurrences(of: "_", with: " "))
+                XCTAssertTrue(app.buttons.matching(pred).firstMatch.waitForExistence(timeout: 10), "no button labelled \(arg)")
+                let all = app.buttons.matching(pred).allElementsBoundByIndex
+                print("drive: \(all.count) buttons labelled \(arg), frames \(all.map { $0.frame })")
+                all.last!.tap()
             case "expect":
                 let p = arg.split(separator: " ", maxSplits: 1).map(String.init)
                 let el = element(app, p[0].replacingOccurrences(of: "_", with: " "))
@@ -94,11 +102,11 @@ final class DriveTests: XCTestCase {
             case "nav":
                 for name in arg.split(separator: ",") {
                     let label = name.replacingOccurrences(of: "_", with: " ")
-                    // A tab or button by its label, else a list entry (a cell's label continues after the name: "pk, folder, 3 items").
-                    var el = element(app, label)
-                    if !el.waitForExistence(timeout: 4) {
-                        el = app.cells.matching(NSPredicate(format: "label BEGINSWITH %@ OR identifier BEGINSWITH %@", label, label)).firstMatch
-                        if !el.waitForExistence(timeout: 2) { continue }
+                    // A list entry first (a cell's label continues after the name: "pk, folder, 3 items"; tapping only the text inside a folder's cell does not open it), else a tab or button by its label.
+                    var el = app.cells.matching(NSPredicate(format: "label BEGINSWITH %@ OR identifier BEGINSWITH %@", label, label)).firstMatch
+                    if !el.waitForExistence(timeout: 1.5) {
+                        el = element(app, label)
+                        if !el.waitForExistence(timeout: 4) { continue }
                     }
                     el.tap()
                     Thread.sleep(forTimeInterval: 1.5)
@@ -140,7 +148,8 @@ final class DriveTests: XCTestCase {
     private func element(_ app: XCUIApplication, _ label: String) -> XCUIElement {
         let pred = NSPredicate(format: "label == %@", label)
         for type in [XCUIElement.ElementType.button, .textField, .textView, .searchField, .secureTextField, .switch, .link, .other, .any] {
-            let found = app.descendants(matching: type).matching(pred).firstMatch
+            let all = app.descendants(matching: type).matching(pred)
+            let found = all.firstMatch
             if found.exists { return found }
         }
         return app.descendants(matching: .any).matching(NSPredicate(format: "identifier == %@", label)).firstMatch
