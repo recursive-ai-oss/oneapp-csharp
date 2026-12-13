@@ -107,6 +107,21 @@ public sealed class SystemFontTests : IDisposable
     }
 
     [Fact]
+    public void SystemUiOnApplePlatformsIsTheSystemFontNotHelveticaNeue()
+    {
+        if (!OperatingSystem.IsMacOS() && !OperatingSystem.IsIOS())
+        {
+            Assert.Skip("the system font's name is Apple's");
+        }
+
+        // The system interface font is installed as "System Font" (SFNS.ttf); Helvetica Neue is only what an older system has.
+        Write("Helv.ttf", TestFonts.Font(new("Helvetica Neue", Latin, Advance: 700)));
+        Write("Sys.ttf", TestFonts.Font(new("System Font", Latin, Advance: 500)));
+        using var host = Host(Span("a", "system-ui", "ABC"), [_dir]);
+        Assert.Equal(30, Width(host, "a"), 0.5);
+    }
+
+    [Fact]
     public void SystemUiWithoutInstalledFontsDrawsAsThePackagedFontsDo()
     {
         var empty = Path.Combine(_dir, "empty");
