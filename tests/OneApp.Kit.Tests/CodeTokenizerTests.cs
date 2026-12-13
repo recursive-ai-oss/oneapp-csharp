@@ -279,23 +279,29 @@ public class CodeTokenizerTests
     public void CostGrowsLinearlyWithTheText(CodeLanguage language)
     {
         string unit = "a /* b */ \"c\" 'd' `e${f}` <p class=\"x\"> {k: v;} [a](b) $x -o 12 # z\n";
-        long Time(int repeat)
+        // The cost of one line at each size, as the fastest of several runs: a collection or a busy machine slows a run, never speeds it up,
+        // so the minimum is the tokenizer's own time. Linear text gives the same cost per line at every size (cache effects aside); a
+        // quadratic scan costs 16 times more per line at 40 000 lines than at 2 500.
+        double PerLine(int repeat)
         {
             string text = string.Concat(Enumerable.Repeat(unit, repeat));
             CodeTokenizer.Tokenize(text, language);
-            var sw = Stopwatch.StartNew();
-            for (int i = 0; i < 3; i++)
+            long best = long.MaxValue;
+            for (int i = 0; i < 7; i++)
             {
+                GC.Collect();
+                long start = Stopwatch.GetTimestamp();
                 CodeTokenizer.Tokenize(text, language);
+                best = Math.Min(best, Stopwatch.GetTimestamp() - start);
             }
 
-            return sw.ElapsedTicks;
+            return (double)best / repeat;
         }
 
-        long small = Time(5_000);
-        long big = Time(40_000);
-        // 8x the text: allow 20x the time (noise), where a quadratic scan would show 64x.
-        Assert.True(big < small * 20 + 2_000_000, $"{language}: {small} ticks for 5k lines, {big} for 40k");
+        PerLine(2_500);
+        double small = PerLine(2_500);
+        double big = PerLine(40_000);
+        Assert.True(big < small * 5, $"{language}: {small:F1} ticks a line at 2 500 lines, {big:F1} at 40 000 ({big / small:F1}x; linear is about 1x, quadratic 16x)");
     }
 
     [Fact]
