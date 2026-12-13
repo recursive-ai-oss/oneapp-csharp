@@ -92,7 +92,8 @@ internal sealed class AtspiLazyGrid(AtspiNode table) : AtspiGrid
 
     private static AtspiNode? Search(AtspiNode from, int row, int depth)
     {
-        if (from.Lazy is not null)
+        // Very many children are probed whether or not they are all made (a client may have asked for them all), so a row costs a few looks, not a pass over the list.
+        if (from.Lazy is not null || from.ChildCount > 64)
         {
             return Probe(from, row);
         }

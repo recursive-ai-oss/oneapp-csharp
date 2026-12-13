@@ -7,12 +7,14 @@ using OneApp;
 //   AccessibleData              open the window
 //   AccessibleData --rows 20000 the table has that many rows
 //   AccessibleData --probe      headless: press Add row and Remove row (and Edit cell) a few times and print what each press cost, in milliseconds
+//   AccessibleData --serve      headless with the accessibility bridge on, until killed: for a screen-reader client to drive (tools/AtspiRun/data.py)
 internal static class Program
 {
     [STAThread]
     private static void Main(string[] args)
     {
         var probe = args.Contains("--probe");
+        var serve = args.Contains("--serve");
         var started = System.Diagnostics.Stopwatch.StartNew();
         using var host = AppHost.Create(new AppOptions(new DataPage(Rows(args)))
         {
@@ -20,10 +22,20 @@ internal static class Program
             AppId = "dev.oneapp.accessibledata",
             Width = 640,
             Height = 560,
-            Backend = probe ? OnePlatform.PlatformBackendKind.Headless : OnePlatform.PlatformBackendKind.Auto,
-            UseGpu = !probe,
-            Accessibility = args.Contains("--accessibility") ? AccessibilityMode.On : AccessibilityMode.Auto,
+            Backend = probe || serve ? OnePlatform.PlatformBackendKind.Headless : OnePlatform.PlatformBackendKind.Auto,
+            UseGpu = !probe && !serve,
+            Accessibility = args.Contains("--accessibility") || serve ? AccessibilityMode.On : AccessibilityMode.Auto,
         });
+        if (serve)
+        {
+            host.Step(0);
+            Console.WriteLine($"READY first-frame wall={started.Elapsed.TotalMilliseconds:F0}");
+            while (true)
+            {
+                host.Step(20);
+            }
+        }
+
         if (probe)
         {
             Probe(host, started);
