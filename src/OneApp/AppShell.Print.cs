@@ -44,7 +44,28 @@ internal sealed class SystemPrintTarget(PrintSession session, string? outputFile
     public async Task<(bool Cancelled, int Pages)> PrintAsync(PrintDocument document, CancellationToken cancellationToken)
     {
         var job = await session.PrintAsync(document, outputFile is null ? null : new PrintJobOptions { OutputFile = outputFile }, cancellationToken).ConfigureAwait(false);
-        return (job.Cancelled, job.PagesSent);
+        // The Linux portal counts the pages itself and does not say how many: the pages the person's range names out of the document are what it prints.
+        return (job.Cancelled, job.Cancelled || job.PagesSent > 0 ? job.PagesSent : PagesIn(session.Settings.PageRanges, document.PageCount));
+    }
+
+    /// <summary>How many pages a range list names out of a document of <paramref name="pageCount"/> pages; all of them when there is no list. Overlapping ranges count a page once.</summary>
+    internal static int PagesIn(IReadOnlyList<PageRange>? ranges, int pageCount)
+    {
+        if (ranges is not { Count: > 0 })
+        {
+            return pageCount;
+        }
+
+        var wanted = new bool[Math.Max(pageCount, 0) + 1];
+        foreach (var r in ranges)
+        {
+            for (var page = Math.Max(r.First, 1); page <= Math.Min(r.Last, pageCount); page++)
+            {
+                wanted[page] = true;
+            }
+        }
+
+        return wanted.Count(w => w);
     }
 
     public void Dispose() => session.Dispose();

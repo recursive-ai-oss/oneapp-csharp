@@ -272,9 +272,20 @@ public sealed class LinkTests
         var id = host.Window.Id;
         void Chord(Key k)
         {
+            // The access key chord is Alt, and Control with Option on macOS.
+            if (OperatingSystem.IsMacOS())
+            {
+                inj.Key(id, Key.LeftControl, true);
+            }
+
             inj.Key(id, Key.LeftAlt, true);
             inj.KeyPress(id, k);
             inj.Key(id, Key.LeftAlt, false);
+            if (OperatingSystem.IsMacOS())
+            {
+                inj.Key(id, Key.LeftControl, false);
+            }
+
             host.Step(0);
         }
 
