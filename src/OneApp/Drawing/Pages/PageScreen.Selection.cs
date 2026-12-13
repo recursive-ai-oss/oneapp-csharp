@@ -395,7 +395,16 @@ internal sealed partial class PageScreen
 
         return (from, to);
 
-        static int Kind(ReadOnlySpan<char> t, int i) => IsWordChar(t, i) ? 0 : char.IsWhiteSpace(t[i]) ? 1 : 2;
+        static int Kind(ReadOnlySpan<char> t, int i) => IsWordChar(t, i) ? ScriptRun(t[i]) : char.IsWhiteSpace(t[i]) ? 1 : 2;
+
+        // Japanese text is cut where its writing systems change (kanji, hiragana, katakana), the nearest a word list-free rule gets to a dictionary's words.
+        static int ScriptRun(char ch) => ch switch
+        {
+            >= '\u3040' and <= '\u309F' => 10,
+            >= '\u30A0' and <= '\u30FF' or >= '\uFF66' and <= '\uFF9F' => 11,
+            >= '\u4E00' and <= '\u9FFF' or >= '\u3400' and <= '\u4DBF' => 12,
+            _ => 0,
+        };
     }
 
     private static bool IsWordChar(ReadOnlySpan<char> s, int i)
@@ -411,11 +420,11 @@ internal sealed partial class PageScreen
             return false;
         }
 
-        // Unicode text segmentation (UAX #29, rules WB6, WB7, WB11 and WB12): an apostrophe or a full stop between letters belongs to the word
-        // (don't, example.com), and so does a full stop or a comma between digits (3.14, 1,000).
+        // As Chrome breaks words: an apostrophe between letters belongs to the word (don't), and so does a full stop, a comma or a semicolon between digits
+        // (3.14, 1,000). A full stop between letters does not: double-clicking "example" in example.com selects "example", not the host.
         var before = s[i - 1];
         var after = s[i + 1];
-        if (c is '\'' or '\u2019' or '\u2018' or '.' or '\u2024' or '\uFF0E' && char.IsLetter(before) && char.IsLetter(after))
+        if (c is '\'' or '\u2019' or '\u2018' && char.IsLetter(before) && char.IsLetter(after))
         {
             return true;
         }

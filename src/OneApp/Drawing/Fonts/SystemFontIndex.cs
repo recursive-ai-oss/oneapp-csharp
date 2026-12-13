@@ -275,7 +275,7 @@ internal sealed class SystemFontIndex : ISystemFontProvider
                 }
 
                 foreach (var n in OperatingSystem.IsWindows() ? new[] { "Segoe UI Variable", "Segoe UI" }
-                    : OperatingSystem.IsMacOS() || OperatingSystem.IsIOS() ? [".SF NS", "SF Pro", "SF Pro Text", "Helvetica Neue", "Helvetica"]
+                    : OperatingSystem.IsMacOS() || OperatingSystem.IsIOS() ? ["System Font", ".SF NS", "SF Pro", "SF Pro Text", "Helvetica Neue", "Helvetica"]
                     : OperatingSystem.IsAndroid() ? ["Roboto", "Noto Sans"]
                     : ["Cantarell", "Noto Sans", "Ubuntu", "Inter", "DejaVu Sans"])
                 {

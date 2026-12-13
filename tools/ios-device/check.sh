@@ -2,7 +2,7 @@
 # Drives samples/Pickers on the simulator with real touches (tools/ios-drive) and reads what the app printed. Sections: pickers camera position confirm notify.
 # Controls are tapped by accessibility label, so any iPhone works.
 . "$(dirname "$0")/env.sh"
-S="$*"; : "${S:=pickers camera position confirm notify}"
+S="$*"; : "${S:=pickers camera position confirm notify}"; case " $S " in *" pickers "*) S="$S save";; esac
 fails=0
 ok() { echo "PASS $1"; }
 bad() { echo "FAIL $1"; fails=$((fails + 1)); }
@@ -32,6 +32,11 @@ BROWSE="nav Continue,Browse,On_My_iPhone,pk; wait 2"
 
 if sections shot; then fresh; drive shot "wait 1; shot launch"; fi
 
+if sections save; then
+  echo "== save and read back"; fresh; drive save "tapl Save; wait 3; $BROWSE; shot save; tapl DOCPicker.actionButton; wait 3; shot result"
+  expect "saved and read back" "readback=saved by pickers"
+fi
+
 if sections pickers; then
   echo "== open one"; fresh; drive open1 "tapl Open_one; wait 3; shot picker; $BROWSE; shot pk; item a.txt; wait 3; shot result"
   expect "opened a.txt" "file a.txt length=12"
@@ -39,8 +44,6 @@ if sections pickers; then
   expect "cancel gives an empty pick" "picked 0"
   echo "== several"; fresh; drive many "tapl Open_several; wait 3; $BROWSE; item a.txt; item b.txt; shot sel; tapl Open; wait 3; shot result"
   expect "picked two" "picked 2"
-  echo "== save and read back"; fresh; drive save "tapl Save; wait 3; $BROWSE; shot save; tapl Save; wait 3; shot result"
-  expect "saved and read back" "readback=saved by pickers"
   echo "== folder"; fresh; drive folder "tapl Folder; wait 3; $BROWSE; item pickme; tapl Open; wait 3; shot result"
   expect "folder entries" "entry x.txt length=12"
   echo "== input type=file"; fresh; drive input "tapl One; wait 3; $BROWSE; item a.txt; wait 3; shot result"
