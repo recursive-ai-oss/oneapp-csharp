@@ -126,7 +126,7 @@ internal sealed partial class AtspiSnapshot
 
     private void Finish()
     {
-        if (_lazy)
+        if (!Extras)
         {
             // What a platform's accessibility service reads is on the objects themselves; grids, selection, links and relations serve AT-SPI.
             return;
@@ -143,13 +143,111 @@ internal sealed partial class AtspiSnapshot
 
         foreach (var n in _order)
         {
-            if (SelectionItems(n).Count > 0)
+            if (SelectionItems(n, 1).Count > 0)
             {
                 n.Interfaces |= AtspiInterfaces.Selection;
             }
 
             ComposeLinks(n);
         }
+    }
+
+    // What Finish works out over the picture, for the objects of one subtree made after it, as a lazy holder's child is: relations, grids, selection and
+    // links. Objects further down that are not made yet get theirs when they are.
+    private void DeriveSubtree(AtspiNode root)
+    {
+        var nodes = new List<AtspiNode>();
+        var stack = new Stack<AtspiNode>();
+        stack.Push(root);
+        while (stack.Count > 0)
+        {
+            var n = stack.Pop();
+            nodes.Add(n);
+            foreach (var c in n.Lazy is { } lazy ? lazy.Made() : n.Children)
+            {
+                stack.Push(c);
+            }
+        }
+
+        BuildRelations();
+
+        // Objects that name an element that has an object now are told of it: until then they were left with the nearest object that holds it.
+        foreach (var n in nodes)
+        {
+            if (n.Window is { } w && !n.Source.IsNull && _relationTargets.TryGetValue((w, n.Source.Key), out var namers))
+            {
+                foreach (var namer in namers.ToArray())
+                {
+                    if (Windows.TryGetValue(w, out var ws) && AxFor(ws, namer) is { } nax)
+                    {
+                        ClearRelations(namer);
+                        DeriveRelations(namer, nax);
+                    }
+                }
+            }
+        }
+
+        foreach (var n in nodes)
+        {
+            if (IsTableNode(n))
+            {
+                BuildGrid(n);
+            }
+        }
+
+        // Cells of a table that finds its cells as they are asked for take their place from the page.
+        foreach (var n in nodes)
+        {
+            if (IsCell(n))
+            {
+                MarkLiveCell(n);
+            }
+
+            if (SelectionItems(n, 1).Count > 0)
+            {
+                n.Interfaces |= AtspiInterfaces.Selection;
+            }
+        }
+
+        foreach (var n in nodes.AsEnumerable().Reverse())
+        {
+            ComposeLinks(n);
+        }
+    }
+
+    // A cell under a table with a lazy grid says which table it is in and takes its row and column from the page.
+    private static void MarkLiveCell(AtspiNode cell)
+    {
+        if (NearestTable(cell.Parent) is { Grid: AtspiLazyGrid } table)
+        {
+            cell.TableNode = table;
+            cell.LivePlace = true;
+            cell.Interfaces |= AtspiInterfaces.TableCell;
+        }
+    }
+
+    // Whether a table's rows are not all made, so its grid cannot be put together from them.
+    private static bool HasLazyRows(AtspiNode from, int depth)
+    {
+        if (from.Lazy is not null)
+        {
+            return true;
+        }
+
+        if (depth >= 6)
+        {
+            return false;
+        }
+
+        foreach (var c in from.Children)
+        {
+            if (c.AriaRole != "row" && !IsCell(c) && c.Role != Atspi.Table && c.Role != Atspi.Static && HasLazyRows(c, depth + 1))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     // ---- Relations (Core-AAM 1.2: aria-labelledby, aria-describedby, aria-controls, aria-details, aria-errormessage, aria-flowto) ----
@@ -186,10 +284,15 @@ internal sealed partial class AtspiSnapshot
         }
     }
 
+    // How many of the objects in _related have had their relations worked out.
+    private int _relatedDone;
+
     private void BuildRelations()
     {
-        foreach (var (n, ax) in _related)
+        // By place, and counted before each is worked out: working one out can make objects, and those add to the list and work theirs out.
+        while (_relatedDone < _related.Count)
         {
+            var (n, ax) = _related[_relatedDone++];
             DeriveRelations(n, ax);
         }
     }
@@ -310,6 +413,12 @@ internal sealed partial class AtspiSnapshot
             set.Add(n);
         }
 
+        // An element in a holder whose children are not made gets its object now, so that it is the target and not the holder around it.
+        if (_atspi && _lazyHolders > 0 && n.Window is { } lw)
+        {
+            MakeFor(lw, el);
+        }
+
         if (Resolve(n, el) is { } target && target != n)
         {
             Relate(n, pair.Forward, target);
@@ -320,7 +429,7 @@ internal sealed partial class AtspiSnapshot
     // ---- Selection (Core-AAM: listbox, tablist, tree, grid and menu containers) ----
 
     /// <summary>The children of a selection container that can be selected, in tree order; empty when the object is not such a container.</summary>
-    internal static List<AtspiNode> SelectionItems(AtspiNode container, int limit = int.MaxValue)
+    internal static List<AtspiNode> SelectionItems(AtspiNode container, int limit = int.MaxValue, bool madeOnly = false)
     {
         var items = new List<AtspiNode>();
         var kinds = container.AriaRole switch
@@ -334,19 +443,26 @@ internal sealed partial class AtspiSnapshot
         };
         if (kinds is not null)
         {
-            Collect(container, kinds, container.AriaRole is "tree", items, 0, limit);
+            Collect(container, kinds, container.AriaRole is "tree", items, 0, limit, madeOnly);
         }
 
         return items;
     }
 
-    private static void Collect(AtspiNode from, string kinds, bool into, List<AtspiNode> items, int depth, int limit)
+    private static void Collect(AtspiNode from, string kinds, bool into, List<AtspiNode> items, int depth, int limit, bool madeOnly)
     {
-        foreach (var c in from.Children)
+        // By place, so that a lazy holder makes the children a short look needs and no more (or none: the ones made already).
+        var kids = madeOnly && from.Lazy is { } lazy ? lazy.Made().ToList() : null;
+        for (var i = 0; i < (kids?.Count ?? from.ChildCount); i++)
         {
             if (items.Count >= limit)
             {
                 return;
+            }
+
+            if ((kids is null ? from.ChildAt(i) : kids[i]) is not { } c)
+            {
+                continue;
             }
 
             var hit = Array.IndexOf(kinds.Split(' '), c.AriaRole) >= 0;
@@ -357,13 +473,13 @@ internal sealed partial class AtspiSnapshot
 
             if ((!hit || into) && depth < 12 && c.AriaRole is not ("listbox" or "tablist" or "tree" or "grid" or "menu"))
             {
-                Collect(c, kinds, into, items, depth + 1, limit);
+                Collect(c, kinds, into, items, depth + 1, limit, madeOnly);
             }
         }
     }
 
     internal static string SelectedIds(AtspiNode container) =>
-        string.Join(',', SelectionItems(container).Where(i => IsSelected(container, i)).Select(i => i.Id));
+        string.Join(',', SelectionItems(container, int.MaxValue, true).Where(i => IsSelected(container, i)).Select(i => i.Id));
 
     /// <summary>Whether an item of a container counts as selected: <c>aria-selected</c>, or for a menu the item that has focus.</summary>
     internal static bool IsSelected(AtspiNode container, AtspiNode item) =>
@@ -372,6 +488,35 @@ internal sealed partial class AtspiSnapshot
     // ---- Tables (HTML-AAM table, WAI-ARIA table, grid, treegrid) ----
 
     private static bool IsCell(AtspiNode n) => n.AriaRole is "cell" or "gridcell" or "columnheader" or "rowheader";
+
+    internal static bool IsCellNode(AtspiNode n) => IsCell(n);
+
+    // The cells that are made now under a table with a lazy grid.
+    private static void MarkTableCells(AtspiNode from, int depth)
+    {
+        for (var i = 0; i < from.ChildCount; i++)
+        {
+            if (from.Lazy is not null)
+            {
+                foreach (var made in from.Lazy.Made())
+                {
+                    MarkTableCells(made, depth + 1);
+                }
+
+                return;
+            }
+
+            var c = from.ChildAt(i)!;
+            if (IsCell(c))
+            {
+                MarkLiveCell(c);
+            }
+            else if (depth < 6 && c.Role != Atspi.Table && c.Role != Atspi.Static)
+            {
+                MarkTableCells(c, depth + 1);
+            }
+        }
+    }
 
     private static void CollectRows(AtspiNode from, List<AtspiNode> rows, int depth)
     {
@@ -405,6 +550,16 @@ internal sealed partial class AtspiSnapshot
 
     private static void BuildGrid(AtspiNode table)
     {
+        if (HasLazyRows(table, 0) && table.TreeRowCount > 0)
+        {
+            // The rows are found as they are asked for, from the places the page gives them.
+            table.Grid = new AtspiLazyGrid(table);
+            table.Interfaces |= AtspiInterfaces.Table;
+            table.Caption = table.Lazy is null ? table.Children.FirstOrDefault(c => c.Role == Atspi.Caption) : null;
+            MarkTableCells(table, 0);
+            return;
+        }
+
         var rows = new List<AtspiNode>();
         CollectRows(table, rows, 0);
         var placed = new Dictionary<(int, int), AtspiNode>();
@@ -548,7 +703,7 @@ internal sealed partial class AtspiSnapshot
 
     private static void ComposeLinks(AtspiNode n)
     {
-        if (n.Role is Atspi.Link or Atspi.Static || n.IsTextControl || n.IsEditingHost || n.IsFrame || n.IsApplication || !n.Children.Any(c => c.Role == Atspi.Link)
+        if (n.Lazy is not null || n.Role is Atspi.Link or Atspi.Static || n.IsTextControl || n.IsEditingHost || n.IsFrame || n.IsApplication || !n.Children.Any(c => c.Role == Atspi.Link)
             || !n.Children.Any(c => c.Role == Atspi.Static))
         {
             return;

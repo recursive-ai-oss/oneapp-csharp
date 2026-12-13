@@ -53,7 +53,7 @@ internal sealed class AccessibleHandler(AtspiBridge bridge, int id) : AtspiHandl
             "Name" => Str(n.Name),
             "Description" => Str(n.Description),
             "Parent" => Bridge.ParentRef(n),
-            "ChildCount" => Int(n.Children.Count),
+            "ChildCount" => Int(n.ChildCount),
             "Locale" => Str(""),
             "AccessibleId" => Str(""),
             _ => null,
@@ -79,12 +79,12 @@ internal sealed class AccessibleHandler(AtspiBridge bridge, int id) : AtspiHandl
             case "GetChildAtIndex":
                 Expect(m, "i");
                 var i = m.Body[0].GetInt32();
-                if (i < 0 || i >= n.Children.Count)
+                if (n.ChildAt(i) is not { } child)
                 {
                     throw new DBusErrorException("org.freedesktop.DBus.Error.InvalidArgs", "No child " + i);
                 }
 
-                return [Bridge.Ref(n.Children[i])];
+                return [Bridge.Ref(child)];
             case "GetChildren":
                 return [DBusValue.FromArray("(so)", n.Children.Select(Bridge.Ref))];
             case "GetIndexInParent":

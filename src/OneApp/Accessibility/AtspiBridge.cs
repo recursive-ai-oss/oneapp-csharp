@@ -280,15 +280,41 @@ internal sealed class AtspiBridge : IDisposable
 
     public AtspiNode Resolve(int id)
     {
-        if (Snapshot.ById.TryGetValue(id, out var n))
+        var snap = Snapshot;
+        if (snap.ById.TryGetValue(id, out var n))
         {
             return n;
+        }
+
+        // A number handed out before that this picture has no object for may be a child not made yet (the picture was built again since): every
+        // child is made then, once, and the number is looked up again.
+        if (snap.HasLazy && _exported.ContainsKey(id))
+        {
+            snap.MakeAllObjects();
+            if (snap.ById.TryGetValue(id, out n))
+            {
+                return n;
+            }
         }
 
         throw new DBusErrorException("org.freedesktop.DBus.Error.UnknownObject", "No accessible object " + id.ToString(CultureInfo.InvariantCulture));
     }
 
-    public DBusValue Ref(AtspiNode n) => DBusValue.FromStruct(DBusValue.FromString(UniqueName), DBusValue.FromObjectPath(n.Path));
+    public DBusValue Ref(AtspiNode n)
+    {
+        ExportIfLive(n);
+        return DBusValue.FromStruct(DBusValue.FromString(UniqueName), DBusValue.FromObjectPath(n.Path));
+    }
+
+    // An object made as a client asked for it is exported the first time it is handed out: its path is the one it will keep.
+    private void ExportIfLive(AtspiNode n)
+    {
+        if (_bus is { } bus && !_disposed && n.Id != 0 && _live?.Current is { } now && ReferenceEquals(now.ById.GetValueOrDefault(n.Id), n)
+            && (!_exported.TryGetValue(n.Id, out var have) || have != n.Interfaces))
+        {
+            ExportNode(bus, n);
+        }
+    }
 
     public DBusValue ParentRef(AtspiNode n) => n.Parent is { } p ? Ref(p) : _registryRoot;
 
@@ -298,7 +324,7 @@ internal sealed class AtspiBridge : IDisposable
         Ref(Snapshot.Root),
         ParentRef(n),
         DBusValue.FromInt32(n.IndexInParent),
-        DBusValue.FromInt32(n.Children.Count),
+        DBusValue.FromInt32(n.ChildCount),
         DBusValue.FromStrings(AccessibleHandler.Interfaces(n)),
         DBusValue.FromString(n.Name),
         DBusValue.FromUInt32(n.Role),
@@ -322,7 +348,7 @@ internal sealed class AtspiBridge : IDisposable
             }
         }
 
-        _live ??= new AtspiLive(_host, _appName, IdOf);
+        _live ??= new AtspiLive(_host, _appName, IdOf, lazy: true, atspi: true);
         var next = _live.Refresh();
         if (bus is null)
         {
@@ -346,9 +372,10 @@ internal sealed class AtspiBridge : IDisposable
             return;
         }
 
+        // New objects are exported; one that changed is exported again only if a client has it (an object made as it was asked for, and not handed out, has no one to tell).
         foreach (var n in log.Added.Keys.Concat(log.Before.Keys).Distinct().Select(id => next.ById.GetValueOrDefault(id)).OfType<AtspiNode>())
         {
-            if (n.Id != 0 && (!_exported.TryGetValue(n.Id, out var have) || have != n.Interfaces))
+            if (n.Id != 0 && (log.Added.ContainsKey(n.Id) ? !_exported.TryGetValue(n.Id, out var had) || had != n.Interfaces : _exported.TryGetValue(n.Id, out var have) && have != n.Interfaces))
             {
                 ExportNode(bus, n);
             }
@@ -370,7 +397,7 @@ internal sealed class AtspiBridge : IDisposable
 
         foreach (var (id, gone) in log.Removed)
         {
-            if (id == 0 || next.ById.ContainsKey(id))
+            if (id == 0 || next.ById.ContainsKey(id) || !_exported.ContainsKey(id))
             {
                 continue;
             }
@@ -453,39 +480,13 @@ internal sealed class AtspiBridge : IDisposable
         var zero = DBusValue.FromInt32(0);
         foreach (var (id, old) in log.Before.OrderBy(p => p.Key))
         {
-            if (!next.ById.TryGetValue(id, out var n))
+            // Only objects a client can know are told of: an object made as it was asked for has been handed out, one that was not has not.
+            if (!next.ById.TryGetValue(id, out var n) || !_exported.ContainsKey(id))
             {
                 continue;
             }
 
-            if (n.Children.Count != old.Children.Count || !n.Children.Select(c => c.Id).SequenceEqual(old.Children.Select(c => c.Id)))
-            {
-                var oldIds = old.Children.Select(c => c.Id).ToHashSet();
-                var newIds = n.Children.Select(c => c.Id).ToHashSet();
-                for (var i = old.Children.Count - 1; i >= 0; i--)
-                {
-                    if (!newIds.Contains(old.Children[i].Id))
-                    {
-                        ObjectEvent(bus, n, "ChildrenChanged", "remove", i, 0, Ref(old.Children[i]));
-                        if (old.Children[i].IsFrame)
-                        {
-                            Event(bus, old.Children[i], Atspi.IEventWindow, "Destroy", "", 0, 0, zero);
-                        }
-                    }
-                }
-
-                for (var i = 0; i < n.Children.Count; i++)
-                {
-                    if (!oldIds.Contains(n.Children[i].Id))
-                    {
-                        ObjectEvent(bus, n, "ChildrenChanged", "add", i, 0, Ref(n.Children[i]));
-                        if (n.Children[i].IsFrame)
-                        {
-                            Event(bus, n.Children[i], Atspi.IEventWindow, "Create", "", 0, 0, zero);
-                        }
-                    }
-                }
-            }
+            AnnounceChildren(bus, n, old, zero);
 
             if (n.Name != old.Name)
             {
@@ -553,6 +554,96 @@ internal sealed class AtspiBridge : IDisposable
             if (n.IsFrame && n.Has(Atspi.Active))
             {
                 Event(bus, n, Atspi.IEventWindow, "Activate", "", 0, 0, zero);
+            }
+        }
+    }
+
+    // The most children one holder's change tells of. A holder of very many children that changed wholesale is not told child by child.
+    private const int MaxChildEvents = 64;
+
+    // Tells of the children an object gained and lost. For a holder whose children are made as they are asked for, only the ones a client can know
+    // are told of: lost children that were made, and new ones that are made now (a few).
+    private void AnnounceChildren(DBusConnection bus, AtspiNode n, AtspiNode old, DBusValue zero)
+    {
+        if (!old.FrozenLazy && n.Lazy is null)
+        {
+            if (n.Children.Count == old.Children.Count && n.Children.Select(c => c.Id).SequenceEqual(old.Children.Select(c => c.Id)))
+            {
+                return;
+            }
+
+            var oldIds = old.Children.Select(c => c.Id).ToHashSet();
+            var newIds = n.Children.Select(c => c.Id).ToHashSet();
+            for (var i = old.Children.Count - 1; i >= 0; i--)
+            {
+                if (!newIds.Contains(old.Children[i].Id))
+                {
+                    ObjectEvent(bus, n, "ChildrenChanged", "remove", i, 0, Ref(old.Children[i]));
+                    if (old.Children[i].IsFrame)
+                    {
+                        Event(bus, old.Children[i], Atspi.IEventWindow, "Destroy", "", 0, 0, zero);
+                    }
+                }
+            }
+
+            for (var i = 0; i < n.Children.Count; i++)
+            {
+                if (!oldIds.Contains(n.Children[i].Id))
+                {
+                    ObjectEvent(bus, n, "ChildrenChanged", "add", i, 0, Ref(n.Children[i]));
+                    if (n.Children[i].IsFrame)
+                    {
+                        Event(bus, n.Children[i], Atspi.IEventWindow, "Create", "", 0, 0, zero);
+                    }
+                }
+            }
+
+            return;
+        }
+
+        if (old.FrozenLazy && n.Lazy is not null && n.ChildrenVersion == old.ChildrenVersion)
+        {
+            return;
+        }
+
+        // The old children a client can have seen, with the place each had.
+        var seen = old.FrozenLazy ? old.FrozenMade! : old.Children;
+        var removed = 0;
+        foreach (var c in seen.OrderByDescending(c => old.FrozenLazy ? c.LazyIndex : old.Children.IndexOf(c)))
+        {
+            var kept = _live?.Current?.ById.GetValueOrDefault(c.Id);
+            if (kept is not null && ReferenceEquals(kept.Parent, n))
+            {
+                continue;
+            }
+
+            if (_exported.ContainsKey(c.Id) && removed++ < MaxChildEvents)
+            {
+                ObjectEvent(bus, n, "ChildrenChanged", "remove", old.FrozenLazy ? c.LazyIndex : old.Children.IndexOf(c), 0, Ref(c));
+            }
+        }
+
+        // The new children: for a lazy holder those whose element was not a child before.
+        HashSet<ulong>? before = null;
+        HashSet<int>? beforeIds = null;
+        if (old.FrozenLazy)
+        {
+            before = [.. old.FrozenSources!.Select(m => m.Key)];
+        }
+        else
+        {
+            beforeIds = old.Children.Select(c => c.Id).ToHashSet();
+        }
+
+        var added = 0;
+        for (var i = 0; i < n.ChildCount && added < MaxChildEvents; i++)
+        {
+            var key = n.Lazy is { } lazy ? lazy.SourceAt(i).Key : n.ChildAt(i)!.Source.Key;
+            var isNew = before is not null ? !before.Contains(key) : !beforeIds!.Contains(n.ChildAt(i)!.Id);
+            if (isNew && n.ChildAt(i) is { } child)
+            {
+                added++;
+                ObjectEvent(bus, n, "ChildrenChanged", "add", i, 0, Ref(child));
             }
         }
     }
@@ -644,6 +735,16 @@ internal sealed class AtspiBridge : IDisposable
         if (!Contains(n, x, y, coordType))
         {
             return null;
+        }
+
+        if (n.Lazy is not null && coordType != 2)
+        {
+            // Window pixels are what the page's boxes are in.
+            var (lx, ly) = coordType == 0 && n.Window is { } win ? (x - win.Window.X, y - win.Window.Y) : (x, y);
+            if (n.ChildAtPoint(lx, ly) is { } found)
+            {
+                return At(found, x, y, coordType) ?? n;
+            }
         }
 
         for (var i = n.Children.Count - 1; i >= 0; i--)
