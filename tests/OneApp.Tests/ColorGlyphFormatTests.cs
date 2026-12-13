@@ -205,7 +205,7 @@ public sealed class ColorGlyphFormatTests
     }
 
     // Segoe UI Emoji has glyphs for the selector and for U+20E3 and forms the keycap with a ligature over the whole sequence.
-    [Fact(Skip = "OneFont 1.9.0-preview.1's FontBuilder.MapSequence writes a 70 MB font for this sequence (over the 64 MiB limit for app fonts), so the font cannot be built here. The real Segoe UI Emoji keycap is covered by the platform capture.")]
+    [Fact(Skip = "OneFont's FontBuilder.MapSequence writes a 70 MB font for this sequence (over the 64 MiB limit for app fonts), so the font cannot be built here. The real Segoe UI Emoji keycap is covered by the platform capture.")]
     public void AKeycapLigatureFormsWhenTheFontHasGlyphsForTheSelectorAndTheEnclosingMark()
     {
         var fb = new OneFont.FontBuilder(1000) { FamilyName = "KeycapTest" };
