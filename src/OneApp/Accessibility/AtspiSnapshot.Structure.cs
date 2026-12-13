@@ -550,7 +550,7 @@ internal sealed partial class AtspiSnapshot
 
     private static void BuildGrid(AtspiNode table)
     {
-        if (HasLazyRows(table, 0) && table.TreeRowCount > 0)
+        if (HasLazyRows(table, 0))
         {
             // The rows are found as they are asked for, from the places the page gives them.
             table.Grid = new AtspiLazyGrid(table);

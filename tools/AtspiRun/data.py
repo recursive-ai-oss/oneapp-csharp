@@ -57,14 +57,13 @@ def find_table(o, depth=0):
 def press(app, name):
     b = walk_small(app, (('push button', 'button'), name))
     assert b is not None, 'no button ' + name
-    for attempt in range(5):
-        try:
-            Atspi.Action.do_action(b, 0)
-            return
-        except GLib.Error:
-            # The app was still busy with the last edit; a client waits and asks again.
-            time.sleep(1)
-    raise SystemExit('the app did not answer a press of ' + name)
+    try:
+        Atspi.Action.do_action(b, 0)
+    except GLib.Error:
+        # The press runs the page's handler and the page's layout before it answers, which can take longer than a client waits on a page this big;
+        # what it did is read back from the table, so the client goes on once the app is idle again.
+        time.sleep(3)
+
 
 
 def rows(t):
@@ -72,8 +71,11 @@ def rows(t):
 
 
 def cell(t, r, c):
-    o = Atspi.Table.get_accessible_at(t, r, c)
-    return o.get_name() if o is not None else None
+    try:
+        o = Atspi.Table.get_accessible_at(t, r, c)
+        return o.get_name() if o is not None else None
+    except GLib.Error as e:
+        return 'error: ' + e.message[:60]
 
 
 def wait_for(t, want_rows, timeout=60):
