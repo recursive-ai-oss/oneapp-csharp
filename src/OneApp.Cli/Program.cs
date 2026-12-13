@@ -38,7 +38,7 @@ internal static class Program
           oneapp tools                     the verbs the app offers
           oneapp status                    the app's state: presenter, frames drawn, accessibility, viewport, focus
           oneapp call <verb> [json]        any verb, with its arguments as a JSON object
-          oneapp query <selector> [--limit N]      every command that acts on a page takes --window <id|main|focused>
+          oneapp query <selector> [--limit N] [--hovered]  every command that acts on a page takes --window <id|main|focused>
           oneapp click <selector> [--index N] [--button left|middle|right]      (or: click --at X,Y)
           oneapp hover <selector>          (or: hover --at X,Y) moves the pointer onto it
           oneapp tap <selector>            (or: tap --at X,Y) a finger tap: touch pointer events, then click

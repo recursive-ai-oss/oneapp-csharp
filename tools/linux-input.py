@@ -167,9 +167,9 @@ def first_element(r):
 
 
 def hovered(info, oneapp):
-    """Whether the pointer is over the page. The harness flags only the element under the pointer, not its ancestors, so any element counts."""
-    r = harness(info, oneapp, 'query', '*', '--limit', '200')
-    hit = any(e.get('hovered') for e in r.get('matches', []))
+    """Whether the pointer is over the page. Asks for the hovered element itself: a plain query describes at most 200 elements in document order, so on a big page the one under the pointer was usually not among them."""
+    r = harness(info, oneapp, 'query', '*', '--hovered', '--limit', '1')
+    hit = r.get('count', 0) > 0
     if os.environ.get('ONEAPP_INPUT_DEBUG'):
         print('probe: hovered=%s' % hit, file=sys.stderr)
     return hit
