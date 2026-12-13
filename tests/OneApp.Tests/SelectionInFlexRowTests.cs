@@ -35,7 +35,8 @@ public sealed class SelectionInFlexRowTests : IDisposable
             var got = (await s.Call("selection", """{"action":"get"}""")).Json;
             // The double click lands inside the grey text; the word chosen is that text, never the badge's "P0".
             Assert.DoesNotContain("P0", got.GetProperty("text").GetString());
-            Assert.Contains("example", got.GetProperty("text").GetString());
+            // Chrome breaks the address at its dots, so the word is "example" or, from the middle of a box wider than the text, "com".
+            Assert.True(got.GetProperty("text").GetString() is "example" or "com", "selected: " + got.GetProperty("text").GetString());
             return 0;
         });
     }
