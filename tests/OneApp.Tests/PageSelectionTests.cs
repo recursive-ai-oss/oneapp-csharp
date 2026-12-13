@@ -414,6 +414,10 @@ public sealed class PageSelectionTests
         Assert.Equal((0, 5), PageScreen.WordAt("don't go", 4)) ;
         Assert.Equal((6, 8), PageScreen.WordAt("don't go", 7));
         Assert.Equal((6, 7), PageScreen.WordAt("hello, world", 6));
+        // A full stop between letters or digits joins them (UAX #29); between a letter and a space it does not.
+        Assert.Equal((7, 18), PageScreen.WordAt("person@example.com", 12));
+        Assert.Equal((0, 4), PageScreen.WordAt("3.14 pi", 1));
+        Assert.Equal((0, 3), PageScreen.WordAt("end. next", 1));
     }
 
     [Fact]
