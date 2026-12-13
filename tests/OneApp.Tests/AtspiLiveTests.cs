@@ -76,6 +76,7 @@ public sealed partial class AtspiLiveTests : IDisposable
                 .Append(" states=").Append(n.States).Append(" if=").Append((int)n.Interfaces).Append(" text=").Append(n.Text).Append(" caret=").Append(n.Caret)
                 .Append(" sel=").Append(n.SelectionStart).Append('-').Append(n.SelectionEnd).Append(" val=").Append(n.ValueNow).Append(n.FieldValue)
                 .Append(" lvl=").Append(n.Level).Append('/').Append(n.PosInSet).Append('/').Append(n.SetSize).Append(" live=").Append(n.Live)
+                .Append(" table=").Append(AccessibilityMap.ToNode(n) is var pn ? $"{pn.RowCount},{pn.ColumnCount},{pn.RowIndex},{pn.ColumnIndex}" : "")
                 .Append(" box=").Append(n.Box).Append(" action=").Append(n.ActionName).Append(" runs=").Append(n.Runs.Count);
             // The back relations list their objects in the order the changes met them, so they are compared as sets.
             foreach (var (type, list) in n.Relations.OrderBy(r => r.Key))
