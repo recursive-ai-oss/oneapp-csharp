@@ -6,19 +6,55 @@ using OneApp;
 //
 //   AccessibleData              open the window
 //   AccessibleData --rows 20000 the table has that many rows
+//   AccessibleData --probe      headless: press Add row and Remove row (and Edit cell) a few times and print what each press cost, in milliseconds
 internal static class Program
 {
     [STAThread]
     private static void Main(string[] args)
     {
+        var probe = args.Contains("--probe");
+        var started = System.Diagnostics.Stopwatch.StartNew();
         using var host = AppHost.Create(new AppOptions(new DataPage(Rows(args)))
         {
             Title = "Accessible data",
             AppId = "dev.oneapp.accessibledata",
             Width = 640,
             Height = 560,
+            Backend = probe ? OnePlatform.PlatformBackendKind.Headless : OnePlatform.PlatformBackendKind.Auto,
+            UseGpu = !probe,
+            Accessibility = args.Contains("--accessibility") ? AccessibilityMode.On : AccessibilityMode.Auto,
         });
+        if (probe)
+        {
+            Probe(host, started);
+            return;
+        }
+
         host.Run();
+    }
+
+    // Each press is an injected click on the button and the two loop turns after it, as the harness runs them; "OP" lines are what the press cost.
+    private static void Probe(AppHost host, System.Diagnostics.Stopwatch started)
+    {
+        host.Step(0);
+        host.Step(0);
+        Console.WriteLine($"OP first-frame wall={started.Elapsed.TotalMilliseconds:F0}");
+        var input = host.Platform.Injector;
+        var id = host.Window.Id;
+        foreach (var (button, presses) in new[] { ("add", 8), ("remove", 8), ("edit", 8), ("add", 8), ("remove", 8) })
+        {
+            var box = host.BoundsOf(button)!.Value;
+            for (var i = 0; i < presses; i++)
+            {
+                var sw = System.Diagnostics.Stopwatch.StartNew();
+                input.PointerMove(id, box.X + 5, box.Y + 5);
+                input.PointerButton(id, OnePlatform.MouseButton.Left, true);
+                input.PointerButton(id, OnePlatform.MouseButton.Left, false);
+                host.Step(0);
+                host.Step(0);
+                Console.WriteLine($"OP {button} wall={sw.Elapsed.TotalMilliseconds:F1}");
+            }
+        }
     }
 
     private static int Rows(string[] args)

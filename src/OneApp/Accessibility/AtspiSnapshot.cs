@@ -139,8 +139,22 @@ internal sealed class AtspiNode
 
     /// <summary>An element with <c>contenteditable</c>: its text and caret are the document's, not a form field's.</summary>
     public bool IsEditingHost;
-    public int PosInSet;
-    public int SetSize;
+
+    // Where an object stands among its set (position and size) and what a table says of its rows and columns change when a sibling comes or goes,
+    // and the page's accessibility tree does not report that as a change of the sibling. They are read from the page's tree as it is when asked
+    // (the way Box is), never kept: PositionSource is null for an object built without a page element and for a copy kept to compare with.
+    private AxStates? _positions;
+
+    /// <summary>Asks the page's tree for the positions of the element the object was made from, now.</summary>
+    public Func<AxStates?>? PositionSource;
+
+    internal AxStates? Positions => PositionSource?.Invoke() ?? _positions;
+
+    /// <summary>The object's position in its set, from 1, or 0 where the page says nothing.</summary>
+    public int PosInSet => Positions?.PosInSet ?? 0;
+
+    /// <summary>The size of the object's set, or 0 where the page says nothing.</summary>
+    public int SetSize => Positions?.SetSize ?? 0;
 
     /// <summary>Relations by AT-SPI relation type, to the objects they name.</summary>
     public Dictionary<uint, List<AtspiNode>> Relations = [];
@@ -155,7 +169,10 @@ internal sealed class AtspiNode
     public int Column;
 
     /// <summary>What the page's accessibility tree says of a table's place, from 1, or 0 where it says nothing: a table's row and column counts, a row's position and a cell's row and column.</summary>
-    public int TreeRowCount, TreeColumnCount, TreeRowIndex, TreeColumnIndex;
+    public int TreeRowCount => Math.Max(0, Positions?.RowCount ?? 0);
+    public int TreeColumnCount => Math.Max(0, Positions?.ColCount ?? 0);
+    public int TreeRowIndex => Math.Max(0, Positions?.RowIndex ?? 0);
+    public int TreeColumnIndex => Math.Max(0, Positions?.ColIndex ?? 0);
     public int RowSpan = 1;
     public int ColumnSpan = 1;
 
@@ -218,6 +235,8 @@ internal sealed class AtspiNode
         c.FrozenSelection = (Interfaces & AtspiInterfaces.Selection) != 0 ? AtspiSnapshot.SelectedIds(this) : null;
         c._box = Box;
         c.BoxSource = null;
+        c._positions = Positions;
+        c.PositionSource = null;
         return c;
     }
 
@@ -248,9 +267,8 @@ internal sealed class AtspiNode
         ActionName = null;
         FieldValue = "";
         Level = 0;
-        PosInSet = 0;
-        SetSize = 0;
-        TreeRowCount = TreeColumnCount = TreeRowIndex = TreeColumnIndex = 0;
+        _positions = null;
+        PositionSource = null;
         RowSpan = 1;
         ColumnSpan = 1;
         RawRowSpan = 1;
@@ -899,13 +917,9 @@ internal sealed partial class AtspiSnapshot
         }
         n.Interfaces = AtspiInterfaces.Component;
         n.Level = st.Level ?? 0;
-        n.PosInSet = st.PosInSet ?? 0;
-        n.SetSize = st.SetSize ?? 0;
         n.Url = st.Url;
-        n.TreeRowCount = Math.Max(0, st.RowCount ?? 0);
-        n.TreeColumnCount = Math.Max(0, st.ColCount ?? 0);
-        n.TreeRowIndex = Math.Max(0, st.RowIndex ?? 0);
-        n.TreeColumnIndex = Math.Max(0, st.ColIndex ?? 0);
+        var window = c.Window;
+        n.PositionSource = dom.IsNull ? null : () => Windows.TryGetValue(window, out var live) ? AxFor(live, n)?.States : null;
         if (!dom.IsNull)
         {
             _byDom[(c.Window, n.Source.Key)] = n;
