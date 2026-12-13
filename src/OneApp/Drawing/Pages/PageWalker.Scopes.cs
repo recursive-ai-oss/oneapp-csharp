@@ -25,16 +25,26 @@ internal sealed partial class PageWalker
             Array.Resize(ref _plan.Clips, _plan.Clips.Length * 2);
         }
 
-        if (!Matrix3x2.Invert(ctm, out var inv))
+        // The clip's coordinates are relative to its own corner, as the primitives' are (see Rebase): the inverse is worked out in double precision
+        // so a document offset of hundreds of thousands of pixels leaves the shader's 32-bit values small.
+        double a = ctm.M11, bb = ctm.M12, c = ctm.M21, d = ctm.M22, e = ctm.M31, f = ctm.M32;
+        var det = (a * d) - (bb * c);
+        double i11 = 1, i12 = 0, i21 = 0, i22 = 1, i31 = 0, i32 = 0;
+        if (Math.Abs(det) > 1e-12)
         {
-            inv = Matrix3x2.Identity;
+            i11 = d / det;
+            i12 = -bb / det;
+            i21 = -c / det;
+            i22 = a / det;
+            i31 = ((c * f) - (d * e)) / det;
+            i32 = ((bb * e) - (a * f)) / det;
         }
 
-        _plan.Clips[b] = new Vector4(rect.X, rect.Y, rect.Width, rect.Height);
+        _plan.Clips[b] = new Vector4(0f, 0f, rect.Width, rect.Height);
         _plan.Clips[b + 1] = new Vector4(r.TopLeftX, r.TopRightX, r.BottomRightX, r.BottomLeftX);
         _plan.Clips[b + 2] = new Vector4(r.TopLeftY, r.TopRightY, r.BottomRightY, r.BottomLeftY);
-        _plan.Clips[b + 3] = new Vector4(inv.M11, inv.M12, inv.M21, inv.M22);
-        _plan.Clips[b + 4] = new Vector4(inv.M31, inv.M32, parent, 0);
+        _plan.Clips[b + 3] = new Vector4((float)i11, (float)i12, (float)i21, (float)i22);
+        _plan.Clips[b + 4] = new Vector4((float)(i31 - rect.X), (float)(i32 - rect.Y), parent, 0);
         return ++_plan.ClipCount;
     }
 
