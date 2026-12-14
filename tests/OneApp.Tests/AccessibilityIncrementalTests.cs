@@ -40,6 +40,7 @@ public sealed partial class AccessibilityBridgeTests
         Assert.True(after.Patches >= before.Patches + 5, "each character is followed in place");
         Assert.True(after.ObjectsBuilt - before.ObjectsBuilt <= 10, (after.ObjectsBuilt - before.ObjectsBuilt) + " objects were worked out for 5 characters");
         PumpUntil(() => SawEvent("TextChanged", "insert"), "the client was not told what was typed");
-        Assert.True(SawEvent("TextCaretMoved", ""), "the client was not told the caret moved");
+        // The bridge sends the caret event in the same patch, but the client reads signals as they arrive: wait for it as for the text.
+        PumpUntil(() => SawEvent("TextCaretMoved", ""), "the client was not told the caret moved");
     }
 }
