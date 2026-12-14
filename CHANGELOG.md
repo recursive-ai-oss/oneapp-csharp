@@ -279,11 +279,9 @@ All notable changes to this project are documented in this file. The format foll
 - A file in `AppOptions.Fonts` that the font reader rejects (for example a colour bitmap font with no outline table, as system emoji fonts are) no longer stops `AppHost.Create` with an unhandled exception: it is skipped with a message on standard error and listed in the new `AppHost.SkippedFonts`. See `docs/fonts.md`.
 
 ### Changed
-- Needs `RecursiveAI.OneRender` 1.8.0-preview.15 and `RecursiveAI.OnePlatform` 1.6.0-preview.13 (find in page, `InputColor`, the macOS spell checker fix and the continuous colour panel).
+- Needs `RecursiveAI.OnePlatform` 1.6.0 (context menus, the floating text menu, the long-press delay, `InputColor`, the macOS spell checker fix and the continuous colour panel), `RecursiveAI.OneUI` 1.6.0 (its markup compiler accepts `user-select` in component CSS), `RecursiveAI.OneRender` 1.8.0 and its `.Fonts`, `.Image` and `.Pdf` packages (find in page, `user-select`, installed fonts in collections, language-aware system fallback and alias targets among installed fonts), `RecursiveAI.OneHtml` 1.10.0, `RecursiveAI.OneFont` 1.10.0, `RecursiveAI.OnePdf` 1.27.0 and `RecursiveAI.OneGpu` 1.3.0.
 - Ctrl (Command) and the wheel zoom the window without also scrolling the page; the page's wheel listeners still see the step.
 - A press on a resize handle no longer starts a text selection.
-- Needs `RecursiveAI.OnePlatform` 1.6.0 (context menus, the floating text menu, the long-press delay). Needs `RecursiveAI.OneRender` 1.8.0 (and its `.Fonts`, `.Image` and `.Pdf` packages; installed fonts in collections, language-aware system fallback and alias targets among installed fonts), which also computes `user-select`, and `RecursiveAI.OneUI` 1.5.0, whose markup compiler accepts it in component CSS.
-- Needs `RecursiveAI.OneRender` 1.8.0 and `RecursiveAI.OneFont` 1.9.0 (and its `.Fonts`, `.Image` and `.Pdf` packages; installed fonts in collections, language-aware system fallback and alias targets among installed fonts), which also computes `user-select`, and `RecursiveAI.OneUI` 1.5.0, whose markup compiler accepts it in component CSS.
 
 ## [1.7.2] - 2026-12-12
 

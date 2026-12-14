@@ -103,6 +103,7 @@ OneApp does not use a browser engine; it uses [onerender](https://github.com/rec
 | Package | For |
 |---|---|
 | `RecursiveAI.OneApp` | The app host: windows, the loop, input, the desktop shell, accessibility, the test harness |
+| `RecursiveAI.OneApp.Core` | Router with history and deep links, a typed per-user settings store, and typed localised strings checked at build time; shared by the desktop and browser hosts |
 | `RecursiveAI.OneApp.Kit` | Ready-made components styled after shadcn/ui: button, input, card, dialog, table, tabs and more |
 | `RecursiveAI.OneApp.Browser` | Runs the same components in a web page on WebAssembly, as custom elements |
 | `RecursiveAI.OneApp.Cli` | The `oneapp` tool: run, drive and package your app (`.deb`, AppImage, MSIX, DMG, APK, IPA) |
