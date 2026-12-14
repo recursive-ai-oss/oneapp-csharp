@@ -74,12 +74,12 @@ public sealed class AppNetworkTests
         var url = $"http://127.0.0.1:{server.Port}/";
         using var other = new HttpRequestMessage(HttpMethod.Get, url);
         other.Headers.Host = "other.example";
-        var e = await Assert.ThrowsAsync<HttpRequestException>(() => client.SendAsync(other));
+        var e = await Assert.ThrowsAsync<HttpRequestException>(() => client.SendAsync(other, TestContext.Current.CancellationToken));
         Assert.Contains("Host header 'other.example'", e.Message, StringComparison.Ordinal);
         Assert.Equal(0, server.Requests);
 
         client.DefaultRequestHeaders.Host = $"127.0.0.1:{server.Port}";
-        Assert.Equal("hello", await client.GetStringAsync(url));
+        Assert.Equal("hello", await client.GetStringAsync(url, TestContext.Current.CancellationToken));
     }
 
     [Fact]
