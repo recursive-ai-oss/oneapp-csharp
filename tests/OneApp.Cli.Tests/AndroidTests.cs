@@ -57,6 +57,37 @@ public sealed class AndroidTests : IDisposable
     }
 
     [Fact]
+    public void CleartextIsOffByDefaultAndTrueOrAHostListOpensIt()
+    {
+        var off = AndroidPackager.Manifest("org.example.notes", "Notes", "Notes", debuggable: true, internet: true, [], "unspecified", icon: false, cleartext: AndroidCleartext.Parse(null));
+        Assert.DoesNotContain("Cleartext", off, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("networkSecurityConfig", off, StringComparison.Ordinal);
+        Assert.True(AndroidCleartext.Parse("false").IsOff);
+
+        var all = AndroidPackager.Manifest("org.example.notes", "Notes", "Notes", debuggable: false, internet: true, [], "unspecified", icon: false, cleartext: AndroidCleartext.Parse("TRUE"));
+        Assert.Contains("android:usesCleartextTraffic='true'", all, StringComparison.Ordinal);
+        Assert.DoesNotContain("networkSecurityConfig", all, StringComparison.Ordinal);
+
+        var some = AndroidCleartext.Parse("10.0.2.2; *.example.com;10.0.2.2");
+        var manifest = AndroidPackager.Manifest("org.example.notes", "Notes", "Notes", debuggable: false, internet: true, [], "unspecified", icon: false, cleartext: some);
+        Assert.Contains("android:networkSecurityConfig='@xml/oneapp_network_security_config'", manifest, StringComparison.Ordinal);
+        Assert.DoesNotContain("usesCleartextTraffic", manifest, StringComparison.Ordinal);
+        System.Xml.Linq.XDocument.Parse(manifest);
+        var config = System.Xml.Linq.XDocument.Parse(some.ConfigXml());
+        var domains = config.Descendants("domain").Select(d => (d.Value, (string?)d.Attribute("includeSubdomains"))).ToArray();
+        Assert.Equal([("10.0.2.2", "false"), ("example.com", "true")], domains);
+        Assert.Equal("true", (string?)config.Descendants("domain-config").Single().Attribute("cleartextTrafficPermitted"));
+    }
+
+    [Theory]
+    [InlineData("a b")]
+    [InlineData("<x>")]
+    [InlineData("*.")]
+    [InlineData("http://host")]
+    public void ACleartextEntryThatIsNotAHostIsRefused(string value) =>
+        Assert.Equal("bad_cleartext", Assert.Throws<CliException>(() => AndroidCleartext.Parse(value)).Code);
+
+    [Fact]
     public void ASignedPackageKeepsItsEntriesAndCarriesAVerifiableV2Signature()
     {
         var input = Path.Combine(_dir, "in.apk");

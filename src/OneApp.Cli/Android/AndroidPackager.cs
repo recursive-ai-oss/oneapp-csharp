@@ -43,7 +43,7 @@ internal static class AndroidPackager
     internal const int DefaultTargetSdk = 34;
 
     internal static readonly string[] ProjectProperties =
-        ["OneAppAndroidTargetSdk", "OneAppAndroidPermissions", "OneAppAndroidOrientation", "OneAppAndroidIconBackground", "OneAppAndroidVersionCode", "OneAppAndroidMain", "OneAppMain", "OneAppAndroidInternet", Declarations.PushProperty, .. FirebaseValues.Properties, .. AndroidSigning.ProjectProperties];
+        ["OneAppAndroidTargetSdk", "OneAppAndroidPermissions", "OneAppAndroidOrientation", "OneAppAndroidIconBackground", "OneAppAndroidVersionCode", "OneAppAndroidMain", "OneAppMain", "OneAppAndroidInternet", "OneAppAndroidCleartext", Declarations.PushProperty, .. FirebaseValues.Properties, .. AndroidSigning.ProjectProperties];
 
     private const string RestoreTargets = """
         <Project>
@@ -104,8 +104,9 @@ internal static class AndroidPackager
         var firebase = Declarations.Firebase(p) || await UsesFirebaseAsync(project, projectDir).ConfigureAwait(false);
         var manifest = Path.Combine(work, "AndroidManifest.xml");
         var internet = debuggable || string.Equals(p.GetValueOrDefault("OneAppAndroidInternet"), "true", StringComparison.OrdinalIgnoreCase);
+        var cleartext = AndroidCleartext.Parse(p.GetValueOrDefault("OneAppAndroidCleartext"));
         var permissions = (p.GetValueOrDefault("OneAppAndroidPermissions") ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        await File.WriteAllTextAsync(manifest, Manifest(package, label, library, debuggable, internet, [.. permissions, .. Declarations.AndroidPermissions(Declarations.Usage(p))], p.GetValueOrDefault("OneAppAndroidOrientation") is { Length: > 0 } o ? o : "unspecified", icon is not null, Declarations.Schemes(p), Declarations.Push(p) || firebase, firebase, Declarations.DocumentTypes(p))).ConfigureAwait(false);
+        await File.WriteAllTextAsync(manifest, Manifest(package, label, library, debuggable, internet, [.. permissions, .. Declarations.AndroidPermissions(Declarations.Usage(p))], p.GetValueOrDefault("OneAppAndroidOrientation") is { Length: > 0 } o ? o : "unspecified", icon is not null, Declarations.Schemes(p), Declarations.Push(p) || firebase, firebase, Declarations.DocumentTypes(p), cleartext)).ConfigureAwait(false);
 
         // The Firebase values go in as string resources, which Firebase reads at process start, before any app code: that is what lets a message start a stopped app.
         var firebaseValues = firebase ? FirebaseValues.Read(p, projectDir, package) : null;
@@ -117,11 +118,17 @@ internal static class AndroidPackager
 
         var res = Path.Combine(work, "res");
         string? resources = null;
-        if (icon is not null || firebaseValues is not null)
+        if (icon is not null || firebaseValues is not null || cleartext.Hosts.Count > 0)
         {
             if (icon is not null)
             {
                 WriteIconResources(res, icon, p.GetValueOrDefault("OneAppAndroidIconBackground") is { Length: > 0 } bg ? bg : "#FFFFFF");
+            }
+
+            if (cleartext.Hosts.Count > 0)
+            {
+                Directory.CreateDirectory(Path.Combine(res, "xml"));
+                await File.WriteAllTextAsync(Path.Combine(res, "xml", AndroidCleartext.ConfigName + ".xml"), cleartext.ConfigXml()).ConfigureAwait(false);
             }
 
             if (firebaseValues is not null)
@@ -395,7 +402,7 @@ internal static class AndroidPackager
     }
 
     /// <summary>The manifest text: one launcher activity, the platform's activity class (a NativeActivity), loading the app's library.</summary>
-    internal static string Manifest(string package, string label, string library, bool debuggable, bool internet, string[] permissions, string orientation, bool icon, IReadOnlyList<string>? schemes = null, bool push = false, bool firebase = false, IReadOnlyList<Declarations.DocType>? documents = null)
+    internal static string Manifest(string package, string label, string library, bool debuggable, bool internet, string[] permissions, string orientation, bool icon, IReadOnlyList<string>? schemes = null, bool push = false, bool firebase = false, IReadOnlyList<Declarations.DocType>? documents = null, AndroidCleartext? cleartext = null)
     {
         static string X(string s) => SecurityElement.Escape(s) ?? "";
         var sb = new StringBuilder();
@@ -427,6 +434,15 @@ internal static class AndroidPackager
         }
 
         sb.Append($"  <application android:label='{X(label)}' android:hasCode='true' android:allowBackup='false' android:debuggable='{(debuggable ? "true" : "false")}'");
+        if (cleartext is { Everywhere: true })
+        {
+            sb.Append(" android:usesCleartextTraffic='true'");
+        }
+        else if (cleartext is { Hosts.Count: > 0 })
+        {
+            sb.Append($" android:networkSecurityConfig='@xml/{AndroidCleartext.ConfigName}'");
+        }
+
         if (icon)
         {
             sb.Append(" android:icon='@mipmap/ic_launcher' android:roundIcon='@mipmap/ic_launcher'");

@@ -12,7 +12,7 @@ namespace OneApp;
 /// <see cref="HttpClient"/> (and the first <see cref="System.Security.Cryptography.RandomNumberGenerator"/> call) does not throw: it aborts the process.
 /// Use <see cref="CreateClient"/> or <see cref="CreateHandler"/> in code that runs on a phone: they behave as <see cref="HttpClient"/> does everywhere
 /// <see cref="SecureConnections"/> is true, and where it is false an <c>https:</c> request (a redirect to one included) fails with an
-/// <see cref="HttpRequestException"/> before any connection is tried, so the app can say so instead of dying. Plain <c>http:</c> works everywhere.
+/// <see cref="HttpRequestException"/> before any connection is tried, so the app can say so instead of dying. Plain <c>http:</c> works everywhere, except that Android blocks it unless the app allows it (<c>OneAppAndroidCleartext</c>). A <c>Host</c> header that differs from the address cannot be sent on Android and fails with an <see cref="HttpRequestException"/>.
 /// </para>
 /// <para>
 /// The pictures and documents a page names by <c>https:</c> address go through the same rule: on a phone without a TLS route they are shown as missing.
@@ -37,7 +37,12 @@ public static class AppNetwork
     public static HttpMessageHandler CreateHandler() => HandlerFor(SecureConnections);
 
     // The switch is a parameter so tests can run the guarded handler on a desktop.
-    internal static HttpMessageHandler HandlerFor(bool secureConnections) => secureConnections ? OnePlatform.Network.PlatformHttp.CreateHandler() : new GuardedHandler();
+    internal static HttpMessageHandler HandlerFor(bool secureConnections) => HandlerFor(secureConnections, OnePlatform.RunningOn.Android);
+
+    internal static HttpMessageHandler HandlerFor(bool secureConnections, bool android) =>
+        !secureConnections ? new GuardedHandler()
+        : android ? new HostHeaderGuard(OnePlatform.Network.PlatformHttp.CreateHandler())
+        : OnePlatform.Network.PlatformHttp.CreateHandler();
 
     /// <summary>A new <see cref="HttpClient"/> over <see cref="CreateHandler"/>.</summary>
     /// <param name="timeout">How long a request may take in all; null keeps <see cref="HttpClient"/>'s 100 seconds.</param>
@@ -52,6 +57,38 @@ public static class AppNetwork
         }
 
         return client;
+    }
+
+    /// <summary>
+    /// True when <paramref name="host"/> (a <c>Host</c> header value) names another authority than <paramref name="address"/>, the default port of a scheme counting as given.
+    /// </summary>
+    internal static bool HostDiffers(string? host, Uri address)
+    {
+        if (string.IsNullOrEmpty(host) || !Uri.TryCreate(address.Scheme + "://" + host, UriKind.Absolute, out var named))
+        {
+            return !string.IsNullOrEmpty(host);
+        }
+
+        return !string.Equals(named.Host, address.Host, StringComparison.OrdinalIgnoreCase) || named.Port != address.Port;
+    }
+
+    /// <summary>
+    /// Android's <c>HttpURLConnection</c> path sets the <c>Host</c> header from the address itself, and the platform layer does not pass a caller's value on, so a
+    /// <c>Host</c> naming another authority would be dropped without a word and the server would see the address. That is refused instead.
+    /// </summary>
+    private sealed class HostHeaderGuard(HttpMessageHandler inner) : DelegatingHandler(inner)
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            if (request.RequestUri is { IsAbsoluteUri: true } uri && HostDiffers(request.Headers.Host, uri))
+            {
+                throw new HttpRequestException(
+                    $"The Host header '{request.Headers.Host}' differs from the address '{uri.Authority}', and Android's HTTP stack sets Host from the address: it cannot be changed there. " +
+                    "Request the host you mean by its address, or have the server accept the address's authority.");
+            }
+
+            return base.SendAsync(request, cancellationToken);
+        }
     }
 
     /// <summary>True for an <c>https:</c> address that this process cannot connect to (see <see cref="SecureConnections"/>).</summary>

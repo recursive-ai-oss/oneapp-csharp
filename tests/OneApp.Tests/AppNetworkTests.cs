@@ -57,6 +57,31 @@ public sealed class AppNetworkTests
 
     private static string Ok(string body) => $"HTTP/1.1 200 OK\r\nContent-Length: {body.Length}\r\nConnection: close\r\n\r\n{body}";
 
+    [Theory]
+    [InlineData("http://10.0.2.2:5190/x", "10.0.2.2:5190", false)]
+    [InlineData("http://example.com/x", "EXAMPLE.com:80", false)]
+    [InlineData("https://example.com/x", "example.com", false)]
+    [InlineData("http://10.0.2.2:5190/x", "other.example", true)]
+    [InlineData("http://example.com/x", "example.com:8080", true)]
+    public void AHostHeaderDiffersOnlyWhenItNamesAnotherAuthority(string url, string host, bool differs) =>
+        Assert.Equal(differs, AppNetwork.HostDiffers(host, new Uri(url)));
+
+    [Fact]
+    public async Task OnAndroidAHostThatIsNotTheAddressFailsAndTheAddressesOwnHostGoesThrough()
+    {
+        using var server = new Server(_ => Ok("hello"));
+        using var client = new HttpClient(AppNetwork.HandlerFor(secureConnections: true, android: true), disposeHandler: true) { Timeout = TimeSpan.FromSeconds(10) };
+        var url = $"http://127.0.0.1:{server.Port}/";
+        using var other = new HttpRequestMessage(HttpMethod.Get, url);
+        other.Headers.Host = "other.example";
+        var e = await Assert.ThrowsAsync<HttpRequestException>(() => client.SendAsync(other));
+        Assert.Contains("Host header 'other.example'", e.Message, StringComparison.Ordinal);
+        Assert.Equal(0, server.Requests);
+
+        client.DefaultRequestHeaders.Host = $"127.0.0.1:{server.Port}";
+        Assert.Equal("hello", await client.GetStringAsync(url));
+    }
+
     [Fact]
     public async Task WithoutTlsAnHttpsRequestFailsAtOnceWithATypedError()
     {
