@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+- `OneAppAndroidCleartext` lets an Android app use plain `http:` at any target SDK: `true` sets `usesCleartextTraffic`, a `;`-separated host list (`10.0.2.2;*.example.com`) writes a network security configuration for those hosts. It is off by default in every build. Apps no longer need to lower the target SDK for a development server, which brought the system's "built for an older version" dialog.
+- `docs/networking.md` and `docs/mobile.md` no longer say plain `http:` just works on Android.
+- A request through `AppNetwork` on Android whose `Host` header names another authority than its address throws an `HttpRequestException` that names the limit. The system's HTTP stack set `Host` from the address and the platform layer dropped the caller's value, so the server saw the address's host with no sign of it.
+
 ## [1.8.0] - 2026-12-13
 
 - `tools/ios-device/open-check.sh` (`OPEN=1 tools/ios-device/run.sh`) hands `samples/Notes` a `.note` file with `simctl openurl`, to an app that is not running and to one that is, and checks the document's name and contents arrive in `DocumentOpened`.

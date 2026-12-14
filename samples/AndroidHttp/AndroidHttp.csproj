@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Plain-http checks for an Android app: three requests to the address in ProbeUrl, one plain, one with a Host header that is not the address's, one with the
+    address's own. Build with -p:ProbeUrl=http://10.0.2.2:5190/ -p:OneAppAndroidCleartext=true (or a host list, or nothing) and read the "net:" lines from logcat.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>AndroidHttp</RootNamespace>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <PublishAot>true</PublishAot>
+    <IsAotCompatible>true</IsAotCompatible>
+    <IsPackable>false</IsPackable>
+    <OneUIMarkupGlob>false</OneUIMarkupGlob>
+    <OneAppId>dev.recursiveai.oneapp.androidhttp</OneAppId>
+    <OneAppName>Android HTTP</OneAppName>
+    <OneAppVersion>0.1.0</OneAppVersion>
+    <OneAppAndroidPermissions>android.permission.INTERNET</OneAppAndroidPermissions>
+    <OneAppMain>AndroidHttp.Program.Main</OneAppMain>
+    <ProbeUrl Condition="'$(ProbeUrl)' == ''">http://10.0.2.2:5190/</ProbeUrl>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/OneApp/OneApp.csproj" />
+    <EmbeddedResource Include="Page.html" LogicalName="Page.html" />
+  </ItemGroup>
+
+  <!-- The address the app asks is fixed at build time: an app on a phone has no command line. -->
+  <Target Name="WriteProbe" BeforeTargets="CoreCompile">
+    <WriteLinesToFile File="$(IntermediateOutputPath)Probe.g.cs" Lines="namespace AndroidHttp%3B internal static class Probe { internal const string Url = &quot;$(ProbeUrl)&quot;%3B }" Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <ItemGroup>
+      <Compile Include="$(IntermediateOutputPath)Probe.g.cs" />
+    </ItemGroup>
+  </Target>
+
+</Project>
