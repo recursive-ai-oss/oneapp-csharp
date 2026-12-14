@@ -4,6 +4,9 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+## [1.8.1] - 2026-12-14
+
+- Pin OneUI 1.6.1 (`<iframe>` in component templates, help links to the docs of the shipped version) and OneRender 1.8.1 (table and list edits re-enabled in the incremental layout, ruby and `line-clamp` fixes).
 - `OneAppAndroidCleartext` lets an Android app use plain `http:` at any target SDK: `true` sets `usesCleartextTraffic`, a `;`-separated host list (`10.0.2.2;*.example.com`) writes a network security configuration for those hosts. It is off by default in every build. Apps no longer need to lower the target SDK for a development server, which brought the system's "built for an older version" dialog.
 - `docs/networking.md` and `docs/mobile.md` no longer say plain `http:` just works on Android.
 - A request through `AppNetwork` on Android whose `Host` header names another authority than its address throws an `HttpRequestException` that names the limit. The system's HTTP stack set `Host` from the address and the platform layer dropped the caller's value, so the server saw the address's host with no sign of it.

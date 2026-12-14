@@ -96,7 +96,7 @@ Typing in the field updates the title and clicking the button updates its label;
 
 ## Is the engine real?
 
-OneApp does not use a browser engine; it uses [onerender](https://github.com/recursive-ai-oss/onerender-csharp), our own HTML and CSS engine. Its layout is compared element by element with Chrome ([99.967% of elements within tolerance on six document templates](https://github.com/recursive-ai-oss/onerender-csharp/blob/main/docs/geometry-differential.md)) and it passes 19,052 tests of the Web Platform Tests `css/` tree, scoring slightly above Chrome 156 under the same judge ([results](https://github.com/recursive-ai-oss/onerender-csharp/blob/main/docs/wpt-results.md)). The kit is compared side by side with shadcn/ui's rendered components ([kit](docs/kit.md)). OneApp itself is a stable 1.x release on nuget.org (1.8.0).
+OneApp does not use a browser engine; it uses [onerender](https://github.com/recursive-ai-oss/onerender-csharp), our own HTML and CSS engine. Its layout is compared element by element with Chrome ([99.967% of elements within tolerance on six document templates](https://github.com/recursive-ai-oss/onerender-csharp/blob/main/docs/geometry-differential.md)) and it passes 19,052 tests of the Web Platform Tests `css/` tree, scoring slightly above Chrome 156 under the same judge ([results](https://github.com/recursive-ai-oss/onerender-csharp/blob/main/docs/wpt-results.md)). The kit is compared side by side with shadcn/ui's rendered components ([kit](docs/kit.md)). OneApp itself is a stable 1.x release on nuget.org (1.8.1).
 
 ## Packages
 
