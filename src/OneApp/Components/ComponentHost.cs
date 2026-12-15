@@ -59,10 +59,12 @@ internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries, IEl
     /// <param name="scheduler">The clock the components' timers use; null when the host has none.</param>
     /// <param name="interop">Takes part in custom elements' properties and listeners; null for none.</param>
     /// <param name="canvasFonts">The fonts canvas text is drawn with; null draws no text.</param>
-    public ComponentHost(Component root, IUiScheduler? scheduler = null, IElementInterop? interop = null, Rendering.PageFonts? canvasFonts = null)
+    /// <param name="rejected">Told of each change the document refused for its value, including while <paramref name="root"/> mounts; null for none.</param>
+    public ComponentHost(Component root, IUiScheduler? scheduler = null, IElementInterop? interop = null, Rendering.PageFonts? canvasFonts = null, Action<ChangeRejectedEventArgs>? rejected = null)
     {
         ArgumentNullException.ThrowIfNull(root);
         Root = root;
+        _rejected = rejected;
         _interop = interop;
         // The body is the container the component model calls node 1. Windows have no body margin: the app's own styles decide the spacing.
         _document = MutableDocument.Parse("<!DOCTYPE html><html><head><style>html,body{margin:0}</style></head><body></body></html>");
@@ -172,20 +174,13 @@ internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries, IEl
             List<Change>? late = null;
             foreach (var c in changes.Changes)
             {
-                try
+                if (c.Kind is ChangeKind.SetProperty or ChangeKind.Focus)
                 {
-                    if (c.Kind is ChangeKind.SetProperty or ChangeKind.Focus)
-                    {
-                        (late ??= []).Add(c);
-                    }
-                    else
-                    {
-                        ApplyOne(c);
-                    }
+                    (late ??= []).Add(c);
                 }
-                catch (RecursiveAI.OneHtml.Mutation.DomException ex)
+                else
                 {
-                    throw new ChangeSetException($"{c.Kind} on node {c.Node}: {ex.Message}");
+                    ApplyGuarded(c);
                 }
             }
 
@@ -193,15 +188,7 @@ internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries, IEl
             {
                 foreach (var c in late)
                 {
-                    if (c.Kind == ChangeKind.Focus)
-                    {
-                        NoteCanvasFocus(c.Node);
-                        _focus.Enqueue(Get(c.Node));
-                    }
-                    else
-                    {
-                        SetProperty(c);
-                    }
+                    ApplyGuarded(c);
                 }
             }
         }
@@ -309,6 +296,121 @@ internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries, IEl
             return _proxies[node] = host._interop!.GetProxy(host._nodes[node], tag);
         }
     }
+
+    // A value the page cannot hold (too long, too many attributes, a name it refuses) is data the app supplied, not a fault of the producer: that one change is
+    // dropped and reported, the page keeps what it had, and the rest of the commit still applies, so the page and the component model stay in step. Structural
+    // faults (an unknown node, a wrong kind, a hierarchy the DOM forbids) stay exceptions: they are bugs in whatever produced the change set.
+    private void ApplyGuarded(Change c)
+    {
+        try
+        {
+            if (_dead.Count > 0)
+            {
+                if (_dead.Contains(c.Node) || (c.Kind is ChangeKind.Insert or ChangeKind.Move && _dead.Contains(c.Other)))
+                {
+                    return; // the node was refused earlier in the run; nothing can be done to it
+                }
+
+                if (c.Before != 0 && _dead.Contains(c.Before))
+                {
+                    c = c with { Before = 0 };
+                }
+            }
+
+            if (c.Kind == ChangeKind.Focus)
+            {
+                NoteCanvasFocus(c.Node);
+                _focus.Enqueue(Get(c.Node));
+            }
+            else if (c.Kind == ChangeKind.SetProperty)
+            {
+                SetProperty(c);
+            }
+            else
+            {
+                ApplyOne(c);
+            }
+        }
+        catch (RecursiveAI.OneHtml.Mutation.DomException ex)
+        {
+            if (ex.Kind is DomExceptionKind.HierarchyRequest or DomExceptionKind.NotFound or DomExceptionKind.WrongDocument or DomExceptionKind.StaleNode)
+            {
+                throw new ChangeSetException($"{c.Kind} on node {c.Node}: {ex.Message}");
+            }
+
+            Reject(c, LimitName(ex));
+        }
+        catch (FormatException)
+        {
+            Reject(c, "InvalidValue");
+        }
+    }
+
+    // "MaxValueLength (1048576) would be exceeded." names the limit in its first word; other failures are named as the DOM names them.
+    private static string LimitName(RecursiveAI.OneHtml.Mutation.DomException ex)
+    {
+        var message = ex.Message;
+        if (ex.Kind == DomExceptionKind.LimitExceeded && message.StartsWith("Max", StringComparison.Ordinal))
+        {
+            var end = message.IndexOf(' ', StringComparison.Ordinal);
+            return end > 0 ? message[..end] : message;
+        }
+
+        return ex.Name;
+    }
+
+    private void Reject(Change c, string limit)
+    {
+        var scroll = c.Kind is ChangeKind.ScrollIntoView or ChangeKind.ScrollTo or ChangeKind.ScrollBy;
+        var name = scroll || c.Kind is ChangeKind.CreateElement or ChangeKind.CreateElementNS ? null : c.Name;
+        var length = scroll ? (c.Name?.Length ?? 0) + (c.Value?.Length ?? 0) : c.Value?.Length ?? 0;
+        if (c.Kind is ChangeKind.CreateElement or ChangeKind.CreateElementNS or ChangeKind.CreateText)
+        {
+            // The id is spent either way: ids are never reused, and later changes name it. A text keeps its place, empty; an element that cannot be made is
+            // remembered so what refers to it is skipped.
+            var kept = false;
+            if (c.Kind == ChangeKind.CreateText)
+            {
+                try
+                {
+                    Add(c.Node, _document.CreateTextNode(""));
+                    kept = true;
+                }
+                catch (RecursiveAI.OneHtml.Mutation.DomException)
+                {
+                    // the document is full: the node is dead as well
+                }
+            }
+
+            if (!kept)
+            {
+                _nodes.Add(default);
+                _dead.Add(c.Node);
+            }
+        }
+
+        var text = $"{c.Kind} on node {c.Node}{(name is null ? "" : " '" + name + "'")} was refused ({limit}; value length {length}); the page keeps its previous state.";
+        if (_warned.Add((c.Node, name)))
+        {
+            Console.Error.WriteLine("OneApp: " + text);
+        }
+
+        if (_rejected is { } report)
+        {
+            try
+            {
+                report(new ChangeRejectedEventArgs(c.Kind, c.Node, name, length, limit, text));
+            }
+            catch (Exception e) when (e is not OutOfMemoryException)
+            {
+                // A handler that fails must not undo the rest of the commit.
+            }
+        }
+    }
+
+    private readonly Action<ChangeRejectedEventArgs>? _rejected;
+    private readonly HashSet<int> _dead = [];
+    private readonly HashSet<(int Node, string? Name)> _warned = [];
 
     private void ApplyOne(in Change c)
     {

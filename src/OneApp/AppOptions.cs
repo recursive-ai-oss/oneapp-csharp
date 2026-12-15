@@ -55,6 +55,7 @@ public sealed class AppOptions
         UseGpu = other.UseGpu;
         Setup = other.Setup;
         ElementInterop = other.ElementInterop;
+        ChangeRejected = other.ChangeRejected;
         BaseUrl = other.BaseUrl;
         ImageSource = other.ImageSource;
         StylesheetBytes = other.StylesheetBytes;
@@ -185,6 +186,12 @@ public sealed class AppOptions
     /// See <see cref="IElementInterop"/>. It has to be set here, before the first component is mounted.
     /// </summary>
     public IElementInterop? ElementInterop { get; init; }
+
+    /// <summary>
+    /// Told of each change the page refuses because of its value (see <see cref="AppHost.ChangeRejected"/>), from the first one on: the event cannot be
+    /// subscribed before the first window mounts its components, this can. Raised on the UI thread; do not touch the page or component state from it.
+    /// </summary>
+    public EventHandler<ChangeRejectedEventArgs>? ChangeRejected { get; init; }
 
     /// <summary>
     /// Decides which HTML documents the page's <c>iframe</c>, <c>object</c> and <c>embed</c> elements show. It is called on the UI thread, once per address, with the

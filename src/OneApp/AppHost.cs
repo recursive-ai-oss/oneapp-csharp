@@ -631,7 +631,7 @@ public sealed partial class AppHost : IDisposable
             window.SetIcon(icon, AppIcon.IsInstalled(_options.AppId) ? _options.AppId : null);
         }
 
-        Components.ComponentHost? components = options.Root is { } root ? new Components.ComponentHost(root, new Components.HostScheduler(this), options.ElementInterop, _drawer.Fonts) : null;
+        Components.ComponentHost? components = options.Root is { } root ? new Components.ComponentHost(root, new Components.HostScheduler(this), options.ElementInterop, _drawer.Fonts, e => { _options.ChangeRejected?.Invoke(this, e); ChangeRejected?.Invoke(this, e); }) : null;
         var scrollbars = RunningOn.Phone ? options.TouchScrollbars : options.Scrollbars;
         var formTheme = options.FormTheme ?? _options.FormTheme ?? PlatformFormTheme;
         // Safari on iOS rounds a font's ascent and descent up to whole pixels, so its lines are taller than other engines'; the iOS form look is drawn with its metrics.

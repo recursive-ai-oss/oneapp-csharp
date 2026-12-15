@@ -142,6 +142,14 @@ host.Run();
 
 Under test the same page is selected and copied without a window: `drag` from the first paragraph to the second, `press` `Ctrl+C`, then `clipboard` returns both paragraphs.
 
+## Limits and rejected changes
+
+The native page holds values up to the limits of its document: 1 MiB of characters in one attribute, text node or style value, 1024 attributes on an element, 4096 levels of nesting, 4 Mi nodes. Browser pages have none of these, so a value that works in the browser can be too big here (an image as a `data:` address is the usual case: put the picture in a file or an image source instead).
+
+A change the page refuses because of its value does not stop the app. That one change is dropped, the attribute, text or style keeps what it had (an attribute that was never set stays absent), and every other change of the same commit is still applied, so the page stays in step with the component and later changes work. A text node refused at creation is made empty.
+
+The app is told, with the length of the value and never the value: `AppHost.ChangeRejected` (and `AppOptions.ChangeRejected`, which also sees the changes refused while the first window mounts) raises `ChangeRejectedEventArgs` with the change kind, the component node id, the attribute or property name, the value length and the limit's name (`MaxValueLength`, `MaxAttributesPerElement`, `MaxNodes`, `MaxDepth`, or `InvalidValue` for a scroll alignment or offset that is not one). A line also goes to the standard error stream, once for each node and name. Change sets that break the protocol (an unknown node, a text change on an element, a node created out of order) are not data and still throw `ChangeSetException`.
+
 ## Harness
 
 `component` (no arguments) returns the mounted component tree with each component's state as text; with `path` (`TodoApp/Items`,

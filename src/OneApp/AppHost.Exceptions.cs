@@ -26,6 +26,17 @@ public sealed partial class AppHost
     /// </remarks>
     public event EventHandler<AppExceptionEventArgs>? UnhandledException;
 
+    /// <summary>
+    /// Raised when the page refuses a change of a component because of its value: text, an attribute or a style over the document's length limit, more attributes on
+    /// an element than it holds, a name it cannot take, or a scroll alignment or offset that is not one. That change alone is dropped and the page keeps what it had;
+    /// the rest of the commit is applied, so later changes work. A line is also written to the standard error stream, once for each node and name.
+    /// </summary>
+    /// <remarks>
+    /// Raised on the UI thread, from inside the commit: the handler must not change component state or touch the page. It reports the length of the value, never the
+    /// value. It is also raised for a change refused while a window's first page mounts. An exception the handler throws is ignored.
+    /// </remarks>
+    public event EventHandler<ChangeRejectedEventArgs>? ChangeRejected;
+
     /// <summary>The folder crash reports are written to: <see cref="AppOptions.CrashReportDirectory"/>, or <c>crashes</c> inside the state folder (<see cref="AppOptions.StateDirectory"/>).</summary>
     public string CrashReportDirectory => _options.CrashReportDirectory ?? Path.Combine(_options.StateDirectory ?? WindowMemory.DefaultDirectory(_options.AppId), "crashes");
 

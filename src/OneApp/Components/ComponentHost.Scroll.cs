@@ -12,6 +12,7 @@ namespace OneApp.Components;
 // Scroll-into-view with nearest on both axes is the engine's own step. Start, center and end are done here from the border box and the
 // container's client box, which does not subtract a classic scrollbar's gutter, so with a bar showing they land up to one bar width
 // (15 px) from the gutter-free edge on the axis that carries the bar.
+// A bad alignment or offset is data the app supplied: it surfaces as a FormatException, which the caller turns into a rejected change.
 // Before the window has made its page there is no layout, and a scroll is dropped, as the DOM drops one for an element without a box.
 internal sealed partial class ComponentHost
 {
@@ -163,7 +164,7 @@ internal sealed partial class ComponentHost
         "center" => ScrollAlignment.Center,
         "end" => ScrollAlignment.End,
         "nearest" => ScrollAlignment.Nearest,
-        _ => throw new ChangeSetException($"Scroll {axis} alignment '{text}' is not start, center, end or nearest."),
+        _ => throw new FormatException($"Scroll {axis} alignment is not start, center, end or nearest."),
     };
 
     // Invariant decimal text; null leaves the axis alone; a non-finite number counts as 0 (ScrollToOptions normalisation).
@@ -176,7 +177,7 @@ internal sealed partial class ComponentHost
 
         if (!double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var v))
         {
-            throw new ChangeSetException($"Scroll offset '{text}' is not a number.");
+            throw new FormatException("Scroll offset is not a number.");
         }
 
         return double.IsFinite(v) ? v : 0;
