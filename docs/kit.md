@@ -435,7 +435,7 @@ The table is a `grid` with `role="row"` rows, `columnheader` headings and `gridc
 ### Differences from shadcn/ui
 
 - Rows are one height in `DataTable` and cells do not wrap (shadcn/ui's wrap by default). `VirtualList` rows can be of any height with `Variable`.
-- The heading sits above the scrolling box instead of being `position: sticky` inside it: with OneRender 1.8.0-preview.26 a sticky box is not painted once scrolling has taken it a screen or more from its place in the flow, and the same layout must work in the browser.
+- The heading sits above the scrolling box instead of being `position: sticky` inside it, so it never scrolls with the rows and lays out the same natively and in the browser.
 - Cells are a CSS grid of divs with ARIA roles, not a `table`: an element tree of a hundred thousand `tr`s is what this component avoids, and the scrolling rows are positioned boxes.
 - No column resizing, no pagination and no checkbox column yet.
 
