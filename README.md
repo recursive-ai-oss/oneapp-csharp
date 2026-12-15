@@ -1,5 +1,7 @@
 # OneApp
 
+[Website](https://recursiveai.org/oneapp/) · [Docs](https://recursiveai.org/oneapp/docs/) · [Cookbook](https://recursiveai.org/oneapp/cookbook/)
+
 **Desktop and phone apps in .NET with HTML and CSS components and C# behind them, drawn by its own engine on the GPU (no Chromium, no system webview), and runnable in the browser as WebAssembly.**
 
 You write each screen as an HTML and CSS template plus a C# class. OneApp draws it with its own HTML and CSS engine on the GPU, in a native window on Windows, macOS, Linux, iOS and Android: no bundled browser, no system webview, no JavaScript runtime. The stack: [OneUI](https://www.nuget.org/packages/RecursiveAI.OneUI) is the component model (in `RecursiveAI.OneUI`, pulled in by OneApp), `OneApp.Kit` the ready-made components, and [onerender](https://github.com/recursive-ai-oss/onerender-csharp) the HTML and CSS engine that styles, lays out and paints the page. The same components also compile to WebAssembly and run in a web page as custom elements. The default kit looks like [shadcn/ui](https://ui.shadcn.com).
