@@ -215,13 +215,18 @@ public partial class NavigationMenuItem
     private void PanelShown()
     {
         // Opened from the keyboard: move into the panel's first link, as the disclosure pattern asks. A click or hover leaves focus where it is.
-        if (_focusPanel && Panel.IsBound && Context.HasQueries)
+        if (_focusPanel && !FocusFirstLink())
         {
-            Panel.FocusFirstTabbable();
+            // The native page does not list the new links as focusable until it has taken the commit that brought them.
+            _focusTimer?.Dispose();
+            TimeSpan soon = TimeSpan.FromMilliseconds(1);
+            _focusTimer = Context.HasScheduler ? SetTimeout(soon, () => FocusFirstLink()) : KitTimers.After(soon, () => FocusFirstLink());
         }
 
         _focusPanel = false;
     }
+
+    private bool FocusFirstLink() => Open && Panel.IsBound && Context.HasQueries && Panel.FocusFirstTabbable();
 
     private void PanelHidden()
     {

@@ -7,6 +7,7 @@ All notable changes to this project are documented in this file. The format foll
 - Fixed: `AppWindow.CanAcceptDrops` turned false after `SetAcceptDrops(false)`. It says whether the window can take drags at all, and now stays true.
 - Fixed: A `Field` with `Orientation="Responsive"` stayed stacked in any width. It now sits side by side in a `FieldGroup` 28rem (448 px) or wider; forms that use it will look different. Such a group no longer takes its width from its content.
 - Fixed: A click on the text, icon or empty part of an `InputGroupAddon` now focuses the field.
+- Fixed: A `NavigationMenu` panel opened with Enter, Space or Down left focus on the trigger in a native window. Its first link now takes focus.
 
 ## [1.8.2] - 2026-12-15
 
