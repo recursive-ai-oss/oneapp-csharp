@@ -11,6 +11,7 @@ All notable changes to this project are documented in this file. The format foll
 - Fixed: `ResizablePanel` replaced the `id` written on it with a generated one. It keeps it now, and the handle's `aria-controls` names it.
 - Fixed: `TypographyP` had no space above it. A paragraph that is not the first child now has a 24 px top margin; existing pages that add their own gap between paragraphs will show both.
 - Fixed: The `UpdateBanner` download bar now has `aria-valuenow`, so screen readers can say how far the download is.
+- Look: the `Attachment` error border is lighter (30 %), the `Sm` and `Xs` sizes are rounder, `Sm` has a wider gap, and `AttachmentGroup` spaces its cards 12 px apart.
 
 ## [1.8.2] - 2026-12-15
 
