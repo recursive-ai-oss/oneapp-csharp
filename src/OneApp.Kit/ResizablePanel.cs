@@ -14,6 +14,13 @@ public partial class ResizablePanel
     [Param(Required = true)]
     public partial ResizableModel Model { get; set; }
 
+    /// <summary>
+    /// The element's id, written like the native attribute (<c>id="files"</c>). The handle before or after the panel names it in <c>aria-controls</c>.
+    /// Null gives the panel a generated id.
+    /// </summary>
+    [Param]
+    public partial string? id { get; set; }
+
     /// <summary>The starting size in percent of the group; null shares what the other panels leave equally.</summary>
     [Param]
     public partial double? DefaultSize { get; set; }
@@ -40,7 +47,7 @@ public partial class ResizablePanel
 
     private double Size => Model.SizeOf(_index);
 
-    internal string PanelElementId => Model.PanelId(_index);
+    internal string PanelElementId => id ?? Model.GeneratedPanelId(_index);
 
     /// <inheritdoc />
     protected override void OnMounted()

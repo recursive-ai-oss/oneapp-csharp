@@ -8,6 +8,7 @@ All notable changes to this project are documented in this file. The format foll
 - Fixed: A `Field` with `Orientation="Responsive"` stayed stacked in any width. It now sits side by side in a `FieldGroup` 28rem (448 px) or wider; forms that use it will look different. Such a group no longer takes its width from its content.
 - Fixed: A click on the text, icon or empty part of an `InputGroupAddon` now focuses the field.
 - Fixed: A `NavigationMenu` panel opened with Enter, Space or Down left focus on the trigger in a native window. Its first link now takes focus.
+- Fixed: `ResizablePanel` replaced the `id` written on it with a generated one. It keeps it now, and the handle's `aria-controls` names it.
 
 ## [1.8.2] - 2026-12-15
 

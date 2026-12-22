@@ -252,5 +252,7 @@ public sealed class ResizableModel
         }
     }
 
-    internal string PanelId(int index) => "rp" + _uid.ToString(System.Globalization.CultureInfo.InvariantCulture) + "-panel-" + index.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    internal string PanelId(int index) => index >= 0 && index < _panels.Count ? _panels[index].PanelElementId : GeneratedPanelId(index);
+
+    internal string GeneratedPanelId(int index) => "rp" + _uid.ToString(System.Globalization.CultureInfo.InvariantCulture) + "-panel-" + index.ToString(System.Globalization.CultureInfo.InvariantCulture);
 }
