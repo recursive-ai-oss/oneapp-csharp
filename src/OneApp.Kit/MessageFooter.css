@@ -1,1 +1,1 @@
-.message-footer { display: flex; align-items: center; gap: 4px; padding: 0 4px; color: var(--muted-foreground); font-size: 12px; line-height: 16px; }
+.message-footer { display: flex; align-items: center; gap: 4px; padding: 0 12px; color: var(--muted-foreground); font-size: 12px; line-height: 16px; font-weight: 500; }

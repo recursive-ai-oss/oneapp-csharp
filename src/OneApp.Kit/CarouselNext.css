@@ -6,9 +6,9 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
-  margin: -16px 0 0;
+  width: 28px;
+  height: 28px;
+  margin: -14px 0 0;
   padding: 0;
   border: 1px solid var(--border);
   border-radius: 9999px;
@@ -16,7 +16,7 @@
   color: var(--foreground);
   outline: none;
 }
-.nav.vertical { top: auto; bottom: -48px; left: 50%; margin: 0 0 0 -16px; }
+.nav.vertical { top: auto; bottom: -48px; left: 50%; margin: 0 0 0 -14px; }
 .nav:hover { background-color: var(--muted); }
 .nav:focus-visible { border-color: var(--ring); box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent); }
 .nav:disabled { opacity: 0.5; pointer-events: none; }

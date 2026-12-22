@@ -8,7 +8,7 @@
   background-color: var(--bubble-bg, var(--primary));
   color: var(--bubble-fg, var(--primary-foreground));
   font-family: var(--font-sans);
-  font-size: 15px;
+  font-size: 14px;
   line-height: 22.75px;
   text-align: start;
   overflow: hidden;

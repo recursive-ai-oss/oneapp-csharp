@@ -11,7 +11,11 @@
   font-weight: 500;
   line-height: 20px;
   user-select: none;
+  cursor: text;
 }
+
+/* The cursor is inherited: a button in the addon keeps the arrow. */
+.input-group-addon :global(button) { cursor: default; }
 
 .input-group-addon:not(.inline-end):not(.block-start):not(.block-end) { order: -1; padding-inline-end: 0; }
 .input-group-addon.inline-end { order: 99; padding-inline-start: 0; }
