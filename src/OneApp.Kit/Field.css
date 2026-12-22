@@ -6,7 +6,8 @@
 :global(.field.horizontal > .field-content) { flex: 1 1 auto; }
 :global(.field.horizontal:has(> .field-content)) { align-items: flex-start; }
 
-/* Responsive: stacked in a narrow container, side by side from 28rem (the container is the nearest FieldGroup). */
+/* Responsive: stacked in a narrow container, side by side from 28rem. The container is the nearest FieldGroup, which only becomes one when it holds
+   such a field: a size container takes no width from its content, so other groups keep sizing to theirs. */
 @container (min-width: 28rem) {
   .field.responsive { flex-direction: row; align-items: center; }
   :global(.field.responsive > .field-content) { flex: 1 1 auto; }

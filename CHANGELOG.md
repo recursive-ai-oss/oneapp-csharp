@@ -5,6 +5,7 @@ All notable changes to this project are documented in this file. The format foll
 ## [Unreleased]
 
 - Fixed: `AppWindow.CanAcceptDrops` turned false after `SetAcceptDrops(false)`. It says whether the window can take drags at all, and now stays true.
+- Fixed: A `Field` with `Orientation="Responsive"` stayed stacked in any width. It now sits side by side in a `FieldGroup` 28rem (448 px) or wider; forms that use it will look different. Such a group no longer takes its width from its content.
 
 ## [1.8.2] - 2026-12-15
 

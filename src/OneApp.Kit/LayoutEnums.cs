@@ -55,7 +55,7 @@ public enum FieldOrientation
     /// <summary>The control and its label side by side; wrap the label and description in a <see cref="FieldContent"/>.</summary>
     Horizontal,
 
-    /// <summary>Vertical in a narrow container and horizontal in a wide one (768 px and up).</summary>
+    /// <summary>Vertical in a narrow <see cref="FieldGroup"/> and horizontal in a wide one (28rem, 448 px, and up). Outside a group it stays vertical unless an ancestor is a size container.</summary>
     Responsive,
 }
 

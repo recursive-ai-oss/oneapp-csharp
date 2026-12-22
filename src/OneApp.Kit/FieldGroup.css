@@ -1,1 +1,2 @@
 .field-group { display: flex; flex-direction: column; gap: 20px; width: 100%; }
+.field-group:has(:global(.field.responsive)) { container-type: inline-size; }
