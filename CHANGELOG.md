@@ -7,7 +7,7 @@ All notable changes to this project are documented in this file. The format foll
 - Fixed: `AppWindow.CanAcceptDrops` turned false after `SetAcceptDrops(false)`. It says whether the window can take drags at all, and now stays true.
 - Fixed: A `Field` with `Orientation="Responsive"` stayed stacked in any width. It now sits side by side in a `FieldGroup` 28rem (448 px) or wider; forms that use it will look different. Such a group no longer takes its width from its content.
 - Fixed: A click on the text, icon or empty part of an `InputGroupAddon` now focuses the field.
-- Fixed: A `NavigationMenu` panel opened with Enter, Space or Down left focus on the trigger in a native window. Its first link now takes focus.
+- Fixed: in a native window, `GetTabbableNodes` and `FocusFirstTabbable` called from `OnMounted` did not see the elements just mounted. A `NavigationMenu` panel opened with Enter, Space or Down left focus on the trigger, and a `Popover`, `Dialog`, `Sheet` or `Drawer` whose controls had no bound value took focus on its panel. Focus now moves to the first link or control.
 - Fixed: `ResizablePanel` replaced the `id` written on it with a generated one. It keeps it now, and the handle's `aria-controls` names it.
 - Fixed: `TypographyP` had no space above it. A paragraph that is not the first child now has a 24 px top margin; existing pages that add their own gap between paragraphs will show both.
 - Fixed: The `UpdateBanner` download bar now has `aria-valuenow`, so screen readers can say how far the download is.
