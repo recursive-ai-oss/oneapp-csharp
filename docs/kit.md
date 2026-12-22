@@ -458,7 +458,7 @@ Each is a markup component with `forward-attrs` (`class`, `style`, `data-*`, `ar
 | `Carousel`, `CarouselContent`, `CarouselItem`, `CarouselPrevious`, `CarouselNext`, `CarouselModel` | `Orientation`, `Loop`, `SlidesToShow` | Previous and Next buttons and the arrow keys; no drag or autoplay. |
 | `Chart`, `ChartSeries` | `Kind` (`Area`, `Bar`, `Line`, `Pie`, `Donut`), `Categories`, `Series`, `Stacked`, `Curve`, `ShowGrid`, `ShowTooltip`, `ShowLegend`, `CenterValue`, `CenterLabel` | SVG charts coloured by `--chart-1`…`--chart-5`. Hover shows a tooltip; the data is also in a visually hidden table. |
 | `SidebarProvider`, `Sidebar`, `SidebarModel` and its parts (`SidebarHeader`, `SidebarContent`, `SidebarFooter`, `SidebarGroup`, `SidebarMenu`, `SidebarMenuButton`, `SidebarMenuSub`, `SidebarTrigger`, `SidebarRail`, `SidebarInset`…) | `Sidebar`: `Side`, `Variant`, `Collapsible` (`Offcanvas`, `Icon`, `None`); `SidebarProvider`: `Width`, `WidthIcon`, `ShortcutKey` ("b"), `MobileBreakpoint` (768) | Collapsible navigation. The trigger and Ctrl or Cmd with the shortcut key toggle it; below the breakpoint it opens as a modal `Sheet`. `new SidebarModel(open)` and `OpenChanged` let an app keep the state in its settings. It is positioned inside its provider, not fixed to the window. |
-| `Typography*` (headings, `TypographyP`, `TypographyBlockquote`, lists, inline code, lead, large, small, muted, table) | | The type scale as components. |
+| `Typography*` (headings, `TypographyP`, `TypographyBlockquote`, lists, inline code, lead, large, small, muted, table) | | The type scale as components. They add no margins, except that a `TypographyP` has 24 px above it unless it is its parent's first child. |
 
 ### Conversation and agent parts
 

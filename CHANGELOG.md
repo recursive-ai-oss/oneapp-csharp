@@ -9,6 +9,7 @@ All notable changes to this project are documented in this file. The format foll
 - Fixed: A click on the text, icon or empty part of an `InputGroupAddon` now focuses the field.
 - Fixed: A `NavigationMenu` panel opened with Enter, Space or Down left focus on the trigger in a native window. Its first link now takes focus.
 - Fixed: `ResizablePanel` replaced the `id` written on it with a generated one. It keeps it now, and the handle's `aria-controls` names it.
+- Fixed: `TypographyP` had no space above it. A paragraph that is not the first child now has a 24 px top margin; existing pages that add their own gap between paragraphs will show both.
 
 ## [1.8.2] - 2026-12-15
 
