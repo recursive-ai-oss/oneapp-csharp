@@ -4,6 +4,7 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+- Fixed: closing a page or removing an `<audio>` or `<video>` element while it was loaded could end the app with an `OperationCanceledException` from one of the player's threads.
 - Fixed: `AppWindow.CanAcceptDrops` turned false after `SetAcceptDrops(false)`. It says whether the window can take drags at all, and now stays true.
 - Fixed: A `Field` with `Orientation="Responsive"` stayed stacked in any width. It now sits side by side in a `FieldGroup` 28rem (448 px) or wider; forms that use it will look different. Such a group no longer takes its width from its content.
 - Fixed: A click on the text, icon or empty part of an `InputGroupAddon` now focuses the field.

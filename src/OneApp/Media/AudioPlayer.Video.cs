@@ -67,11 +67,7 @@ internal sealed partial class AudioPlayer
             if (_videoEof || full)
             {
                 _videoSpace.Reset();
-                try
-                {
-                    _videoSpace.Wait(_cts.Token);
-                }
-                catch (OperationCanceledException)
+                if (!WaitUnlessDisposed(_videoSpace))
                 {
                     return;
                 }
