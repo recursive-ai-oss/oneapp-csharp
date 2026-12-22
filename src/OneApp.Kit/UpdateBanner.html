@@ -4,7 +4,7 @@
       <div class="title" data-slot="update-banner-title">{Title}</div>
       <div class="detail" data-slot="update-banner-detail">{Detail}</div>
       <template if="{State == UpdateBannerState.Downloading}">
-        <div class="track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="Download progress"><div class="bar" style:width="{Percent}"></div></div>
+        <div class="track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{PercentValue}" aria-label="Download progress"><div class="bar" style:width="{Percent}"></div></div>
       </template>
     </div>
     <template if="{State != UpdateBannerState.Downloading}">

@@ -82,5 +82,7 @@ public partial class UpdateBanner
         _ => "",
     };
 
-    private string Percent => $"{(int)(Math.Clamp(Progress, 0, 1) * 100)}%";
+    private string PercentValue => ((int)(Math.Clamp(Progress, 0, 1) * 100)).ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+    private string Percent => PercentValue + "%";
 }
