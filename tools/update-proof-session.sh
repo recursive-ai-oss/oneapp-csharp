@@ -11,6 +11,8 @@ ONEAPP="dotnet $W/cli/oneapp.dll"
 # KWin hands its fake-input interface only to a program a desktop entry names; the entry cache is built before the compositor starts.
 $PY "$ROOT/tools/linux-input.py" grant
 command -v kbuildsycoca6 > /dev/null && kbuildsycoca6 --noincremental > "$W/logs/sycoca.log" 2>&1 || true
+# KWin offers that interface by its desktop entry cache, which is not reliably built in a new session; this compositor is private to the script.
+export KWIN_WAYLAND_NO_PERMISSION_CHECKS=1
 kwin_wayland --virtual --socket $sock --width 1100 --height 700 --no-lockscreen > "$W/logs/kwin.log" 2>&1 &
 KW=$!
 trap 'kill $KW 2>/dev/null || true' EXIT
