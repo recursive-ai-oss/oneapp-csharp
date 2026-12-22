@@ -8,10 +8,12 @@
 set -eu
 
 root=$(cd "$(dirname "$0")/.." && pwd)
+. "$root/tools/safe-session.sh"
 W=${1:-$root/.cache/update-proof}
 R=$(mktemp -d /tmp/oup.XXXXXX)   # the compositor socket path must stay under 108 bytes
 mkdir -p "$W/home" "$W/captures" "$W/cli" "$W/serve" "$W/v1" "$W/signing" "$W/logs"
-chmod 700 "$R"
+mkdir "$R/run"
+chmod 700 "$R" "$R/run"
 [ -d "$root/.nodefeed" ] && export RestoreAdditionalProjectSources="$root/.nodefeed"
 export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 NUGET_PACKAGES="${NUGET_PACKAGES:-$root/.cache/nuget}"
 
@@ -53,8 +55,10 @@ log "serve the manifest on $url"
 python3 -m http.server "$port" --bind 127.0.0.1 --directory "$W/serve" > "$W/logs/http.log" 2>&1 &
 HP=$!
 echo "$HP" > "$W/http.pid"
-trap 'kill $HP 2>/dev/null || true; rm -rf -- "$R"' EXIT
+trap 'kill $HP 2>/dev/null || true; session_dir_remove "$R" || exit 1' EXIT
 
 info=$W/info.json
-export ROOT=$root DESKTOP=$desktop RUNDIR=$R WORK=$W INFO=$info EXEC_LINE="$exec_line" INSTALLED=$installed BEFORE=$before PUB=$pub
+export ROOT=$root DESKTOP=$desktop WORK=$W INFO=$info EXEC_LINE="$exec_line" INSTALLED=$installed BEFORE=$before PUB=$pub
+# The bus gets its own runtime directory too: the services it starts mount and put their sockets there.
+export XDG_RUNTIME_DIR=$R/run
 dbus-run-session -- sh "$root/tools/update-proof-session.sh"

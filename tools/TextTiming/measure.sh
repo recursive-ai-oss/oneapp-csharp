@@ -3,6 +3,7 @@
 # Each timed call is a whole `oneapp` process (about the cost of `status`, reported first), so compare the numbers with that baseline.
 # The window system's damage per present is read from the protocol trace (WAYLAND_DEBUG) of the app.
 set -u
+. "$(dirname "$0")/../safe-session.sh"
 ART=$1; LABEL=$2; MODE=$3
 export PATH=~/dotnet10:$PATH DOTNET_ROOT=~/dotnet10 DOTNET_CLI_TELEMETRY_OPTOUT=1
 OUT=$PWD/out/$LABEL; mkdir -p $OUT; N=$(mktemp -d /tmp/ttm.XXXXXX); mkdir -p $N/run $N/home $N/config $N/data $N/state $N/cache; chmod 700 $N/run
@@ -41,3 +42,4 @@ env -i PATH=/usr/local/bin:/usr/bin:/bin:$HOME/dotnet10 LANG=C.UTF-8 HOME=$N/hom
   XDG_RUNTIME_DIR=$N/run XDG_CONFIG_HOME=$N/config XDG_DATA_HOME=$N/data XDG_STATE_HOME=$N/state XDG_CACHE_HOME=$N/cache \
   XDG_CURRENT_DESKTOP=KDE XDG_SESSION_TYPE=wayland DOTNET_ROOT=$HOME/dotnet10 KWIN_WAYLAND_NO_PERMISSION_CHECKS=1 \
   ART=$ART OUT=$OUT N=$N MODE=$MODE dbus-run-session -- bash $N/inner.sh 2>&1 | grep -E '^(==|idle)'
+session_dir_remove "$N"

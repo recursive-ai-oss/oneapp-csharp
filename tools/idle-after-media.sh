@@ -4,6 +4,7 @@
 # over a quiet minute each time.
 #   tools/idle-after-media.sh <samples/Media build folder> <cli folder> <clip.mp4> <sound.mp3> [seconds]
 set -eu
+. "$(dirname "$0")/safe-session.sh"
 BIN=$1; CLI=$2; VIDEO=$3; AUDIO=$4; SECS=${5:-60}
 N=$(mktemp -d /tmp/iam.XXXXXX); mkdir -p $N/run $N/home $N/config $N/data $N/state $N/cache; chmod 700 $N/run
 printf 'pcm.!default { type null }\nctl.!default { type null }\n' > $N/home/.asoundrc
@@ -41,4 +42,4 @@ env -i PATH=/usr/local/bin:/usr/bin:/bin:$HOME/dotnet10 LANG=C.UTF-8 HOME=$N/hom
   XDG_RUNTIME_DIR=$N/run XDG_CONFIG_HOME=$N/config XDG_DATA_HOME=$N/data XDG_STATE_HOME=$N/state XDG_CACHE_HOME=$N/cache DOTNET_ROOT=$HOME/dotnet10 \
   XDG_CURRENT_DESKTOP=KDE XDG_SESSION_TYPE=wayland KWIN_WAYLAND_NO_PERMISSION_CHECKS=1 BIN=$BIN CLI=$CLI VIDEO=$VIDEO AUDIO=$AUDIO SECS=$SECS N=$N \
   dbus-run-session -- sh $N/inner.sh 2>&1 | grep -v -i "dbus-daemon\|^$"
-rm -rf -- "$N" 2>/dev/null || true
+session_dir_remove "$N"

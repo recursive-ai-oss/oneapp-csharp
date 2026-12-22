@@ -3,6 +3,7 @@
 set -eu
 APP=$1; OUT=$2; shift 2
 HERE=$(cd "$(dirname "$0")" && pwd)
+. "$HERE/../safe-session.sh"
 N=$(mktemp -d /tmp/isc.XXXXXX); mkdir -p $N/run $N/home $N/config $N/data $N/state $N/cache; chmod 700 $N/run
 cat > $N/inner.sh <<'IN'
 set -u
@@ -17,4 +18,4 @@ env -i PATH=/usr/local/bin:/usr/bin:/bin:$HOME/dotnet10 LANG=C.UTF-8 HOME=$N/hom
   XDG_CURRENT_DESKTOP=KDE XDG_SESSION_TYPE=wayland DOTNET_ROOT=$HOME/dotnet10 KWIN_WAYLAND_NO_PERMISSION_CHECKS=1 \
   ${VK_ICD_FILENAMES:+VK_ICD_FILENAMES=$VK_ICD_FILENAMES} HERE=$HERE APP=$APP OUT=$OUT N=$N ${U303_TIMING:+U303_TIMING=$U303_TIMING} \
   dbus-run-session -- bash $N/inner.sh "$@"
-rm -rf -- "$N" || true
+session_dir_remove "$N"

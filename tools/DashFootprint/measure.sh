@@ -3,6 +3,7 @@
 # gpu and cpu open a real window in a nested KWin of their own (own bus, runtime dir and socket); headless needs no window system.
 # Prints, at each step (start, after use, after idle), resident size, its anonymous/file split, the managed heap and the largest mappings.
 set -u
+. "$(dirname "$0")/../safe-session.sh"
 ART=$1; LABEL=$2; APP=$3; MODE=$4; ROWS=${5:-50000}
 export PATH=~/dotnet10:$PATH DOTNET_ROOT=~/dotnet10 DOTNET_CLI_TELEMETRY_OPTOUT=1
 OUT=$PWD/out/$LABEL; mkdir -p $OUT; N=$(mktemp -d /tmp/dfp.XXXXXX); mkdir -p $N/run $N/home $N/config $N/data $N/state $N/cache; chmod 700 $N/run
@@ -59,4 +60,4 @@ env -i PATH=/usr/local/bin:/usr/bin:/bin:$HOME/dotnet10 LANG=C.UTF-8 HOME=$N/hom
   XDG_CURRENT_DESKTOP=KDE XDG_SESSION_TYPE=wayland DOTNET_ROOT=$HOME/dotnet10 KWIN_WAYLAND_NO_PERMISSION_CHECKS=1 \
   ART=$ART OUT=$OUT N=$N MODE=$MODE APP=$APP ROWS=$ROWS TOP=${TOP:-} SPELL=${SPELL:-} RTENV="${RTENV:-}" RESIZES="${RESIZES:-}" STEPS="${STEPS:-}" FORCEICD=${FORCEICD:-} dbus-run-session -- bash $N/inner.sh 2>&1 | grep -E '^(==|  *[0-9]+ KB|idle)'
 tail -3 $OUT/app.log >&2
-rm -rf -- "$N"
+session_dir_remove "$N"

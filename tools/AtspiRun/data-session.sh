@@ -5,6 +5,7 @@
 set -eu
 APP=$1; OUT=$2; ROWS=$3
 HERE=$(cd "$(dirname "$0")" && pwd)
+. "$HERE/../safe-session.sh"
 mkdir -p "$OUT"
 N=$(mktemp -d /tmp/atd.XXXXXX); mkdir -p $N/run $N/home $N/config $N/data $N/state $N/cache; chmod 700 $N/run
 cat > $N/inner.sh <<'IN'
@@ -26,4 +27,4 @@ env -i PATH=/usr/local/bin:/usr/bin:/bin:$HOME/dotnet10 LANG=C.UTF-8 HOME=$N/hom
   XDG_RUNTIME_DIR=$N/run XDG_CONFIG_HOME=$N/config XDG_DATA_HOME=$N/data XDG_STATE_HOME=$N/state XDG_CACHE_HOME=$N/cache \
   XDG_CURRENT_DESKTOP=KDE DOTNET_ROOT=$HOME/dotnet10 HERE=$HERE OUT=$OUT APP=$APP ROWS=$ROWS \
   dbus-run-session -- bash $N/inner.sh
-rm -rf -- "$N"
+session_dir_remove "$N"

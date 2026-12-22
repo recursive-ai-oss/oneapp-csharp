@@ -6,6 +6,7 @@
 set -eu
 BIN=$1; OUT=$2
 HERE=$(cd "$(dirname "$0")" && pwd)
+. "$HERE/safe-session.sh"
 mkdir -p "$OUT"
 N=$(mktemp -d /tmp/rpc.XXXXXX); mkdir -p $N/run $N/home $N/config $N/data $N/state $N/cache; chmod 700 $N/run
 cat > $N/inner.sh <<'IN'
@@ -47,4 +48,4 @@ env -i PATH=/usr/local/bin:/usr/bin:/bin:$HOME/dotnet10 LANG=C.UTF-8 HOME=$N/hom
   XDG_CURRENT_DESKTOP=KDE XDG_SESSION_TYPE=wayland DOTNET_ROOT=$HOME/dotnet10 KWIN_WAYLAND_NO_PERMISSION_CHECKS=1 \
   ${VK_ICD_FILENAMES:+VK_ICD_FILENAMES=$VK_ICD_FILENAMES} HERE=$HERE BIN=$BIN CLI=$BIN/cli/oneapp.dll OUT=$OUT N=$N CPU=${CPU:-0} SELECTOR="${SELECTOR:-button}" \
   dbus-run-session -- sh $N/inner.sh
-rm -rf -- "$N"
+session_dir_remove "$N"

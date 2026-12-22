@@ -4,7 +4,6 @@ set -eu
 W=$WORK
 oa() { dotnet "$W/cli/oneapp.dll" "$@" --app "$INFO"; }
 ROOT=$ROOT
-export XDG_RUNTIME_DIR=$RUNDIR
 sock=oneapp-update-proof
 PY=/usr/bin/python3
 IN="$PY $ROOT/tools/linux-input.py"

@@ -8,15 +8,17 @@ set -eu
 
 mode=${1:-install}
 root=$(cd "$(dirname "$0")/.." && pwd)
+. "$root/tools/safe-session.sh"
 W=${2:-$root/.cache/documents-proof}
 R=$(mktemp -d /tmp/odp.XXXXXX)   # the compositor socket path must stay under 108 bytes
 mkdir -p "$W/home" "$W/captures" "$W/cli" "$W/logs" "$W/files" "$W/pkg"
-chmod 700 "$R"
+mkdir "$R/run"
+chmod 700 "$R" "$R/run"
 [ -d "$root/.nodefeed" ] && export RestoreAdditionalProjectSources="$root/.nodefeed"
 export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 NUGET_PACKAGES="${NUGET_PACKAGES:-$root/.cache/nuget}"
 oa() { dotnet "$W/cli/oneapp.dll" "$@"; }
 log() { echo "== $*"; }
-trap 'rm -rf -- "$R"' EXIT
+trap 'session_dir_remove "$R" || exit 1' EXIT
 
 log "build the tool"
 dotnet build "$root/src/OneApp.Cli/OneApp.Cli.csproj" -c Release -o "$W/cli" -v quiet -clp:NoSummary > "$W/logs/cli-build.log" 2>&1 || { tail -20 "$W/logs/cli-build.log"; exit 1; }
@@ -40,10 +42,10 @@ echo "--- mimeapps.list"; cat "$XDG_CONFIG_HOME/mimeapps.list"
 
 printf 'first note\n' > "$W/files/one.note"
 printf 'second note\n' > "$W/files/two.note"
-export ONEAPP_SAMPLE_LOG=$W/app.log RUNDIR=$R WORK=$W CLI=$W/cli/oneapp.dll
+export ONEAPP_SAMPLE_LOG=$W/app.log WORK=$W CLI=$W/cli/oneapp.dll
 export ONEAPP_HARNESS=unix:auto ONEAPP_HARNESS_INFO=$W/harness.json
 : > "$ONEAPP_SAMPLE_LOG"
-export XDG_RUNTIME_DIR=$R
+export XDG_RUNTIME_DIR=$R/run
 dbus-run-session -- sh -c '
   SOCK=docs-$$
   kwin_wayland --virtual --socket $SOCK --width 700 --height 500 --no-lockscreen > $WORK/logs/kwin.log 2>&1 & K=$!
