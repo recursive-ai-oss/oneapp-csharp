@@ -1,0 +1,41 @@
+<Theme Dark="false"><main style="width: 1200px">
+  <AttachmentGroup id="agroup">
+    <Attachment id="att-done"><AttachmentContent><AttachmentTitle>report.pdf</AttachmentTitle></AttachmentContent></Attachment>
+  </AttachmentGroup>
+  <Attachment id="att-error" State="{OneApp.Kit.AttachmentState.Error}"><AttachmentContent><AttachmentTitle>bad.pdf</AttachmentTitle></AttachmentContent></Attachment>
+  <Attachment id="att-sm" Size="{OneApp.Kit.AttachmentSize.Sm}"><AttachmentMedia>D</AttachmentMedia><AttachmentContent><AttachmentTitle>sm.pdf</AttachmentTitle></AttachmentContent></Attachment>
+  <Attachment id="att-xs" Size="{OneApp.Kit.AttachmentSize.Xs}"><AttachmentContent><AttachmentTitle>xs.pdf</AttachmentTitle></AttachmentContent></Attachment>
+  <Bubble><BubbleContent id="bc">Default</BubbleContent></Bubble>
+  <Message><MessageContent id="m-content"><MessageHeader id="m-header">Olivia</MessageHeader><Bubble><BubbleContent>Hello</BubbleContent></Bubble><MessageFooter id="m-footer">Read</MessageFooter></MessageContent></Message>
+  <div style="padding: 0 60px; width: 300px">
+    <Carousel Model="{Slides}" AriaLabel="Photos">
+      <CarouselContent Model="{Slides}"><CarouselItem Model="{Slides}"><div style="height: 60px">one</div></CarouselItem></CarouselContent>
+      <CarouselPrevious Model="{Slides}" /><CarouselNext Model="{Slides}" />
+    </Carousel>
+  </div>
+  <div style="width: 800px"><FieldGroup><Field id="field-wide" Orientation="{OneApp.Kit.FieldOrientation.Responsive}"><FieldLabel For="f-wide">Wide</FieldLabel><Input Id="f-wide" /></Field></FieldGroup></div>
+  <div style="width: 400px"><FieldGroup><Field id="field-narrow" Orientation="{OneApp.Kit.FieldOrientation.Responsive}"><FieldLabel For="f-narrow">Narrow</FieldLabel><Input Id="f-narrow" /></Field></FieldGroup></div>
+  <div style="width: 400px">
+    <InputGroup>
+      <InputGroupAddon id="ig-start"><InputGroupText>https://</InputGroupText></InputGroupAddon>
+      <InputGroupInput Id="ig-input" AriaLabel="Address" />
+      <InputGroupAddon Align="{OneApp.Kit.InputGroupAlign.InlineEnd}"><InputGroupButton id="ig-button">Go</InputGroupButton></InputGroupAddon>
+    </InputGroup>
+    <InputGroup>
+      <InputGroupAddon id="ig-top" Align="{OneApp.Kit.InputGroupAlign.BlockStart}"><InputGroupText>Note</InputGroupText></InputGroupAddon>
+      <InputGroupTextarea Id="ig-area" AriaLabel="Note" />
+    </InputGroup>
+  </div>
+  <Menubar AriaLabel="Main menu"><MenubarMenu Id="mb-file" Bar="{Bar}" Model="{File}" Label="File"><DropdownMenuItem Model="{File}" TextValue="New">New</DropdownMenuItem></MenubarMenu></Menubar>
+  <NativeSelect Id="ns" AriaLabel="Fruit"><option>Apple</option></NativeSelect>
+  <NavigationMenu id="nav" AriaLabel="Main">
+    <NavigationMenuItem Model="{Nav}" Label="Products" Value="products" ContentWidth="16rem">
+      <NavigationMenuLink Href="#editor"><span>Editor</span></NavigationMenuLink>
+    </NavigationMenuItem>
+  </NavigationMenu>
+  <div style="width: 400px; height: 100px">
+    <ResizablePanelGroup Model="{Split}"><ResizablePanel id="pane-a" Model="{Split}">A</ResizablePanel><ResizableHandle Model="{Split}" /><ResizablePanel Model="{Split}">B</ResizablePanel></ResizablePanelGroup>
+  </div>
+  <div><TypographyP id="p1">First paragraph.</TypographyP><TypographyP id="p2">Second paragraph.</TypographyP></div>
+  <UpdateBanner id="banner" State="{OneApp.Kit.UpdateBannerState.Downloading}" Version="2.5.0" Progress="0.4" />
+</main></Theme>
