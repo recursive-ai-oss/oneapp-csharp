@@ -6,6 +6,7 @@ namespace OneApp;
 public sealed partial class AppWindow
 {
     private Action<IReadOnlyList<string>>? _filesDropped;
+    private bool _canAcceptDrops;
 
     /// <summary>
     /// Raised on the UI thread with the absolute paths of files and folders a user dropped on the window that the page did not take itself: no
@@ -32,7 +33,7 @@ public sealed partial class AppWindow
     /// Whether this window can take drags from other programs: the system supports it and, on Windows, the UI thread is a single-threaded
     /// apartment (mark <c>Main</c> with <c>[STAThread]</c>).
     /// </summary>
-    public bool CanAcceptDrops => !IsClosed && Window.AcceptDrops;
+    public bool CanAcceptDrops => !IsClosed && _canAcceptDrops;
 
     /// <summary>
     /// Turns the window's acceptance of drags from other programs off or on. On by default where <see cref="CanAcceptDrops"/> can be true; while
@@ -62,5 +63,7 @@ public sealed partial class AppWindow
         _screen.StartSystemDrag = (data, allowed) => Window.StartDragAsync(data, allowed);
         _screen.FilesDropped = paths => _filesDropped?.Invoke(paths);
         SetAcceptDrops(true);
+        // Whether the system took the window as a drop target says whether it can; a later SetAcceptDrops(false) does not change that.
+        _canAcceptDrops = Window.AcceptDrops;
     }
 }

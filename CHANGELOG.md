@@ -4,6 +4,8 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+- Fixed: `AppWindow.CanAcceptDrops` turned false after `SetAcceptDrops(false)`. It says whether the window can take drags at all, and now stays true.
+
 ## [1.8.2] - 2026-12-15
 
 - Fixed: a value the page cannot hold (an attribute, text or style over 1 MiB, more than 1024 attributes on an element) no longer ends the app. The native host used to throw out of the loop, dropped the rest of the commit and, on the next start with the same state, did it again. Now only that change is refused and the page keeps its previous state; the rest of the commit is applied, and the app is told through the new `AppHost.ChangeRejected` event and `AppOptions.ChangeRejected` (the value's length and the limit's name, never the value) and a line on the standard error stream. A bad scroll alignment or offset is refused the same way.

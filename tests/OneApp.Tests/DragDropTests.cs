@@ -149,6 +149,15 @@ public sealed class DragDropTests : IDisposable
     }
 
     [Fact]
+    public void TurningAcceptanceOffLeavesTheWindowAbleToAccept()
+    {
+        using var host = Open(new DropProbe());
+        Assert.True(host.MainWindow.CanAcceptDrops);
+        host.MainWindow.SetAcceptDrops(false);
+        Assert.True(host.MainWindow.CanAcceptDrops);
+    }
+
+    [Fact]
     public void LeavingTellsThePageAndDropsNothing()
     {
         var probe = new DropProbe();
