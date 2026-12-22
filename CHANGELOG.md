@@ -4,6 +4,7 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+- Fixed: closing a page or removing an `<audio>` or `<video>` element while it was loaded could end the app with an `OperationCanceledException` from one of the player's threads.
 - Fixed: `AppWindow.CanAcceptDrops` turned false after `SetAcceptDrops(false)`. It says whether the window can take drags at all, and now stays true.
 
 ## [1.8.2] - 2026-12-15

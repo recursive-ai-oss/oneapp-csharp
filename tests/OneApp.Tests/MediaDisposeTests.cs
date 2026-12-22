@@ -1,0 +1,78 @@
+using OneRender.Interaction;
+
+namespace OneApp.Tests;
+
+/// <summary>A media player disposed while one of its threads is about to wait ends that thread without an exception, which would end the process.</summary>
+public sealed class MediaDisposeTests : IDisposable
+{
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), "oneapp-media-dispose-" + Guid.NewGuid().ToString("N")[..8]);
+
+    public MediaDisposeTests()
+    {
+        Directory.CreateDirectory(_dir);
+        File.WriteAllBytes(Path.Combine(_dir, "tone.mp3"), [.. Enumerable.Repeat(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "TestMedia", "plain.mp3")), 60).SelectMany(b => b)]);
+        File.Copy(Path.Combine(AppContext.BaseDirectory, "TestMedia", "clip.mp4"), Path.Combine(_dir, "clip.mp4"));
+    }
+
+    public void Dispose() => Directory.Delete(_dir, recursive: true);
+
+    [Theory]
+    [InlineData("audio", "tone.mp3", "oneapp-audio-decode")]
+    [InlineData("audio", "tone.mp3", "oneapp-audio-clock")]
+    [InlineData("video", "clip.mp4", "oneapp-video-decode")]
+    public void DisposingWhileAThreadIsAboutToWaitEndsItQuietly(string tag, string file, string threadName)
+    {
+        using var host = AppHost.Create(new AppOptions($"<html><body><{tag} id=m src='{file}'></{tag}></body></html>")
+        {
+            Backend = OnePlatform.PlatformBackendKind.Headless,
+            UseGpu = false,
+            Width = 360,
+            Height = 240,
+            BaseUrl = new Uri(_dir + Path.DirectorySeparatorChar).AbsoluteUri,
+        });
+        host.Step(0);
+        var page = host.Page!;
+        var media = page.GetMedia(page.NodeOf(page.MutableDocument!.GetElementById("m")))!;
+        Until(host, () => media.ReadyState >= MediaReadyState.EnoughData || media.Error != MediaErrorCode.None, "the file to load");
+        Assert.SkipWhen(tag == "video" && media.Error == MediaErrorCode.SrcNotSupported, "no H.264 decoder on this machine: " + media.ErrorMessage);
+        Assert.True(media.Error == MediaErrorCode.None, media.Error + ": " + media.ErrorMessage);
+        var player = host.Media.Players.Single();
+        player.SilentClockOnly = true;
+
+        // The named thread stops just before its next wait and stays there until the player is gone. Not disposed: the thread may still be leaving them.
+        var reached = new ManualResetEventSlim();
+        var disposed = new ManualResetEventSlim();
+        Thread? thread = null;
+        player.BeforeWait = () =>
+        {
+            if (Thread.CurrentThread.Name == threadName)
+            {
+                thread = Thread.CurrentThread;
+                reached.Set();
+                disposed.Wait(TimeSpan.FromSeconds(30));
+            }
+        };
+
+        // Playing and pausing starts the silent clock and leaves it waiting; the seek wakes the decoders, which run to their next wait.
+        media.Play();
+        Until(host, () => !media.Paused, "playback to start");
+        media.Pause();
+        media.CurrentTime = 0.1;
+        Until(host, () => reached.IsSet, threadName + " to reach its wait");
+
+        player.Dispose();
+        disposed.Set();
+        Assert.True(thread!.Join(TimeSpan.FromSeconds(10)), threadName + " did not end");
+    }
+
+    private static void Until(AppHost host, Func<bool> done, string what)
+    {
+        var until = DateTime.UtcNow.AddSeconds(15);
+        while (!done() && DateTime.UtcNow < until)
+        {
+            host.Step(20);
+        }
+
+        Assert.True(done(), "timed out waiting for " + what);
+    }
+}

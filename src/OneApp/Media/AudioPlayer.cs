@@ -99,6 +99,27 @@ internal sealed partial class AudioPlayer : IMediaPlayer
     private Timer? _releaseTimer;
     private bool _deviceReleased;
 
+    /// <summary>Set before the first play to use the silent clock whatever devices the machine has, for tests.</summary>
+    internal bool SilentClockOnly { get; set; }
+
+    /// <summary>Runs on a player thread just before it waits, so a test can dispose the player at exactly that point.</summary>
+    internal volatile Action? BeforeWait;
+
+    // False once the player is disposed. Dispose cancels the token, before or during the wait, and an exception that leaves a thread ends the app.
+    private bool WaitUnlessDisposed(ManualResetEventSlim signal)
+    {
+        BeforeWait?.Invoke();
+        try
+        {
+            signal.Wait(_cts.Token);
+            return true;
+        }
+        catch (OperationCanceledException)
+        {
+            return false;
+        }
+    }
+
     private void ScheduleDeviceRelease()
     {
         if (_device is null || _disposed)
@@ -245,7 +266,11 @@ internal sealed partial class AudioPlayer : IMediaPlayer
             if (_eof || free < 16384L * _channels)
             {
                 _space.Reset();
-                _space.Wait(_cts.Token);
+                if (!WaitUnlessDisposed(_space))
+                {
+                    return;
+                }
+
                 continue;
             }
 
@@ -416,7 +441,7 @@ internal sealed partial class AudioPlayer : IMediaPlayer
         {
             try
             {
-                if (AudioDevices.IsAvailable && !_silenceOnly)
+                if (!SilentClockOnly && !_silenceOnly && AudioDevices.IsAvailable)
                 {
                     _device = AudioOutputDevice.Open((Span<float> block, in RenderContext _) => Render(block), new DeviceStreamOptions { SampleRate = _rate, Channels = _channels, LatencyMilliseconds = 40 });
                     _device.Start();
@@ -493,7 +518,11 @@ internal sealed partial class AudioPlayer : IMediaPlayer
             if (!_playing)
             {
                 _silentWake.Reset();
-                _silentWake.Wait(_cts.Token);
+                if (!WaitUnlessDisposed(_silentWake))
+                {
+                    return;
+                }
+
                 last = watch.Elapsed.TotalSeconds;
                 continue;
             }
