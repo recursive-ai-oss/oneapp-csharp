@@ -45,5 +45,13 @@ public partial class InputGroupInput
         Type = "text";
     }
 
+    private ElementRef Element { get; } = new();
+
+    /// <inheritdoc/>
+    protected override void OnMounted() => InputGroupControls.Add(Context, Element);
+
+    /// <inheritdoc/>
+    protected override void OnDisposed() => InputGroupControls.Remove(Context, Element);
+
     private void Changed(InputEvent e) => OnValueChange?.Invoke(e.Value);
 }

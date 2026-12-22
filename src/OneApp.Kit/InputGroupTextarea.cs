@@ -37,5 +37,13 @@ public partial class InputGroupTextarea
     /// <summary>Creates an empty text area.</summary>
     public InputGroupTextarea() => Value = "";
 
+    private ElementRef Element { get; } = new();
+
+    /// <inheritdoc/>
+    protected override void OnMounted() => InputGroupControls.Add(Context, Element);
+
+    /// <inheritdoc/>
+    protected override void OnDisposed() => InputGroupControls.Remove(Context, Element);
+
     private void Changed(InputEvent e) => OnValueChange?.Invoke(e.Value);
 }

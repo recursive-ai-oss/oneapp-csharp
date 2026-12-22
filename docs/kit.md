@@ -449,7 +449,7 @@ Each is a markup component with `forward-attrs` (`class`, `style`, `data-*`, `ar
 | `Empty`, `EmptyHeader`, `EmptyMedia`, `EmptyTitle`, `EmptyDescription`, `EmptyContent` | `EmptyMedia.Variant` (`Default`, `Icon`) | The "nothing here yet" panel. |
 | `Item` and `ItemMedia`, `ItemContent`, `ItemTitle`, `ItemDescription`, `ItemActions`, `ItemHeader`, `ItemFooter`, `ItemSeparator`, `ItemGroup` | `Item`: `Variant` (`Default`, `Outline`, `Muted`), `Size`, `Interactive` | A row with media, text and actions. |
 | `ButtonGroup`, `ButtonGroupSeparator`, `ButtonGroupText` | `Orientation` | `role="group"`; joins the buttons' borders and radii. Groups nest. |
-| `InputGroup` with `InputGroupAddon`, `InputGroupInput`, `InputGroupTextarea`, `InputGroupButton`, `InputGroupText` | | A field with addons inside its border; focus rings the whole group. |
+| `InputGroup` with `InputGroupAddon`, `InputGroupInput`, `InputGroupTextarea`, `InputGroupButton`, `InputGroupText` | | A field with addons inside its border; focus rings the whole group. A click on an addon that lands on no button or link focuses the field. |
 | `Field` with `FieldLabel`, `FieldLegend`, `FieldGroup`, `FieldSet`, `FieldContent`, `FieldTitle`, `FieldDescription`, `FieldSeparator`, `FieldError` | `Field`: `Orientation`, `Invalid`, `Disabled` | Lays out a label, a control, a description and an error. `Orientation="Responsive"` goes side by side when the surrounding `FieldGroup` is at least 28rem wide. |
 | `NativeSelect` | `Value`, `OnValueChange`, `Size`, `Id`, `Name`, `AriaLabel`, `Disabled`, `Required`, `Invalid` | The system's own `select` in the kit's look (on a phone, its picker). |
 | `AspectRatio` | `Ratio` | A box that keeps its width-to-height ratio. |
