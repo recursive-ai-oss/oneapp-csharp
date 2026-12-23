@@ -101,7 +101,7 @@ public enum PushError
     /// <summary>The token has expired (<c>ExpiredToken</c>).</summary>
     ExpiredToken,
 
-    /// <summary>The authentication token is not accepted: wrong key, key id or team id (<c>InvalidProviderToken</c>).</summary>
+    /// <summary>The authentication token is not accepted: wrong key, key id or team id (<c>InvalidProviderToken</c>, <c>UnrelatedKeyIdInToken</c>).</summary>
     InvalidProviderToken,
 
     /// <summary>The authentication token has expired (<c>ExpiredProviderToken</c>).</summary>
@@ -143,7 +143,7 @@ public enum PushError
     /// <summary>The server closed an idle connection (<c>IdleTimeout</c>).</summary>
     IdleTimeout,
 
-    /// <summary>The key or certificate may not use this action or server (<c>Forbidden</c>, <c>BadCertificate</c>, <c>BadCertificateEnvironment</c>).</summary>
+    /// <summary>The key or certificate may not use this action or server (<c>Forbidden</c>, <c>BadCertificate</c>, <c>BadCertificateEnvironment</c>, <c>BadEnvironmentKeyIdInToken</c>).</summary>
     Forbidden,
 
     /// <summary>The request line was wrong: path or method (<c>BadPath</c>, <c>MethodNotAllowed</c>, <c>MissingDeviceToken</c>, <c>DuplicateHeaders</c>).</summary>

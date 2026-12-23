@@ -182,4 +182,27 @@ public sealed class IntegrationTests
         var frame = host.MainWindow.CaptureRasterized();
         Assert.Equal(255, frame.Rgba[(80 * frame.Width + 80) * 4 + 3]);
     }
+
+    [Fact]
+    public void WebFileAndMailSchemesAreNotDelivered()
+    {
+        using var host = AppHost.Create(new AppOptions("<p>hi</p>") { Backend = PlatformBackendKind.Headless, UseGpu = false, Width = 100, Height = 100, UrlSchemes = ["http", "HTTPS", "file", "mailto", "oneappdemo"] });
+        // The platform takes links from the command line and from a later launch by these schemes alone; the app's own list is as written.
+        Assert.Equal(["oneappdemo"], host.Platform.Options.UrlSchemes);
+        Assert.Equal(5, host.UrlSchemes.Count);
+    }
+
+    [Fact]
+    public void ARegistrationForAProgramRunByDotnetNamesTheAssembly()
+    {
+        using var host = AppHost.Create(Options());
+        var dll = Path.GetFullPath("App.dll");
+        var scheme = host.SchemeRegistration("oneappdemo", "/usr/bin/dotnet", "App.dll");
+        Assert.Equal("/usr/bin/dotnet", scheme.Executable);
+        Assert.Equal([dll], scheme.Arguments);
+        var types = host.DocumentRegistration("/usr/bin/dotnet", "App.dll");
+        Assert.Equal([dll], types.Arguments);
+        // A program with its own executable is left to the platform's default.
+        Assert.Null(host.SchemeRegistration("oneappdemo", "/opt/app/App", "/opt/app/App.dll").Executable);
+    }
 }

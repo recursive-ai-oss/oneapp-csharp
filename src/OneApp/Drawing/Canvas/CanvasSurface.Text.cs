@@ -36,6 +36,24 @@ internal sealed partial class CanvasSurface
         CanvasDirection Direction);
 
     /// <summary>Reads a CSS <c>font</c> shorthand (style, variant, weight, stretch, size, family); a value that does not parse gives the default font.</summary>
+    // Whether a value of the font attribute parses: one that does not is ignored and the font stays (HTML Standard, font). A font needs a
+    // size, or names one of the system fonts.
+    internal static bool IsFont(string css)
+    {
+        foreach (var token in css.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var slash = token.IndexOf('/', StringComparison.Ordinal);
+            var size = slash > 0 ? token[..slash] : token;
+            if (TryFontSize(size, out _) || size is "xx-small" or "x-small" or "small" or "medium" or "large" or "x-large" or "xx-large" or "xxx-large" or "smaller" or "larger"
+                || size.Contains('(', StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return css.Trim() is "caption" or "icon" or "menu" or "message-box" or "small-caption" or "status-bar";
+    }
+
     internal static ParsedFont ParseFont(string css)
     {
         var weight = 400;
@@ -554,7 +572,8 @@ internal sealed partial class CanvasSurface
     /// <summary>Measures text (HTML Standard §4.12.5.1.12).</summary>
     public TextMetrics? Measure(string text, CanvasTextStyle style)
     {
-        if (Layout(text, StateOf(style)) is not var (runs, width, ascent, descent, size))
+        // The context reports what was assigned; a font that does not parse draws and measures as the one before it.
+        if (Layout(text, StateOf(IsFont(style.Font) ? style : style with { Font = _s.Font })) is not var (runs, width, ascent, descent, size))
         {
             return null;
         }
@@ -694,6 +713,13 @@ internal sealed partial class CanvasSurface
             return;
         }
 
+        // A colour glyph is drawn on its own, so an operator that clears around what is drawn would take away the rest of the text.
+        if (!_layering && ClearsOutsideShape(s.Op))
+        {
+            CompositeAsLayer(c, fill);
+            return;
+        }
+
         var scaleX = !double.IsNaN(c.C) && c.C > 0 && width > c.C ? c.C / width : 1.0;
         var x = c.A + (Anchor(s.Align, IsRtl(s.Direction), width * scaleX));
         var y = c.B + BaselineShift(s.Baseline, size, ascent, descent);
@@ -734,6 +760,49 @@ internal sealed partial class CanvasSurface
         else
         {
             StrokeFigures(figures, s.Stroke);
+        }
+    }
+
+    // Draws the whole text on an empty bitmap, then composites that once with the state's operator, alpha, shadow, filter and clip.
+    private void CompositeAsLayer(in CanvasCommand c, bool fill)
+    {
+        var bitmap = _px;
+        var state = _s;
+        var layer = new byte[bitmap.Length];
+        try
+        {
+            _px = layer;
+            _s = state.Copy();
+            _s.Op = CanvasCompositeOperation.SourceOver;
+            _s.Alpha = 1;
+            _s.Clip = null;
+            _s.ShadowColor = default;
+            _s.Filter = null;
+            _layering = true;
+            DrawText(c, fill);
+        }
+        finally
+        {
+            _px = bitmap;
+            _s = state;
+            _layering = false;
+        }
+
+        var mask = new byte[Width * Height];
+        for (var i = 0; i < mask.Length; i++)
+        {
+            mask[i] = layer[(i * 4) + 3] > 0 ? (byte)255 : (byte)0;
+        }
+
+        Composite(new CanvasRaster.Coverage(0, 0, Width, Height, mask), new LayerPaint(layer, Width));
+    }
+
+    private sealed class LayerPaint(byte[] pixels, int width) : CanvasPaintSource
+    {
+        public override Vector4 At(float x, float y)
+        {
+            var i = (((int)y * width) + (int)x) * 4;
+            return new Vector4(pixels[i], pixels[i + 1], pixels[i + 2], pixels[i + 3]) / 255f;
         }
     }
 

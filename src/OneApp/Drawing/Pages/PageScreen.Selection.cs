@@ -159,7 +159,7 @@ internal sealed partial class PageScreen
         switch (_clickCount)
         {
             case 2:
-                var (from, to) = WordAt(text.Data, offset);
+                var (from, to) = WordAt(text.Data, offset, IsOverCharacterAt(p, text, offset, cx, cy));
                 p.SetBaseAndExtent(text, from, text, to);
                 break;
             case 3:
@@ -356,9 +356,34 @@ internal sealed partial class PageScreen
         p.SetBaseAndExtent(block, 0, block, children);
     }
 
+    // Whether the point is on the character that follows a caret position, which is then what a double click picks, punctuation included.
+    private bool IsOverCharacterAt(InteractivePage p, Node text, int offset, double x, double y)
+    {
+        var data = text.Data;
+        if (offset >= data.Length || char.IsWhiteSpace(data[offset]))
+        {
+            return false;
+        }
+
+        var end = offset + (offset + 1 < data.Length && char.IsSurrogatePair(data[offset], data[offset + 1]) ? 2 : 1);
+        var boxes = _rectBuffer ??= new Rect[256];
+        var count = Math.Min(p.Layout.GetRangeClientRects(text, offset, text, end, boxes), boxes.Length);
+        for (var i = 0; i < count; i++)
+        {
+            var r = boxes[i];
+            if (x >= r.X && x <= r.X + r.Width && y >= r.Y && y <= r.Y + r.Height)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     // The word under a caret position. A caret between two characters belongs to the one that is part of a word, so a press on the right half of a
-    // word's last letter still picks that word.
-    internal static (int From, int To) WordAt(ReadOnlySpan<char> s, int offset)
+    // word's last letter still picks that word. When the pointer is on the
+    // character after the caret, that character decides.
+    internal static (int From, int To) WordAt(ReadOnlySpan<char> s, int offset, bool onNext = false)
     {
         if (s.Length == 0)
         {
@@ -367,7 +392,7 @@ internal sealed partial class PageScreen
 
         offset = Math.Clamp(offset, 0, s.Length);
         int at;
-        if (offset < s.Length && IsWordChar(s, offset))
+        if (offset < s.Length && (onNext || IsWordChar(s, offset)))
         {
             at = offset;
         }

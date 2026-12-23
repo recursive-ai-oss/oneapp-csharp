@@ -56,6 +56,8 @@ public sealed class IntegrationVerbTests
             Assert.Equal(0.25, bar.GetProperty("fraction").GetDouble());
             Assert.Equal(4, bar.GetProperty("badge").GetInt32());
 
+            var unasked = (await s.Call("permission", """{"permission":"camera","status":"not_determined"}""")).Json;
+            Assert.Equal("not_determined", unasked.GetProperty("status").GetString());
             var denied = (await s.Call("permission", """{"permission":"camera","status":"denied"}""")).Json;
             Assert.Equal("denied", denied.GetProperty("status").GetString());
             Assert.Equal("enabled", (await s.Call("autostart", """{"action":"enable"}""")).Json.GetProperty("state").GetString());

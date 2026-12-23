@@ -72,6 +72,7 @@ internal sealed partial class CanvasSurface
     private readonly Stack<State> _stack = new();
     private readonly FlatPath _path = new();
     private byte[] _px = [];
+    private bool _layering;
 
     public CanvasSurface(ICanvasEnvironment env, int node, int width, int height, bool opaque = false)
     {
@@ -225,14 +226,15 @@ internal sealed partial class CanvasSurface
             case CanvasOp.SetShadowOffsetX: s.ShadowX = c.A; break;
             case CanvasOp.SetShadowOffsetY: s.ShadowY = c.A; break;
             case CanvasOp.SetImageSmoothingEnabled: s.Smooth = c.A != 0; break;
-            case CanvasOp.SetFont: s.Font = c.Text ?? s.Font; break;
+            case CanvasOp.SetFont: s.Font = c.Text is { } font && IsFont(font) ? font : s.Font; break;
             case CanvasOp.SetTextAlign: s.Align = c.Text switch { "end" => CanvasTextAlign.End, "left" => CanvasTextAlign.Left, "right" => CanvasTextAlign.Right, "center" => CanvasTextAlign.Center, _ => CanvasTextAlign.Start }; break;
             case CanvasOp.SetTextBaseline: s.Baseline = c.Text switch { "top" => CanvasTextBaseline.Top, "hanging" => CanvasTextBaseline.Hanging, "middle" => CanvasTextBaseline.Middle, "ideographic" => CanvasTextBaseline.Ideographic, "bottom" => CanvasTextBaseline.Bottom, _ => CanvasTextBaseline.Alphabetic }; break;
             case CanvasOp.SetDirection: s.Direction = c.Text switch { "rtl" => CanvasDirection.Rtl, "ltr" => CanvasDirection.Ltr, _ => CanvasDirection.Inherit }; break;
             case CanvasOp.SetLetterSpacing: s.LetterSpacing = Length(c.Text); break;
             case CanvasOp.SetWordSpacing: s.WordSpacing = Length(c.Text); break;
             case CanvasOp.ClearRect: ClearRect(c.A, c.B, c.C, c.D); break;
-            case CanvasOp.FillRect: FillShape(RectFigure(c.A, c.B, c.C, c.D), false, s.Fill); break;
+            // A rectangle with no width or height paints nothing, also with an operator that would clear around it.
+            case CanvasOp.FillRect when c.C != 0 && c.D != 0: FillShape(RectFigure(c.A, c.B, c.C, c.D), false, s.Fill); break;
             case CanvasOp.StrokeRect: StrokeFigures([RectFigure(c.A, c.B, c.C, c.D)], s.Stroke); break;
             case CanvasOp.Fill: FillShape(_path.Figures, c.Text == "evenodd", s.Fill); break;
             case CanvasOp.Stroke: StrokeFigures(_path.Figures, s.Stroke); break;
@@ -457,12 +459,13 @@ internal sealed partial class CanvasSurface
     /// <summary>Paints a shape's coverage with a source, under its shadow.</summary>
     private void Composite(CanvasRaster.Coverage cov, CanvasPaintSource source)
     {
-        if (cov.IsEmpty)
+        var s = _s;
+        var everywhere = ClearsOutsideShape(s.Op);
+        if (cov.IsEmpty && !everywhere)
         {
             return;
         }
 
-        var s = _s;
         if (s.Filter is { } filter)
         {
             CompositeFiltered(cov, source, filter);
@@ -477,11 +480,17 @@ internal sealed partial class CanvasSurface
                 shadow = Blur(shadow, (float)s.ShadowBlur / 2);
             }
 
-            CompositeOnly(shadow, new SolidPaint(s.ShadowColor));
+            CompositeOnly(shadow, new SolidPaint(s.ShadowColor), everywhere);
         }
 
-        CompositeOnly(cov, source);
+        CompositeOnly(cov, source, everywhere);
     }
+
+    // With these operators a transparent source pixel changes what is under it, so the whole layer is composited, not only the shape
+    // (HTML Standard, drawing model: the shape is drawn on a transparent layer the size of the bitmap).
+    private static bool ClearsOutsideShape(CanvasCompositeOperation op) => op is CanvasCompositeOperation.SourceIn
+        or CanvasCompositeOperation.SourceOut or CanvasCompositeOperation.DestinationIn or CanvasCompositeOperation.DestinationAtop
+        or CanvasCompositeOperation.Copy;
 
     // What the filter sees is the shape painted with its source: filtered first, then shadowed, then composited with alpha, clip and operator
     // (HTML Standard §4.12.5.1.14: the filter is the first step of drawing).
@@ -524,21 +533,22 @@ internal sealed partial class CanvasSurface
                 shadow = Blur(shadow, (float)s.ShadowBlur / 2);
             }
 
-            CompositeOnly(shadow, new SolidPaint(s.ShadowColor));
+            CompositeOnly(shadow, new SolidPaint(s.ShadowColor), ClearsOutsideShape(s.Op));
         }
 
-        for (var y = 0; y < layer.Height; y++)
+        var all = ClearsOutsideShape(s.Op);
+        var (left, top, right, bottom) = all ? (0, 0, Width, Height) : (x0, y0, x0 + layer.Width, y0 + layer.Height);
+        for (var py = top; py < bottom; py++)
         {
-            for (var x = 0; x < layer.Width; x++)
+            for (var px = left; px < right; px++)
             {
-                var src = layer.Pixels[(y * layer.Width) + x];
-                if (src.W <= 0)
+                var inside = px >= x0 && py >= y0 && px < x0 + layer.Width && py < y0 + layer.Height;
+                var src = inside ? layer.Pixels[((py - y0) * layer.Width) + px - x0] : default;
+                if (src.W <= 0 && !all)
                 {
                     continue;
                 }
 
-                var px = x0 + x;
-                var py = y0 + y;
                 var m = 1f;
                 if (s.Clip is { } clip)
                 {
@@ -647,28 +657,31 @@ internal sealed partial class CanvasSurface
         }
     }
 
-    private void CompositeOnly(CanvasRaster.Coverage cov, CanvasPaintSource source)
+    private void CompositeOnly(CanvasRaster.Coverage cov, CanvasPaintSource source, bool everywhere = false)
     {
-        if (cov.IsEmpty)
+        if (cov.IsEmpty && !everywhere)
         {
             return;
         }
 
         var s = _s;
         var solid = source as SolidPaint;
-        for (var y = 0; y < cov.Height; y++)
+        var (left, top, right, bottom) = everywhere ? (0, 0, Width, Height) : (cov.X, cov.Y, cov.X + cov.Width, cov.Y + cov.Height);
+        for (var py = top; py < bottom; py++)
         {
-            var py = cov.Y + y;
-            for (var x = 0; x < cov.Width; x++)
+            for (var px = left; px < right; px++)
             {
-                var cv = cov.Values[(y * cov.Width) + x];
-                if (cv == 0)
+                var x = px - cov.X;
+                var y = py - cov.Y;
+                var cv = x >= 0 && y >= 0 && x < cov.Width && y < cov.Height ? cov.Values[(y * cov.Width) + x] : (byte)0;
+                if (cv == 0 && !everywhere)
                 {
                     continue;
                 }
 
-                var px = cov.X + x;
-                var m = cv / 255f;
+                // The shape's coverage limits how much of the pixel changes; where the operator clears outside the shape it is the
+                // source's alpha instead, and only the clip limits the change.
+                var m = everywhere ? 1f : cv / 255f;
                 if (s.Clip is { } clip)
                 {
                     m *= clip[(py * Width) + px] / 255f;
@@ -679,7 +692,12 @@ internal sealed partial class CanvasSurface
                     continue;
                 }
 
-                var src = (solid?.Color ?? source.At(px + 0.5f, py + 0.5f)) * s.Alpha;
+                var src = cv == 0 ? default : (solid?.Color ?? source.At(px + 0.5f, py + 0.5f)) * s.Alpha;
+                if (everywhere)
+                {
+                    src *= cv / 255f;
+                }
+
                 Blend(((py * Width) + px) * 4, src, m, s.Op);
             }
         }
@@ -697,7 +715,7 @@ internal sealed partial class CanvasSurface
         _px[i + 2] = (byte)Math.Clamp((int)MathF.Round(r.Z * 255), 0, 255);
 
         // Without an alpha channel what is drawn stays composited over the black the bitmap started with.
-        _px[i + 3] = Opaque ? (byte)255 : (byte)Math.Clamp((int)MathF.Round(r.W * 255), 0, 255);
+        _px[i + 3] = Opaque && !_layering ? (byte)255 : (byte)Math.Clamp((int)MathF.Round(r.W * 255), 0, 255);
     }
 
     private static Vector4 Mix(Vector4 s, Vector4 d, CanvasCompositeOperation op)

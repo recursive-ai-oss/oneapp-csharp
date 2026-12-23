@@ -30,7 +30,8 @@ internal sealed partial class Verbs
                 throw HarnessException.Invalid($"'{selector}' is not a {(dialog ? "dialog" : "popover")}.");
             }
 
-            var done = action switch
+            // showPopover on a popover that already shows, like hidePopover on a hidden one, does nothing.
+            var done = (dialog || W.IsPopoverShowing(id) != (action == "showPopover")) && action switch
             {
                 "show" => W.ShowDialog(id),
                 "showModal" => W.ShowModalDialog(id),

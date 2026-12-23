@@ -371,4 +371,28 @@ public sealed class UpdateTests : IDisposable
         Assert.Equal("Org.App_8wekyb3d8bbwe", MsixApplier.FamilyName(@"C:\Program Files\WindowsApps\Org.App_2.0.0.0_x64__8wekyb3d8bbwe\app.exe"));
         Assert.Null(MsixApplier.FamilyName(@"C:\Users\me\app.exe"));
     }
+
+    [Fact]
+    public async Task AManagedInstallationIsOfferedANewerReleaseItCannotApply()
+    {
+        var file = new byte[] { 1 };
+        var handler = new Handler(UpdateManifest.Sign(Release("2.0.0", file, target: "appimage"), Key.PrivateKey), file);
+        using var u = new AppUpdater(new AppUpdaterOptions { ManifestUrl = "http://updates.test/update.json", PublicKey = Key.PublicKey, CurrentVersion = "1.0.0", HttpClient = new HttpClient(handler), DownloadFolder = _dir, Applier = new ManagedApplier("apt") });
+        Assert.Equal("2.0.0", (await u.CheckAsync(Ct))?.Version);
+        Assert.Equal(UpdateError.ManagedElsewhere, (await Assert.ThrowsAsync<UpdateException>(() => u.DownloadAsync(null, Ct))).Error);
+        Assert.Equal(0, handler.FileRequests);
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(1)]
+    public async Task AFileOfAnotherSizeThanTheManifestSaysIsAMismatch(int delta)
+    {
+        var file = new byte[] { 1, 2, 3, 4 };
+        var listed = new byte[file.Length + delta];
+        using var u = Updater("1.0.0", UpdateManifest.Sign(Release("2.0.0", listed), Key.PrivateKey), file, out _);
+        await u.CheckAsync(Ct);
+        Assert.Equal(UpdateError.DownloadMismatch, (await Assert.ThrowsAsync<UpdateException>(() => u.DownloadAsync(null, Ct))).Error);
+        Assert.Empty(Directory.GetFiles(Path.Combine(_dir, "dl")));
+    }
 }

@@ -689,7 +689,7 @@ public sealed partial class AppWindow
                 break;
             case EventKind.TouchDown:
                 _touchesDown++;
-                if (PinchApplies(e.PointerType))
+                if (PinchApplies(e.PointerType) && _screen.AllowsPinch(e.X, e.Y))
                 {
                     PinchDown(e.TouchId, e.X, e.Y);
                 }

@@ -176,7 +176,7 @@ public sealed partial class AppHost
 
         foreach (var scheme in _options.UrlSchemes)
         {
-            PlatformUrlSchemes.Register(new UrlSchemeRegistration { Scheme = scheme, AppId = _options.AppId, Name = _options.DisplayName ?? _options.Title });
+            PlatformUrlSchemes.Register(SchemeRegistration(scheme, Environment.ProcessPath, FirstArgument()));
         }
     }
 
@@ -215,7 +215,29 @@ public sealed partial class AppHost
     public void RegisterDocumentTypes()
     {
         RequireDocumentTypes();
-        DocumentTypes.Register(new DocumentTypeRegistration { AppId = _options.AppId, Name = _options.DisplayName ?? _options.Title, Types = [.. _options.DocumentTypes.Select(t => t.Extension.StartsWith('.') ? t : t with { Extension = "." + t.Extension })] });
+        DocumentTypes.Register(DocumentRegistration(Environment.ProcessPath, FirstArgument()));
+    }
+
+    private static string? FirstArgument() => Environment.GetCommandLineArgs() is { Length: > 0 } line ? line[0] : null;
+
+    // What opens a link or a file starts this program: run as `dotnet App.dll`, that takes the assembly too, not the host alone.
+    internal UrlSchemeRegistration SchemeRegistration(string scheme, string? processPath, string? firstCommandLineArgument)
+    {
+        var (executable, arguments) = AutostartCommand(processPath, firstCommandLineArgument, []);
+        return new UrlSchemeRegistration { Scheme = scheme, AppId = _options.AppId, Name = _options.DisplayName ?? _options.Title, Executable = executable, Arguments = arguments };
+    }
+
+    internal DocumentTypeRegistration DocumentRegistration(string? processPath, string? firstCommandLineArgument)
+    {
+        var (executable, arguments) = AutostartCommand(processPath, firstCommandLineArgument, []);
+        return new DocumentTypeRegistration
+        {
+            AppId = _options.AppId,
+            Name = _options.DisplayName ?? _options.Title,
+            Types = [.. _options.DocumentTypes.Select(t => t.Extension.StartsWith('.') ? t : t with { Extension = "." + t.Extension })],
+            Executable = executable,
+            Arguments = arguments,
+        };
     }
 
     /// <summary>Takes back what <see cref="RegisterDocumentTypes"/> wrote.</summary>
@@ -276,7 +298,7 @@ public sealed partial class AppHost
             return;
         }
 
-        var (executable, login) = AutostartCommand(Environment.ProcessPath, Environment.GetCommandLineArgs() is { Length: > 0 } line ? line[0] : null, arguments ?? []);
+        var (executable, login) = AutostartCommand(Environment.ProcessPath, FirstArgument(), arguments ?? []);
         await Autostart.EnableAsync(new AutostartOptions { AppId = _options.AppId, Name = _options.DisplayName ?? _options.Title, Executable = executable, Arguments = login }, cancellation).ConfigureAwait(false);
     }
 

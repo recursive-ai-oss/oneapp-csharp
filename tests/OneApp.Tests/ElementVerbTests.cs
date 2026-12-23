@@ -51,5 +51,21 @@ public sealed class ElementVerbTests
             return 0;
         });
     }
+
+    [Fact]
+    public void ShowingAPopoverThatShowsIsNotDone()
+    {
+        using var host = AppHost.Create(new AppOptions(new ElementEventsStage()) { Backend = PlatformBackendKind.Headless, UseGpu = false, Width = 400, Height = 360, Harness = "unix:auto" });
+        host.Step(0);
+        HarnessTests.Drive(host, null, async s =>
+        {
+            async Task<bool> Done(string action) => (await s.Call("element", $$"""{"selector":"#tip","action":"{{action}}"}""")).Json.GetProperty("done").GetBoolean();
+            Assert.False(await Done("hidePopover"));
+            Assert.True(await Done("showPopover"));
+            Assert.False(await Done("showPopover"));
+            Assert.True(await Done("hidePopover"));
+            return 0;
+        });
+    }
 }
 #endif

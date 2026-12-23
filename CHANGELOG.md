@@ -14,6 +14,20 @@ All notable changes to this project are documented in this file. The format foll
 - Fixed: The `UpdateBanner` download bar now has `aria-valuenow`, so screen readers can say how far the download is.
 - Look: the `Attachment` error border is lighter (30 %), the `Sm` and `Xs` sizes are rounder, `Sm` has a wider gap, and `AttachmentGroup` spaces its cards 12 px apart.
 - Look: bubble text is 14 px; `Message` header and footer are inset 12 px, 10 px from the bubble, with a medium-weight footer; carousel buttons are 28 px; an input addon shows the text cursor; menubar triggers have a 6 px radius.
+- Fixed: the canvas operators `source-in`, `source-out`, `destination-in`, `destination-atop` and `copy` now clear outside the shape drawn (within the clip), as in a browser. Drawings that relied on the rest staying will look different.
+- Fixed: a canvas `Font` that does not parse no longer switches the drawing to the default font; the previous font stays.
+- Fixed: a double click on a punctuation mark selects it, also when the caret lands before it, instead of the word in front.
+- Fixed (Linux and Windows): `RegisterUrlSchemes` and `RegisterDocumentTypes` in an app run as `dotnet App.dll` register a command that names the assembly, so a link or file starts the app. Run them again to repair an earlier registration.
+- Fixed: `AppOptions.UrlSchemes` entries for web, file and mail schemes are refused as documented; their links are no longer delivered to `UrlOpened` or the router.
+- Fixed: `Router.Open` of an `https:` or `http:` link goes to its path, without the server's name in front, so such a link now reaches your routes. The host is not checked: check it before you pass on a link you do not trust.
+- Fixed: a query name given twice stays twice in `RouteEntry.Url`.
+- Fixed: `oneapp export-pdf --no-print-styles` no longer swallows the option after it, and `--untagged` no longer asks for a value.
+- Fixed: an installation that something else updates (deb, a plain folder, a phone) is offered newer versions instead of `NoFileForThisSystem`. It still installs nothing itself, and `DownloadAsync` answers `ManagedElsewhere` for a release with no `managed` file.
+- Fixed: a download whose size differs from the manifest's is `DownloadMismatch`, not `DownloadFailed`.
+- Fixed (Push): APNs `UnrelatedKeyIdInToken` is `InvalidProviderToken` and `BadEnvironmentKeyIdInToken` is `Forbidden`, not `Unknown`.
+- Fixed: on an element whose `touch-action` forbids it, a finger drag or a pinch is no longer cancelled: the page sees it move and end, with no click after a drag. This also holds for real touch screens.
+- Fixed: maximizing a headless window on described displays (`ONEAPP_DISPLAYS`) fills the work area.
+- Fixed (harness): `permission` answers `not_determined` as documented, and `element` answers `done: false` for showing a popover that already shows or hiding a hidden one.
 
 ## [1.8.2] - 2026-12-15
 

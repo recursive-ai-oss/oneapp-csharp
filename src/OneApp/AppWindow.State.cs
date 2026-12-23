@@ -27,6 +27,7 @@ public sealed partial class AppWindow
     private bool _resizable = true;
     private WindowMemory? _memory;
     private string _placementId = "main";
+    private bool _filled;
 
     /// <summary>Normal, maximized or fullscreen. Minimizing is separate: see <see cref="IsMinimized"/>.</summary>
     public WindowState State => Window.State;
@@ -125,6 +126,7 @@ public sealed partial class AppWindow
     {
         ObjectDisposedException.ThrowIf(IsClosed, this);
         Window.Maximize();
+        FillHeadlessDisplay();
         DrawPending = true;
     }
 
@@ -153,6 +155,7 @@ public sealed partial class AppWindow
     {
         ObjectDisposedException.ThrowIf(IsClosed, this);
         Window.Restore();
+        FillHeadlessDisplay();
         if (Window.IsMinimized)
         {
             try
@@ -303,6 +306,35 @@ public sealed partial class AppWindow
         }
     }
 
+    // A headless window has no window system to size it, so where displays are described (ONEAPP_DISPLAYS) maximizing fills the work area
+    // here, and leaving the maximized state puts the window back.
+    private void FillHeadlessDisplay()
+    {
+        if (_host.Platform.Backend != PlatformBackendKind.Headless || Window.IsClosed || Window.IsMaximized == _filled)
+        {
+            return;
+        }
+
+        if (Window.IsMaximized)
+        {
+            if (Display?.WorkArea is not { } area)
+            {
+                return;
+            }
+
+            _filled = true;
+            Window.RequestSize(area.Width, area.Height);
+            Window.MoveTo(area.X, area.Y);
+        }
+        else
+        {
+            _filled = false;
+            var normal = Window.Placement;
+            Window.RequestSize(normal.Width, normal.Height);
+            Window.MoveTo(normal.X, normal.Y);
+        }
+    }
+
     // ---- start, track, remember -----------------------------------------------------------------------------------------------------
 
     // Applies what AppWindowOptions asked for beyond what the platform window is created with.
@@ -328,6 +360,7 @@ public sealed partial class AppWindow
             }
         }
 
+        FillHeadlessDisplay();
         _lastBounds = Bounds;
         _lastState = Window.State;
         _lastMinimized = Window.IsMinimized;
@@ -343,6 +376,9 @@ public sealed partial class AppWindow
         {
             return;
         }
+
+        // The window can be maximized without this class: a double click on a frameless title bar, a restored placement.
+        FillHeadlessDisplay();
 
         var state = Window.State;
         var minimized = Window.IsMinimized;

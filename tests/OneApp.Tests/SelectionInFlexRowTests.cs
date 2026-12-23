@@ -54,5 +54,22 @@ public sealed class SelectionInFlexRowTests : IDisposable
             return 0;
         });
     }
+
+    [Fact]
+    public void DoubleClickingJustBeforeAPunctuationMarkOnItSelectsTheMark()
+    {
+        using var host = _harness.Start(html: """
+            <!DOCTYPE html>
+            <body style="margin:0;font:40px/48px sans-serif"><span style="white-space:nowrap">person0@example.com</span><br><span id="before">person0</span></body>
+            """);
+        HarnessTests.Drive(host, null, async s =>
+        {
+            // The left part of the "@": the nearest caret position is the one between "0" and "@".
+            var before = (await s.Call("query", """{"selector":"#before"}""")).Json.GetProperty("matches")[0].GetProperty("bounds");
+            await s.Call("double_click", System.FormattableString.Invariant($$"""{"x":{{before.GetProperty("width").GetDouble() + 6}},"y":24}"""));
+            Assert.Equal("@", (await s.Call("selection", """{"action":"get"}""")).Json.GetProperty("text").GetString());
+            return 0;
+        });
+    }
 }
 #endif
