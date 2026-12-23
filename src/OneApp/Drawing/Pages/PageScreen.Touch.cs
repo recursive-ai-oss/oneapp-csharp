@@ -2,6 +2,7 @@ using RecursiveAI.OneHtml.Css;
 using OnePlatform;
 using OneApp.Mobile;
 using OneRender.Interaction;
+using OneRender.Style;
 using RecursiveAI.OneHtml;
 
 namespace OneApp.Rendering;
@@ -22,6 +23,62 @@ internal sealed partial class PageScreen
     {
         NoteContact(pressure, kind);
         Touches.Down(id, Cx(x), Cy(y), _now);
+    }
+
+    // Whether touch-action lets two fingers at this point zoom, which also governs the window's own pinch zoom.
+    internal bool AllowsPinch(float x, float y) => (TouchActionAt(Cx(x), Cy(y)) & TouchPans.Pinch) != 0;
+
+    // Pointer Events, touch-action: the values from the element at the point up to its nearest scroll container, each narrowing the last.
+    private TouchPans TouchActionAt(double x, double y)
+    {
+        var allowed = TouchPans.All;
+        if (Interactive is not { } p)
+        {
+            return allowed;
+        }
+
+        for (var node = p.ElementFromPoint(x, y); !node.IsNull && node.IsElement; node = node.Parent)
+        {
+            var styled = p.Page.Styled.FindBySource(node.Index);
+            if (!styled.IsValid)
+            {
+                continue;
+            }
+
+            allowed &= PansOf(ComputedStyleSerializer.Get(styled, "touch-action"));
+            if (ComputedStyleSerializer.Get(styled, "overflow-x") is "auto" or "scroll" or "hidden" || ComputedStyleSerializer.Get(styled, "overflow-y") is "auto" or "scroll" or "hidden")
+            {
+                break;
+            }
+        }
+
+        return allowed;
+    }
+
+    private static TouchPans PansOf(string? touchAction)
+    {
+        if (touchAction is null or "" or "auto" or "manipulation")
+        {
+            return TouchPans.All;
+        }
+
+        var allowed = TouchPans.None;
+        foreach (var word in touchAction.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+        {
+            allowed |= word switch
+            {
+                "pan-x" => TouchPans.Left | TouchPans.Right,
+                "pan-left" => TouchPans.Left,
+                "pan-right" => TouchPans.Right,
+                "pan-y" => TouchPans.Up | TouchPans.Down,
+                "pan-up" => TouchPans.Up,
+                "pan-down" => TouchPans.Down,
+                "pinch-zoom" => TouchPans.Pinch,
+                _ => TouchPans.None,
+            };
+        }
+
+        return allowed;
     }
 
     // What the device said about the contact, for the pointer events the page raises: a pen is a "pen" with its own pressure.
@@ -398,6 +455,29 @@ internal sealed partial class PageScreen
 
     private sealed class TouchSurface(PageScreen screen) : ITouchSurface
     {
+        public TouchPans Allowed(double x, double y) => screen.TouchActionAt(x, y);
+
+        public void Lift(int pointerId, double x, double y)
+        {
+            if (screen.Interactive is not { } p)
+            {
+                return;
+            }
+
+            // A drag is no tap. The engine would still click after it, which a canceled touchend keeps it from doing.
+            screen._touchDown = false;
+            EventListener noClick = static e => e.PreventDefault();
+            p.Events.AddEventListener(EventTarget.Window, "touchend", noClick);
+            try
+            {
+                Pointer(PointerAction.Up, pointerId, x, y);
+            }
+            finally
+            {
+                p.Events.RemoveEventListener(EventTarget.Window, "touchend", noClick);
+            }
+        }
+
         public void Pointer(PointerAction action, int pointerId, double x, double y)
         {
             if (screen.Interactive is not { } p)

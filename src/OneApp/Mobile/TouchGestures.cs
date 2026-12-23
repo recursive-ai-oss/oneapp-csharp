@@ -2,11 +2,30 @@ using OneRender.Interaction;
 
 namespace OneApp.Mobile;
 
+/// <summary>What a finger may do to the page itself at a point, as the CSS <c>touch-action</c> property leaves it.</summary>
+[Flags]
+internal enum TouchPans
+{
+    None = 0,
+    Left = 1,
+    Right = 2,
+    Up = 4,
+    Down = 8,
+    Pinch = 16,
+    All = Left | Right | Up | Down | Pinch,
+}
+
 /// <summary>What a touch gesture needs from the page it drives. Positions and deltas are in CSS pixels.</summary>
 internal interface ITouchSurface
 {
     /// <summary>Sends a touch pointer event (<c>pointerType</c> <c>touch</c>) at a position.</summary>
     void Pointer(PointerAction action, int pointerId, double x, double y);
+
+    /// <summary>The gestures <c>touch-action</c> allows at a point.</summary>
+    TouchPans Allowed(double x, double y) => TouchPans.All;
+
+    /// <summary>A finger that was the page's own to drag lifts: the page sees it end, and no tap or click.</summary>
+    void Lift(int pointerId, double x, double y) => Pointer(PointerAction.Up, pointerId, x, y);
 
     /// <summary>Scrolls whatever scrolls under a position by a delta (positive moves the content's end into view). True when something moved.</summary>
     bool Scroll(double x, double y, double dx, double dy);
@@ -66,7 +85,7 @@ internal sealed class TouchGestures
     private const double StopVelocity = 0.02;
     private const double SampleWindow = 100;
 
-    private enum Phase { Idle, Pending, Scrolling, Ignored, LongPressed, Handle, Resizing }
+    private enum Phase { Idle, Pending, Scrolling, Ignored, LongPressed, Handle, Resizing, Page }
 
     private readonly ITouchSurface _surface;
     private readonly (double T, double X, double Y)[] _samples = new (double, double, double)[16];
@@ -74,6 +93,8 @@ internal sealed class TouchGestures
     private int _sampleHead;
     private Phase _phase;
     private int _id;
+    private TouchPans _allowed;
+    private readonly List<int> _pageFingers = [];
     private double _startX, _startY, _lastX, _lastY;
     private bool _flinging;
     private double _flingX, _flingY, _vx, _vy, _flingTime;
@@ -88,10 +109,33 @@ internal sealed class TouchGestures
     public bool IsFlinging => _flinging;
 
     /// <summary>A finger touched down.</summary>
+    // The page keeps these fingers: no scroll and no fling, and it sees every move until the last one lifts.
+    private void GiveToPage(int id)
+    {
+        _phase = Phase.Page;
+        _longPressAt = double.PositiveInfinity;
+        _pageFingers.Add(id);
+    }
+
     public void Down(int id, double x, double y, double now)
     {
+        if (_phase is Phase.Page)
+        {
+            _pageFingers.Add(id);
+            _surface.Pointer(PointerAction.Down, id, x, y);
+            return;
+        }
+
         if (_phase is Phase.Pending)
         {
+            if ((_allowed & _surface.Allowed(x, y) & TouchPans.Pinch) == 0)
+            {
+                GiveToPage(_id);
+                _pageFingers.Add(id);
+                _surface.Pointer(PointerAction.Down, id, x, y);
+                return;
+            }
+
             // A second finger: the page's pointer is cancelled and the gesture is over until all fingers lift.
             _surface.Pointer(PointerAction.Cancel, _id, _lastX, _lastY);
             _surface.Pointer(PointerAction.Leave, _id, _lastX, _lastY);
@@ -132,6 +176,7 @@ internal sealed class TouchGestures
             return;
         }
 
+        _allowed = _surface.Allowed(x, y);
         _phase = Phase.Pending;
         _longPressAt = now + LongPressMilliseconds;
         // The press alone: OneRender takes a touch contact that moves past the touch slop as a pan of its own, measured from where its last press
@@ -142,6 +187,16 @@ internal sealed class TouchGestures
     /// <summary>A finger moved.</summary>
     public void Move(int id, double x, double y, double now)
     {
+        if (_phase is Phase.Page)
+        {
+            if (_pageFingers.Contains(id))
+            {
+                _surface.Pointer(PointerAction.Move, id, x, y);
+            }
+
+            return;
+        }
+
         if (id != _id)
         {
             return;
@@ -150,7 +205,14 @@ internal sealed class TouchGestures
         switch (_phase)
         {
             case Phase.Pending:
-                if (Math.Abs(x - _startX) > Slop || Math.Abs(y - _startY) > Slop)
+                var (dx, dy) = (x - _startX, y - _startY);
+                var pan = Math.Abs(dx) >= Math.Abs(dy) ? (dx < 0 ? TouchPans.Left : TouchPans.Right) : (dy < 0 ? TouchPans.Up : TouchPans.Down);
+                if ((Math.Abs(dx) > Slop || Math.Abs(dy) > Slop) && (_allowed & pan) == 0)
+                {
+                    GiveToPage(id);
+                    _surface.Pointer(PointerAction.Move, id, x, y);
+                }
+                else if (Math.Abs(dx) > Slop || Math.Abs(dy) > Slop)
                 {
                     _surface.Pointer(PointerAction.Cancel, id, _lastX, _lastY);
                     _surface.Pointer(PointerAction.Leave, id, _lastX, _lastY);
@@ -191,6 +253,18 @@ internal sealed class TouchGestures
     /// <summary>A finger lifted.</summary>
     public void Up(int id, double x, double y, double now)
     {
+        if (_phase is Phase.Page)
+        {
+            if (_pageFingers.Remove(id))
+            {
+                _surface.Lift(id, x, y);
+                _surface.Pointer(PointerAction.Leave, id, x, y);
+                _phase = _pageFingers.Count == 0 ? Phase.Idle : Phase.Page;
+            }
+
+            return;
+        }
+
         if (id != _id)
         {
             return;
@@ -225,6 +299,18 @@ internal sealed class TouchGestures
     /// <summary>The system took the touch away (a gesture of its own, or the window lost the finger).</summary>
     public void Cancel(int id)
     {
+        if (_phase is Phase.Page)
+        {
+            if (_pageFingers.Remove(id))
+            {
+                _surface.Pointer(PointerAction.Cancel, id, _lastX, _lastY);
+                _surface.Pointer(PointerAction.Leave, id, _lastX, _lastY);
+                _phase = _pageFingers.Count == 0 ? Phase.Idle : Phase.Page;
+            }
+
+            return;
+        }
+
         if (id != _id)
         {
             return;

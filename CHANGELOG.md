@@ -16,6 +16,7 @@ All notable changes to this project are documented in this file. The format foll
 - Fixed: an installation that something else updates (deb, a plain folder, a phone) is offered newer versions instead of `NoFileForThisSystem`. It still installs nothing itself, and `DownloadAsync` answers `ManagedElsewhere` for a release with no `managed` file.
 - Fixed: a download whose size differs from the manifest's is `DownloadMismatch`, not `DownloadFailed`.
 - Fixed (Push): APNs `UnrelatedKeyIdInToken` is `InvalidProviderToken` and `BadEnvironmentKeyIdInToken` is `Forbidden`, not `Unknown`.
+- Fixed: on an element whose `touch-action` forbids it, a finger drag or a pinch is no longer cancelled: the page sees it move and end, with no click after a drag. This also holds for real touch screens.
 
 ## [1.8.2] - 2026-12-15
 
