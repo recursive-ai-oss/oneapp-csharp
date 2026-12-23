@@ -99,7 +99,7 @@ internal sealed partial class Verbs
             }
 
             var now = _host.RequestPermissionAsync(kind).GetAwaiter().GetResult();
-            return new VerbResult("{\"permission\":\"" + kind.ToString().ToLowerInvariant() + "\",\"status\":\"" + now.ToString().ToLowerInvariant() + "\"}");
+            return new VerbResult("{\"permission\":\"" + kind.ToString().ToLowerInvariant() + "\",\"status\":\"" + (now == PermissionStatus.NotDetermined ? "not_determined" : now.ToString().ToLowerInvariant()) + "\"}");
         });
 
     private Verb AutostartVerb => new("autostart",

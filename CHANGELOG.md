@@ -18,6 +18,7 @@ All notable changes to this project are documented in this file. The format foll
 - Fixed (Push): APNs `UnrelatedKeyIdInToken` is `InvalidProviderToken` and `BadEnvironmentKeyIdInToken` is `Forbidden`, not `Unknown`.
 - Fixed: on an element whose `touch-action` forbids it, a finger drag or a pinch is no longer cancelled: the page sees it move and end, with no click after a drag. This also holds for real touch screens.
 - Fixed: maximizing a headless window on described displays (`ONEAPP_DISPLAYS`) fills the work area.
+- Fixed (harness): `permission` answers `not_determined` as documented, and `element` answers `done: false` for showing a popover that already shows or hiding a hidden one.
 
 ## [1.8.2] - 2026-12-15
 
