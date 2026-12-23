@@ -1,4 +1,5 @@
 using System.Net;
+using System.Runtime.CompilerServices;
 using OnePlatform;
 using OneRender.Interaction;
 
@@ -64,6 +65,26 @@ public sealed class ImageLoadingTests : IDisposable
     {
         using var host = Open(Page(Red("img/red.png")), Root());
         Assert.Equal((255, 0, 0), At(Frame(host), 5, 5));
+    }
+
+    // The headless window has no display to move between, so this is the call a real backend makes when the window's scale changes.
+    [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "ApplyScale")]
+    private static extern void ApplyScale(Window window, float scale);
+
+    [Fact]
+    public void AScaleChangeChoosesAnotherPicture()
+    {
+        using var host = Open(Page("<img id=a src='img/red.png' srcset='img/red.png 1x, img/blue.png 2x'>"), Root());
+        Assert.Equal((255, 0, 0), At(Frame(host), 5, 5));
+        foreach (var (scale, colour) in new[] { (2f, (0, 0, 255)), (1f, (255, 0, 0)) })
+        {
+            ApplyScale(host.MainWindow.Window, scale);
+            host.Step(0);
+            host.Step(0);
+            Assert.Equal(scale, host.MainWindow.Scale);
+            var (r, g, b) = At(Frame(host), 5, 5);
+            Assert.Equal(colour, ((int)r, (int)g, (int)b));
+        }
     }
 
     [Fact]
