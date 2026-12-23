@@ -256,6 +256,8 @@ public sealed class IntegrationTests
         try
         {
             using var host = AppHost.Create(new AppOptions("<p>hi</p>") { Backend = PlatformBackendKind.Headless, UseGpu = false, Width = 100, Height = 100, UrlSchemes = ["http", "oneappdemo"], OpenDocuments = true });
+            // An app opens the files on its own command line, and `dotnet test` names its pipe there: let that go by first.
+            host.Step(0);
             var links = new List<string>();
             var documents = 0;
             host.UrlOpened += links.Add;
