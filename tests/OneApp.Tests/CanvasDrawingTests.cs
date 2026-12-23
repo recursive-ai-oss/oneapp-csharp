@@ -170,4 +170,43 @@ public sealed class CanvasDrawingTests
         Near(At(host, 124, 20), 0, 0, 0);
         Near(At(host, 110, 20), 255, 0, 0);
     }
+
+    [Fact]
+    public void OperatorsThatClearOutsideTheShapeClearThere()
+    {
+        using var host = Open(new CanvasStage
+        {
+            Draw = g =>
+            {
+                g.FillStyle = "#f00";
+                g.FillRect(0, 0, 60, 60);
+                g.GlobalCompositeOperation = CanvasCompositeOperation.SourceIn;
+                g.FillStyle = "#0f0";
+                g.FillRect(40, 40, 60, 60);
+                // A rectangle of no size paints nothing and so clears nothing.
+                g.FillRect(0, 0, 0, 10);
+            },
+        });
+        Near(At(host, 20, 20), 255, 255, 255);
+        Near(At(host, 50, 50), 0, 255, 0);
+        Near(At(host, 80, 80), 255, 255, 255);
+    }
+
+    [Fact]
+    public void AFontThatDoesNotParseLeavesThePreviousOne()
+    {
+        double wide = 0, after = 0;
+        using var host = Open(new CanvasStage
+        {
+            Draw = g =>
+            {
+                g.Font = "40px serif";
+                wide = g.MeasureText("mmmm").Width;
+                g.Font = "nonsense";
+                after = g.MeasureText("mmmm").Width;
+            },
+        });
+        Assert.True(wide > 60, "width " + wide);
+        Assert.Equal(wide, after);
+    }
 }
