@@ -57,6 +57,10 @@ Needs OnePlatform 1.6.1, OneUI 1.6.2, OneRender 1.10.0 and OneHtml 1.11.0.
 - Maximizing a headless window on described displays (`ONEAPP_DISPLAYS`) fills the work area.
 - harness: `permission` answers `not_determined` as documented, and `element` answers `done: false` for showing a popover that already shows or hiding a hidden one.
 
+### Known issues
+
+- When a window resize or a change of display scale makes a `<picture>` or `srcset` choose another picture, the old one stays until the element is rebuilt, and `<source media="(prefers-color-scheme: …)">` is never chosen. Both are as in 1.8.2. Changing `src` or `srcset` from your code works.
+
 ## [1.8.2] - 2026-12-15
 
 - Fixed: a value the page cannot hold (an attribute, text or style over 1 MiB, more than 1024 attributes on an element) no longer ends the app. The native host used to throw out of the loop, dropped the rest of the commit and, on the next start with the same state, did it again. Now only that change is refused and the page keeps its previous state; the rest of the commit is applied, and the app is told through the new `AppHost.ChangeRejected` event and `AppOptions.ChangeRejected` (the value's length and the limit's name, never the value) and a line on the standard error stream. A bad scroll alignment or offset is refused the same way.
