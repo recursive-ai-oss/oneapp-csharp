@@ -405,7 +405,7 @@ public sealed class AppOptions
     /// command line, handed over by a second launch, or delivered by the system reach <see cref="AppHost.UrlOpened"/>. The system sends them to the app
     /// only where they are declared: <c>oneapp install</c> and the packages write the declaration from the project's <c>OneAppUrlScheme</c> items,
     /// and <see cref="AppHost.RegisterUrlSchemes"/> does it for a program run in place. Web, file and mail schemes are refused. A link with any other scheme than these, however it arrives,
-    /// is dropped.
+    /// is dropped, except a web link delivered by Android (see <see cref="AppHost.UrlOpened"/>).
     /// </summary>
     public IReadOnlyList<string> UrlSchemes { get; init; } = [];
 

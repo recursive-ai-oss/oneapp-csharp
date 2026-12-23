@@ -1,3 +1,4 @@
+using OneApp.Navigation;
 using OnePlatform.DBus;
 using OnePlatform;
 using OnePlatform.Shell;
@@ -224,6 +225,26 @@ public sealed class IntegrationTests
         Assert.Equal(["ONEAPPDEMO:mine"], links);
         Assert.False(host.PostUrl("https://example.org/x"));
         Assert.False(host.PostUrl("other:thing"));
+    }
+
+    [Fact]
+    public void AnAndroidWebLinkReachesUrlOpenedButNotTheRouter()
+    {
+        var router = new Router(new RouteTable().Add("item", "/item/{id}"));
+        using var host = AppHost.Create(new AppOptions("<p>hi</p>") { Backend = PlatformBackendKind.Headless, UseGpu = false, Width = 100, Height = 100, Router = router });
+        host.DeliversWebLinks = true;
+        var links = new List<string>();
+        host.UrlOpened += links.Add;
+
+        foreach (var link in (string[])["https://example.org/item/5", "HTTP://example.org/item/6", "mailto:a@example.org", "file:///etc/hosts", "other:thing"])
+        {
+            Assert.True(host.Platform.PostUrl(link));
+        }
+
+        host.Step(0);
+        Assert.Equal(["https://example.org/item/5", "HTTP://example.org/item/6"], links);
+        Assert.Equal("/", router.Current.Url);
+        Assert.False(host.PostUrl("https://example.org/item/7"));
     }
 
     [Fact]

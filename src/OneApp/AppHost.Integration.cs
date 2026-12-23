@@ -14,7 +14,9 @@ public sealed partial class AppHost
     /// <summary>
     /// Raised on the UI thread for each link that opened the app with one of <see cref="AppOptions.UrlSchemes"/>: the link on the command line at
     /// launch, one handed over by a later launch of a single-instance app, one the system delivered to the running app (macOS, iOS, Android), and
-    /// <c>url_open</c> from the harness. A link given at launch is delivered once the host first runs, so a handler attached right after
+    /// <c>url_open</c> from the harness. On Android it is also raised for an <c>http:</c> or <c>https:</c> link the system delivers (an intent filter
+    /// of the app's own manifest); such a link does not go to the <see cref="Router"/>, and since any app can send one with any address, check its
+    /// host before acting. A link given at launch is delivered once the host first runs, so a handler attached right after
     /// <see cref="Create"/> sees it. The text comes from outside the app: parse it with <see cref="Uri.TryCreate(string?, UriKind, out Uri?)"/> and
     /// check what it asks for before acting.
     /// </summary>
@@ -66,6 +68,12 @@ public sealed partial class AppHost
         return OnePlatform.Shell.UrlSchemes.IsValidScheme(scheme) && _options.UrlSchemes.Contains(scheme, StringComparer.OrdinalIgnoreCase);
     }
 
+    // Whether the system hands the app web links it asked for itself: an Android intent filter in the app's own manifest. Tests set it.
+    internal bool DeliversWebLinks { get; set; } = OnePlatform.RunningOn.Android;
+
+    private static bool IsWebLink(string link) =>
+        link.StartsWith("http:", StringComparison.OrdinalIgnoreCase) || link.StartsWith("https:", StringComparison.OrdinalIgnoreCase);
+
     // Links and lifecycle changes arrive as platform events; this is the one place they become the app's events.
     private bool RouteIntegration(in PlatformEvent e)
     {
@@ -82,10 +90,19 @@ public sealed partial class AppHost
             case EventKind.UrlOpened:
                 // Every way a link arrives ends here, and only some of them were filtered on the way: the system's own delivery and a hand-over
                 // over D-Bus pass on whatever they are given.
-                if (e.Text is { Length: > 0 } link && IsAppLink(link))
+                if (e.Text is { Length: > 0 } link)
                 {
-                    Router?.Open(link);
-                    UrlOpened?.Invoke(link);
+                    if (IsAppLink(link))
+                    {
+                        Router?.Open(link);
+                        UrlOpened?.Invoke(link);
+                    }
+                    else if (DeliversWebLinks && IsWebLink(link))
+                    {
+                        // An app's own https intent filter (verified app links) has no other way in. Any app can send the same intent with any
+                        // address, so the link is the app's to check and never goes to the router by itself.
+                        UrlOpened?.Invoke(link);
+                    }
                 }
 
                 return true;
