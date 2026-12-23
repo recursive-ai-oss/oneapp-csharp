@@ -91,6 +91,54 @@ public sealed class MediaDisposeTests : IDisposable
         Assert.Equal(MediaErrorCode.None, media.Error);
     }
 
+    [Theory]
+    [InlineData(4000, 1)]
+    [InlineData(4000, 2)]
+    [InlineData(8000, 1)]
+    [InlineData(8000, 2)]
+    public void SoundAtALowSamplingRatePlaysToTheEnd(int rate, int channels)
+    {
+        var frames = rate / 4;
+        using (var wav = new BinaryWriter(File.Create(Path.Combine(_dir, "low.wav"))))
+        {
+            var bytes = frames * channels * 2;
+            wav.Write("RIFF"u8);
+            wav.Write(36 + bytes);
+            wav.Write("WAVEfmt "u8);
+            wav.Write(16);
+            wav.Write((short)1); // integer PCM
+            wav.Write((short)channels);
+            wav.Write(rate);
+            wav.Write(rate * channels * 2);
+            wav.Write((short)(channels * 2));
+            wav.Write((short)16);
+            wav.Write("data"u8);
+            wav.Write(bytes);
+            wav.Write(new byte[bytes]);
+        }
+
+        using var host = AppHost.Create(new AppOptions("<html><body><audio id=m src='low.wav'></audio></body></html>")
+        {
+            Backend = OnePlatform.PlatformBackendKind.Headless,
+            UseGpu = false,
+            Width = 360,
+            Height = 240,
+            BaseUrl = new Uri(_dir + Path.DirectorySeparatorChar).AbsoluteUri,
+        });
+        host.Step(0);
+        var page = host.Page!;
+        var media = page.GetMedia(page.NodeOf(page.MutableDocument!.GetElementById("m")))!;
+        Until(host, () => media.ReadyState >= MediaReadyState.EnoughData || media.Error != MediaErrorCode.None, "the file to load");
+        Assert.True(media.Error == MediaErrorCode.None, media.Error + ": " + media.ErrorMessage);
+        var player = host.Media.Players.Single();
+        player.SilentClockOnly = true;
+
+        media.Play();
+        Until(host, () => media.Ended || media.Error != MediaErrorCode.None, "playback to end");
+        Assert.True(media.Ended, media.Error + ": " + media.ErrorMessage);
+        Assert.Equal(frames, player.PlayedFrames);
+    }
+
     private static void Until(AppHost host, Func<bool> done, string what)
     {
         var until = DateTime.UtcNow.AddSeconds(15);

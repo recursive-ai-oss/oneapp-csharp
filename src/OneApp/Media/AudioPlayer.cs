@@ -222,7 +222,8 @@ internal sealed partial class AudioPlayer : IMediaPlayer
         _rate = info.Audio?.SampleRate ?? 48000;
         _channels = Math.Clamp(info.Audio?.Channels ?? 2, 1, 2);
         _duration = info.Duration?.TotalSeconds ?? 0;
-        _ring = new float[_rate * _channels * RingSeconds];
+        // The decoder waits for 16384 free frames: at low sampling rates two seconds is less than that, so the ring is larger there.
+        _ring = new float[(_rate < 11025 ? 32768 : _rate * RingSeconds) * _channels];
         _decodeThread = new Thread(DecodeLoop) { IsBackground = true, Name = "oneapp-audio-decode" };
         _decodeThread.Start();
         StartVideo(info);
