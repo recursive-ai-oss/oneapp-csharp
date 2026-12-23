@@ -47,12 +47,6 @@ internal sealed partial class ComponentHost
             return [];
         }
 
-        // Unlike the page's other queries, its tab order does not show pending edits by itself.
-        if (page.HasPendingChanges)
-        {
-            page.Flush();
-        }
-
         // The page's sequential navigation order (HTML: positive tabindex first, then tree order; no negative tabindex, disabled, hidden
         // or inert elements) filtered to the subtree keeps its relative order.
         var result = new List<int>();

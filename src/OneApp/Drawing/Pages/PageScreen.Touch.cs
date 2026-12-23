@@ -459,23 +459,9 @@ internal sealed partial class PageScreen
 
         public void Lift(int pointerId, double x, double y)
         {
-            if (screen.Interactive is not { } p)
-            {
-                return;
-            }
-
-            // A drag is no tap. The engine would still click after it, which a canceled touchend keeps it from doing.
+            // A drag is no tap: no caret is placed and no picker opens. The engine itself does not click after a finger that moved.
             screen._touchDown = false;
-            EventListener noClick = static e => e.PreventDefault();
-            p.Events.AddEventListener(EventTarget.Window, "touchend", noClick);
-            try
-            {
-                Pointer(PointerAction.Up, pointerId, x, y);
-            }
-            finally
-            {
-                p.Events.RemoveEventListener(EventTarget.Window, "touchend", noClick);
-            }
+            Pointer(PointerAction.Up, pointerId, x, y);
         }
 
         public void Pointer(PointerAction action, int pointerId, double x, double y)

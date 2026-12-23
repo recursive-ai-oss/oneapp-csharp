@@ -204,6 +204,7 @@ public sealed class ModalWiringTests
         const string html = """
             <body><form id="f" action="/go" method="post">
             <input name="who" value="ada"><input type="checkbox" name="on" checked><input type="checkbox" name="off">
+            <input type="file" name="file">
             <button id="go" name="act" value="save">Save</button></form>
             <script></script></body>
             """;
@@ -221,6 +222,7 @@ public sealed class ModalWiringTests
         Assert.Equal("1", s.Get("extra"));
         Assert.Null(s.Get("off"));
         Assert.NotNull(s.Get("on"));
+        Assert.Equal("", s.Get("file"));
     }
 
     [Fact]
