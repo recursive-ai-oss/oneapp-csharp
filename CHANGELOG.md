@@ -8,6 +8,8 @@ All notable changes to this project are documented in this file. The format foll
 - Fixed: the canvas operators `source-in`, `source-out`, `destination-in`, `destination-atop` and `copy` now clear outside the shape drawn (within the clip), as in a browser. Drawings that relied on the rest staying will look different.
 - Fixed: a canvas `Font` that does not parse no longer switches the drawing to the default font; the previous font stays.
 - Fixed: a double click on a punctuation mark selects it, also when the caret lands before it, instead of the word in front.
+- Fixed (Linux and Windows): `RegisterUrlSchemes` and `RegisterDocumentTypes` in an app run as `dotnet App.dll` register a command that names the assembly, so a link or file starts the app. Run them again to repair an earlier registration.
+- Fixed: `AppOptions.UrlSchemes` entries for web, file and mail schemes are refused as documented; their links are no longer delivered to `UrlOpened` or the router.
 
 ## [1.8.2] - 2026-12-15
 
