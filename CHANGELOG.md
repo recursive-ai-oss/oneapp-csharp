@@ -4,6 +4,34 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-12-23
+
+Needs OnePlatform 1.6.1, OneUI 1.6.2, OneRender 1.10.0 and OneHtml 1.11.0.
+
+### Before you upgrade
+
+- **Links.** `UrlOpened` and the router now get only your own declared schemes. If you relied on a web, mail or file link arriving, or passed one to `PostUrl`, handle it where you receive it instead. On Android, web links your own intent filter receives still raise `UrlOpened` but no longer reach the router: check the host, then pass the link to `Router.Open` yourself.
+- **`Router.Open` with web links** now drops the server's name and can reach your routes. Check the host before you pass it a link you do not trust.
+- **Sizes changed.** Compare your screens: responsive `Field`s, `TypographyP` (remove your own gap between paragraphs), `Attachment`, `AttachmentGroup`, `Bubble`, `Message`, carousel buttons and menubar triggers. Letter-spaced text is slightly wider and may wrap sooner: give a tight box more room. An image that fails to load, or has neither source nor `alt`, may take another size: set `width` and `height` on images whose place must be kept.
+- **Updates.** A managed installation (deb, a plain folder, a phone) is now offered updates: show its users `ManagedBy` instead of an install button. A download of the wrong size is `DownloadMismatch`, no longer `DownloadFailed`: handle both.
+- **Canvas.** If a drawing relied on `source-in`, `source-out`, `destination-in`, `destination-atop` or `copy` leaving the rest of the canvas alone, clip to the shape first.
+- **Component tests** with OneUI's `ReferenceDocument` now submit and reset forms; see OneUI's 1.6.2 notes. An `on:play` or other media handler on an element around a `<video>` or `<audio>` no longer runs: put it on the media element.
+- **Registered schemes and file types** of an app run as `dotnet App.dll`: call `RegisterUrlSchemes` and `RegisterDocumentTypes` again.
+
+### Added
+
+- `ResizablePanel` has an `id` parameter.
+
+### Changed
+
+- OneRender 1.10.0: `::-webkit-scrollbar` rules in your style sheets now size and paint scrollbars, and letter spacing and broken images lay out as in Chrome. See its release notes for the rest.
+
+### Fixed
+
+- A file input with no file chosen is in `FormSubmitted` and `formdata`, with an empty value.
+- A finger that moved past the touch threshold no longer clicks when it lifts.
+- A canvas drawn into another canvas, or used as a pattern, in the same handler shows what was drawn (OneUI 1.6.2).
+- OnePlatform 1.6.1 fixes crashes: a print dialog opened from a non-STA thread and notifications with buttons on Windows, and closing an app while another thread opens one on X11.
 - Fixed: closing a page or removing an `<audio>` or `<video>` element while it was loaded could end the app with an `OperationCanceledException` from one of the player's threads.
 - Fixed: `AppWindow.CanAcceptDrops` turned false after `SetAcceptDrops(false)`. It says whether the window can take drags at all, and now stays true.
 - Fixed: A `Field` with `Orientation="Responsive"` stayed stacked in any width. It now sits side by side in a `FieldGroup` 28rem (448 px) or wider; forms that use it will look different. Such a group no longer takes its width from its content.
