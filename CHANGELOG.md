@@ -12,6 +12,7 @@ All notable changes to this project are documented in this file. The format foll
 - Fixed: `AppOptions.UrlSchemes` entries for web, file and mail schemes are refused as documented; their links are no longer delivered to `UrlOpened` or the router.
 - Fixed: `Router.Open` of an `https:` or `http:` link goes to its path, without the server's name in front, so such a link now reaches your routes. The host is not checked: check it before you pass on a link you do not trust.
 - Fixed: a query name given twice stays twice in `RouteEntry.Url`.
+- Fixed: `oneapp export-pdf --no-print-styles` no longer swallows the option after it, and `--untagged` no longer asks for a value.
 
 ## [1.8.2] - 2026-12-15
 
