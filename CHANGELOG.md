@@ -7,6 +7,7 @@ All notable changes to this project are documented in this file. The format foll
 - Fixed: `AppWindow.CanAcceptDrops` turned false after `SetAcceptDrops(false)`. It says whether the window can take drags at all, and now stays true.
 - Fixed: the canvas operators `source-in`, `source-out`, `destination-in`, `destination-atop` and `copy` now clear outside the shape drawn (within the clip), as in a browser. Drawings that relied on the rest staying will look different.
 - Fixed: a canvas `Font` that does not parse no longer switches the drawing to the default font; the previous font stays.
+- Fixed: a double click on a punctuation mark selects it, also when the caret lands before it, instead of the word in front.
 
 ## [1.8.2] - 2026-12-15
 
