@@ -204,6 +204,18 @@ public sealed partial class AtspiLiveTests
         Assert.NotNull(shown);
     }
 
+    [Fact(Skip = "Known: OneRender 1.10.0 keeps the marker group, as a links one, when a style change turns scroll-marker-group to none.")]
+    public void TheMarkerGroupGoesWhenAStyleTurnsItOff()
+    {
+        var host = Start(ScrollPage("before tabs"));
+        var live = new AtspiLive(host, "t", IdOf);
+        live.Refresh();
+        host.DefaultWindow.Page!.MutableDocument!.Root.QuerySelector("#s").SetAttribute("style", "scroll-marker-group:none");
+        host.Step(0);
+        host.Step(0);
+        Assert.Equal(Buttons(0), PartLines(live.Refresh()));
+    }
+
     [Fact]
     public void ScrollPartsAppearAndGoWithTheStyleThatGivesThem()
     {

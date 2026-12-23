@@ -299,7 +299,10 @@ internal sealed partial class AtspiSnapshot
         n.AriaRole = aria;
         n.Name = info.Name;
         n.States = states;
-        n.Interfaces = (n.Interfaces & KeepInterfaces) | AtspiInterfaces.Component;
+        // Only a tab list with tabs selects anything. Said here rather than kept from before: a change of scroll-marker-group mode turns the same
+        // object from a tab list into a navigation landmark and back.
+        var selection = aria == "tablist" && p.Markers.Count > 0 ? AtspiInterfaces.Selection : AtspiInterfaces.None;
+        n.Interfaces = (n.Interfaces & KeepInterfaces & ~AtspiInterfaces.Selection) | AtspiInterfaces.Component | selection;
         n.ActionName = null;
         n.OnPress = null;
         if (interactive && enabled)
