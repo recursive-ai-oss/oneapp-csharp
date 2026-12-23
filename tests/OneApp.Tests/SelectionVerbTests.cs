@@ -98,7 +98,8 @@ public sealed class SelectionVerbTests : IDisposable
 
             Assert.Equal("auto", await Computed("#a"));
             Assert.Equal("none", await Computed("#tool"));
-            Assert.Equal("none", await Computed("#pick"));
+            // A select computes to auto, as in Chrome.
+            Assert.Equal("auto", await Computed("#pick"));
 
             var drag = await s.Call("drag", """{"selector":"#a","toSelector":"#c"}""");
             Assert.Equal("alpha beta\n\ngamma delta", drag.Json.GetProperty("selectedText").GetString());
