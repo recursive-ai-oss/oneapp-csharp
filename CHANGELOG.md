@@ -13,6 +13,8 @@ All notable changes to this project are documented in this file. The format foll
 - Fixed: `Router.Open` of an `https:` or `http:` link goes to its path, without the server's name in front, so such a link now reaches your routes. The host is not checked: check it before you pass on a link you do not trust.
 - Fixed: a query name given twice stays twice in `RouteEntry.Url`.
 - Fixed: `oneapp export-pdf --no-print-styles` no longer swallows the option after it, and `--untagged` no longer asks for a value.
+- Fixed: an installation that something else updates (deb, a plain folder, a phone) is offered newer versions instead of `NoFileForThisSystem`. It still installs nothing itself, and `DownloadAsync` answers `ManagedElsewhere` for a release with no `managed` file.
+- Fixed: a download whose size differs from the manifest's is `DownloadMismatch`, not `DownloadFailed`.
 
 ## [1.8.2] - 2026-12-15
 

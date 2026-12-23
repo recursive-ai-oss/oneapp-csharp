@@ -212,6 +212,8 @@ public sealed class AppUpdater : IDisposable
             }
 
             var file = release.Files.FirstOrDefault(f => string.Equals(f.Target, _applier.Target, StringComparison.Ordinal) && string.Equals(f.Arch, _applier.Arch, StringComparison.Ordinal))
+                // An installation that something else updates applies none of the files, and still hears that there is a newer version.
+                ?? (_applier.ManagedBy is null ? null : release.Files.FirstOrDefault(f => string.Equals(f.Arch, _applier.Arch, StringComparison.Ordinal)) ?? (release.Files.Count > 0 ? release.Files[0] : null))
                 ?? throw new UpdateException(UpdateError.NoFileForThisSystem, $"The manifest has no '{_applier.Target}' file for {_applier.Arch}.");
             var url = new Uri(manifestUri, file.Url);
             if (url.Scheme != Uri.UriSchemeHttps && url.Scheme != Uri.UriSchemeHttp && url.Scheme != Uri.UriSchemeFile)
@@ -236,7 +238,8 @@ public sealed class AppUpdater : IDisposable
     /// <summary>Downloads the offered version to a temp file and checks its size and SHA-256. A partial file from an earlier try is continued.</summary>
     /// <param name="progress">Called with 0 to 1 as bytes arrive.</param>
     /// <param name="cancellationToken">Cancels the download; the partial file stays for the next try.</param>
-    /// <exception cref="UpdateException">WrongState (nothing on offer), DownloadFailed, DownloadMismatch.</exception>
+    /// <exception cref="UpdateException">WrongState (nothing on offer), DownloadFailed, DownloadMismatch, or ManagedElsewhere where something else
+    /// updates this installation and the release has no file for it.</exception>
     public async Task DownloadAsync(IProgress<double>? progress = null, CancellationToken cancellationToken = default)
     {
         UpdateFile file;
@@ -249,6 +252,11 @@ public sealed class AppUpdater : IDisposable
             }
 
             (file, url) = (_file, _fileUrl);
+        }
+
+        if (_applier.ManagedBy is { } by && !string.Equals(file.Target, _applier.Target, StringComparison.Ordinal))
+        {
+            throw new UpdateException(UpdateError.ManagedElsewhere, $"Updates for this installation are managed by {by}; the release has no file for it to download.");
         }
 
         Begin(UpdateState.Downloading, UpdateState.Available, UpdateState.Failed, UpdateState.Ready);
@@ -273,11 +281,21 @@ public sealed class AppUpdater : IDisposable
 
                 using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
                 response.EnsureSuccessStatusCode();
+                // What the server says the whole file is: a resumed answer's own length is only the rest.
+                var declared = response.Content.Headers.ContentRange?.Length
+                    ?? (response.StatusCode == System.Net.HttpStatusCode.OK ? response.Content.Headers.ContentLength : null);
+                if (declared is { } total && total != file.Size)
+                {
+                    File.Delete(part);
+                    throw SizeMismatch(total.ToString(CultureInfo.InvariantCulture) + " bytes", file);
+                }
+
                 // A server that ignores the range sends the whole file with 200: start over rather than appending to it.
                 var resumed = have > 0 && response.StatusCode == System.Net.HttpStatusCode.PartialContent;
                 await using var src = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
-                await using var dst = new FileStream(part, resumed ? FileMode.Append : FileMode.Create, FileAccess.Write, FileShare.None);
                 var done = resumed ? have : 0;
+                var tooLong = false;
+                await using var dst = new FileStream(part, resumed ? FileMode.Append : FileMode.Create, FileAccess.Write, FileShare.None);
                 var buffer = new byte[81920];
                 int n;
                 while ((n = await src.ReadAsync(buffer, cancellationToken).ConfigureAwait(false)) > 0)
@@ -285,6 +303,7 @@ public sealed class AppUpdater : IDisposable
                     done = checked(done + n);
                     if (done > file.Size)
                     {
+                        tooLong = true;
                         break;
                     }
 
@@ -297,6 +316,13 @@ public sealed class AppUpdater : IDisposable
 
                     progress?.Report(p);
                     StateChanged?.Invoke();
+                }
+
+                if (tooLong)
+                {
+                    await dst.DisposeAsync().ConfigureAwait(false);
+                    File.Delete(part);
+                    throw SizeMismatch("longer", file);
                 }
             }
 
@@ -325,9 +351,9 @@ public sealed class AppUpdater : IDisposable
             if (length != file.Size || actual != file.Sha256)
             {
                 File.Delete(part);
-                throw new UpdateException(UpdateError.DownloadMismatch, length != file.Size
-                    ? $"The download is {length.ToString(CultureInfo.InvariantCulture)} bytes, the manifest says {file.Size.ToString(CultureInfo.InvariantCulture)}. It was deleted."
-                    : "The download's SHA-256 differs from the manifest's. It was deleted.");
+                throw length != file.Size
+                    ? SizeMismatch(length.ToString(CultureInfo.InvariantCulture) + " bytes", file)
+                    : new UpdateException(UpdateError.DownloadMismatch, "The download's SHA-256 differs from the manifest's. It was deleted.");
             }
 
             var ready = Path.Combine(_folder, SafeName(file.Sha256) + ".ready" + Path.GetExtension(url.AbsolutePath));
@@ -435,6 +461,9 @@ public sealed class AppUpdater : IDisposable
             _http.Dispose();
         }
     }
+
+    private static UpdateException SizeMismatch(string got, UpdateFile file) =>
+        new(UpdateError.DownloadMismatch, $"The download is {got}, the manifest says {file.Size.ToString(CultureInfo.InvariantCulture)} bytes. It was deleted.");
 
     private void Begin(UpdateState next, params UpdateState[] allowed)
     {
