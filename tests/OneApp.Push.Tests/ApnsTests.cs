@@ -144,6 +144,8 @@ public class ApnsTests
     [InlineData(400, "DeviceTokenNotForTopic", PushError.DeviceTokenNotForTopic, PushAdvice.FixRequest)]
     [InlineData(403, "InvalidProviderToken", PushError.InvalidProviderToken, PushAdvice.FixCredentials)]
     [InlineData(403, "TopicDisallowed", PushError.TopicDisallowed, PushAdvice.FixCredentials)]
+    [InlineData(403, "UnrelatedKeyIdInToken", PushError.InvalidProviderToken, PushAdvice.FixCredentials)]
+    [InlineData(403, "BadEnvironmentKeyIdInToken", PushError.Forbidden, PushAdvice.FixCredentials)]
     [InlineData(429, "TooManyRequests", PushError.TooManyRequests, PushAdvice.RetryLater)]
     [InlineData(429, "TooManyProviderTokenUpdates", PushError.TooManyProviderTokenUpdates, PushAdvice.RetryLater)]
     [InlineData(413, "PayloadTooLarge", PushError.PayloadTooLarge, PushAdvice.FixRequest)]

@@ -15,6 +15,7 @@ All notable changes to this project are documented in this file. The format foll
 - Fixed: `oneapp export-pdf --no-print-styles` no longer swallows the option after it, and `--untagged` no longer asks for a value.
 - Fixed: an installation that something else updates (deb, a plain folder, a phone) is offered newer versions instead of `NoFileForThisSystem`. It still installs nothing itself, and `DownloadAsync` answers `ManagedElsewhere` for a release with no `managed` file.
 - Fixed: a download whose size differs from the manifest's is `DownloadMismatch`, not `DownloadFailed`.
+- Fixed (Push): APNs `UnrelatedKeyIdInToken` is `InvalidProviderToken` and `BadEnvironmentKeyIdInToken` is `Forbidden`, not `Unknown`.
 
 ## [1.8.2] - 2026-12-15
 

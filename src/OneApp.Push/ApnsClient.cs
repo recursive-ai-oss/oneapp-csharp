@@ -217,7 +217,7 @@ public sealed class ApnsClient : IPushSender, IDisposable
         "Unregistered" => PushError.Unregistered,
         "DeviceTokenNotForTopic" => PushError.DeviceTokenNotForTopic,
         "ExpiredToken" => PushError.ExpiredToken,
-        "InvalidProviderToken" => PushError.InvalidProviderToken,
+        "InvalidProviderToken" or "UnrelatedKeyIdInToken" => PushError.InvalidProviderToken,
         "ExpiredProviderToken" => PushError.ExpiredProviderToken,
         "MissingProviderToken" => PushError.MissingProviderToken,
         "TooManyProviderTokenUpdates" => PushError.TooManyProviderTokenUpdates,
@@ -235,7 +235,7 @@ public sealed class ApnsClient : IPushSender, IDisposable
         "InternalServerError" => PushError.InternalServerError,
         "ServiceUnavailable" or "Shutdown" => PushError.ServiceUnavailable,
         "IdleTimeout" => PushError.IdleTimeout,
-        "Forbidden" or "BadCertificate" or "BadCertificateEnvironment" => PushError.Forbidden,
+        "Forbidden" or "BadCertificate" or "BadCertificateEnvironment" or "BadEnvironmentKeyIdInToken" => PushError.Forbidden,
         "BadPath" or "MethodNotAllowed" or "MissingDeviceToken" or "DuplicateHeaders" => PushError.BadRequest,
         _ => PushError.Unknown,
     };
