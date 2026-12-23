@@ -56,10 +56,12 @@ Needs OnePlatform 1.6.1, OneUI 1.6.2, OneRender 1.10.0 and OneHtml 1.11.0.
 - On an element whose `touch-action` forbids it, a finger drag or a pinch is no longer cancelled: the page sees it move and end, with no click after a drag. This also holds for real touch screens.
 - Maximizing a headless window on described displays (`ONEAPP_DISPLAYS`) fills the work area.
 - harness: `permission` answers `not_determined` as documented, and `element` answers `done: false` for showing a popover that already shows or hiding a hidden one.
+- Linux: a scroll-marker group that changes from tabs to links while the page is open no longer offers screen readers a selection.
 
 ### Known issues
 
-- When a window resize or a change of display scale makes a `<picture>` or `srcset` choose another picture, the old one stays until the element is rebuilt, and `<source media="(prefers-color-scheme: …)">` is never chosen. Both are as in 1.8.2. Changing `src` or `srcset` from your code works.
+- When a window resize or a change of display scale makes a `<picture>` or `srcset` choose another picture, the old one stays until the element is rebuilt, and `<source media="(prefers-color-scheme: …)">` is never chosen. Both are as in 1.8.2. Changing `src` or `srcset` from your code works. The fix needs a new version of OneApp.
+- When a class or an inline style sets `scroll-marker-group: none` while the page is open, the markers stay visible and in the accessibility tree. A media query that sets it works. This is new with OneRender 1.10.0; the fix is planned for the next OneRender version, which you can take by updating `RecursiveAI.OneRender` in your project.
 
 ## [1.8.2] - 2026-12-15
 
