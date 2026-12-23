@@ -67,6 +67,18 @@ public sealed class ImageLoadingTests : IDisposable
     }
 
     [Fact]
+    public void AResizeChoosesAnotherPicture()
+    {
+        using var host = Open(Page("<picture><source media='(max-width: 150px)' srcset='img/blue.png'><img id=a src='img/red.png'></picture>"), Root());
+        Assert.Equal((255, 0, 0), At(Frame(host), 5, 5));
+        host.MainWindow.Resize(100, 100);
+        host.Step(0);
+        host.Step(0);
+        Assert.Equal((0, 0, 255), At(Frame(host), 5, 5));
+        Assert.Equal(40, host.BoundsOf("a")!.Value.W);
+    }
+
+    [Fact]
     public void ADotDotAddressClimbsOutOfTheBaseFolder()
     {
         using var host = Open(Page(Red("../img/red.png")), Root("sub"));

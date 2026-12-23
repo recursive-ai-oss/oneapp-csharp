@@ -6,13 +6,14 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [1.9.0] - 2026-12-23
 
-Needs OnePlatform 1.6.1, OneUI 1.6.2, OneRender 1.10.0 and OneHtml 1.11.0.
+Needs OnePlatform 1.6.1, OneUI 1.6.2, OneRender 1.11.0 and OneHtml 1.12.0.
 
 ### Before you upgrade
 
 - **Links.** `UrlOpened` and the router now get only your own declared schemes. If you relied on a web, mail or file link arriving, or passed one to `PostUrl`, handle it where you receive it instead. On Android, web links your own intent filter receives still raise `UrlOpened` but no longer reach the router: check the host, then pass the link to `Router.Open` yourself.
 - **`Router.Open` with web links** now drops the server's name and can reach your routes. Check the host before you pass it a link you do not trust.
 - **Sizes changed.** Compare your screens: responsive `Field`s, `TypographyP` (remove your own gap between paragraphs), `Attachment`, `AttachmentGroup`, `Bubble`, `Message`, carousel buttons and menubar triggers. Letter-spaced text is slightly wider and may wrap sooner: give a tight box more room. An image that fails to load, or has neither source nor `alt`, may take another size: set `width` and `height` on images whose place must be kept.
+- **Buttons and layout in your own styles.** A button you style `display: block` is now as wide as its content instead of filling its row: add `width: 100%` where it should fill. A button with `::before` or `::after` centres its content. A box sized by its content is wider by its vertical scrollbar, `vw` and `vh` leave out a scrollbar the page reserves, text in a fractional font size is slightly narrower, and an absolutely positioned box directly inside a table is placed as in Chrome.
 - **Updates.** A managed installation (deb, a plain folder, a phone) is now offered updates: show its users `ManagedBy` instead of an install button. A download of the wrong size is `DownloadMismatch`, no longer `DownloadFailed`: handle both.
 - **Canvas.** If a drawing relied on `source-in`, `source-out`, `destination-in`, `destination-atop` or `copy` leaving the rest of the canvas alone, clip to the shape first.
 - **Component tests** with OneUI's `ReferenceDocument` now submit and reset forms; see OneUI's 1.6.2 notes. An `on:play` or other media handler on an element around a `<video>` or `<audio>` no longer runs: put it on the media element.
@@ -24,12 +25,13 @@ Needs OnePlatform 1.6.1, OneUI 1.6.2, OneRender 1.10.0 and OneHtml 1.11.0.
 
 ### Changed
 
-- OneRender 1.10.0: `::-webkit-scrollbar` rules in your style sheets now size and paint scrollbars, and letter spacing and broken images lay out as in Chrome. See its release notes for the rest.
+- OneRender 1.10.0 and 1.11.0: `::-webkit-scrollbar` rules in your style sheets now size and paint scrollbars, and buttons, letter spacing, fractional font sizes and broken images lay out as in Chrome. See their release notes for the rest.
 - The `Attachment` error border is lighter (30 %), the `Sm` and `Xs` sizes are rounder, `Sm` has a wider gap, and `AttachmentGroup` spaces its cards 12 px apart.
 - Bubble text is 14 px; `Message` header and footer are inset 12 px, 10 px from the bubble, with a medium-weight footer; carousel buttons are 28 px; an input addon shows the text cursor; menubar triggers have a 6 px radius.
 
 ### Fixed
 
+- A window resize or a change of display scale now makes a `<picture>` or `srcset` choose its picture again.
 - A file input with no file chosen is in `FormSubmitted` and `formdata`, with an empty value.
 - A finger that moved past the touch threshold no longer clicks when it lifts.
 - A canvas drawn into another canvas, or used as a pattern, in the same handler shows what was drawn (OneUI 1.6.2).
@@ -60,8 +62,7 @@ Needs OnePlatform 1.6.1, OneUI 1.6.2, OneRender 1.10.0 and OneHtml 1.11.0.
 
 ### Known issues
 
-- When a window resize or a change of display scale makes a `<picture>` or `srcset` choose another picture, the old one stays until the element is rebuilt, and `<source media="(prefers-color-scheme: …)">` is never chosen. Both are as in 1.8.2. Changing `src` or `srcset` from your code works. The fix needs a new version of OneApp.
-- When a class or an inline style sets `scroll-marker-group: none` while the page is open, the markers stay visible and in the accessibility tree. A media query that sets it works. This is new with OneRender 1.10.0; the fix is planned for the next OneRender version, which you can take by updating `RecursiveAI.OneRender` in your project.
+- `<source media="(prefers-color-scheme: …)">` is never chosen, as in 1.8.2. Set `src` or `srcset` from your code instead.
 
 ## [1.8.2] - 2026-12-15
 

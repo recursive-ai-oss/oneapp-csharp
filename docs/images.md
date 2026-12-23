@@ -48,7 +48,7 @@ In an HTML page add the listener to the element (`page.Events.AddEventListener(E
 
 ## `srcset`, `sizes` and `<picture>`
 
-OneApp picks the picture as HTML describes: a `<picture>` source whose `media` matches and whose `type` is decodable, else the `img`'s own `srcset` and `sizes`, else `src`; the lowest density that is at least the window's scale, else the highest. A `2x` picture is shown at half its pixel size. Media conditions understand `width`, `height`, `orientation` and `resolution` (including `min-` and `max-` forms and range syntax); `sizes` lengths understand `px`, `em`, `rem`, `vw`, `vh`, `vmin`, `vmax`, `pt`, `cm`, `mm` and `in` (not `calc()`, which counts as `100vw`). The choice is made when the page is laid out.
+OneApp picks the picture as HTML describes: a `<picture>` source whose `media` matches and whose `type` is decodable, else the `img`'s own `srcset` and `sizes`, else `src`; the lowest density that is at least the window's scale, else the highest. A `2x` picture is shown at half its pixel size. Media conditions understand `width`, `height`, `orientation` and `resolution` (including `min-` and `max-` forms and range syntax); `sizes` lengths understand `px`, `em`, `rem`, `vw`, `vh`, `vmin`, `vmax`, `pt`, `cm`, `mm` and `in` (not `calc()`, which counts as `100vw`). The choice is made when the page is laid out, and again when the window's size or scale changes.
 
 ## Example
 

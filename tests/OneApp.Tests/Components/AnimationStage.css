@@ -1,0 +1,3 @@
+.grow { width: 50px; height: 20px; animation: grow 100ms linear forwards; }
+.marked::before { content: "x"; }
+@keyframes grow { to { width: 210px; } }
