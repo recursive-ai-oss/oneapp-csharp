@@ -65,6 +65,32 @@ public sealed class MediaDisposeTests : IDisposable
         Assert.True(thread!.Join(TimeSpan.FromSeconds(10)), threadName + " did not end");
     }
 
+    [Fact]
+    public void AFileCutOffInsideAFramePlaysWhatIsThereAndEnds()
+    {
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "FLAC is decoded by the managed decoder on Linux only");
+        File.Copy(Path.Combine(AppContext.BaseDirectory, "TestMedia", "cut.flac"), Path.Combine(_dir, "cut.flac"), overwrite: true);
+        using var host = AppHost.Create(new AppOptions("<html><body><audio id=m src='cut.flac'></audio></body></html>")
+        {
+            Backend = OnePlatform.PlatformBackendKind.Headless,
+            UseGpu = false,
+            Width = 360,
+            Height = 240,
+            BaseUrl = new Uri(_dir + Path.DirectorySeparatorChar).AbsoluteUri,
+        });
+        host.Step(0);
+        var page = host.Page!;
+        var media = page.GetMedia(page.NodeOf(page.MutableDocument!.GetElementById("m")))!;
+        Until(host, () => media.ReadyState >= MediaReadyState.EnoughData || media.Error != MediaErrorCode.None, "the file to load");
+        Assert.True(media.Error == MediaErrorCode.None, media.Error + ": " + media.ErrorMessage);
+        host.Media.Players.Single().SilentClockOnly = true;
+
+        media.Play();
+        Until(host, () => media.Ended || media.Error != MediaErrorCode.None, "playback to end");
+        Assert.True(media.Ended, media.Error + ": " + media.ErrorMessage);
+        Assert.Equal(MediaErrorCode.None, media.Error);
+    }
+
     private static void Until(AppHost host, Func<bool> done, string what)
     {
         var until = DateTime.UtcNow.AddSeconds(15);

@@ -31,6 +31,9 @@ Needs OnePlatform 1.6.1, OneUI 1.6.2, OneRender 1.11.0 and OneHtml 1.12.0.
 
 ### Fixed
 
+- Sound and video: OneAudio 1.10.0, which closes a security problem: a small crafted Ogg Vorbis file could take very long to open and use a lot of memory. Update if your app plays files you do not control.
+- Linux: an `<audio>` or `<video>` element whose sound was damaged partway, such as a FLAC file cut off inside a frame, ended the app. It now plays what came before and ends.
+- Linux: with OneMedia 1.2.0 the duration of an MP4 with an edit list or gapless tags is now what is played rather than what is stored.
 - A window resize or a change of display scale now makes a `<picture>` or `srcset` choose its picture again.
 - A file input with no file chosen is in `FormSubmitted` and `formdata`, with an empty value.
 - A finger that moved past the touch threshold no longer clicks when it lifts.

@@ -35,7 +35,7 @@
     <!-- Media elements: the operating system's decoders (OnePlatform.Media) and the audio output device. -->
     <PackageVersion Include="RecursiveAI.OnePlatform.Media" Version="$(OnePlatformVersion)" />
     <PackageVersion Include="RecursiveAI.OnePlatform.Firebase" Version="$(OnePlatformVersion)" />
-    <PackageVersion Include="RecursiveAI.OneAudio.Devices" Version="1.9.0" />
+    <PackageVersion Include="RecursiveAI.OneAudio.Devices" Version="1.10.0" />
     <!-- The samples' database. -->
     <PackageVersion Include="RecursiveAI.OneLite" Version="1.0.0" />
     <!-- The harness speaks MCP. -->

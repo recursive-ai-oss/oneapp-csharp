@@ -244,6 +244,7 @@ internal sealed partial class AudioPlayer : IMediaPlayer
         var reader = _reader!;
         var carry = new float[_channels];
         var haveCarry = false;
+        var decoded = false;
         double phase = 0;
         long generated = 0;
         var epoch = Interlocked.Read(ref _epoch);
@@ -304,6 +305,13 @@ internal sealed partial class AudioPlayer : IMediaPlayer
             }
             catch (Exception e) when (e is MediaException or ObjectDisposedException or InvalidOperationException)
             {
+                // Damage after some sound, such as a file cut off: what came before plays and the media ends.
+                if (!_disposed && decoded && e is MediaException)
+                {
+                    _eof = true;
+                    continue;
+                }
+
                 if (!_disposed)
                 {
                     Fail(MediaErrorCode.Decode, e.Message);
@@ -318,6 +326,7 @@ internal sealed partial class AudioPlayer : IMediaPlayer
                 continue;
             }
 
+            decoded = true;
             using (block)
             {
                 var inCh = block.Channels;
