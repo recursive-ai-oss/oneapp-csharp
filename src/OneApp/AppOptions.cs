@@ -404,7 +404,8 @@ public sealed class AppOptions
     /// The URL schemes that open this app (<c>myapp</c> for <c>myapp:open?id=3</c>), lower case without the colon. Links with these schemes on the
     /// command line, handed over by a second launch, or delivered by the system reach <see cref="AppHost.UrlOpened"/>. The system sends them to the app
     /// only where they are declared: <c>oneapp install</c> and the packages write the declaration from the project's <c>OneAppUrlScheme</c> items,
-    /// and <see cref="AppHost.RegisterUrlSchemes"/> does it for a program run in place. Web, file and mail schemes are refused.
+    /// and <see cref="AppHost.RegisterUrlSchemes"/> does it for a program run in place. Web, file and mail schemes are refused. A link with any other scheme than these, however it arrives,
+    /// is dropped.
     /// </summary>
     public IReadOnlyList<string> UrlSchemes { get; init; } = [];
 

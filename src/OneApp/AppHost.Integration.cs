@@ -53,6 +53,19 @@ public sealed partial class AppHost
     /// <summary>The schemes the app declared in <see cref="AppOptions.UrlSchemes"/>.</summary>
     public IReadOnlyList<string> UrlSchemes => _options.UrlSchemes;
 
+    // A link is the app's when its scheme is one the app declared; web, file and mail schemes are not an app's to declare.
+    private bool IsAppLink(string link)
+    {
+        var colon = link.IndexOf(':', StringComparison.Ordinal);
+        if (colon < 1)
+        {
+            return false;
+        }
+
+        var scheme = link[..colon];
+        return OnePlatform.Shell.UrlSchemes.IsValidScheme(scheme) && _options.UrlSchemes.Contains(scheme, StringComparer.OrdinalIgnoreCase);
+    }
+
     // Links and lifecycle changes arrive as platform events; this is the one place they become the app's events.
     private bool RouteIntegration(in PlatformEvent e)
     {
@@ -67,7 +80,9 @@ public sealed partial class AppHost
                 RecheckDisplays();
                 return true;
             case EventKind.UrlOpened:
-                if (e.Text is { Length: > 0 } link)
+                // Every way a link arrives ends here, and only some of them were filtered on the way: the system's own delivery and a hand-over
+                // over D-Bus pass on whatever they are given.
+                if (e.Text is { Length: > 0 } link && IsAppLink(link))
                 {
                     Router?.Open(link);
                     UrlOpened?.Invoke(link);
@@ -156,9 +171,13 @@ public sealed partial class AppHost
     /// Delivers a link to <see cref="UrlOpened"/> as the system would, from any thread. For tests, and for an app that learns of links by its own
     /// route (a socket, a file watcher).
     /// </summary>
-    /// <param name="url">The link; it needs a scheme.</param>
-    /// <returns>False when the text was dropped: empty, over <see cref="PlatformApp.MaxUrlLength"/>, with a control character or no scheme.</returns>
-    public bool PostUrl(string url) => _app.PostUrl(url);
+    /// <param name="url">The link; its scheme must be one of <see cref="AppOptions.UrlSchemes"/>.</param>
+    /// <returns>False when the text was dropped: empty, over <see cref="PlatformApp.MaxUrlLength"/>, with a control character, or without one of the app's schemes.</returns>
+    public bool PostUrl(string url)
+    {
+        ArgumentNullException.ThrowIfNull(url);
+        return IsAppLink(url) && _app.PostUrl(url);
+    }
 
     /// <summary>
     /// Makes this system send links of <see cref="AppOptions.UrlSchemes"/> to the program that is running: a desktop file and the default

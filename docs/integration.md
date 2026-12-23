@@ -27,7 +27,7 @@ The system sends links to the app only where the scheme is declared, and `oneapp
 | macOS, iOS | `CFBundleURLTypes` in `Info.plist`. |
 | Android | An `android.intent.action.VIEW` intent filter on the activity (`singleTask`, so a link reaches the running copy). |
 
-Web, file and mail schemes are refused. A program run in place (not installed) calls `AppHost.RegisterUrlSchemes()` and `UnregisterUrlSchemes()` (Linux desktop file and default handler, Windows per-user registry); they throw `ShellUnavailableException` on systems that read the manifest instead.
+Web, file and mail schemes are refused. `UrlOpened` and the router only get links with a declared scheme: any other link is dropped however it arrives, whether from the command line, a later launch, a D-Bus `Open`, the system (macOS, iOS, Android) or `AppHost.PostUrl`. `AppHost.Activated` still reports a later launch as it was made. A program run in place (not installed) calls `AppHost.RegisterUrlSchemes()` and `UnregisterUrlSchemes()` (Linux desktop file and default handler, Windows per-user registry); they throw `ShellUnavailableException` on systems that read the manifest instead.
 
 ## Lifecycle
 

@@ -7,7 +7,7 @@ namespace OneApp.Harness;
 internal sealed partial class Verbs
 {
     private Verb UrlOpen => new("url_open",
-        "Delivers a link to the app as if the system had opened it with one of its URL schemes: AppHost.UrlOpened is raised. Returns {\"posted\": true|false} (false when the text was dropped: no scheme, a control character or too long). "
+        "Delivers a link to the app as if the system had opened it with one of its URL schemes: AppHost.UrlOpened is raised. Returns {\"posted\": true|false} (false when the text was dropped: not one of the app's schemes, a control character or too long). "
         + "'schemes' on the result lists the schemes the app declared.",
         Schema(Props(Prop("url", "string", "The link, such as 'myapp:open?id=3'.")), "\"url\""), true,
         a =>

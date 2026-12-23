@@ -18,7 +18,7 @@ All notable changes to this project are documented in this file. The format foll
 - Fixed: a canvas `Font` that does not parse no longer switches the drawing to the default font; the previous font stays.
 - Fixed: a double click on a punctuation mark selects it, also when the caret lands before it, instead of the word in front.
 - Fixed (Linux and Windows): `RegisterUrlSchemes` and `RegisterDocumentTypes` in an app run as `dotnet App.dll` register a command that names the assembly, so a link or file starts the app. Run them again to repair an earlier registration.
-- Fixed: `AppOptions.UrlSchemes` entries for web, file and mail schemes are refused as documented; their links are no longer delivered to `UrlOpened` or the router.
+- Fixed: `UrlOpened` and the router get only links whose scheme is in `AppOptions.UrlSchemes`; web, file and mail schemes are refused there as documented. This holds however a link arrives: the command line, a later launch, a D-Bus `Open` (Linux), the system (macOS, iOS, Android), `AppHost.PostUrl` and the harness's `url_open`, which now answer false for any other link. So an `https:` link from an Android intent you declared yourself, or passed to `PostUrl`, is dropped. Documents still arrive through `DocumentOpened`, and `AppHost.Activated` still reports a later launch's addresses unfiltered.
 - Fixed: `Router.Open` of an `https:` or `http:` link goes to its path, without the server's name in front, so such a link now reaches your routes. The host is not checked: check it before you pass on a link you do not trust.
 - Fixed: a query name given twice stays twice in `RouteEntry.Url`.
 - Fixed: `oneapp export-pdf --no-print-styles` no longer swallows the option after it, and `--untagged` no longer asks for a value.

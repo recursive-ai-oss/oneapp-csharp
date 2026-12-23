@@ -1,3 +1,4 @@
+using OnePlatform.DBus;
 using OnePlatform;
 using OnePlatform.Shell;
 
@@ -204,5 +205,71 @@ public sealed class IntegrationTests
         Assert.Equal([dll], types.Arguments);
         // A program with its own executable is left to the platform's default.
         Assert.Null(host.SchemeRegistration("oneappdemo", "/opt/app/App", "/opt/app/App.dll").Executable);
+    }
+
+    [Fact]
+    public void ALinkTheSystemDeliversReachesTheAppOnlyWithItsOwnScheme()
+    {
+        using var host = AppHost.Create(Options());
+        var links = new List<string>();
+        host.UrlOpened += links.Add;
+
+        // The macOS, iOS and Android backends hand what the system gave them to the platform as it is.
+        foreach (var link in (string[])["https://example.org/x", "mailto:a@example.org", "file:///etc/hosts", "other:thing", "ONEAPPDEMO:mine"])
+        {
+            Assert.True(host.Platform.PostUrl(link));
+        }
+
+        host.Step(0);
+        Assert.Equal(["ONEAPPDEMO:mine"], links);
+        Assert.False(host.PostUrl("https://example.org/x"));
+        Assert.False(host.PostUrl("other:thing"));
+    }
+
+    [Fact]
+    public void ADbusOpenDeliversTheAppsLinksAndItsDocumentsAndNothingElse()
+    {
+        using var bus = new PrivateBus();
+        bus.RequireBus();
+        var file = Path.GetTempFileName();
+        try
+        {
+            using var host = AppHost.Create(new AppOptions("<p>hi</p>") { Backend = PlatformBackendKind.Headless, UseGpu = false, Width = 100, Height = 100, UrlSchemes = ["http", "oneappdemo"], OpenDocuments = true });
+            var links = new List<string>();
+            var documents = 0;
+            host.UrlOpened += links.Add;
+            host.DocumentOpened += d =>
+            {
+                documents++;
+                d.Dispose();
+            };
+
+            const string Id = "org.example.links";
+            var activated = 0;
+            using var single = SingleInstance.Acquire(bus.Connect(host.Post), Id, [], r =>
+            {
+                host.HandleSecondLaunch(r.Arguments, r);
+                activated++;
+            });
+            var reply = bus.Connect().CallAsync(Id, SingleInstance.ObjectPathFor(Id), "org.freedesktop.Application", "Open",
+                DBusValue.FromStrings(["http://example.org/x", "https://example.org/y", "mailto:a@example.org", "other:thing", "oneappdemo:mine", new Uri(file).AbsoluteUri]),
+                DBusValue.FromEmptyOptions());
+            for (var i = 0; i < 500 && (!reply.IsCompleted || activated == 0); i++)
+            {
+                host.Step(0);
+                // Not an await: the host resumes those on its own loop, which this loop is turning.
+                Thread.Sleep(10);
+            }
+
+            Assert.True(reply.IsCompletedSuccessfully, "Open was not answered");
+            host.Step(0);
+            host.Step(0);
+            Assert.Equal(["oneappdemo:mine"], links);
+            Assert.Equal(1, documents);
+        }
+        finally
+        {
+            File.Delete(file);
+        }
     }
 }
