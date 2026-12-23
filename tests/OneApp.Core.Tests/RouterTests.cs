@@ -262,4 +262,24 @@ public sealed class RouterTests
         Assert.Throws<ArgumentException>(() => new RouteTable().Add("a", "/pre{id}"));
         Assert.Throws<ArgumentException>(() => new RouteTable().Add("a", "/a").Add("a", "/b"));
     }
+
+    [Theory]
+    [InlineData("https://example.org/item/5", "/item/5")]
+    [InlineData("HTTP://user@example.org:8080/item/5?a=1#top", "/item/5?a=1")]
+    [InlineData("https://example.org?a=1", "/?a=1")]
+    public void AWebLinkIsRoutedByItsPathWithoutTheServer(string link, string url)
+    {
+        var router = new Router(new RouteTable().Add("start", "/start"), "/start");
+        Assert.True(router.Open(link));
+        Assert.Equal(url, router.Current.Url);
+    }
+
+    [Fact]
+    public void ARepeatedQueryNameStaysInTheUrlAndTheLastValueCounts()
+    {
+        var router = new Router(new RouteTable(), "/");
+        router.Push("/item/1?tab=logs&tab=runs");
+        Assert.Equal("/item/1?tab=logs&tab=runs", router.Current.Url);
+        Assert.Equal("runs", router.Current.Query("tab"));
+    }
 }
