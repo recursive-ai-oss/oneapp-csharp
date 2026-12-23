@@ -366,6 +366,29 @@ public sealed class WindowApiTests : IDisposable
         }
     }
 
+
+    [Fact]
+    public void AHeadlessWindowMaximizedOnADescribedDisplayFillsItsWorkArea()
+    {
+        var previous = Environment.GetEnvironmentVariable("ONEAPP_DISPLAYS");
+        Environment.SetEnvironmentVariable("ONEAPP_DISPLAYS", "0,0,1000,800");
+        try
+        {
+            using var host = Open(new AppOptions(Bar) { Backend = PlatformBackendKind.Headless, UseGpu = false, Width = 400, Height = 300 });
+            var window = host.MainWindow;
+            window.MoveTo(100, 50);
+            window.Maximize();
+            host.Step(0);
+            Assert.Equal((0, 0, 1000, 800), (window.Bounds.X, window.Bounds.Y, window.Bounds.Width, window.Bounds.Height));
+            window.Restore();
+            host.Step(0);
+            Assert.Equal((100, 50, 400, 300), (window.Bounds.X, window.Bounds.Y, window.Bounds.Width, window.Bounds.Height));
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("ONEAPP_DISPLAYS", previous);
+        }
+    }
     [Fact]
     public void AChangedPlacementIsWrittenWithinASecondWithoutClosing()
     {
