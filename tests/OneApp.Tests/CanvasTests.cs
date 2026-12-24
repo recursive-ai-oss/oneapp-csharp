@@ -11,7 +11,7 @@ public sealed class CanvasTests
     private const string Page = "<html><body style='margin:0'><canvas id=c width=40 height=20 style='display:block'></canvas></body></html>";
 
     // A source with one bitmap: a solid colour at the canvas's size.
-    private sealed class Bitmaps(byte r, byte g, byte b) : IImageSource, IImageResolver
+    private sealed class Bitmaps(byte r, byte g, byte b, int handle = 7) : IImageSource, IImageResolver
     {
         public byte[] Rgba { get; private set; } = Solid(r, g, b);
 
@@ -39,11 +39,11 @@ public sealed class CanvasTests
         public bool TryGetCanvas(Node element, out ImageInfo image)
         {
             Asked++;
-            image = new ImageInfo(new ImageHandle(7), 40, 20);
+            image = new ImageInfo(new ImageHandle(handle), 40, 20);
             return true;
         }
 
-        public RgbaImage? Resolve(ImageHandle handle) => handle.Value == 7 ? new RgbaImage(40, 20, Rgba) : null;
+        public RgbaImage? Resolve(ImageHandle asked) => asked.Value == handle ? new RgbaImage(40, 20, Rgba) : null;
     }
 
     private static AppHost Open(IImageSource? app)
@@ -104,6 +104,20 @@ public sealed class CanvasTests
         var second = host.MainWindow.CaptureGpu();
         Save(second, "canvas-gpu-blue.png");
         Assert.True(Pixel(second, 20, 10).B > 240 && Pixel(second, 20, 10).R < 15);
+    }
+
+    [Theory]
+    [InlineData(7)]
+    [InlineData(0x4000_0000)]
+    [InlineData(0x4000_0005)]
+    [InlineData(int.MaxValue)]
+    public void InAWindowOfComponentsTheHostsImageShowsWhateverItsHandle(int handle)
+    {
+        var options = new AppOptions(new CanvasStage()) { Backend = PlatformBackendKind.Headless, UseGpu = false, Width = 240, Height = 120, ImageSource = new Bitmaps(255, 0, 0, handle) };
+        using var host = AppHost.Create(options);
+        host.Step(0);
+        host.Step(0);
+        Assert.Equal((255, 0, 0, 255), Pixel(host.MainWindow.CaptureRasterized(), 5, 5));
     }
 
     [Fact]

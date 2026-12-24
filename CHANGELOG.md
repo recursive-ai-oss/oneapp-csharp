@@ -5,6 +5,7 @@ All notable changes to this project are documented in this file. The format foll
 ## [Unreleased]
 
 ### Fixed
+- In a window that shows components, a picture from the app's image source whose handle was 0x40000000 or higher stayed blank.
 - `oneapp package` for Android failed with the .NET 11 SDK ("The FrameworkAssemblies ItemGroup is required"): the NativeAOT packs were asked for at the SDK's version instead of the compiler's. Needs the next OnePlatform as well.
 - Media, macOS and iOS: `CanPlayType` says an AV1 video plays only where the system can decode it (with the next OnePlatform).
 - Release builds could keep a lock held for good when an exception passed a `catch` filter that rejected it (a C# compiler bug, dotnet/roslyn#86658). The filters around locks are written so that they are not affected.

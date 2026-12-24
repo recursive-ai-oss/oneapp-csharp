@@ -11,10 +11,11 @@ namespace OneApp.Rendering;
 /// </summary>
 internal sealed class CanvasSurfaces : ICanvasEnvironment
 {
-    /// <summary>Handles of canvas bitmaps start here, well above the handles an app's own image source hands out.</summary>
+    /// <summary>A canvas bitmap's handle is its node id with this bit set. An app's image source may use the same numbers, so only the handles handed out here are canvases.</summary>
     public const int HandleBase = 0x4000_0000;
 
     private readonly Dictionary<int, CanvasSurface> _byNode = [];
+    private readonly HashSet<int> _issued = [];
 
     /// <summary>Finds the component node id of a page element; 0 for none.</summary>
     public Func<Node, int>? NodeOf { get; set; }
@@ -45,7 +46,14 @@ internal sealed class CanvasSurfaces : ICanvasEnvironment
 
     public bool TryGet(int node, out CanvasSurface surface) => _byNode.TryGetValue(node, out surface!);
 
-    public void Forget(int node) => _byNode.Remove(node);
+    public void Forget(int node)
+    {
+        _byNode.Remove(node);
+        _issued.Remove(HandleBase | node);
+    }
+
+    /// <summary>Whether a handle is one <see cref="TryGetCanvas"/> handed out for a canvas that is still there.</summary>
+    public bool Issued(ImageHandle handle) => _issued.Contains(handle.Value);
 
     /// <summary>Reports every canvas as resized, so a page made after they drew lays out with them.</summary>
     public void AnnounceAll()
@@ -116,14 +124,14 @@ internal sealed class CanvasSurfaces : ICanvasEnvironment
             return false;
         }
 
+        _issued.Add(HandleBase | id);
         image = new ImageInfo(new ImageHandle(HandleBase | id), s.Width, s.Height);
         return true;
     }
 
     public RgbaImage? Resolve(ImageHandle handle)
     {
-        var id = handle.Value & ~HandleBase;
-        return handle.Value >= HandleBase && _byNode.TryGetValue(id, out var s) && s.Width > 0 ? new RgbaImage(s.Width, s.Height, s.ToStraight(0, 0, s.Width, s.Height)) : null;
+        return Issued(handle) && _byNode.TryGetValue(handle.Value & ~HandleBase, out var s) && s.Width > 0 ? new RgbaImage(s.Width, s.Height, s.ToStraight(0, 0, s.Width, s.Height)) : null;
     }
 }
 
@@ -158,5 +166,5 @@ internal sealed class CanvasImages(CanvasSurfaces canvases, IImageSource? app) :
         canvases.TryGetCanvas(element, out image) || (app is not null && app.TryGetCanvas(element, out image));
 
     public RgbaImage? Resolve(ImageHandle handle) =>
-        handle.Value >= CanvasSurfaces.HandleBase ? canvases.Resolve(handle) : (app as IImageResolver)?.Resolve(handle);
+        canvases.Issued(handle) ? canvases.Resolve(handle) : (app as IImageResolver)?.Resolve(handle);
 }
