@@ -45,13 +45,22 @@ internal static class AndroidPackager
     internal static readonly string[] ProjectProperties =
         ["OneAppAndroidTargetSdk", "OneAppAndroidPermissions", "OneAppAndroidOrientation", "OneAppAndroidIconBackground", "OneAppAndroidVersionCode", "OneAppAndroidMain", "OneAppMain", "OneAppAndroidInternet", "OneAppAndroidCleartext", Declarations.PushProperty, .. FirebaseValues.Properties, .. AndroidSigning.ProjectProperties];
 
-    private const string RestoreTargets = """
+    // The packs must be the version of the compiler that builds for the app's target framework. That is not the SDK's own version when
+    // the SDK is newer than the framework (.NET 11 building net10.0): the SDK's table of compiler packs has the right one.
+    internal const string RestoreTargets = """
         <Project>
           <PropertyGroup Condition="$(RuntimeIdentifier.StartsWith('linux-bionic'))"><PublishAot>true</PublishAot></PropertyGroup>
           <Target Name="OnePlatformRestoreBionic" BeforeTargets="CollectPackageDownloads" Condition="$(RuntimeIdentifier.StartsWith('linux-bionic'))">
             <ItemGroup>
-              <PackageDownload Condition="'$(_IsPublishing)' != 'true'" Include="runtime.$(NETCoreSdkPortableRuntimeIdentifier).Microsoft.DotNet.ILCompiler" Version="[$(BundledNETCoreAppPackageVersion)]" />
-              <PackageDownload Include="Microsoft.NETCore.App.Runtime.NativeAOT.$(RuntimeIdentifier)" Version="[$(BundledNETCoreAppPackageVersion)]" />
+              <_OneAppCompilerPack Include="@(KnownILCompilerPack)" Condition="'%(KnownILCompilerPack.TargetFramework)' == 'net$(_TargetFrameworkVersionWithoutV)'" />
+            </ItemGroup>
+            <PropertyGroup>
+              <_OneAppCompilerVersion>@(_OneAppCompilerPack->'%(ILCompilerPackVersion)')</_OneAppCompilerVersion>
+              <_OneAppCompilerVersion Condition="'$(_OneAppCompilerVersion)' == ''">$(BundledNETCoreAppPackageVersion)</_OneAppCompilerVersion>
+            </PropertyGroup>
+            <ItemGroup>
+              <PackageDownload Condition="'$(_IsPublishing)' != 'true'" Include="runtime.$(NETCoreSdkPortableRuntimeIdentifier).Microsoft.DotNet.ILCompiler" Version="[$(_OneAppCompilerVersion)]" />
+              <PackageDownload Include="Microsoft.NETCore.App.Runtime.NativeAOT.$(RuntimeIdentifier)" Version="[$(_OneAppCompilerVersion)]" />
             </ItemGroup>
           </Target>
         </Project>
