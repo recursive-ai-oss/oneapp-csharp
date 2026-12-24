@@ -858,6 +858,11 @@ public sealed partial class AppHost : IDisposable
         }
 
         RunPosted();
+        if (_disposed)
+        {
+            return false;
+        }
+
         EnsurePages();
         int wait;
         if (_windows.Exists(w => w.DrawPending))
@@ -894,6 +899,10 @@ public sealed partial class AppHost : IDisposable
         PumpHarness();
         PumpHotReload();
         RunPosted();
+        if (_disposed)
+        {
+            return false;
+        }
 
         var now = Now;
         EnsurePages();
@@ -926,6 +935,10 @@ public sealed partial class AppHost : IDisposable
         // Work the input posted (a handler's follow-up) shows in this frame instead of the next.
         RunPosted();
         ThrowFailedListener();
+        if (_disposed)
+        {
+            return false;
+        }
 
         Reap();
         foreach (var w in _windows.ToArray())
@@ -1260,7 +1273,7 @@ public sealed partial class AppHost : IDisposable
     private void RunPosted()
     {
         // Work posted while this runs waits for the next turn, so a callback that posts again cannot starve the loop.
-        for (var n = _posted.Count; n > 0 && _posted.TryDequeue(out var work); n--)
+        for (var n = _posted.Count; n > 0 && !_disposed && _posted.TryDequeue(out var work); n--)
         {
             try
             {

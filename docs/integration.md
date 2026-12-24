@@ -23,7 +23,7 @@ The system sends links to the app only where the scheme is declared, and `oneapp
 | System | Written to |
 |---|---|
 | Linux | `MimeType=x-scheme-handler/<scheme>;` in the desktop entry (deb, AppImage, `oneapp install`); `oneapp install` also makes the entry the user's default in `mimeapps.list`, and `uninstall` takes it out again. |
-| Windows | A signed MSIX: the `windows.protocol` extension. Files install: `HKCU\Software\Classes\<scheme>` with a marker value, removed by the uninstaller; the install stops if another program owns the scheme. |
+| Windows | A signed MSIX: the `windows.protocol` extension. Files install: `HKCU\Software\Classes\<scheme>` with a marker value, removed by the uninstaller while it still starts the app; the install stops if another program registered the scheme for the user; if one holds it for all users, or has taken over the app's key, the app installs without it, links keep opening that program, and `oneapp install` prints a warning naming the scheme. |
 | macOS, iOS | `CFBundleURLTypes` in `Info.plist`. |
 | Android | An `android.intent.action.VIEW` intent filter on the activity (`singleTask`, so a link reaches the running copy). |
 

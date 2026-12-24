@@ -51,7 +51,18 @@ internal sealed class PictureInPicture(AppHost host)
         Window is not null && ReferenceEquals(_source, window) && !element.IsNull && _element.Key == element.Key;
 
     /// <summary>Replaces the question of whether a window can be kept above the others, for tests of a window system that cannot.</summary>
-    internal Func<AppWindow, bool>? KeepAboveProbe { get; set; }
+    internal Func<AppWindow, bool>? KeepAboveProbe
+    {
+        get => _keepAboveProbe;
+        set
+        {
+            // The page's controls ask while they are painted, so an answer from before the probe may be held already.
+            _keepAboveProbe = value;
+            _offered.Clear();
+        }
+    }
+
+    private Func<AppWindow, bool>? _keepAboveProbe;
 
     /// <summary>Whether a video of <paramref name="window"/> can float: the window system can keep a window above the others.</summary>
     internal bool Offered(AppWindow window)

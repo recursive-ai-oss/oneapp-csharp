@@ -190,6 +190,8 @@ internal static class UpdatePackaging
                     throw new CliException("publish_failed", $"The publish folder has no '{name}.exe' program.", 1);
                 }
 
+                // A per-user install keeps the uninstaller it was installed with unless the update brings one.
+                File.WriteAllText(Path.Combine(stage, "uninstall.ps1"), WindowsInstaller.UninstallScript(appId), new UTF8Encoding(true));
                 ZipFile.CreateFromDirectory(stage, file, CompressionLevel.Optimal, includeBaseDirectory: false);
             }
 

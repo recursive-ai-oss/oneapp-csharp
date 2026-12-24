@@ -318,9 +318,13 @@ public sealed partial class AppWindow
         try
         {
             handler();
-            _screen.Sync();
-            // What the handler changed is drawn by this frame, so it must not ask for another.
-            _screen.TakeChanged();
+            // The handler may have closed the window or disposed the host, which leaves no page to bring up to date.
+            if (!Window.IsClosed)
+            {
+                _screen.Sync();
+                // What the handler changed is drawn by this frame, so it must not ask for another.
+                _screen.TakeChanged();
+            }
         }
         finally
         {
@@ -1006,7 +1010,10 @@ public sealed partial class AppWindow
             {
                 RaiseBeforeFrame();
                 // The system still hears of the form (the headless backend stands for one), as it would after a shown frame.
-                SyncAutofill();
+                if (!Window.IsClosed)
+                {
+                    SyncAutofill();
+                }
             }
 
             FrameDone();
@@ -1048,6 +1055,20 @@ public sealed partial class AppWindow
         }
 
         RaiseBeforeFrame();
+        // Closing the window from the handler, or from an event the page raised there, has destroyed the swapchain and its acquired image.
+        if (Window.IsClosed)
+        {
+            return;
+        }
+
+        // A capture in the handler that failed replaces the swapchain or the presenter and leaves the window open. What the handler changed
+        // already counts as taken, so it takes another frame to show it.
+        if (!ReferenceEquals(swapchain, _swapchain))
+        {
+            DrawPending = true;
+            return;
+        }
+
         Window.OnPresenting();
         var drawer = _host.Drawer;
         var damage = DrawGpuFrame(device, swapchain, backbuffer, grab is not null);
@@ -1113,6 +1134,11 @@ public sealed partial class AppWindow
         }
 
         RaiseBeforeFrame();
+        if (Window.IsClosed)
+        {
+            return;
+        }
+
         var transparent = Window.IsTransparent;
         _screen.Trimmed ??= ReleaseCpuSurface;
         // A change that touched only part of the page (a caret's blink, a hover, a typed letter) redraws that part of the kept surface; anything

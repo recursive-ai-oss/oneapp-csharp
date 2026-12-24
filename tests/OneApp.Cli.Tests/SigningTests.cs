@@ -511,9 +511,9 @@ public sealed class WindowsInstallerTests
         var shortcut = WindowsInstaller.ShortcutScript(@"C:\Start\Bob's App.lnk", @"C:\Apps\bob.exe", @"C:\Apps", @"C:\Apps\bob.ico", "It's Bob's");
         Assert.Contains(@"'C:\Start\Bob''s App.lnk'", shortcut, StringComparison.Ordinal);
         Assert.Contains("'It''s Bob''s'", shortcut, StringComparison.Ordinal);
-        var uninstall = WindowsInstaller.UninstallScript("org.example.Bob", @"C:\Apps\bob", @"C:\Start\Bob.lnk");
-        Assert.Contains(@"HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\org.example.Bob", uninstall, StringComparison.Ordinal);
-        Assert.Contains(@"rmdir /s /q ""C:\Apps\bob""", uninstall, StringComparison.Ordinal);
+        var uninstall = WindowsInstaller.UninstallScript("org.example.Bob's");
+        Assert.Contains("$id = 'org.example.Bob''s'", uninstall, StringComparison.Ordinal);
+        Assert.Contains(@"HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$id", uninstall, StringComparison.Ordinal);
     }
 
     [Fact]

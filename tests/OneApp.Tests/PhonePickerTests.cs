@@ -10,7 +10,7 @@ public sealed class PhonePickerTests : IDisposable
     private const string Page = """
         <body style="margin:0;font:16px/20px sans-serif">
         <select id="plan"><option value="free">Free</option><optgroup label="Paid"><option value="pro">Pro</option><option value="team" disabled>Team</option></optgroup></select>
-        <select id="many" multiple size="3"><option>A</option><option selected>B</option><option>C</option></select>
+        <select id="many" multiple size="3" style="width:80px"><option>A</option><option selected>B</option><option>C</option></select>
         <input id="day" type="date" value="2026-03-14" min="2026-03-01" max="2026-03-31">
         <input id="at" type="time" step="300">
         <input id="stamp" type="datetime-local" value="2026-03-14T09:30">

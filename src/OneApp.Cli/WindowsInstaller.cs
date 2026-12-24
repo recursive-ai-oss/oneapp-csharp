@@ -1,3 +1,4 @@
+using Microsoft.Win32;
 using System.Buffers.Binary;
 using System.Diagnostics;
 using System.Globalization;
@@ -73,12 +74,13 @@ internal static class WindowsInstaller
     [SupportedOSPlatform("windows")]
     private static async Task<int> InstallFilesAsync(CliArgs args, string project, string projectDir, Dictionary<string, string> p, string appId)
     {
-        CheckSchemesFree(appId, Declarations.Schemes(p));
         var name = p.GetValueOrDefault("AssemblyName") is { Length: > 0 } an ? an : Path.GetFileNameWithoutExtension(project);
         var display = FileName(p.GetValueOrDefault("OneAppName") is { Length: > 0 } dn ? dn : appId[(appId.LastIndexOf('.') + 1)..]);
         var version = p.GetValueOrDefault("OneAppVersion") is { Length: > 0 } v ? v : "1.0.0";
         var rid = args.Option("rid") ?? "win-" + (System.Runtime.InteropServices.RuntimeInformation.OSArchitecture == System.Runtime.InteropServices.Architecture.Arm64 ? "arm64" : "x64");
         var dir = InstallDirectory(appId);
+        var warnings = new List<string>();
+        var schemes = SchemesToWrite(Microsoft.Win32.Registry.CurrentUser, Microsoft.Win32.Registry.LocalMachine, appId, Declarations.Schemes(p), dir, name + ".exe", warnings.Add);
         var stage = Path.Combine(Path.GetTempPath(), "oneapp-stage-" + Guid.NewGuid().ToString("N"));
         try
         {
@@ -139,7 +141,7 @@ internal static class WindowsInstaller
 
         var shortcut = ShortcutPath(display);
         var uninstall = Path.Combine(dir, "uninstall.ps1");
-        File.WriteAllText(uninstall, UninstallScript(appId, dir, shortcut), new UTF8Encoding(true));
+        File.WriteAllText(uninstall, UninstallScript(appId), new UTF8Encoding(true));
         var (shortcutCode, shortcutOutput, shortcutError) = await PowerShell(ShortcutScript(shortcut, exe, dir, icon ?? exe, p.GetValueOrDefault("OneAppComment") ?? "")).ConfigureAwait(false);
         if (shortcutCode != 0)
         {
@@ -160,10 +162,14 @@ internal static class WindowsInstaller
             key.SetValue("EstimatedSize", (int)Math.Min(int.MaxValue, bytes / 1024), Microsoft.Win32.RegistryValueKind.DWord);
         }
 
-        var schemes = Declarations.Schemes(p);
-        WriteSchemes(appId, display, exe, schemes);
+        WriteSchemes(Microsoft.Win32.Registry.CurrentUser, appId, display, exe, schemes);
         var documents = Declarations.DocumentTypes(p);
-        WriteDocumentTypes(appId, display, exe, documents);
+        WriteDocumentTypes(Microsoft.Win32.Registry.CurrentUser, Microsoft.Win32.Registry.LocalMachine, appId, display, exe, documents);
+
+        foreach (var warning in warnings)
+        {
+            Console.Error.WriteLine(warning);
+        }
 
         Console.Out.WriteLine(Installer.Json(("appId", appId), ("mode", "files"), ("urlSchemes", string.Join(';', schemes)), ("dir", dir), ("exec", exe), ("shortcut", shortcut), ("uninstallKey", @"HKCU\" + UninstallRoot + appId), ("signed", "false")));
         return 0;
@@ -239,8 +245,8 @@ internal static class WindowsInstaller
             removed.Add(dir);
         }
 
-        RemoveDocumentTypes(appId);
-        RemoveSchemes(appId, removed);
+        RemoveDocumentTypes(Microsoft.Win32.Registry.CurrentUser, appId, dir);
+        RemoveSchemes(Microsoft.Win32.Registry.CurrentUser, appId, dir, removed);
         using var root = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(UninstallRoot.TrimEnd('\\'), writable: true);
         if (root?.OpenSubKey(appId) is { } existing)
         {
@@ -253,32 +259,124 @@ internal static class WindowsInstaller
     private const string ClassesRoot = @"Software\Classes\";
     private const string SchemeMarker = "OneAppId";
 
-    // A scheme another program registered is not ours to take over: the install stops before it changes anything.
+    // Beside the marker: what OnePlatform's run-time registration (UrlSchemes, DocumentTypes) records, under the same names.
+    private const string SchemeCommand = "OnePlatformCommand";
+    private const string ContentTypes = "OnePlatformContentTypes";
+    private const string OpenCommand = @"shell\open\command";
+
+    // Whether a key belongs to the installation in `dir`, so that it may be removed: it carries our id and it starts a program in that folder. The
+    // marker alone does not say so, since a program that takes a key over can leave it there. A key without a command is one an install did not finish.
     [SupportedOSPlatform("windows")]
-    private static void CheckSchemesFree(string appId, IReadOnlyList<string> schemes)
+    private static bool IsOurs(RegistryKey key, string appId, string dir)
     {
+        if (!string.Equals(key.GetValue(SchemeMarker) as string, appId, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        using var command = key.OpenSubKey(OpenCommand);
+        // Windows prefers DelegateExecute to the command beside it.
+        return command?.GetValue("DelegateExecute") is null && (command?.GetValue("") is not string line || IsInside(line, dir));
+    }
+
+    private static bool IsInside(string command, string dir) => command.StartsWith("\"" + dir + "\\", StringComparison.OrdinalIgnoreCase);
+
+    // Installing may also take over the app's own run-time registration of a copy that runs elsewhere, by the rule OnePlatform uses: the command it
+    // recorded, or a program of the same file name that is gone or that wrote the key the way OnePlatform 1.6.2 and earlier did.
+    [SupportedOSPlatform("windows")]
+    private static bool MayTake(RegistryKey key, string appId, string dir, string exeName)
+    {
+        if (IsOurs(key, appId, dir))
+        {
+            return true;
+        }
+
+        using var command = key.OpenSubKey(OpenCommand);
+        if (!string.Equals(key.GetValue(SchemeMarker) as string, appId, StringComparison.Ordinal) || command?.GetValue("DelegateExecute") is not null
+            || command?.GetValue("") is not string line)
+        {
+            return false;
+        }
+
+        var recorded = key.GetValue(SchemeCommand) as string;
+        if (line == recorded)
+        {
+            return true;
+        }
+
+        if (line is not ['"', ..] || line.IndexOf('"', 1) is not (> 1 and var end))
+        {
+            return false;
+        }
+
+        var program = line[1..end];
+        using var icon = key.OpenSubKey("DefaultIcon");
+        return program[(program.LastIndexOf('\\') + 1)..].Equals(exeName, StringComparison.OrdinalIgnoreCase)
+            && (!File.Exists(program) || recorded is null && icon?.GetValue("") as string == line[..(end + 1)] + ",0");
+    }
+
+    // The schemes the install writes. A key without our marker is another program's and stops the install before it changes anything. A scheme
+    // held in another way (registered for all users, where a per-user key would take its place, or taken over with our marker left on it) is
+    // skipped with a warning and left as it is: the app still installs.
+    [SupportedOSPlatform("windows")]
+    internal static IReadOnlyList<string> SchemesToWrite(RegistryKey user, RegistryKey machine, string appId, IReadOnlyList<string> schemes, string dir, string exeName, Action<string> warn)
+    {
+        var free = new List<string>();
         foreach (var scheme in schemes)
         {
-            using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(ClassesRoot + scheme);
-            if (key is not null && !string.Equals(key.GetValue(SchemeMarker) as string, appId, StringComparison.Ordinal))
+            string? holder = null;
+            using var key = user.OpenSubKey(ClassesRoot + scheme);
+            if (key is not null)
             {
-                throw new CliException("scheme_taken", $"The URL scheme '{scheme}' is already registered to another program for this user; remove it there or pick another OneAppUrlScheme.", 1);
+                if (!string.Equals(key.GetValue(SchemeMarker) as string, appId, StringComparison.Ordinal))
+                {
+                    throw new CliException("scheme_taken", $"The URL scheme '{scheme}' is already registered to another program for this user; remove it there or pick another OneAppUrlScheme.", 1);
+                }
+
+                holder = MayTake(key, appId, dir, exeName) ? null : "this user";
+            }
+            else
+            {
+                using var shared = machine.OpenSubKey(ClassesRoot + scheme);
+                using var command = shared?.OpenSubKey(OpenCommand);
+                if (shared is { ValueCount: > 0 } or { SubKeyCount: > 0 } && !(command?.GetValue("") is string line && IsInside(line, dir)))
+                {
+                    holder = "all users";
+                }
+            }
+
+            if (holder is null)
+            {
+                free.Add(scheme);
+            }
+            else
+            {
+                warn($"warning: the URL scheme '{scheme}' was not registered: another program holds it for {holder}. The app is installed; '{scheme}:' links keep opening that program.");
             }
         }
+
+        return free;
     }
 
     // The per-user registration of a URL scheme (Registering an Application to a URI Scheme): the key, its URL Protocol value and the open command.
-    // The marker value says the key is this app's, so removal never touches another program's.
+    // The marker value and a command in the install folder say the key is this app's.
     [SupportedOSPlatform("windows")]
-    private static void WriteSchemes(string appId, string display, string exe, IReadOnlyList<string> schemes)
+    internal static void WriteSchemes(RegistryKey user, string appId, string display, string exe, IReadOnlyList<string> schemes)
     {
         foreach (var scheme in schemes)
         {
-            using var key = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(ClassesRoot + scheme);
+            using var key = user.CreateSubKey(ClassesRoot + scheme);
             key.SetValue("", "URL:" + display);
             key.SetValue("URL Protocol", "");
             key.SetValue(SchemeMarker, appId);
-            using var command = key.CreateSubKey(@"shell\open\command");
+            // What a run-time registration of another copy left would name that copy.
+            key.DeleteValue(SchemeCommand, throwOnMissingValue: false);
+            using (var icon = key.OpenSubKey("DefaultIcon", writable: true))
+            {
+                icon?.SetValue("", $"\"{exe}\",0");
+            }
+
+            using var command = key.CreateSubKey(OpenCommand);
             command.SetValue("", $"\"{exe}\" \"%1\"");
         }
     }
@@ -286,9 +384,10 @@ internal static class WindowsInstaller
     private const string ExtensionsMarker = "OneAppExtensions";
 
     // File types, per user (Programs and file types: a program id with an open command, listed under each extension's OpenWithProgids). The program is
-    // always offered in Open with; it becomes the default only for an extension nobody else has claimed, so the person's own choice stays.
+    // always offered in Open with; it becomes the default only for an extension nobody has claimed, for this user or for all users, and it sets a
+    // Content Type only where there is none. What it set is recorded, so that removal takes back that and nothing else.
     [SupportedOSPlatform("windows")]
-    private static void WriteDocumentTypes(string appId, string display, string exe, IReadOnlyList<Declarations.DocType> documents)
+    internal static void WriteDocumentTypes(RegistryKey user, RegistryKey machine, string appId, string display, string exe, IReadOnlyList<Declarations.DocType> documents)
     {
         if (documents.Count == 0)
         {
@@ -296,45 +395,63 @@ internal static class WindowsInstaller
         }
 
         var progId = appId + ".document";
-        using (var key = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(ClassesRoot + progId))
+        var contentTypes = new List<string>();
+        using var prog = user.CreateSubKey(ClassesRoot + progId);
+        // A run-time registration may have recorded some already; those are still ours.
+        contentTypes.AddRange((prog.GetValue(ContentTypes) as string ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries));
+        prog.SetValue(ContentTypes, string.Join(';', contentTypes));
+        prog.SetValue("", display);
+        prog.SetValue(SchemeMarker, appId);
+        prog.SetValue(ExtensionsMarker, string.Join(';', documents.Select(d => "." + d.Extension)));
+        using (var icon = prog.CreateSubKey("DefaultIcon"))
         {
-            key.SetValue("", display);
-            key.SetValue(SchemeMarker, appId);
-            key.SetValue(ExtensionsMarker, string.Join(';', documents.Select(d => "." + d.Extension)));
-            using var icon = key.CreateSubKey("DefaultIcon");
             icon.SetValue("", $"\"{exe}\",0");
-            using var command = key.CreateSubKey(@"shell\open\command");
+        }
+
+        using (var command = prog.CreateSubKey(OpenCommand))
+        {
             command.SetValue("", $"\"{exe}\" \"%1\"");
         }
 
         foreach (var d in documents)
         {
-            using var ext = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(ClassesRoot + "." + d.Extension);
+            using var ext = user.CreateSubKey(ClassesRoot + "." + d.Extension);
+            using var shared = machine.OpenSubKey(ClassesRoot + "." + d.Extension);
             using (var withProgIds = ext.CreateSubKey("OpenWithProgids"))
             {
                 withProgIds.SetValue(progId, "");
             }
 
-            if (string.IsNullOrEmpty(ext.GetValue("") as string))
+            if (string.IsNullOrEmpty(ext.GetValue("") as string) && string.IsNullOrEmpty(shared?.GetValue("") as string))
             {
                 ext.SetValue("", progId);
-                ext.SetValue("Content Type", d.MimeType);
+                if (string.IsNullOrEmpty(ext.GetValue("Content Type") as string) && string.IsNullOrEmpty(shared?.GetValue("Content Type") as string))
+                {
+                    var type = d.MimeType.ToLowerInvariant();
+                    ext.SetValue("Content Type", type);
+                    contentTypes.Add("." + d.Extension.ToLowerInvariant() + "=" + type);
+                    prog.SetValue(ContentTypes, string.Join(';', contentTypes));
+                }
             }
         }
 
     }
 
     [SupportedOSPlatform("windows")]
-    private static void RemoveDocumentTypes(string appId)
+    internal static void RemoveDocumentTypes(RegistryKey user, string appId, string dir)
     {
         var progId = appId + ".document";
         string[] extensions;
-        using (var prog = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(ClassesRoot + progId))
+        string? set;
+        using (var prog = user.OpenSubKey(ClassesRoot + progId))
         {
-            if (prog is null || !string.Equals(prog.GetValue(SchemeMarker) as string, appId, StringComparison.Ordinal))
+            if (prog is null || !IsOurs(prog, appId, dir))
             {
                 return;
             }
+
+            // Absent on what 1.8.0 to 1.9.0 installed: they set the type whenever they took the default.
+            set = prog.GetValue(ContentTypes) as string;
 
             extensions = ((prog.GetValue(ExtensionsMarker) as string) ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries);
         }
@@ -342,7 +459,7 @@ internal static class WindowsInstaller
         foreach (var e in extensions)
         {
             bool empty;
-            using (var ext = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(ClassesRoot + e, writable: true))
+            using (var ext = user.OpenSubKey(ClassesRoot + e, writable: true))
             {
                 if (ext is null)
                 {
@@ -358,10 +475,15 @@ internal static class WindowsInstaller
                     }
                 }
 
-                if (string.Equals(ext.GetValue("") as string, progId, StringComparison.Ordinal))
+                var ours = string.Equals(ext.GetValue("") as string, progId, StringComparison.Ordinal);
+                if (set is null ? ours : set.Split(';').Contains(e.ToLowerInvariant() + "=" + ext.GetValue("Content Type") as string, StringComparer.Ordinal))
+                {
+                    ext.DeleteValue("Content Type", throwOnMissingValue: false);
+                }
+
+                if (ours)
                 {
                     ext.DeleteValue("", throwOnMissingValue: false);
-                    ext.DeleteValue("Content Type", throwOnMissingValue: false);
                 }
 
                 // A key this install made and nothing else uses goes away with it; one that holds anything else (another program's choice) stays.
@@ -370,15 +492,15 @@ internal static class WindowsInstaller
 
             if (empty)
             {
-                Microsoft.Win32.Registry.CurrentUser.DeleteSubKey(ClassesRoot + e, throwOnMissingSubKey: false);
+                user.DeleteSubKey(ClassesRoot + e, throwOnMissingSubKey: false);
             }
         }
     }
 
     [SupportedOSPlatform("windows")]
-    private static void RemoveSchemes(string appId, List<string> removed)
+    internal static void RemoveSchemes(RegistryKey user, string appId, string dir, List<string> removed)
     {
-        using var classes = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(ClassesRoot.TrimEnd('\\'), writable: true);
+        using var classes = user.OpenSubKey(ClassesRoot.TrimEnd('\\'), writable: true);
         if (classes is null)
         {
             return;
@@ -389,7 +511,7 @@ internal static class WindowsInstaller
             bool ours;
             using (var key = classes.OpenSubKey(name))
             {
-                ours = string.Equals(key?.GetValue(SchemeMarker) as string, appId, StringComparison.Ordinal);
+                ours = key is not null && IsOurs(key, appId, dir);
             }
 
             if (ours)
@@ -416,15 +538,55 @@ internal static class WindowsInstaller
     internal static string UninstallCommand(string script) =>
         $"powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"{script}\"";
 
-    /// <summary>The script the Apps &amp; features Uninstall button runs: it removes the shortcut and the registry entry, then the folder once this script has exited.</summary>
-    internal static string UninstallScript(string appId, string dir, string shortcut) =>
+    /// <summary>
+    /// The script the Apps &amp; features Uninstall button runs: it removes the shortcut, the registry entry and the schemes and file types that are still
+    /// the app's (the same rule as <c>oneapp uninstall</c>), then the folder once this script has exited. It finds all of them from the app id, so an
+    /// update archive can carry it.
+    /// </summary>
+    internal static string UninstallScript(string appId) =>
         $$"""
         $ErrorActionPreference = 'SilentlyContinue'
-        Remove-Item -LiteralPath '{{Quote(shortcut)}}' -Force
-        Remove-Item -LiteralPath 'HKCU:\{{UninstallRoot}}{{appId}}' -Recurse -Force
-        Get-ChildItem -LiteralPath 'HKCU:\Software\Classes' | Where-Object { (Get-ItemProperty -LiteralPath $_.PSPath -Name OneAppId).OneAppId -eq '{{appId}}' } | Remove-Item -Recurse -Force
+        $id = '{{Quote(appId)}}'
+        $progId = "$id.document"
+        $dir = [IO.Path]::Combine([Environment]::GetFolderPath('LocalApplicationData'), 'Programs', $id)
+        $entry = "HKCU:\{{UninstallRoot}}$id"
+        $name = (Get-ItemProperty -LiteralPath $entry).DisplayName
+        if ($name) {
+            $name = ($name.Split([IO.Path]::GetInvalidFileNameChars()) -join '').Trim()
+            if (-not $name) { $name = 'App' }
+            Remove-Item -LiteralPath ([IO.Path]::Combine([Environment]::GetFolderPath('Programs'), "$name.lnk")) -Force
+        }
+        Remove-Item -LiteralPath $entry -Recurse -Force
+        $classes = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Software\Classes', $true)
+        function Test-Ours($key) {
+            if ($null -eq $key -or $key.GetValue('OneAppId') -cne $id) { return $false }
+            $command = $key.OpenSubKey('shell\open\command')
+            if ($null -eq $command) { return $true }
+            if ($null -ne $command.GetValue('DelegateExecute')) { return $false }
+            $line = $command.GetValue('')
+            return $null -eq $line -or ([string]$line).StartsWith('"' + $dir + '\', [StringComparison]::OrdinalIgnoreCase)
+        }
+        $prog = $classes.OpenSubKey($progId)
+        if (Test-Ours $prog) {
+            $set = $prog.GetValue('OnePlatformContentTypes')
+            foreach ($e in ([string]$prog.GetValue('OneAppExtensions')).Split([char[]]';', [StringSplitOptions]::RemoveEmptyEntries)) {
+                $ext = $classes.OpenSubKey($e, $true)
+                if ($null -eq $ext) { continue }
+                $with = $ext.OpenSubKey('OpenWithProgids', $true)
+                if ($with) { $with.DeleteValue($progId, $false) }
+                $mine = $ext.GetValue('') -ceq $progId
+                $type = $ext.GetValue('Content Type')
+                if ($(if ($null -eq $set) { $mine } else { ([string]$set).Split(';') -ccontains "$($e.ToLowerInvariant())=$type" })) { $ext.DeleteValue('Content Type', $false) }
+                if ($mine) { $ext.DeleteValue('', $false) }
+                if ($with -and $with.ValueCount -eq 0 -and $with.SubKeyCount -eq 0) { $ext.DeleteSubKey('OpenWithProgids', $false) }
+                if ($ext.ValueCount -eq 0 -and $ext.SubKeyCount -eq 0) { $classes.DeleteSubKey($e, $false) }
+            }
+        }
+        foreach ($n in $classes.GetSubKeyNames()) {
+            if (Test-Ours ($classes.OpenSubKey($n))) { $classes.DeleteSubKeyTree($n, $false) }
+        }
         # The folder holds this script, so it is removed by a process that starts after this one has ended.
-        Start-Process -WindowStyle Hidden -FilePath cmd.exe -ArgumentList '/c ping -n 3 127.0.0.1 >nul & rmdir /s /q "{{Quote(dir)}}"'
+        Start-Process -WindowStyle Hidden -FilePath cmd.exe -ArgumentList "/c ping -n 3 127.0.0.1 >nul & rmdir /s /q `"$dir`""
 
         """;
 

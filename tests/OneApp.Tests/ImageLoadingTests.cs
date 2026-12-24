@@ -205,6 +205,33 @@ public sealed class ImageLoadingTests : IDisposable
     }
 
     [Fact]
+    public void APictureFetchedAfterAnotherLoadsToo()
+    {
+        var (server, url) = Serve(() => Task.FromResult<byte[]?>(Png(40, 20, 0, 0, 255)));
+        try
+        {
+            var log = new List<string>();
+            using var host = Open(Page("<img id=a src='" + url + "?1'><img id=b src='" + url + "?2'>"), Root(), page =>
+            {
+                foreach (var id in Ids)
+                {
+                    var element = EventTarget.Of(page.FindElement(id));
+                    foreach (var type in Types)
+                    {
+                        page.Events.AddEventListener(element, type, _ => log.Add(id + ":" + type));
+                    }
+                }
+            });
+            Wait(host, () => log.Count > 1);
+            Assert.Equal(["a:load", "b:load"], log.Order());
+        }
+        finally
+        {
+            server.Stop();
+        }
+    }
+
+    [Fact]
     public void AServerThatAnswersNotFoundFiresError()
     {
         var (server, url) = Serve(() => Task.FromResult<byte[]?>(null));

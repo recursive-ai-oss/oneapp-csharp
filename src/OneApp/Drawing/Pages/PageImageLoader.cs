@@ -172,8 +172,13 @@ internal sealed class PageImageLoader : IDisposable
 
     private async Task<byte[]?> DownloadAsync(Uri uri)
     {
-        _http ??= AppNetwork.CreateClient(Timeout);
-        _http.MaxResponseContentBufferSize = MaxBytes;
+        // Set once, where the client is made: HttpClient refuses a change to it after its first request.
+        LazyInitializer.EnsureInitialized(ref _http, () =>
+        {
+            var client = AppNetwork.CreateClient(Timeout);
+            client.MaxResponseContentBufferSize = MaxBytes;
+            return client;
+        });
         using var response = await _http.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, _stop.Token).ConfigureAwait(false);
         if (!response.IsSuccessStatusCode || response.Content.Headers.ContentLength > MaxBytes)
         {

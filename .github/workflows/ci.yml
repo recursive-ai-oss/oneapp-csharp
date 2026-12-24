@@ -43,12 +43,30 @@ jobs:
       - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
         with:
           global-json-file: global.json
+      # Poppler reads the exported and printed PDFs back, dbus-daemon carries the print portal tests, xdotool sends real keys.
+      - name: Tools for the PDF and print tests
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends poppler-utils dbus xdotool xvfb
       - name: Build
         run: dotnet build -c Release
       - name: Test
-        run: dotnet test -c Release --no-build --hangdump --hangdump-timeout 5m --hangdump-type Heap
+        shell: bash
+        run: dotnet test -c Release --no-build --hangdump --hangdump-timeout 5m --hangdump-type Heap 2>&1 | tee "$RUNNER_TEMP/test-release.log"
       - name: Test the harness (Debug builds only)
-        run: dotnet test -c Debug --hangdump --hangdump-timeout 5m --hangdump-type Heap
+        shell: bash
+        run: dotnet test -c Debug --hangdump --hangdump-timeout 5m --hangdump-type Heap 2>&1 | tee "$RUNNER_TEMP/test-debug.log"
+      - name: Zoom and print a real window with real keys
+        shell: bash
+        env:
+          ONEAPP_REAL_WINDOW: '1'
+        run: xvfb-run -a dotnet test --project tests/OneApp.Tests -c Debug --no-build --filter-class OneApp.Tests.ZoomPrintRealWindowTests --hangdump --hangdump-timeout 5m --hangdump-type Heap 2>&1 | tee "$RUNNER_TEMP/test-window.log"
+      # A test that misses one of its tools skips itself and the run stays green, so look for that in the output.
+      - name: No test skipped for a missing tool
+        shell: bash
+        run: |
+          if grep -E '\(poppler\) is not installed|dbus-daemon is not installed' "$RUNNER_TEMP"/test-*.log; then
+            echo '::error::tests were skipped because a tool is missing'
+            exit 1
+          fi
       - name: Native AOT toolchain
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends clang zlib1g-dev
       - name: Publish the sample with NativeAOT (warnings are errors)

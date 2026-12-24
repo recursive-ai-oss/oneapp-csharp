@@ -49,6 +49,16 @@ public sealed class FocusAndFormTests
     }
 
     [Fact]
+    public void EnterInAFormWithoutASubmitButtonSubmitsItOnce()
+    {
+        var stage = new KeyedFields();
+        using var host = Open(stage);
+        Click(host, "only");
+        Press(host, Key.Enter);
+        Assert.Equal(1, stage.Submitted);
+    }
+
+    [Fact]
     public void TabIntoAFieldRaisesSelectOnce()
     {
         var stage = new KeyedFields();
