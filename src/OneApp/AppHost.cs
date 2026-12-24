@@ -1015,6 +1015,7 @@ public sealed partial class AppHost : IDisposable
         foreach (var w in _windows.ToArray())
         {
             w.ReleaseGpu();
+            w.Screen.Dispose();
         }
 
         _device?.WaitIdleUnlessLost();
@@ -1132,19 +1133,16 @@ public sealed partial class AppHost : IDisposable
 
     internal void Reap()
     {
-        for (var i = _windows.Count - 1; i >= 0; i--)
+        // Looked up afresh each time: a Closed handler may close another window, which is reaped from inside this call.
+        while (_windows.FindLast(x => x.IsClosed) is { } w)
         {
-            var w = _windows[i];
-            if (!w.IsClosed)
-            {
-                continue;
-            }
-
-            _windows.RemoveAt(i);
+            _windows.Remove(w);
             _byId.Remove(w.Window.Id);
             w.RememberPlacement();
             w.ReleaseGpu();
             w.RaiseClosed();
+            // After the Closed handlers, which may still want to know where a player stood.
+            w.Screen.Dispose();
             NoteAccessibilityChange();
         }
 

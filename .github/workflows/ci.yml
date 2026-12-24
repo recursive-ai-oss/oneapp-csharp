@@ -117,12 +117,13 @@ jobs:
         run: |
           dotnet build tests/OneApp.Tests -c Release
           dotnet build tests/OneApp.Cli.Tests -c Release
-      # Tests that need a GPU or a display skip themselves, printing why.
+      # Tests that need a GPU or a display skip themselves, printing why. A hung run leaves the test names only: writing a
+      # memory dump does not finish on the macOS runners.
       - name: Test
-        run: dotnet test --project tests/OneApp.Tests -c Release --no-build --hangdump --hangdump-timeout 5m --hangdump-type Heap
+        run: dotnet test --project tests/OneApp.Tests -c Release --no-build --hangdump --hangdump-timeout 5m --hangdump-type None
       - name: Test the command line tool
         if: ${{ !cancelled() }}
-        run: dotnet test --project tests/OneApp.Cli.Tests -c Release --no-build --hangdump --hangdump-timeout 5m --hangdump-type Heap
+        run: dotnet test --project tests/OneApp.Cli.Tests -c Release --no-build --hangdump --hangdump-timeout 5m --hangdump-type None
       - name: Install the iOS workload
         run: dotnet workload install ios
       # The workload needs the Xcode of its own version; select it, or say why the app is not built.
@@ -182,7 +183,7 @@ jobs:
         run: |
           dotnet oneapp package . --format simulator-app --output "$RUNNER_TEMP/out"
           ls -d "$RUNNER_TEMP"/out/*.app
-      - name: Keep the list and dump of a hung test run
+      - name: Keep the list of a hung test run
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

@@ -122,6 +122,9 @@ internal sealed partial class AudioPlayer : IMediaPlayer
     /// <summary>Runs on a player thread just before it waits, so a test can dispose the player at exactly that point.</summary>
     internal volatile Action? BeforeWait;
 
+    /// <summary>Runs on the silent clock's thread when it has found nothing playing and is about to sleep, so a test can start playback exactly there.</summary>
+    internal volatile Action? BeforeClockSleep;
+
     // False once the player is disposed. Dispose cancels the token, before or during the wait, and an exception that leaves a thread ends the app.
     private bool WaitUnlessDisposed(ManualResetEventSlim signal)
     {
@@ -439,6 +442,7 @@ internal sealed partial class AudioPlayer : IMediaPlayer
         var take = 0;
         lock (_gate)
         {
+            _renders++;
             if (_playing)
             {
                 var available = (int)Math.Min(output.Length, _writeAt - _readAt);
@@ -550,7 +554,14 @@ internal sealed partial class AudioPlayer : IMediaPlayer
         {
             if (!_playing)
             {
+                // Reset, then look again: a play that arrived between the two would otherwise have its wake-up erased, and the clock would sleep through it.
                 _silentWake.Reset();
+                if (_playing)
+                {
+                    continue;
+                }
+
+                BeforeClockSleep?.Invoke();
                 if (!WaitUnlessDisposed(_silentWake))
                 {
                     return;
@@ -574,6 +585,20 @@ internal sealed partial class AudioPlayer : IMediaPlayer
         }
     }
 
+    // How often the output asked for sound and the position was reported to the element, so a stall can be told apart: no sound asked for, or no report.
+    private long _renders;
+    private long _reports;
+
+    /// <summary>Where the player and its threads stand, for the message of a test that waited for playback in vain.</summary>
+    internal string Describe()
+    {
+        lock (_gate)
+        {
+            return $"ready={_ready} playing={_playing} eof={_eof} written={_writeAt} read={_readAt} played={_playedFrames} renders={_renders} reports={_reports} " +
+                $"device={_device?.State.ToString() ?? "none"} deviceError={_device?.LastError} clock={_silentThread?.ThreadState} decode={_decodeThread?.ThreadState}";
+        }
+    }
+
     private void Tick()
     {
         if (_disposed || !_playing)
@@ -581,6 +606,7 @@ internal sealed partial class AudioPlayer : IMediaPlayer
             return;
         }
 
+        _reports++;
         _sink.Time(Position);
         CheckDevice();
         bool drained;
@@ -627,6 +653,12 @@ internal sealed partial class AudioPlayer : IMediaPlayer
 
     public void Seek(double seconds)
     {
+        // A closed player may have left its reader locked by a decoder that never answered.
+        if (_disposed)
+        {
+            return;
+        }
+
         if (!_ready)
         {
             _pendingSeek = seconds;
@@ -736,11 +768,16 @@ internal sealed partial class AudioPlayer : IMediaPlayer
         _device?.Dispose();
         _decodeThread?.Join(500);
         _videoThread?.Join(500);
-        if (_reader is { } r)
+        // A system decoder can stay inside a read for good. Its reader is then left open: closing a window must not wait for it.
+        if (_reader is { } r && Monitor.TryEnter(r, 500))
         {
-            lock (r)
+            try
             {
                 r.Dispose();
+            }
+            finally
+            {
+                Monitor.Exit(r);
             }
         }
 
@@ -750,7 +787,7 @@ internal sealed partial class AudioPlayer : IMediaPlayer
             {
                 File.Delete(_temporary);
             }
-            catch (IOException)
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
                 // The temporary copy of a data: address; the system's temp folder takes it eventually.
             }

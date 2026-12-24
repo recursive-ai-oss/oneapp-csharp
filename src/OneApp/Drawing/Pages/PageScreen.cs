@@ -472,6 +472,16 @@ internal sealed partial class PageScreen
 
     internal double Now => _now;
 
+    /// <summary>Lets go of the document: the page stops following it and the players of its audio and video elements close. The last frame stays.</summary>
+    internal void Dispose()
+    {
+        _disposed = true;
+        Interactive?.Dispose();
+    }
+
+    // The page still answers code that holds it: a play() there must not start a player that nothing would ever close.
+    private bool _disposed;
+
     /// <summary>Makes sure the page exists at this size: creates it the first time and resizes it in place after that.</summary>
     internal void Prepare(int width, int height, float scale, double nowMs)
     {
@@ -608,6 +618,7 @@ internal sealed partial class PageScreen
         if (_html is not null || _components is not null)
         {
             Draw = null;
+            Interactive?.Dispose();
             Interactive = null;
         }
         else

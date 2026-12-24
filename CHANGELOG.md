@@ -4,7 +4,18 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+### Before you upgrade
+
+- **Selected text in form fields** is now white on a darker blue, as in browsers. If you take or compare screenshots, or set a text colour or selection colour of your own, look at your screens.
+- **Other layout changes.** The engine moved closer to Chrome: repeated table headers and footers that are over a quarter of the page high print once. OneRender's and OneHtml's release notes list the rest.
+- **Removing an open modal dialog.** OneApp 1.8.0 to 1.9.0 leave the page locked, answering no clicks or keys, when an open modal dialog is removed from it. This release fixes it. Until you can upgrade, call `Close()` and remove the dialog in a later step: in its `close` event, or after `await Task.Yield()`. Closing and removing it in the same handler does not help, and showing another dialog does not unlock a locked page.
+
 ### Fixed
+- In a native window, a focused element in a keyed list lost focus when the list was reordered. It keeps it, as in the browser.
+- A sound or video kept playing after its window was closed. Closing a window, or quitting, now stops it, and `Play()` on an element of a closed window does nothing.
+- Closing another window from a window's `Closed` handler could throw `ArgumentOutOfRangeException`.
+- On a machine without a sound device, a `Play()` that came right after a `Pause()` could be lost: the element said it was playing and stood still.
+- Windows: an MP3 could now and then never start to play (fixed in the next OnePlatform). Closing a window no longer waits for a decoder that does not answer.
 - In a window that shows components, a picture from the app's image source whose handle was 0x40000000 or higher stayed blank.
 - `oneapp package` for Android failed with the .NET 11 SDK ("The FrameworkAssemblies ItemGroup is required"): the NativeAOT packs were asked for at the SDK's version instead of the compiler's. Needs the next OnePlatform as well.
 - Media, macOS and iOS: `CanPlayType` says an AV1 video plays only where the system can decode it (with the next OnePlatform).
@@ -20,12 +31,17 @@ All notable changes to this project are documented in this file. The format foll
 - A link whose own click listener removes it from the page is followed, as in a browser.
 - A range input's value in the accessibility tree follows the arrow keys and drags instead of the `value` attribute, and the harness `a11y` verb reports the live state of checkboxes, radio buttons and sliders.
 - A screen reader is told which option is current in an open `Select`, `Combobox` or command list: the element an `aria-activedescendant` of the focused element names now has the accessibility focus.
-- A page stayed locked, answering no clicks or keys, after an open modal dialog was removed from it (OneApp 1.9.0 and earlier releases on OneRender 1.8.0 to 1.12.0). OneRender 1.12.1 fixes it.
+- A page stayed locked, answering no clicks or keys, after an open modal dialog was removed from it (OneApp 1.8.0 to 1.9.0). OneRender 1.12.1 fixes it.
 - From OneRender 1.12.1 and OneHtml 1.13.0: a range input in a page without a doctype is no longer as high as the window; style sheets that use `revert` no longer make memory grow with every page; and printing no longer covers content with a repeated table footer or stops after the first page when `body` sets `overflow`.
 
 ### Changed
 
-- Needs OneRender 1.12.1 and OneHtml 1.13.0. Pages can look different: selected text in a focused field is white on blue, as in browsers, repeated table headers and footers that are over a quarter of the page high print once, and OneRender's and OneHtml's release notes list other layout changes towards Chrome.
+- Needs OneRender 1.12.1, OneHtml 1.13.0 and OnePdf 1.28.3. Pages can look different: see "Before you upgrade".
+
+### Not yet verified
+
+- AV1 decoding on a Mac that has an AV1 decoder.
+- Publishing for Android with a real .NET 11 SDK and Android NDK.
 
 ## [1.9.0] - 2026-12-24
 

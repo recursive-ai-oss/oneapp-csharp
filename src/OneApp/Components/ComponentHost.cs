@@ -17,9 +17,10 @@ namespace OneApp.Components;
 /// <para>
 /// Events: one capturing listener per event type on the page's window sees every event, finds the nodes on its path that have a
 /// component listener and delivers the event to each in turn, so <c>StopPropagation</c> and <c>PreventDefault</c> in a handler act on
-/// the page's event as they do in a browser. The changes those handlers make are committed once the page has finished its input
-/// (<see cref="Settle"/>). A handler that needs one laid out sooner calls <c>Context.Commit()</c> and then queries, which the engine allows from
-/// inside a handler. Committing every handler's changes during the dispatch instead left a kit dialog unopened by a real click, so that stays. An event that the page raises while a commit is being applied (focus moving because
+/// the page's event as they do in a browser. The handlers of one node run as one batch, committed into the
+/// page before the next node's handlers run and before the default action, also in the middle of the page's dispatch. Commands (focus, dialogs)
+/// wait until the page has finished its input (<see cref="Settle"/>); a handler that needs its own changes laid out calls <c>Context.Commit()</c>
+/// and then queries, which the engine allows from inside a handler. An event that the page raises while a commit is being applied (focus moving because
 /// an element was removed) waits and is delivered when the commit is done, because the component model is not re-entered.
 /// </para>
 /// <para>
@@ -435,7 +436,18 @@ internal sealed partial class ComponentHost : IChangeSink, IDocumentQueries, IEl
                 {
                     var parent = Get(c.Node);
                     var child = Get(c.Other);
-                    parent.InsertBefore(child, c.Before == 0 ? default : Get(c.Before));
+                    var before = c.Before == 0 ? default : Get(c.Before);
+
+                    // A node that only changes place stays in the page (DOM moveBefore, as the browser host does), so focus in it is kept.
+                    if (c.Kind == ChangeKind.Move && parent.IsConnected && child.IsConnected)
+                    {
+                        parent.MoveBefore(child, before);
+                    }
+                    else
+                    {
+                        parent.InsertBefore(child, before);
+                    }
+
                     break;
                 }
 

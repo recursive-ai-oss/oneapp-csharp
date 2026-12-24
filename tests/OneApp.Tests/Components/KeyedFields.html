@@ -1,0 +1,6 @@
+<main>
+  <ul>
+    <template each="{Items}" item="n" key="{n}"><li><input id="f-{n}" value="{n}"></li></template>
+  </ul>
+  <form on:submit="Submit"><input id="only" value="text" on:select="Select"></form>
+</main>

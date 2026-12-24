@@ -56,7 +56,21 @@ public sealed class MediaPlaybackTests : IDisposable
             host.Step(20);
         }
 
-        Assert.True(done(), "timed out waiting for " + what);
+        if (!done())
+        {
+            Assert.Fail("timed out waiting for " + what + ": " + Stall(host));
+        }
+    }
+
+    // What can stop the position: the players' own threads, or the thread pool, whose timer carries each report to the loop.
+    internal static string Stall(AppHost host)
+    {
+        var pooled = new ManualResetEventSlim();
+        var asked = System.Diagnostics.Stopwatch.StartNew();
+        ThreadPool.QueueUserWorkItem(static e => ((ManualResetEventSlim)e!).Set(), pooled);
+        var ran = pooled.Wait(TimeSpan.FromSeconds(30));
+        return $"pool threads={ThreadPool.ThreadCount} pending={ThreadPool.PendingWorkItemCount} probe={(ran ? asked.ElapsedMilliseconds + "ms" : "not run in 30 s")}; " +
+            string.Join(" | ", host.Media.Players.Select(p => p.Describe()));
     }
 
     private static void Click(AppHost host, float x, float y)

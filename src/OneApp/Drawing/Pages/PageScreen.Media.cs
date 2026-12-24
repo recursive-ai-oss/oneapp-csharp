@@ -99,6 +99,11 @@ internal sealed partial class PageScreen
 
         public IMediaPlayer? Open(MediaPlayerRequest request)
         {
+            if (owner._disposed)
+            {
+                return null;
+            }
+
             _sinks[KeyOf(request.Element)] = request.Sink;
             var key = ++_next;
             if (request.Url == OneApp.Media.PictureInPicture.MirrorUrl && owner.PictureInPicture is { } pip)
