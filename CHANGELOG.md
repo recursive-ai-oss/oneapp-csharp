@@ -4,6 +4,9 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+### Fixed
+- Release builds could keep a lock held for good when an exception passed a `catch` filter that rejected it (a C# compiler bug, dotnet/roslyn#86658). The filters around locks are written so that they are not affected.
+
 ## [1.9.0] - 2026-12-24
 
 Needs OnePlatform 1.6.1, OneUI 1.6.2, OneRender 1.11.0 and OneHtml 1.12.0.

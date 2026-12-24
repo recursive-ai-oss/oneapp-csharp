@@ -304,7 +304,7 @@ internal sealed partial class AudioPlayer : IMediaPlayer
                     got = reader.TryReadAudio(out block);
                 }
             }
-            catch (Exception e) when (e is MediaException or ObjectDisposedException or InvalidOperationException)
+            catch (Exception e) when (e is MediaException || e is ObjectDisposedException || e is InvalidOperationException)
             {
                 // Damage after some sound, such as a file cut off: what came before plays and the media ends.
                 if (!_disposed && decoded && e is MediaException)

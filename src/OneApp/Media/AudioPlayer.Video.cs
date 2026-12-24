@@ -89,7 +89,7 @@ internal sealed partial class AudioPlayer
                     got = reader.TryReadVideoFrame(out frame);
                 }
             }
-            catch (Exception e) when (e is MediaException or ObjectDisposedException or InvalidOperationException)
+            catch (Exception e) when (e is MediaException || e is ObjectDisposedException || e is InvalidOperationException)
             {
                 if (!_disposed)
                 {

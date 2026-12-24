@@ -371,7 +371,7 @@ public sealed class AppUpdater : IDisposable
             Fail(e);
             throw;
         }
-        catch (Exception e) when (e is HttpRequestException or IOException or UnauthorizedAccessException or TaskCanceledException && !cancellationToken.IsCancellationRequested)
+        catch (Exception e) when ((e is HttpRequestException || e is IOException || e is UnauthorizedAccessException || e is TaskCanceledException) && !cancellationToken.IsCancellationRequested)
         {
             var ue = new UpdateException(UpdateError.DownloadFailed, "The download failed: " + e.Message, e);
             Fail(ue);

@@ -200,7 +200,7 @@ internal sealed class SystemFontIndex : ISystemFontProvider
 
             return read;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
         {
             return null;
         }
