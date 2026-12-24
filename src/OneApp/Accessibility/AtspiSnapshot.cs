@@ -906,6 +906,23 @@ internal sealed partial class AtspiSnapshot
         }
     }
 
+    // Where a screen reader is: the focused element, or the descendant it names as current (WAI-ARIA, aria-activedescendant) while that one is
+    // on screen. A combobox keeps the keys in its field and moves only this.
+    internal static Node FocusTarget(InteractivePage page)
+    {
+        var focused = page.FocusedElement;
+        if (!focused.IsNull && page.GetAttribute(focused, "aria-activedescendant") is { Length: > 0 } id)
+        {
+            var named = page.Page.Document.GetElementById(id);
+            if (!named.IsNull && page.Layout.GetBoundingClientRect(named) is { Width: > 0, Height: > 0 })
+            {
+                return named;
+            }
+        }
+
+        return focused;
+    }
+
     private void EnsureFocusMade()
     {
         if (!_lazy)
@@ -917,7 +934,7 @@ internal sealed partial class AtspiSnapshot
         {
             if (ws.Context.FocusCounts && w.Page is { } page && !page.FocusedElement.IsNull)
             {
-                MakeFor(w, page.FocusedElement);
+                MakeFor(w, FocusTarget(page));
             }
         }
     }
@@ -1214,7 +1231,7 @@ internal sealed partial class AtspiSnapshot
             states |= Atspi.Bit(Atspi.Focusable);
         }
 
-        if (!dom.IsNull && dom == c.Page.FocusedElement && c.FocusCounts)
+        if (!dom.IsNull && c.FocusCounts && dom == FocusTarget(c.Page))
         {
             states |= Atspi.Bit(Atspi.Focused);
             Focused = n;
@@ -1317,7 +1334,9 @@ internal sealed partial class AtspiSnapshot
         if (st.ValueNow is { } now && role is "slider" or "spinbutton" or "progressbar" or "meter" or "scrollbar")
         {
             n.Interfaces |= AtspiInterfaces.Value;
-            n.ValueNow = now;
+            // A range input's value is the page's, which the arrow keys and a drag change without touching the attribute.
+            n.ValueNow = !dom.IsNull && dom.LocalName == "input" && string.Equals(dom.GetAttribute("type")?.Trim(), "range", StringComparison.OrdinalIgnoreCase)
+                ? c.Page.GetRangeValue(dom) : now;
             n.ValueMin = st.ValueMin ?? 0;
             n.ValueMax = st.ValueMax ?? 100;
         }

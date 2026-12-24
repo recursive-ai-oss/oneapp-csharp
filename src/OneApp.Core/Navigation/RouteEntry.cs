@@ -173,7 +173,8 @@ internal static class RouteUrl
             // A web address names its server after "//": the path starts where that ends. A backslash ends it too in a browser; here the
             // path is then refused, as every backslash is.
             var end = rest.AsSpan(2).IndexOfAny("/?#\\");
-            if (end == 0)
+            // As a browser, refuse an address whose server cannot be read ("http://[") rather than opening the root.
+            if (end == 0 || !Uri.TryCreate(string.Concat(link.AsSpan(0, colon), "://", end < 0 ? rest.AsSpan(2) : rest.AsSpan(2, end), "/"), UriKind.Absolute, out _))
             {
                 return false;
             }

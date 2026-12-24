@@ -252,7 +252,12 @@ internal sealed partial class Verbs
                 w.WriteBoolean("focusable", true);
             }
 
-            WriteAxStates(w, node.States, IsTextControl(node.DomNode) ? AccessibleValueOf(node.DomNode) : null, OneApp.Accessibility.PopoverInvokers.ShowingTarget(Page, node.DomNode));
+            // What the person changed lives in the page's state, not in the attributes the tree is built from.
+            var type = node.DomNode.LocalName == "input" ? node.DomNode.GetAttribute("type")?.Trim().ToLowerInvariant() : null;
+            double? range = type == "range" ? Page.GetRangeValue(node.DomNode) : null;
+            WriteAxStates(w, node.States, range?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? (IsTextControl(node.DomNode) ? AccessibleValueOf(node.DomNode) : null), OneApp.Accessibility.PopoverInvokers.ShowingTarget(Page, node.DomNode),
+                type is "checkbox" or "radio" && node.States.Checked != AxTristate.Mixed ? Page.IsChecked(node.DomNode) : null,
+                range);
             WriteGridFacts(w, node.DomNode);
         }
 
@@ -404,7 +409,7 @@ internal sealed partial class Verbs
         }
     }
 
-    private static void WriteAxStates(Utf8JsonWriter w, AxStates s, string? liveValue, bool? invokerExpanded = null)
+    private static void WriteAxStates(Utf8JsonWriter w, AxStates s, string? liveValue, bool? invokerExpanded = null, bool? liveChecked = null, double? liveNumber = null)
     {
         if (s.Disabled)
         {
@@ -441,7 +446,7 @@ internal sealed partial class Verbs
             w.WriteBoolean("selected", sel);
         }
 
-        if (s.Checked is { } c)
+        if ((liveChecked is { } ticked ? ticked ? AxTristate.True : AxTristate.False : s.Checked) is { } c)
         {
             w.WriteString("checked", c.ToString().ToLowerInvariant());
         }
@@ -482,7 +487,7 @@ internal sealed partial class Verbs
             w.WriteString("valueText", text);
         }
 
-        if (s.ValueNow is { } now)
+        if ((liveNumber ?? s.ValueNow) is { } now)
         {
             w.WriteNumber("valueNow", now);
         }

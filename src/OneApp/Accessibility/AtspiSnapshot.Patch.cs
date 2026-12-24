@@ -843,16 +843,14 @@ internal sealed partial class AtspiSnapshot
         AtspiNode? now = null;
         foreach (var (w, ws) in Windows)
         {
-            if (ws.Context.FocusCounts && w.Page is { } fp && !fp.FocusedElement.IsNull && !w.IsClosed)
+            if (ws.Context.FocusCounts && w.Page is { } page && !w.IsClosed && FocusTarget(page) is { IsNull: false } target)
             {
-                MakeFor(w, fp.FocusedElement);
-            }
-
-            if (ws.Context.FocusCounts && w.Page is { } page && !page.FocusedElement.IsNull && !w.IsClosed
-                && _byDom.TryGetValue((w, SourceKey(w, page.FocusedElement)), out var f) && f.Window == w)
-            {
-                now = f;
-                again.Add(f);
+                MakeFor(w, target);
+                if (_byDom.TryGetValue((w, SourceKey(w, target)), out var f) && f.Window == w)
+                {
+                    now = f;
+                    again.Add(f);
+                }
             }
         }
 

@@ -1,4 +1,6 @@
 #if ONEAPP_HARNESS
+using OnePlatform;
+
 namespace OneApp.Tests;
 
 /// <summary>The media harness verb: lists the page's audio and video elements, drives one, and shows the state a person sees.</summary>
@@ -55,6 +57,44 @@ public sealed class MediaVerbTests : IDisposable
             Assert.True(notMedia.IsError);
             return 0;
         });
+    }
+
+    [Fact]
+    public void TheMediaVerbAnswersWhenAHandlerChangesThePage()
+    {
+        using var host = AppHost.Create(new AppOptions(new MediaStage { Src = Silence() }) { Backend = PlatformBackendKind.Headless, UseGpu = false, Width = 400, Height = 300, Harness = "unix:auto" });
+        HarnessTests.Drive(host, null, async s =>
+        {
+            var set = await s.Call("media", "{\"selector\":\"#clip\",\"volume\":0.5,\"muted\":true}");
+            Assert.False(set.IsError, set.Json.ToString());
+            Assert.Equal(0.5, set.Json.GetProperty("media")[0].GetProperty("volume").GetDouble(), 3);
+            return 0;
+        });
+    }
+
+    // A tenth of a second of silence as a WAV data: address.
+    private static string Silence()
+    {
+        var bytes = new MemoryStream();
+        using (var w = new BinaryWriter(bytes))
+        {
+            const int n = 1600;
+            w.Write("RIFF"u8);
+            w.Write(36 + n);
+            w.Write("WAVEfmt "u8);
+            w.Write(16);
+            w.Write((short)1);
+            w.Write((short)1);
+            w.Write(8000);
+            w.Write(16000);
+            w.Write((short)2);
+            w.Write((short)16);
+            w.Write("data"u8);
+            w.Write(n);
+            w.Write(new byte[n]);
+        }
+
+        return "data:audio/wav;base64," + Convert.ToBase64String(bytes.ToArray());
     }
 }
 #endif

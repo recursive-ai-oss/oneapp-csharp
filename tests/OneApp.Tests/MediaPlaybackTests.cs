@@ -185,12 +185,13 @@ public sealed class MediaPlaybackTests : IDisposable
         Until(host, () => a.CurrentTime > 0.05, "playback");
         var player = host.Media.Players.Single();
         var hadDevice = player.HoldsDevice;
+        var usedDevice = player.UsesDevice;
         a.Pause();
         var held = a.CurrentTime;
 
         // An open device keeps a service thread waking for as long as it is open, so a page left paused lets it go.
         Until(host, () => !player.HoldsDevice, "the device to be given back", seconds: 6);
-        Assert.True(player.UsesDevice == hadDevice, "the player still says whether it plays through a device");
+        Assert.True(player.UsesDevice == usedDevice, "the player still says whether it plays through a device");
         Assert.Equal(held, a.CurrentTime, 0.05);
 
         a.Play();
@@ -344,6 +345,50 @@ public sealed class MediaPlaybackTests : IDisposable
         clip.Play();
         Until(host, () => clip.Ended, "the end");
         Assert.Contains("ended;", stage.Log);
+    }
+
+    [Fact]
+    public void LoadRestoresTheDefaultPlaybackRate()
+    {
+        var stage = new MediaStage { Src = new Uri(Path.Combine(_dir, "short.mp3")).AbsoluteUri };
+        using var host = AppHost.Create(new AppOptions(stage) { Backend = PlatformBackendKind.Headless, UseGpu = false, Width = 360, Height = 260 });
+        host.Step(0);
+        var clip = stage.Clip.Media;
+        Until(host, () => clip.State.ReadyState >= 4, "the clip to load", 30);
+        clip.DefaultPlaybackRate = 1.5;
+        clip.PlaybackRate = 2;
+        clip.Load();
+        Assert.Equal(1.5, clip.PlaybackRate);
+    }
+
+    [Fact]
+    public void DataThatIsNoMediaIsAnUnsupportedSource()
+    {
+        using var host = Open("<audio id=a src='data:audio/wav;base64,bm90IGEgc291bmQgYXQgYWxs'></audio>");
+        host.Step(0);
+        var a = Media(host, "a");
+        Until(host, () => a.Error != MediaErrorCode.None, "the error");
+        Assert.Equal(MediaErrorCode.SrcNotSupported, a.Error);
+        Assert.Equal(MediaNetworkState.NoSource, a.NetworkState);
+    }
+
+    [Theory]
+    [InlineData("data:audio/wav;base64,UklGRg==", ".wav")]
+    [InlineData("data:AUDIO/MPEG;base64,SUQz", ".mp3")]
+    [InlineData("data:video/mp4;codecs=avc1;base64,AAAA", ".mp4")]
+    [InlineData("data:;base64,AAAA", ".bin")]
+    public void ADataAddressIsWrittenUnderTheExtensionOfItsType(string url, string extension)
+    {
+        var path = OneApp.Media.AppMediaHost.LocalPath(url, out var temporary)!;
+        try
+        {
+            Assert.True(temporary);
+            Assert.Equal(extension, Path.GetExtension(path));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
     }
 
     private static void SaveCapture(AppHost host, string name)

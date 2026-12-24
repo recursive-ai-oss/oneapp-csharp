@@ -27,5 +27,7 @@ public partial class MediaStage
 
     private void Tick() => Ticks++;
 
+    private void Turned() => Log += "volume;";
+
     private void Done() => Log += "ended;";
 }

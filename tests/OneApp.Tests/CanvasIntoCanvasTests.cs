@@ -67,6 +67,20 @@ public sealed class CanvasIntoCanvasTests
     }
 
     [Fact]
+    public void APatternKeepsTheSourceAsItWasWhenTheStyleWasSet()
+    {
+        var got = Click((source, target, sourceImage, targetImage) =>
+        {
+            Fill(target, "#0f0", 60);
+            Fill(source, "#f00");
+            target.FillStyle = new CanvasPattern(sourceImage, CanvasRepetition.NoRepeat);
+            Fill(source, "#00f");
+            target.FillRect(0, 0, 20, 20);
+        });
+        Assert.Equal((Blue, Red), got);
+    }
+
+    [Fact]
     public void ACanvasDrawnIntoItselfCopiesWhatItHeldAtTheCall()
     {
         var got = Click((source, target, sourceImage, targetImage) =>

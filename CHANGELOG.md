@@ -9,6 +9,23 @@ All notable changes to this project are documented in this file. The format foll
 - `oneapp package` for Android failed with the .NET 11 SDK ("The FrameworkAssemblies ItemGroup is required"): the NativeAOT packs were asked for at the SDK's version instead of the compiler's. Needs the next OnePlatform as well.
 - Media, macOS and iOS: `CanPlayType` says an AV1 video plays only where the system can decode it (with the next OnePlatform).
 - Release builds could keep a lock held for good when an exception passed a `catch` filter that rejected it (a C# compiler bug, dotnet/roslyn#86658). The filters around locks are written so that they are not affected.
+- `Load()` on a media element puts `PlaybackRate` back to `DefaultPlaybackRate`, as in a browser.
+- A source whose data is no sound or video at all now ends as `SrcNotSupported` with `NetworkState` 3, as in a browser, instead of a decode error.
+- harness: `media` answered `internal_error` when a handler of the events it raised changed the page.
+- macOS: a `data:` address of an `<audio>` or `<video>` element, such as a WAV clip, could fail as `SrcNotSupported`: the temporary file it was written to had no extension that says what it holds.
+- `Router.Open` of a web address whose server cannot be read, such as `http://[`, answers false instead of going to `/`.
+- The `NativeSelect` chevron's `color` is the muted foreground, as in shadcn/ui; it looks the same.
+- A canvas pattern made from another canvas keeps that canvas as it was when the pattern was first set as a style, instead of following later drawing.
+- On a machine with no audio output device, the harness `media` verb answers `soundDevice: false`, as documented.
+- A link whose own click listener removes it from the page is followed, as in a browser.
+- A range input's value in the accessibility tree follows the arrow keys and drags instead of the `value` attribute, and the harness `a11y` verb reports the live state of checkboxes, radio buttons and sliders.
+- A screen reader is told which option is current in an open `Select`, `Combobox` or command list: the element an `aria-activedescendant` of the focused element names now has the accessibility focus.
+- A page stayed locked, answering no clicks or keys, after an open modal dialog was removed from it (OneApp 1.9.0 and earlier releases on OneRender 1.8.0 to 1.12.0). OneRender 1.12.1 fixes it.
+- From OneRender 1.12.1 and OneHtml 1.13.0: a range input in a page without a doctype is no longer as high as the window; style sheets that use `revert` no longer make memory grow with every page; and printing no longer covers content with a repeated table footer or stops after the first page when `body` sets `overflow`.
+
+### Changed
+
+- Needs OneRender 1.12.1 and OneHtml 1.13.0. Pages can look different: selected text in a focused field is white on blue, as in browsers, repeated table headers and footers that are over a quarter of the page high print once, and OneRender's and OneHtml's release notes list other layout changes towards Chrome.
 
 ## [1.9.0] - 2026-12-24
 

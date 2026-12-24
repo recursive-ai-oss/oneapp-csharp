@@ -88,6 +88,8 @@ internal sealed partial class ComponentHost
                 break;
             case MediaCommand.Load:
                 m.Load();
+                // HTML, the load algorithm: playbackRate becomes defaultPlaybackRate again. The engine keeps no default, so it is restored here.
+                m.PlaybackRate = Extras(node).DefaultRate;
                 break;
             case MediaCommand.SetCurrentTime:
                 m.CurrentTime = value;

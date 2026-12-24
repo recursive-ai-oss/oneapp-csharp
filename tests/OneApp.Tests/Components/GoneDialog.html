@@ -1,0 +1,9 @@
+<main style="margin:0">
+  <button style="display:block;width:100px;height:40px" on:click="Press">behind</button>
+  <button style="display:block;width:100px;height:40px" on:click="Open">open</button>
+  <template if="{!Gone}">
+    <dialog ref="{Box}" style="margin:0;top:100px;left:0;width:200px;height:60px;padding:0">
+      <button style="display:block;width:100px;height:40px" on:click="Remove">remove</button>
+    </dialog>
+  </template>
+</main>

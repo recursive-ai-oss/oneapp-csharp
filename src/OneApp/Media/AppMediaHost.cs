@@ -106,8 +106,25 @@ internal sealed class AppMediaHost(Action<Action> post) : IMediaHost
         }
     }
 
+    // Apple's decoders, and the reader of uncompressed sound, tell the container by the file's extension, so it is taken from the data: address's type.
+    private static string Extension(string mediaType) => mediaType.Split(';')[0].Trim().ToLowerInvariant() switch
+    {
+        "audio/wav" or "audio/wave" or "audio/x-wav" or "audio/vnd.wave" => ".wav",
+        "audio/aiff" or "audio/x-aiff" => ".aiff",
+        "audio/x-caf" => ".caf",
+        "audio/mpeg" or "audio/mp3" => ".mp3",
+        "audio/aac" => ".aac",
+        "audio/mp4" or "audio/x-m4a" => ".m4a",
+        "video/mp4" => ".mp4",
+        "video/quicktime" => ".mov",
+        "audio/flac" or "audio/x-flac" => ".flac",
+        "audio/ogg" or "video/ogg" or "application/ogg" => ".ogg",
+        "audio/webm" or "video/webm" => ".webm",
+        _ => ".bin",
+    };
+
     // file: addresses play from where they are; a data: address is written to a temporary file the player reads (the container readers want a file or a stream).
-    private static string? LocalPath(string url, out bool temporary)
+    internal static string? LocalPath(string url, out bool temporary)
     {
         temporary = false;
         if (url.StartsWith("data:", StringComparison.OrdinalIgnoreCase))
@@ -121,7 +138,7 @@ internal sealed class AppMediaHost(Action<Action> post) : IMediaHost
             var bytes = url[..comma].EndsWith(";base64", StringComparison.OrdinalIgnoreCase)
                 ? Convert.FromBase64String(url[(comma + 1)..])
                 : Encoding.Latin1.GetBytes(Uri.UnescapeDataString(url[(comma + 1)..]));
-            var path = Path.Combine(Path.GetTempPath(), "oneapp-media-" + Guid.NewGuid().ToString("N") + ".bin");
+            var path = Path.Combine(Path.GetTempPath(), "oneapp-media-" + Guid.NewGuid().ToString("N") + Extension(url[5..comma]));
             File.WriteAllBytes(path, bytes);
             temporary = true;
             return path;

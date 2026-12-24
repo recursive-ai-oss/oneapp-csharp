@@ -87,7 +87,24 @@ internal sealed partial class AudioPlayer : IMediaPlayer
     public double Duration => _duration;
 
     /// <summary>Whether sound is going to a real device (false: a silent clock stands in, as when the machine has no audio device).</summary>
-    public bool UsesDevice => _device is not null || _deviceReleased;
+    public bool UsesDevice => _device switch
+    {
+        null => _deviceReleased,
+        // A suspended stream no longer says whether it had a device, so the answer from before it was suspended stands.
+        { State: DeviceState.Suspended } => _suspendedWithDevice,
+        var device => device.State != DeviceState.NoDevice,
+    };
+
+    private bool _suspendedWithDevice;
+
+    private void SuspendDevice()
+    {
+        if (_device is { State: not DeviceState.Suspended } device)
+        {
+            _suspendedWithDevice = device.State != DeviceState.NoDevice;
+            device.Suspend();
+        }
+    }
 
     /// <summary>Whether the sound device is open right now, for tests.</summary>
     internal bool HoldsDevice => _device is not null;
@@ -139,9 +156,9 @@ internal sealed partial class AudioPlayer : IMediaPlayer
             return;
         }
 
+        _deviceReleased = UsesDevice;
         _device.Dispose();
         _device = null;
-        _deviceReleased = true;
     }
 
     /// <summary>Frames the output consumed since the last seek, for tests.</summary>
@@ -165,9 +182,15 @@ internal sealed partial class AudioPlayer : IMediaPlayer
             Fail(MediaErrorCode.SrcNotSupported, e.Message);
             return;
         }
-        catch (Exception e) when (e is MediaException or IOException or UnauthorizedAccessException or InvalidDataException)
+        catch (Exception e) when (e is MediaException or InvalidDataException)
         {
-            Fail(e is MediaException ? MediaErrorCode.Decode : MediaErrorCode.Network, e.Message);
+            // HTML: data that cannot be read as media at all is an unsupported source; a decode error comes only after the metadata.
+            Fail(MediaErrorCode.SrcNotSupported, e.Message);
+            return;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Fail(MediaErrorCode.Network, e.Message);
             return;
         }
 
@@ -571,7 +594,7 @@ internal sealed partial class AudioPlayer : IMediaPlayer
             _endedSent = true;
             _playing = false;
             _ticker?.Change(Timeout.Infinite, Timeout.Infinite);
-            _device?.Suspend();
+            SuspendDevice();
             ScheduleDeviceRelease();
             VideoPlaying(false);
             _sink.Time(_duration > 0 ? _duration : Position);
@@ -597,7 +620,7 @@ internal sealed partial class AudioPlayer : IMediaPlayer
 
         _playing = false;
         _ticker?.Change(Timeout.Infinite, Timeout.Infinite);
-        _device?.Suspend();
+        SuspendDevice();
         ScheduleDeviceRelease();
         VideoPlaying(false);
     }

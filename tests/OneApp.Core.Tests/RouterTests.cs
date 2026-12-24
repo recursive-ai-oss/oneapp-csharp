@@ -245,6 +245,8 @@ public sealed class RouterTests
     [InlineData("nonsense")]
     [InlineData("1abc://x")]
     [InlineData("myapp://a/../b")]
+    [InlineData("http://[")]
+    [InlineData("https://[::1/x")]
     public void MalformedDeepLinksAreIgnored(string? link)
     {
         var r = Make();

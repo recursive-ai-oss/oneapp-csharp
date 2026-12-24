@@ -56,6 +56,10 @@ internal sealed partial class Verbs
                 nodes.Add((selector, el));
             }
 
+            // A handler of the events an action raises may change the page, after which the element has a new node; its place in the mutable document stays.
+            var acted = acts ? page.MutableNodeOf(nodes[0].Node) : default;
+            void Refresh() => nodes[0] = (nodes[0].Selector, page.NodeOf(acted));
+
             if (acts)
             {
                 var m = page.GetMedia(nodes[0].Node) ?? throw HarnessException.Invalid($"'{selector}' is not an audio or video element.");
@@ -95,6 +99,7 @@ internal sealed partial class Verbs
 
                 if (pip is { } want)
                 {
+                    Refresh();
                     if (!want)
                     {
                         _host.ExitPictureInPicture();
@@ -113,6 +118,7 @@ internal sealed partial class Verbs
                 }
 
                 Settle();
+                Refresh();
             }
 
             using var o = new JsonOut();

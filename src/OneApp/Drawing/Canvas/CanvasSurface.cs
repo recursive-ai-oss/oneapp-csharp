@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using OneUI.Canvas;
 using OneFont;
 
@@ -213,8 +214,8 @@ internal sealed partial class CanvasSurface
             case CanvasOp.SetTransform: s.Matrix = Make(c); break;
             case CanvasOp.SetGlobalAlpha: s.Alpha = (float)c.A; break;
             case CanvasOp.SetGlobalCompositeOperation: s.Op = ParseOp(c.Text); break;
-            case CanvasOp.SetFillStyle when c.Arg is CanvasPaint p: s.Fill = p; break;
-            case CanvasOp.SetStrokeStyle when c.Arg is CanvasPaint p: s.Stroke = p; break;
+            case CanvasOp.SetFillStyle when c.Arg is CanvasPaint p: CopyPatternSource(p); s.Fill = p; break;
+            case CanvasOp.SetStrokeStyle when c.Arg is CanvasPaint p: CopyPatternSource(p); s.Stroke = p; break;
             case CanvasOp.SetLineWidth: s.LineWidth = c.A; break;
             case CanvasOp.SetLineCap: s.Cap = c.Text switch { "round" => CanvasLineCap.Round, "square" => CanvasLineCap.Square, _ => CanvasLineCap.Butt }; break;
             case CanvasOp.SetLineJoin: s.Join = c.Text switch { "round" => CanvasLineJoin.Round, "bevel" => CanvasLineJoin.Bevel, _ => CanvasLineJoin.Miter }; break;
@@ -365,6 +366,34 @@ internal sealed partial class CanvasSurface
 
     // ---- painting ----
 
+    // HTML: createPattern copies its image, so a canvas drawn on afterwards does not change the pattern. The copy is taken when the pattern
+    // is first set as a style, as the browser host creates its own, and lives as long as the pattern's source object.
+    private readonly ConditionalWeakTable<CanvasImageSource, Dictionary<int, PixelImage>> _patternCopies = [];
+
+    private void CopyPatternSource(CanvasPaint paint)
+    {
+        if (paint.Pattern is { Source.Kind: CanvasImageSourceKind.Element } pattern)
+        {
+            PatternImage(pattern);
+        }
+    }
+
+    private PixelImage? PatternImage(CanvasPattern pattern)
+    {
+        if (pattern.Source.Kind != CanvasImageSourceKind.Element)
+        {
+            return _env.Resolve(pattern.Source);
+        }
+
+        var copies = _patternCopies.GetOrCreateValue(pattern.Source);
+        if (!copies.TryGetValue(pattern.Id, out var image) && _env.Resolve(pattern.Source) is { } now)
+        {
+            copies[pattern.Id] = image = now;
+        }
+
+        return image;
+    }
+
     private CanvasPaintSource? Source(CanvasPaint paint)
     {
         if (paint.Gradient is { } g)
@@ -374,7 +403,7 @@ internal sealed partial class CanvasSurface
 
         if (paint.Pattern is { } p)
         {
-            return _env.Resolve(p.Source) is { } image
+            return PatternImage(p) is { } image
                 ? new ImagePaint(image, new Matrix3x2((float)p.Transform.A, (float)p.Transform.B, (float)p.Transform.C, (float)p.Transform.D, (float)p.Transform.E, (float)p.Transform.F) * _s.Matrix, p.Repetition, _s.Smooth)
                 : null;
         }

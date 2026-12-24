@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+using RecursiveAI.OneHtml.Mutation;
 using OneRender;
 using OneRender.Interaction;
 using RecursiveAI.OneHtml;
@@ -31,23 +33,36 @@ internal sealed partial class PageScreen
     private void WatchLinks(InteractivePage page)
     {
         page.FormSubmitted += (form, entries) => FormSink?.Invoke(form, entries);
+        // What the click activates is settled before any listener runs (DOM, dispatch), and HTML still follows an a element that has left the
+        // document, so the link is noted on the way down. An area element must still be in the document.
+        var links = new ConditionalWeakTable<DomEvent, FollowedElement>();
         page.Events.AddEventListener(EventTarget.Window, "click", e =>
         {
-            if (e.DefaultPrevented || !e.Target.IsElement)
+            for (var n = e.Target.IsElement ? e.Target.Node : default; !n.IsNull; n = n.Parent)
+            {
+                if (n.IsElement && n.LocalName is "a" or "area" && page.GetAttribute(n, "href") is not null)
+                {
+                    links.AddOrUpdate(e, new FollowedElement(page.MutableNodeOf(n), n.LocalName == "area"));
+                    break;
+                }
+            }
+        }, new EventListenerOptions { Capture = true });
+        page.Events.AddEventListener(EventTarget.Window, "click", e =>
+        {
+            if (!links.TryGetValue(e, out var l) || e.DefaultPrevented || (l.Area && !l.Node.IsConnected))
             {
                 return;
             }
 
-            for (var n = e.Target.Node; !n.IsNull; n = n.Parent)
+            // The address is read when the link is followed, after the listeners; one that took the href away stops it.
+            if (l.Node.GetAttribute("href") is { } href)
             {
-                if (n.IsElement && n.LocalName is "a" or "area" && page.GetAttribute(n, "href") is { } href)
-                {
-                    _pendingLink = (href, page.GetAttribute(n, "target"));
-                    return;
-                }
+                _pendingLink = (href, l.Node.GetAttribute("target"));
             }
         });
     }
+
+    private sealed record FollowedElement(MutableNode Node, bool Area);
 
     private InputOutcome FollowPendingLink(InteractivePage page)
     {

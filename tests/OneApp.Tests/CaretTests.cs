@@ -9,8 +9,8 @@ namespace OneApp.Tests;
 /// </summary>
 public sealed class CaretTests
 {
-    // Browsers' default ::selection background, which the engine uses when a page sets none.
-    private const byte SelR = 51, SelG = 144, SelB = 255;
+    // Browsers' highlight behind selected text in a focused text field, drawn when a page sets no ::selection colour.
+    private const byte SelR = 51, SelG = 103, SelB = 209;
 
     private const string Page = "<body style='margin:0;background:#fff'><input id='f' style='position:absolute;left:20px;top:20px;width:200px;height:30px;box-sizing:border-box;"
         + "border:1px solid #888;padding:0 6px;font-size:16px;color:#000;background:#fff;outline:none'></body>";
