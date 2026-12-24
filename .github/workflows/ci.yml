@@ -1,16 +1,27 @@
 name: ci
 
-# Quick check on Linux x64. The Debug harness tests, the NativeAOT sample and the pack check run on self-hosted test machines and
-# report as commit statuses (`matrix/*`). The build uses the packages of the libraries this one depends on (RecursiveAI.OnePlatform and
-# RecursiveAI.OneUI), never sibling checkouts (see Directory.Build.props for building against sibling checkouts on a development machine).
+# Build, test, the Debug harness tests and the NativeAOT sample on Linux; tests on Windows and macOS; the pack check; and apps
+# made from the packed template for Android and the iOS Simulator. The build uses the packages of the libraries this one depends
+# on, never sibling checkouts.
+
 on:
   push:
-    branches: [main, 'ci-check/**']
+    branches: [main, 'ci-check/**', 'release/**']
+    paths-ignore: ['**/README.md', 'docs/**']
   pull_request:
+    branches: [main, 'release/**']
+    paths-ignore: ['**/README.md', 'docs/**']
+  schedule:
+    - cron: '6 9 * * 2'
   workflow_dispatch:
 
 permissions:
   contents: read
+
+# On main every commit gets its own run: a release needs a finished run on exactly the tagged commit.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.ref == 'refs/heads/main' && github.sha || '' }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 env:
   DOTNET_CLI_TELEMETRY_OPTOUT: '1'
@@ -18,17 +29,16 @@ env:
   OneAppSiblingSources: 'false'
 
 jobs:
-  quick:
+  build:
     name: build and test (linux-x64)
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
-      # Actions are pinned by commit.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # Build output goes outside the checkout, as it does locally; the runner context is only available inside steps.
       - name: Artifacts directory
+        shell: bash
         run: echo "ONEAPP_ARTIFACTS=$RUNNER_TEMP/artifacts" >> "$GITHUB_ENV"
       - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
         with:
@@ -36,5 +46,204 @@ jobs:
       - name: Build
         run: dotnet build -c Release
       - name: Test
-        # Tests that need a GPU or a display skip themselves, printing why.
         run: dotnet test -c Release --no-build
+      - name: Test the harness (Debug builds only)
+        run: dotnet test -c Debug
+      - name: Native AOT toolchain
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends clang zlib1g-dev
+      - name: Publish the sample with NativeAOT (warnings are errors)
+        run: dotnet publish samples/Hello -c Release -r linux-x64 -o "$RUNNER_TEMP/hello" -warnaserror
+      - name: Publish the sample with the harness (Debug) with NativeAOT
+        run: dotnet publish samples/Hello -c Debug -r linux-x64 -o "$RUNNER_TEMP/hello-debug" -warnaserror
+      - name: Run the sample's self-check
+        run: '"$RUNNER_TEMP/hello/Hello" --self-check'
+
+  test-windows:
+    name: test (win-x64)
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Artifacts directory
+        shell: bash
+        run: echo "ONEAPP_ARTIFACTS=$RUNNER_TEMP/artifacts" >> "$GITHUB_ENV"
+      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        with:
+          global-json-file: global.json
+      - name: Build the tests
+        run: |
+          dotnet build tests/OneApp.Tests -c Release
+          dotnet build tests/OneApp.Cli.Tests -c Release
+      # Tests that need a GPU or a display skip themselves, printing why.
+      - name: Test
+        run: dotnet test --project tests/OneApp.Tests -c Release --no-build
+      - name: Test the command line tool
+        if: ${{ !cancelled() }}
+        run: dotnet test --project tests/OneApp.Cli.Tests -c Release --no-build
+
+  test-macos:
+    name: test and iOS Simulator app (osx-arm64)
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Artifacts directory
+        shell: bash
+        run: echo "ONEAPP_ARTIFACTS=$RUNNER_TEMP/artifacts" >> "$GITHUB_ENV"
+      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        with:
+          global-json-file: global.json
+      - name: Build the tests
+        run: |
+          dotnet build tests/OneApp.Tests -c Release
+          dotnet build tests/OneApp.Cli.Tests -c Release
+      # Tests that need a GPU or a display skip themselves, printing why.
+      - name: Test
+        run: dotnet test --project tests/OneApp.Tests -c Release --no-build
+      - name: Test the command line tool
+        if: ${{ !cancelled() }}
+        run: dotnet test --project tests/OneApp.Cli.Tests -c Release --no-build
+      - name: Install the iOS workload
+        run: dotnet workload install ios
+      # The workload needs the Xcode of its own version; select it, or say why the app is not built.
+      - name: Select Xcode
+        id: xcode
+        shell: bash
+        run: |
+          set +o pipefail
+          need=$(dotnet workload list 2>/dev/null | sed -n 's/^ios *\([0-9][0-9]*\.[0-9][0-9]*\).*/\1/p' | head -1 || true)
+          echo "workload wants Xcode $need"
+          app=$(find /Applications -maxdepth 1 \( -name "Xcode_${need}*.app" -o -name "Xcode-${need}*.app" \) 2>/dev/null | sort -V | tail -1)
+          if [ -n "$need" ] && [ -n "$app" ]; then
+            sudo xcode-select -s "$app/Contents/Developer"
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::no Xcode $need on this runner; the iOS Simulator app is not built"
+          fi
+      - name: Pack the packages an iOS app uses
+        if: steps.xcode.outputs.run == 'true'
+        shell: bash
+        run: |
+          for p in src/OneApp src/OneApp.Core src/OneApp.Pdf src/OneApp.Push src/OneApp.Kit src/OneApp.Cli src/OneApp.Templates; do
+            [ -d "$p" ] || continue
+            dotnet pack "$p" -c Release -p:WarningsNotAsErrors=NU5104 -o "$RUNNER_TEMP/packages"
+          done
+      - name: Make an app from the packed template
+        if: steps.xcode.outputs.run == 'true'
+        shell: bash
+        run: |
+          V=$(sed -n 's|.*<Version>\(.*\)</Version>.*|\1|p' Directory.Build.props | head -1)
+          export DOTNET_CLI_HOME="$RUNNER_TEMP/clihome"; mkdir -p "$DOTNET_CLI_HOME" "$RUNNER_TEMP/work"
+          echo "DOTNET_CLI_HOME=$DOTNET_CLI_HOME" >> "$GITHUB_ENV"   # the next step needs the same home to find the restored tool
+          # The new app is built with the same SDK as the repository, not with whatever else the machine has installed.
+          dotnet --list-sdks
+          printf '{ "sdk": { "version": "%s", "rollForward": "disable" } }\n' "$(dotnet --version)" > "$RUNNER_TEMP/work/global.json"
+          cat > "$RUNNER_TEMP/work/nuget.config" <<EOF
+          <?xml version="1.0" encoding="utf-8"?>
+          <configuration>
+            <packageSources>
+              <clear />
+              <add key="local" value="$RUNNER_TEMP/packages" />
+              <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />
+            </packageSources>
+            <packageSourceMapping>
+              <packageSource key="local"><package pattern="RecursiveAI.OneApp" /><package pattern="RecursiveAI.OneApp.*" /></packageSource>
+              <packageSource key="nuget.org"><package pattern="*" /></packageSource>
+            </packageSourceMapping>
+          </configuration>
+          EOF
+          cd "$RUNNER_TEMP/work"
+          dotnet new install "$RUNNER_TEMP"/packages/RecursiveAI.OneApp.Templates.*.nupkg
+          dotnet new oneapp -o App --oneappVersion "$V"
+          cd App && dotnet tool restore
+      - name: Package the app for the iOS Simulator
+        if: steps.xcode.outputs.run == 'true'
+        working-directory: ${{ runner.temp }}/work/App
+        run: |
+          dotnet oneapp package . --format simulator-app --output "$RUNNER_TEMP/out"
+          ls -d "$RUNNER_TEMP"/out/*.app
+
+  pack:
+    # Builds the packages as an artifact only; nothing is pushed anywhere.
+    name: pack
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Artifacts directory
+        shell: bash
+        run: echo "ONEAPP_ARTIFACTS=$RUNNER_TEMP/artifacts" >> "$GITHUB_ENV"
+      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        with:
+          global-json-file: global.json
+      - name: Pack
+        # NU5104 (a stable version depending on a prerelease engine package) stays a visible warning here; the release workflow fails on it.
+        run: dotnet pack OneApp.slnx -c Release -p:WarningsNotAsErrors=NU5104 -o "${{ runner.temp }}/packages"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: packages
+          path: ${{ runner.temp }}/packages/*
+          retention-days: 7
+
+  android:
+    name: Android packages from the template
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Artifacts directory
+        shell: bash
+        run: echo "ONEAPP_ARTIFACTS=$RUNNER_TEMP/artifacts" >> "$GITHUB_ENV"
+      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        with:
+          global-json-file: global.json
+      - name: Android NDK and JDK 21
+        run: |
+          yes 2>/dev/null | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018" >/dev/null
+          echo "ANDROID_NDK=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+          echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_21_X64/bin" >> "$GITHUB_PATH"
+      - name: Pack
+        run: dotnet pack OneApp.slnx -c Release -p:WarningsNotAsErrors=NU5104 -o "$RUNNER_TEMP/packages"
+      - name: Make an app from the packed template
+        shell: bash
+        run: |
+          V=$(sed -n 's|.*<Version>\(.*\)</Version>.*|\1|p' Directory.Build.props | head -1)
+          export DOTNET_CLI_HOME="$RUNNER_TEMP/clihome"; mkdir -p "$DOTNET_CLI_HOME" "$RUNNER_TEMP/work"
+          echo "DOTNET_CLI_HOME=$DOTNET_CLI_HOME" >> "$GITHUB_ENV"   # the next step needs the same home to find the restored tool
+          # The new app is built with the same SDK as the repository, not with whatever else the machine has installed.
+          dotnet --list-sdks
+          printf '{ "sdk": { "version": "%s", "rollForward": "disable" } }\n' "$(dotnet --version)" > "$RUNNER_TEMP/work/global.json"
+          cat > "$RUNNER_TEMP/work/nuget.config" <<EOF
+          <?xml version="1.0" encoding="utf-8"?>
+          <configuration>
+            <packageSources>
+              <clear />
+              <add key="local" value="$RUNNER_TEMP/packages" />
+              <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />
+            </packageSources>
+            <packageSourceMapping>
+              <packageSource key="local"><package pattern="RecursiveAI.OneApp" /><package pattern="RecursiveAI.OneApp.*" /></packageSource>
+              <packageSource key="nuget.org"><package pattern="*" /></packageSource>
+            </packageSourceMapping>
+          </configuration>
+          EOF
+          cd "$RUNNER_TEMP/work"
+          dotnet new install "$RUNNER_TEMP"/packages/RecursiveAI.OneApp.Templates.*.nupkg
+          dotnet new oneapp -o App --oneappVersion "$V"
+          cd App && dotnet tool restore
+      - name: Package the app (apk and aab)
+        working-directory: ${{ runner.temp }}/work/App
+        run: |
+          dotnet oneapp package . --format apk --debug-key --output "$RUNNER_TEMP/out"
+          dotnet oneapp package . --format aab --debug-key --output "$RUNNER_TEMP/out"
+          ls -l "$RUNNER_TEMP/out"
