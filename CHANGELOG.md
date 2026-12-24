@@ -23,6 +23,8 @@ Needs OnePlatform 1.6.1, OneUI 1.6.2, OneRender 1.11.0 and OneHtml 1.12.0.
 - **Updates.** A managed installation (deb, a plain folder, a phone) is now offered updates: show its users `ManagedBy` instead of an install button. A download of the wrong size is `DownloadMismatch`, no longer `DownloadFailed`: handle both.
 - **Canvas.** If a drawing relied on `source-in`, `source-out`, `destination-in`, `destination-atop` or `copy` leaving the rest of the canvas alone, clip to the shape first.
 - **Component tests** with OneUI's `ReferenceDocument` now submit and reset forms; see OneUI's 1.6.2 notes. An `on:play` or other media handler on an element around a `<video>` or `<audio>` no longer runs: put it on the media element.
+- **File inputs with no file chosen** are now in `FormSubmitted` and `formdata`, with an empty value: do not take the field being there to mean that a file was chosen.
+- **Push errors.** Two APNs answers that were `Unknown` have their own values: `UnrelatedKeyIdInToken` is `InvalidProviderToken` and `BadEnvironmentKeyIdInToken` is `Forbidden`. Check code that handles `Unknown`.
 - **Registered schemes and file types** of an app run as `dotnet App.dll`: call `RegisterUrlSchemes` and `RegisterDocumentTypes` again.
 
 ### Added

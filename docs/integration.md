@@ -31,7 +31,7 @@ Web, file and mail schemes are refused. `UrlOpened` and the router only get link
 
 The one exception is Android: an `http:` or `https:` link the system delivers, through an intent filter you add to the app's manifest (verified app links), raises `UrlOpened`. It does not go to the router. Any app can send your activity an explicit intent with any address, so check the host yourself before you act on it or pass it to `Router.Open`. `AppHost.PostUrl` and `url_open` drop web links there too.
 
- A program run in place (not installed) calls `AppHost.RegisterUrlSchemes()` and `UnregisterUrlSchemes()` (Linux desktop file and default handler, Windows per-user registry); they throw `ShellUnavailableException` on systems that read the manifest instead.
+A program run in place (not installed) calls `AppHost.RegisterUrlSchemes()` and `UnregisterUrlSchemes()` (Linux desktop file and default handler, Windows per-user registry); they throw `ShellUnavailableException` on systems that read the manifest instead.
 
 ## Lifecycle
 

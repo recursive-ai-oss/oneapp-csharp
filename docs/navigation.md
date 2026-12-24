@@ -51,7 +51,7 @@ Set `AppOptions.Router` (or `AppHost.Router`) and the host connects the router t
 - the phone's back button or swipe, after an open dialog, menu or list box has taken it first ([mobile.md](mobile.md));
 - the mouse's Back and Forward buttons, Alt+Left and Alt+Right (Windows, Linux), and Command+[ and Command+] (macOS). The page does not see a mouse
   back button the router consumed;
-- links that open the app (`AppHost.UrlOpened`, see [links.md](links.md)), which go to `Router.Open`.
+- links that open the app (`AppHost.UrlOpened`, see [links.md](links.md)), which go to `Router.Open`. Web links that Android delivers are the exception: they raise `UrlOpened` only, so check the host and pass them to `Router.Open` yourself.
 
 At the bottom of the stack the system's back does what it did before there was a router: the window closes, and closing the last main window ends the app. The mouse buttons and Alt+Left do nothing there.
 `AppWindow.BackHandler` still gets the gesture first.
