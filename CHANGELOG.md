@@ -33,6 +33,7 @@ Needs OnePlatform 1.6.1, OneUI 1.6.2, OneRender 1.11.0 and OneHtml 1.12.0.
 
 - An `<audio>` or `<video>` element with sound sampled below 8192 Hz, such as an 8 kHz recording, never started playing.
 - Sound and video: OneAudio 1.10.0, which closes a security problem: a small crafted Ogg Vorbis file could take very long to open and use a lot of memory. Update if your app plays files you do not control.
+- Windows: OneGpu 1.3.1, which closes a security problem: `vulkan-1.dll` is now loaded from System32 only. Before, a file of that name in the app's own folder was loaded in its place, and on a PC without Vulkan also one in the current directory or on `PATH`. Update if you ship a Windows app.
 - Linux: an `<audio>` or `<video>` element whose sound was damaged partway, such as a FLAC file cut off inside a frame, ended the app. It now plays what came before and ends.
 - Linux: with OneMedia 1.2.0 the duration of an MP4 with an edit list or gapless tags is now what is played rather than what is stored.
 - A window resize or a change of display scale now makes a `<picture>` or `srcset` choose its picture again.
