@@ -107,7 +107,8 @@ public sealed class FrameDocumentTests : IDisposable
     [Fact]
     public void ANetworkDocumentIsRefusedByDefaultAndFetchedInTheBackgroundWhenAllowed()
     {
-        var (server, url) = Serve();
+        var answer = Task.CompletedTask;
+        var (server, url) = Serve(() => answer);
         try
         {
             using (var refused = Open(Frame(url), Root))
@@ -116,8 +117,12 @@ public sealed class FrameDocumentTests : IDisposable
                 Assert.False(IsRed(refused));
             }
 
+            // The server holds its answer back until the first look, so that a fast reply cannot come before it.
+            var held = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            answer = held.Task;
             using var host = Open(Frame(url), Root, r => r.Address.StartsWith("http", StringComparison.Ordinal) ? DocumentAnswer.Allow : DocumentAnswer.Default);
             Assert.False(IsRed(host)); // layout does not wait for the network
+            held.SetResult();
             var until = DateTime.UtcNow.AddSeconds(15);
             while (!IsRed(host) && DateTime.UtcNow < until)
             {
@@ -141,7 +146,7 @@ public sealed class FrameDocumentTests : IDisposable
         }
     }
 
-    private static (HttpListener Server, string Url) Serve()
+    private static (HttpListener Server, string Url) Serve(Func<Task> answerWhen)
     {
         for (var attempt = 0; attempt < 20; attempt++)
         {
@@ -164,6 +169,7 @@ public sealed class FrameDocumentTests : IDisposable
                     try
                     {
                         var ctx = await listener.GetContextAsync();
+                        await answerWhen();
                         ctx.Response.ContentType = "text/html";
                         await ctx.Response.OutputStream.WriteAsync(System.Text.Encoding.UTF8.GetBytes(Red));
                         ctx.Response.Close();
