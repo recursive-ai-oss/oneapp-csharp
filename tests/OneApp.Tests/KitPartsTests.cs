@@ -63,8 +63,10 @@ public sealed class KitPartsTests : IDisposable
             Assert.Equal("text", await Style(s, "#ig-start", "cursor"));
             Assert.Equal("default", await Style(s, "#ig-button", "cursor"));
             Assert.Equal("6px", await Style(s, "[role=menubar] button", "border-top-left-radius"));
-            // The chevron is stroked, and the stroke is the muted foreground.
-            Assert.Equal("oklch(0.556 0 0)", await Style(s, "[data-slot=native-select-icon]", "stroke"));
+            // As the design's icon: its colour is the muted foreground and it is stroked with that colour. The engine reports the keyword
+            // where Chrome reports the colour it stands for.
+            Assert.Equal("oklch(0.556 0 0)", await Style(s, "[data-slot=native-select-icon]", "color"));
+            Assert.Equal("currentColor", await Style(s, "[data-slot=native-select-icon]", "stroke"), ignoreCase: true);
             Assert.Equal("row", await Style(s, "#field-wide", "flex-direction"));
             Assert.Equal("column", await Style(s, "#field-narrow", "flex-direction"));
             Assert.Equal("0px", await Style(s, "#p1", "margin-top"));

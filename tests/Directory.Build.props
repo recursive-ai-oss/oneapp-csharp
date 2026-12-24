@@ -13,6 +13,8 @@
   </PropertyGroup>
   <ItemGroup Condition="$(MSBuildProjectName.EndsWith('.Tests'))">
     <PackageReference Include="xunit.v3" />
+    <!-- A test run that stops making progress names the tests it was in and leaves a dump (dotnet test with hangdump on). -->
+    <PackageReference Include="Microsoft.Testing.Extensions.HangDump" />
     <Using Include="Xunit" />
   </ItemGroup>
 

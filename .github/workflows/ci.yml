@@ -46,9 +46,9 @@ jobs:
       - name: Build
         run: dotnet build -c Release
       - name: Test
-        run: dotnet test -c Release --no-build
+        run: dotnet test -c Release --no-build --hangdump --hangdump-timeout 5m --hangdump-type Heap
       - name: Test the harness (Debug builds only)
-        run: dotnet test -c Debug
+        run: dotnet test -c Debug --hangdump --hangdump-timeout 5m --hangdump-type Heap
       - name: Native AOT toolchain
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends clang zlib1g-dev
       - name: Publish the sample with NativeAOT (warnings are errors)
@@ -57,6 +57,14 @@ jobs:
         run: dotnet publish samples/Hello -c Debug -r linux-x64 -o "$RUNNER_TEMP/hello-debug" -warnaserror
       - name: Run the sample's self-check
         run: '"$RUNNER_TEMP/hello/Hello" --self-check'
+      - name: Keep the list and dump of a hung test run
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: hang-dumps-build
+          path: TestResults/*_hang.*
+          if-no-files-found: ignore
+          retention-days: 7
 
   test-windows:
     name: test (win-x64)
@@ -78,10 +86,18 @@ jobs:
           dotnet build tests/OneApp.Cli.Tests -c Release
       # Tests that need a GPU or a display skip themselves, printing why.
       - name: Test
-        run: dotnet test --project tests/OneApp.Tests -c Release --no-build
+        run: dotnet test --project tests/OneApp.Tests -c Release --no-build --hangdump --hangdump-timeout 5m --hangdump-type Heap
       - name: Test the command line tool
         if: ${{ !cancelled() }}
-        run: dotnet test --project tests/OneApp.Cli.Tests -c Release --no-build
+        run: dotnet test --project tests/OneApp.Cli.Tests -c Release --no-build --hangdump --hangdump-timeout 5m --hangdump-type Heap
+      - name: Keep the list and dump of a hung test run
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: hang-dumps-test-windows
+          path: TestResults/*_hang.*
+          if-no-files-found: ignore
+          retention-days: 7
 
   test-macos:
     name: test and iOS Simulator app (osx-arm64)
@@ -103,10 +119,10 @@ jobs:
           dotnet build tests/OneApp.Cli.Tests -c Release
       # Tests that need a GPU or a display skip themselves, printing why.
       - name: Test
-        run: dotnet test --project tests/OneApp.Tests -c Release --no-build
+        run: dotnet test --project tests/OneApp.Tests -c Release --no-build --hangdump --hangdump-timeout 5m --hangdump-type Heap
       - name: Test the command line tool
         if: ${{ !cancelled() }}
-        run: dotnet test --project tests/OneApp.Cli.Tests -c Release --no-build
+        run: dotnet test --project tests/OneApp.Cli.Tests -c Release --no-build --hangdump --hangdump-timeout 5m --hangdump-type Heap
       - name: Install the iOS workload
         run: dotnet workload install ios
       # The workload needs the Xcode of its own version; select it, or say why the app is not built.
@@ -166,6 +182,14 @@ jobs:
         run: |
           dotnet oneapp package . --format simulator-app --output "$RUNNER_TEMP/out"
           ls -d "$RUNNER_TEMP"/out/*.app
+      - name: Keep the list and dump of a hung test run
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: hang-dumps-test-macos
+          path: TestResults/*_hang.*
+          if-no-files-found: ignore
+          retention-days: 7
 
   pack:
     # Builds the packages as an artifact only; nothing is pushed anywhere.
