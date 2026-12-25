@@ -80,7 +80,8 @@ internal static class WindowsInstaller
         var rid = args.Option("rid") ?? "win-" + (System.Runtime.InteropServices.RuntimeInformation.OSArchitecture == System.Runtime.InteropServices.Architecture.Arm64 ? "arm64" : "x64");
         var dir = InstallDirectory(appId);
         var warnings = new List<string>();
-        var schemes = SchemesToWrite(Microsoft.Win32.Registry.CurrentUser, Microsoft.Win32.Registry.LocalMachine, appId, Declarations.Schemes(p), dir, name + ".exe", warnings.Add);
+        var hiding = new List<string>();
+        var schemes = SchemesToWrite(Microsoft.Win32.Registry.CurrentUser, Microsoft.Win32.Registry.LocalMachine, appId, Declarations.Schemes(p), dir, name + ".exe", warnings.Add, hiding);
         var stage = Path.Combine(Path.GetTempPath(), "oneapp-stage-" + Guid.NewGuid().ToString("N"));
         try
         {
@@ -163,6 +164,8 @@ internal static class WindowsInstaller
         }
 
         WriteSchemes(Microsoft.Win32.Registry.CurrentUser, appId, display, exe, schemes);
+        // Only now that the new version is in place: an install that fails or is cancelled while building leaves the app its schemes.
+        GiveUpSchemes(Microsoft.Win32.Registry.CurrentUser, appId, dir, name + ".exe", hiding);
         var documents = Declarations.DocumentTypes(p);
         WriteDocumentTypes(Microsoft.Win32.Registry.CurrentUser, Microsoft.Win32.Registry.LocalMachine, appId, display, exe, documents);
 
@@ -317,9 +320,10 @@ internal static class WindowsInstaller
 
     // The schemes the install writes. A key without our marker is another program's and stops the install before it changes anything. A scheme
     // held in another way (registered for all users, where a per-user key would take its place, or taken over with our marker left on it) is
-    // skipped with a warning and left as it is: the app still installs.
+    // skipped with a warning and left as it is: the app still installs. `hiding` collects the skipped ones where the app's own per-user key takes
+    // the place of a registration for all users; GiveUpSchemes removes those.
     [SupportedOSPlatform("windows")]
-    internal static IReadOnlyList<string> SchemesToWrite(RegistryKey user, RegistryKey machine, string appId, IReadOnlyList<string> schemes, string dir, string exeName, Action<string> warn)
+    internal static IReadOnlyList<string> SchemesToWrite(RegistryKey user, RegistryKey machine, string appId, IReadOnlyList<string> schemes, string dir, string exeName, Action<string> warn, ICollection<string> hiding)
     {
         var free = new List<string>();
         foreach (var scheme in schemes)
@@ -333,16 +337,19 @@ internal static class WindowsInstaller
                     throw new CliException("scheme_taken", $"The URL scheme '{scheme}' is already registered to another program for this user; remove it there or pick another OneAppUrlScheme.", 1);
                 }
 
-                holder = MayTake(key, appId, dir, exeName) ? null : "this user";
-            }
-            else
-            {
-                using var shared = machine.OpenSubKey(ClassesRoot + scheme);
-                using var command = shared?.OpenSubKey(OpenCommand);
-                if (shared is { ValueCount: > 0 } or { SubKeyCount: > 0 } && !(command?.GetValue("") is string line && IsInside(line, dir)))
+                if (!MayTake(key, appId, dir, exeName))
+                {
+                    holder = "this user";
+                }
+                else if (HeldForAllUsers(machine, scheme, dir) && HasHandler(machine, scheme))
                 {
                     holder = "all users";
+                    hiding.Add(scheme);
                 }
+            }
+            else if (HeldForAllUsers(machine, scheme, dir))
+            {
+                holder = "all users";
             }
 
             if (holder is null)
@@ -356,6 +363,42 @@ internal static class WindowsInstaller
         }
 
         return free;
+    }
+
+    // A registration for all users that does not start a program in this app's folder: a per-user key would take its place.
+    [SupportedOSPlatform("windows")]
+    private static bool HeldForAllUsers(RegistryKey machine, string scheme, string dir)
+    {
+        using var shared = machine.OpenSubKey(ClassesRoot + scheme);
+        using var command = shared?.OpenSubKey(OpenCommand);
+        return shared is { ValueCount: > 0 } or { SubKeyCount: > 0 } && !(command?.GetValue("") is string line && IsInside(line, dir));
+    }
+
+    // Whether opening a link of the key starts anything. Hiding a key that does not, a leftover say, takes nothing from anyone.
+    [SupportedOSPlatform("windows")]
+    private static bool HasHandler(RegistryKey machine, string scheme)
+    {
+        using var command = machine.OpenSubKey(ClassesRoot + scheme + @"\" + OpenCommand);
+        return command?.GetValue("") is string { Length: > 0 } || command?.GetValue("DelegateExecute") is not null;
+    }
+
+    // Removes the app's own keys that hide another program's registration for all users. Each is looked at again, since building took a while.
+    [SupportedOSPlatform("windows")]
+    internal static void GiveUpSchemes(RegistryKey user, string appId, string dir, string exeName, IEnumerable<string> schemes)
+    {
+        foreach (var scheme in schemes)
+        {
+            bool ours;
+            using (var key = user.OpenSubKey(ClassesRoot + scheme))
+            {
+                ours = key is not null && MayTake(key, appId, dir, exeName);
+            }
+
+            if (ours)
+            {
+                user.DeleteSubKeyTree(ClassesRoot + scheme, throwOnMissingSubKey: false);
+            }
+        }
     }
 
     // The per-user registration of a URL scheme (Registering an Application to a URI Scheme): the key, its URL Protocol value and the open command.

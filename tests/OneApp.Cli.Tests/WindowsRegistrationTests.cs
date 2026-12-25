@@ -71,8 +71,10 @@ public sealed class WindowsRegistrationTests : IDisposable
     {
         var exe = exeDir + @"\app.exe";
         var warnings = new List<string>();
-        var schemes = WindowsInstaller.SchemesToWrite(User, Machine, AppId, [_run], exeDir, "app.exe", warnings.Add);
+        var hiding = new List<string>();
+        var schemes = WindowsInstaller.SchemesToWrite(User, Machine, AppId, [_run], exeDir, "app.exe", warnings.Add, hiding);
         WindowsInstaller.WriteSchemes(User, AppId, "App", exe, schemes);
+        WindowsInstaller.GiveUpSchemes(User, AppId, exeDir, "app.exe", hiding);
         WindowsInstaller.WriteDocumentTypes(User, Machine, AppId, "App", exe, documents);
         return warnings;
     }
@@ -126,6 +128,63 @@ public sealed class WindowsRegistrationTests : IDisposable
         Assert.Equal("", Dump(User, Classes + _run));
         Uninstall();
         Assert.Equal("", Dump(User, Classes + _run));
+    }
+
+    // 1.8.0 and 1.9.0 wrote the key over the registration for all users; a run-time registration of a copy run from elsewhere does the same.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TheAppsOwnKeyOverASchemeSetForAllUsersIsRemovedByAnInstall(bool installed)
+    {
+        Windows();
+        var program = installed ? Exe : @"C:\build\app.exe";
+        Set(Machine, Classes + _run + @"\shell\open\command", "", Theirs);
+        Set(User, Classes + _run, "OneAppId", AppId);
+        Set(User, Classes + _run, "URL Protocol", "");
+        Set(User, Classes + _run + @"\shell\open\command", "", $"\"{program}\" \"%1\"");
+        var before = Dump(User, Classes + _run);
+
+        // Deciding changes nothing, so an install that fails while building leaves the key.
+        var hiding = new List<string>();
+        Assert.Empty(WindowsInstaller.SchemesToWrite(User, Machine, AppId, [_run], Dir, "app.exe", _ => { }, hiding));
+        Assert.Equal(before, Dump(User, Classes + _run));
+
+        Assert.Contains("all users", Assert.Single(Install(Dir)), StringComparison.Ordinal);
+        Assert.Equal("", Dump(User, Classes + _run));
+    }
+
+    // A key for all users that opens nothing, left behind by an uninstaller say, must not cost the app the scheme it has.
+    [Theory]
+    [InlineData(null, null, false)]
+    [InlineData("", "", false)]
+    [InlineData("DelegateExecute", "{00000000-0000-0000-0000-000000000000}", true)]
+    public void OnlyARegistrationForAllUsersWithAHandlerCostsTheAppItsKey(string? name, string? value, bool removed)
+    {
+        Windows();
+        Set(Machine, Classes + _run, "URL Protocol", "");
+        if (name is not null)
+        {
+            Set(Machine, Classes + _run + @"\shell\open\command", name, value!);
+        }
+
+        Set(User, Classes + _run, "OneAppId", AppId);
+        Set(User, Classes + _run + @"\shell\open\command", "", $"\"{Exe}\" \"%1\"");
+
+        var warnings = Install(Dir);
+
+        Assert.Equal(removed ? 1 : 0, warnings.Count);
+        Assert.Equal(removed ? null : $"\"{Exe}\" \"%1\"", Get(User, Classes + _run + @"\shell\open\command", ""));
+    }
+
+    [Fact]
+    public void ARegistrationForAllUsersThatStartsTheInstalledAppIsNotAnotherProgram()
+    {
+        Windows();
+        Set(Machine, Classes + _run + @"\shell\open\command", "", $"\"{Exe}\" \"%1\"");
+        Install(Dir);
+
+        Assert.Empty(Install(Dir));
+        Assert.Equal($"\"{Exe}\" \"%1\"", Get(User, Classes + _run + @"\shell\open\command", ""));
     }
 
     [Fact]
