@@ -8,7 +8,7 @@
     <OneUIVersion Condition="'$(OneUIVersion)' == ''">1.6.3</OneUIVersion>
     <!-- The engine, overridable the same way to test against packages that are not on nuget.org yet. -->
     <OneHtmlVersion Condition="'$(OneHtmlVersion)' == ''">1.14.1</OneHtmlVersion>
-    <OneRenderVersion Condition="'$(OneRenderVersion)' == ''">1.13.0</OneRenderVersion>
+    <OneRenderVersion Condition="'$(OneRenderVersion)' == ''">1.13.1</OneRenderVersion>
   </PropertyGroup>
   <ItemGroup>
     <PackageVersion Include="RecursiveAI.OnePlatform" Version="$(OnePlatformVersion)" />

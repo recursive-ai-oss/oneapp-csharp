@@ -61,6 +61,22 @@ public sealed class PdfExportTests
         return pdf.ToArray();
     }
 
+    [Fact]
+    public void AFixedHeaderIsOnEveryPageOfALongDocument()
+    {
+        // 240,000 copied boxes over 20 pages: a limit on the copies that does not grow with the document drops the header from the last pages.
+        var html = "<!doctype html><style>.h { position: fixed; top: 0 } .p { break-after: page }</style><div class=h>HEADER"
+            + string.Concat(Enumerable.Repeat("<div></div>", 12_000)) + "</div>"
+            + string.Concat(Enumerable.Range(1, 20).Select(i => "<div class=p><br>page " + i + "</div>"));
+        using var host = AppHost.Create(new AppOptions(html) { Backend = PlatformBackendKind.Headless, UseGpu = false });
+        host.Step(0);
+
+        var pages = PdfTools.Text(Export(host), "fixed-header").Split('\f', StringSplitOptions.RemoveEmptyEntries);
+
+        Assert.Equal(20, pages.Length);
+        Assert.All(pages, page => Assert.Contains("HEADER", page));
+    }
+
     // The pixels of a rendered page.
     private static Rgba32[] Pixels(string png, out int width, out int height)
     {

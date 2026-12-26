@@ -4,6 +4,15 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+Needs OneRender 1.13.1.
+
+### Fixed
+
+- A long exported or printed PDF could lose its `position: fixed` headers and footers on later pages, with no error, only an entry in `PdfExportResult.Diagnostics` (since 1.9.1). In one document of 300 pages with a header of 600 elements, only 172 pages had it; now all do. A document that lost headers can need much more memory now: OneRender measured 1.1 GB for its largest, where it was 0.35 GB.
+- With the headers back, a very large document can again stop with `DisplayListLimitException`, as in 1.9.0, where 1.9.1 wrote a PDF without the later headers (a tagged one of 1,000 pages with a header of that size, for example). In `ExportPdf`, `Tagged = false` in `PdfExportOptions` makes the document smaller, and that example is then written in full. Printing is always tagged: there, `PrintAsync` throws, and Ctrl+P raises `PrintFailed`.
+- A `position: fixed` image, inline SVG, canvas, video, iframe or object is now on every page of an exported or printed PDF, like other fixed boxes (OneRender 1.13.1).
+- **Known issue** (since 1.9.1): in a long document, a tiled background image can still be missing from later pages of an exported or printed PDF, and a tiled gradient can turn into one color.
+
 ## [1.9.1] - 2026-12-26
 
 Needs OnePlatform 1.6.3, OneUI 1.6.3, OneRender 1.13.0 and OneHtml 1.14.1.
