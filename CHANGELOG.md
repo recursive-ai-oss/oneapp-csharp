@@ -4,7 +4,9 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
-Needs OneRender 1.13.1.
+## [1.9.2] - 2026-12-26
+
+Needs OneRender 1.13.1; otherwise the same packages as 1.9.1.
 
 ### Fixed
 
@@ -12,6 +14,7 @@ Needs OneRender 1.13.1.
 - With the headers back, a very large document can again stop with `DisplayListLimitException`, as in 1.9.0, where 1.9.1 wrote a PDF without the later headers (a tagged one of 1,000 pages with a header of that size, for example). In `ExportPdf`, `Tagged = false` in `PdfExportOptions` makes the document smaller, and that example is then written in full. Printing is always tagged: there, `PrintAsync` throws, and Ctrl+P raises `PrintFailed`.
 - A `position: fixed` image, inline SVG, canvas, video, iframe or object is now on every page of an exported or printed PDF, like other fixed boxes (OneRender 1.13.1).
 - **Known issue** (since 1.9.1): in a long document, a tiled background image can still be missing from later pages of an exported or printed PDF, and a tiled gradient can turn into one color.
+- **Known issue** (since 1.8.0): when the video decoder falls behind, for example on a busy machine, a `<video>` can report that it has ended while an earlier picture stays on screen. This version does not fix it.
 
 ## [1.9.1] - 2026-12-26
 
@@ -56,7 +59,7 @@ Needs OnePlatform 1.6.3, OneUI 1.6.3, OneRender 1.13.0 and OneHtml 1.14.1.
 - A screen reader is told which option is current in an open `Select`, `Combobox` or command list: the element an `aria-activedescendant` of the focused element names now has the accessibility focus.
 - A page stayed locked, answering no clicks or keys, after an open modal dialog was removed from it (OneApp 1.8.0 to 1.9.0). This release fixes it.
 - From OneRender 1.12.1 and OneHtml 1.13.0: a range input in a page without a doctype is no longer as high as the window; style sheets that use `revert` no longer make memory grow with every page; and printing no longer covers content with a repeated table footer or stops after the first page when `body` sets `overflow`.
-- **Known issue** (OneApp 1.8.0 to 1.9.1): when the video decoder falls behind, for example on a busy machine, a `<video>` can report that it has ended while an earlier picture stays on screen. The next version fixes this.
+- **Known issue** (OneApp 1.8.0 to 1.9.1): when the video decoder falls behind, for example on a busy machine, a `<video>` can report that it has ended while an earlier picture stays on screen. 1.9.2 does not fix this; a later version will.
 
 ### Changed
 
